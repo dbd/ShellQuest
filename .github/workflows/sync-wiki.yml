@@ -1,0 +1,83 @@
+name: Sync Docs to Wiki
+
+# Note: This workflow requires wiki to be enabled and initialized
+# The GITHUB_TOKEN needs write permissions which may require:
+# 1. Repository Settings > Actions > General > Workflow permissions > Read and write permissions
+# 2. Or create a Personal Access Token with repo scope
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/sync-wiki.yml'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  sync-wiki:
+    name: Update Wiki
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync to Wiki
+        run: |
+          # Clone wiki repository
+          git clone https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git wiki-repo
+          
+          # Remove old content except .git
+          find wiki-repo -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          
+          # Flatten docs structure for wiki
+          # GitHub Wiki doesn't handle subdirectories - flatten with prefix naming
+          cd docs
+          
+          # Copy and rename files to wiki-repo with flattened names
+          find . -name "*.md" -type f | while read file; do
+            # Remove leading ./ and convert path to wiki name
+            # e.g., contracts/boundaries.md -> contracts-boundaries.md
+            wiki_name=$(echo "$file" | sed 's|^\./||' | sed 's|/|-|g')
+            cp "$file" "../wiki-repo/$wiki_name"
+          done
+          
+          cd ..
+          
+          # Rename README.md to Home.md (wiki home page)
+          if [ -f wiki-repo/README.md ]; then
+            mv wiki-repo/README.md wiki-repo/Home.md
+          fi
+          
+          # Create sidebar from SIDEBAR.md if it exists
+          if [ -f wiki-repo/SIDEBAR.md ]; then
+            mv wiki-repo/SIDEBAR.md wiki-repo/_Sidebar.md
+          fi
+          
+          # Commit and push changes
+          cd wiki-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          git add .
+          
+          if git diff --staged --quiet; then
+            echo "No changes to wiki"
+          else
+            git commit -m "Sync docs from main repo
+            
+            Source commit: ${{ github.sha }}"
+            
+            git push origin master
+            echo "Wiki updated successfully"
+          fi
+
+      - name: Summary
+        if: success()
+        run: |
+          echo "## Wiki Sync Complete :books:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Documentation synced to [wiki](https://github.com/${{ github.repository }}/wiki)" >> $GITHUB_STEP_SUMMARY
+          echo "Source: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
