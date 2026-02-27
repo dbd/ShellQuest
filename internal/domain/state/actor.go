@@ -1,0 +1,25 @@
+package state
+
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+type Actor struct {
+	id   types.ActorID
+	name string
+
+	// Player stats before mods/bonuses
+	baseState types.Stats
+
+	hp    int
+	maxHp int
+
+	classes []ClassProgress
+
+	spellSlotState types.SpellSlotState
+
+	features FeatureSet
+	effects  EffectSet
+
+	allegiance types.Allegiance
+}

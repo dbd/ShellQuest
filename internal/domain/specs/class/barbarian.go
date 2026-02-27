@@ -1,0 +1,34 @@
+package class
+
+import "github.com/dbd/ShellQuest/internal/domain/types"
+
+func Barbarian() ClassSpec {
+	return ClassSpec{
+		Key:            types.ClassBarbarian,
+		Name:           "Barbarian",
+		HitDie:         dice.D12,
+		PrimaryAbility: "STR",
+		Progression: []LevelGrant{
+			{
+				Level: 1,
+				GrantFeatures: []types.FeatureKey{
+					types.FeatureRage,
+					types.FeatureUnarmoredDefense,
+				},
+			},
+			{
+				Level: 2,
+				GrantFeatures: []types.FeatureKey{
+					types.FeatureRecklessAttack,
+					types.FeatureDangerSense,
+				},
+			},
+			{
+				Level: 3,
+				GrantFeatures: []types.FeatureKey{
+					types.FeaturePrimalPathSelection, // you’ll replace this with an actual chosen subclass feature set
+				},
+			},
+		},
+	}
+}

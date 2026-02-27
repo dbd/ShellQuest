@@ -1,3 +1,3 @@
-module github.com/dbd/shellquest
+module github.com/dbd/ShellQuest
 
-go 1.24.3
+go 1.24
