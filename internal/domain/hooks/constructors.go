@@ -2,7 +2,6 @@ package hooks
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/rand"
 )
 
 // Constructor functions
@@ -15,7 +14,7 @@ func NewActionCtx(a types.ActorIdentity, actionType types.ActionType) *ActionCtx
 	}
 }
 
-func NewAttackCtx(attacker types.AttackerProgressor, defender types.Defender, rng rand.RNG) *AttackCtx {
+func NewAttackCtx(attacker types.AttackerProgressor, defender types.Defender, rng RNG) *AttackCtx {
 	return &AttackCtx{
 		Attacker: attacker,
 		Defender: defender,
@@ -25,7 +24,7 @@ func NewAttackCtx(attacker types.AttackerProgressor, defender types.Defender, rn
 	}
 }
 
-func NewDamageCtx(attacker types.AttackerProgressor, defender types.Defender, baseDamage int, rng rand.RNG) *DamageCtx {
+func NewDamageCtx(attacker types.AttackerProgressor, defender types.Defender, baseDamage int, rng RNG) *DamageCtx {
 	return &DamageCtx{
 		Attacker:   attacker,
 		Defender:   defender,

@@ -4,7 +4,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/rand"
 )
 
 // ActionCtx holds context for action resolution.
@@ -43,7 +42,7 @@ type AttackCtx struct {
 	Attacker types.AttackerProgressor // Composes Attacker + Progressor (features may need ClassLevel)
 	Defender types.Defender           // Minimal interface - ID(), IsDead(), TakeDamage()
 	Tags     types.Tags
-	Rng      rand.RNG
+	Rng      RNG
 
 	// ActionID for correlating this attack with subsequent damage events
 	ActionID uint64
@@ -74,7 +73,7 @@ type DamageCtx struct {
 	Attacker types.AttackerProgressor // Composes Attacker + Progressor (for scaling features)
 	Defender types.Defender           // Minimal interface - ID(), IsDead(), TakeDamage()
 	Tags     types.Tags
-	Rng      rand.RNG
+	Rng      RNG
 
 	BaseDamage int
 	Damage     int
@@ -148,7 +147,7 @@ type ActivationCtx struct {
 	Actor  types.ActorIdentity // Minimal interface - only needs ID()
 	Turn   *TurnCtx
 	Action *ActionCtx
-	RNG    rand.RNG
+	RNG    RNG
 	Params map[string]interface{}
 }
 

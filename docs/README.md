@@ -206,12 +206,15 @@ internal/
       advantage.go
       damage.go
 
+    targeting/
+      targeting.go  // TargetMode, TargetSpec
+      filter.go     // Filter, Relation
+
     hooks/
-      action.go
-      combat.go
-      turn.go
-      targeting.go
-      reaction.go
+      rng.go        // local RNG interface (Roll(sides int) int)
+      interfaces.go
+      ctx.go
+      constructors.go
 
     feature/
       feature.go
@@ -288,7 +291,8 @@ internal/
 - `specs/*` → `types`
 - `registry` → `specs/*`, `types`
 - `rules` → `types`, `state`, `registry`
-- `hooks` → `types`
+- `targeting` → `types`
+- `hooks` → `types`, `targeting`, `intent`
 - `feature` → `types`, `events`, `hooks`, `registry`
 - `effect` → `types`, `events`, `registry`
 - `resolve` → `intent`, `state`, `events`, `types`, `registry`, `rules`, `feature`, `effect`, `hooks`, `dice`
@@ -422,6 +426,7 @@ Hook interfaces live in `domain/hooks`. They define the signatures the resolver 
 - **Hooks receive pre-computed values as parameters — they never look up actor state themselves**
 - The resolver builds the call context and pushes derived values into hooks
 - Only features implement hook interfaces — effects do not
+- Hook contexts that require dice rolling carry a `hooks.RNG` field (local interface: `Roll(sides int) int`). The resolver injects the concrete `rand.RNG` at construction time. Hooks never import `internal/rand` directly.
 
 ---
 
@@ -456,6 +461,8 @@ May:
 
 Effects **never** implement hook interfaces.
 Effects influence the game through `rules/` — not through pipeline dispatch.
+
+`effect.Manager.Tick()` decrements durations, removes expired effects, and returns `[]types.Effect` copies of everything that expired. The caller uses those values to produce the appropriate events (`EffectExpired`, `RemoveFeature`, etc.) — `Tick()` never emits events directly.
 
 ---
 

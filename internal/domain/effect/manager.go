@@ -1,16 +1,15 @@
-package effects
+package effect
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
 // Manager manages temporary effects on an actor
-// Works with Effect structs only (no actor dependency)
 type Manager struct {
 	effects []*types.Effect
 }
 
-// Add adds an effect to the actor
+// Add adds an effect to the manager. If the effect requires concentration,
+// any existing concentration effects are removed first.
 func (m *Manager) Add(effect *types.Effect) error {
-	// If concentration, remove existing concentration effects
 	if effect.Concentration {
 		m.RemoveConcentration()
 	}
@@ -115,22 +114,18 @@ func (m *Manager) Count() int {
 	return len(m.effects)
 }
 
-// Tick decrements all effect durations and removes expired effects
-// Returns FeatureInstanceIDs of expired effects for cleanup
-func (m *Manager) Tick() []types.FeatureInstanceID {
-	var expiredFeatureIDs []types.FeatureInstanceID
-
+// Tick decrements all effect durations, removes expired effects, and returns
+// copies of every effect that expired. Callers use the returned values to
+// produce the appropriate events (EffectExpired, RemoveFeature, etc.).
+func (m *Manager) Tick() []types.Effect {
+	var expired []types.Effect
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Tick() {
-			// Collect feature ID before removing
-			if m.effects[i].FeatureSourceID != types.InvalidFeatureInstanceID {
-				expiredFeatureIDs = append(expiredFeatureIDs, m.effects[i].FeatureSourceID)
-			}
+			expired = append(expired, *m.effects[i])
 			m.Remove(i)
 		}
 	}
-
-	return expiredFeatureIDs
+	return expired
 }
 
 // IsConcentrating returns true if the actor has any concentration effect
