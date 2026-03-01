@@ -66,11 +66,11 @@ const (
 
 	// Fighter
 	FeatureSecondWind        FeatureKey = "feature.second_wind"
-	FeatureActionSurge       FeatureKey = "feature.action_surge_(one_use)"
+	FeatureActionSurge       FeatureKey = "feature.action_surge"
 	FeatureTacticalMind      FeatureKey = "feature.tactical_mind"
 	FeatureFighterSubclass   FeatureKey = "feature.fighter_subclass"
 	FeatureTacticalShift     FeatureKey = "feature.tactical_shift"
-	FeatureIndomitable       FeatureKey = "feature.indomitable_(one_use)"
+	FeatureIndomitable       FeatureKey = "feature.indomitable"
 	FeatureTacticalMaster    FeatureKey = "feature.tactical_master"
 	FeatureTwoExtraAttacks   FeatureKey = "feature.two_extra_attacks"
 	FeatureStudiedAttacks    FeatureKey = "feature.studied_attacks"

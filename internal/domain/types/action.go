@@ -48,3 +48,12 @@ func (t ActionType) String() string {
 		return "Unknown"
 	}
 }
+
+type ActionCost int
+
+const (
+	CostAction ActionCost = iota
+	CostBonusAction
+	CostReaction
+	CostMovement
+)
