@@ -278,7 +278,7 @@ internal/
 
 ### Hard Constraints
 
-- `rand` → stdlib only
+- `rand` → stdlib only, optionally dice
 - `types` → stdlib only
 - `dice` → stdlib only (local `RNG` interface; never imports `rand`)
 - `state` → `types`, `feature`, `effect`, `hooks`
