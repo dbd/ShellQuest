@@ -1,6 +1,9 @@
 package class
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 func Barbarian() ClassSpec {
 	return ClassSpec{
@@ -26,7 +29,7 @@ func Barbarian() ClassSpec {
 			{
 				Level: 3,
 				GrantFeatures: []types.FeatureKey{
-					types.FeaturePrimalPathSelection, // you’ll replace this with an actual chosen subclass feature set
+					types.FeatureBarbarianSubclass, // you’ll replace this with an actual chosen subclass feature set
 				},
 			},
 		},
