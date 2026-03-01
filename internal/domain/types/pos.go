@@ -1,0 +1,53 @@
+package types
+
+// Pos represents a position on a 2D grid
+type Pos struct {
+	X int
+	Y int
+}
+
+// Add returns a new position offset by the given position
+func (p Pos) Add(offset Pos) Pos {
+	return Pos{X: p.X + offset.X, Y: p.Y + offset.Y}
+}
+
+// AddXY returns a new position offset by dx, dy (legacy compatibility)
+func (p Pos) AddXY(dx, dy int) Pos {
+	return Pos{X: p.X + dx, Y: p.Y + dy}
+}
+
+// Adjacent8 returns all 8 adjacent positions (including diagonals)
+func (p Pos) Adjacent8() []Pos {
+	return []Pos{
+		{p.X - 1, p.Y - 1}, {p.X, p.Y - 1}, {p.X + 1, p.Y - 1},
+		{p.X - 1, p.Y}, {p.X + 1, p.Y},
+		{p.X - 1, p.Y + 1}, {p.X, p.Y + 1}, {p.X + 1, p.Y + 1},
+	}
+}
+
+// Adjacent4 returns the 4 cardinal adjacent positions (no diagonals)
+func (p Pos) Adjacent4() []Pos {
+	return []Pos{
+		{p.X, p.Y - 1}, // North
+		{p.X + 1, p.Y}, // East
+		{p.X, p.Y + 1}, // South
+		{p.X - 1, p.Y}, // West
+	}
+}
+
+// Equals returns true if positions are equal
+func (p Pos) Equals(other Pos) bool {
+	return p.X == other.X && p.Y == other.Y
+}
+
+func (p Pos) IsAdjacent8(q Pos) bool {
+	dx := p.X - q.X
+	if dx < 0 {
+		dx = -dx
+	}
+	dy := p.Y - q.Y
+	if dy < 0 {
+		dy = -dy
+	}
+	return (dx <= 1 && dy <= 1) && (dx != 0 || dy != 0)
+}
