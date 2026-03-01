@@ -1,0 +1,10 @@
+package feature
+
+import "github.com/dbd/ShellQuest/internal/domain/types"
+
+type Feature interface {
+	Type() types.FeatureKey
+	ID() types.FeatureInstanceID
+	Name() string
+	Priority() int // higher runs first, default 0
+}
