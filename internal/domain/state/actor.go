@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/effects"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -19,7 +20,7 @@ type Actor struct {
 	spellSlotState types.SpellSlotState
 
 	features FeatureSet
-	effects  EffectSet
+	effects  effects.Manager
 
 	allegiance types.Allegiance
 }
