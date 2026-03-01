@@ -8,17 +8,17 @@ type Tag interface {
 type Tags map[Tag]bool
 
 // Has checks if a tag exists
-func (t Tags) Has(tag string) bool {
+func (t Tags) Has(tag Tag) bool {
 	return t[tag]
 }
 
 // Add adds a tag to the set
-func (t Tags) Add(tag string) {
+func (t Tags) Add(tag Tag) {
 	t[tag] = true
 }
 
 // Remove removes a tag from the set
-func (t Tags) Remove(tag string) {
+func (t Tags) Remove(tag Tag) {
 	delete(t, tag)
 }
 
