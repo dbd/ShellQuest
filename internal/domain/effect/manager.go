@@ -19,18 +19,18 @@ func (m *Manager) Add(effect *types.Effect) error {
 }
 
 // Remove removes an effect by index
-func (m *Manager) Remove(index int) {
+func (m *Manager) RemoveByIndex(index int) {
 	if index >= 0 && index < len(m.effects) {
 		m.effects = append(m.effects[:index], m.effects[index+1:]...)
 	}
 }
 
 // RemoveByType removes all effects of a specific type
-func (m *Manager) RemoveByType(effectType types.EffectType) int {
+func (m *Manager) Remove(effectType types.EffectType) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Type == effectType {
-			m.Remove(i)
+			m.RemoveByIndex(i)
 			removed++
 		}
 	}
@@ -42,7 +42,7 @@ func (m *Manager) RemoveByFeatureSource(source types.FeatureInstanceID) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].FeatureSourceID == source {
-			m.Remove(i)
+			m.RemoveByIndex(i)
 			removed++
 		}
 	}
@@ -54,7 +54,7 @@ func (m *Manager) RemoveByActorSource(source types.ActorID) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].ActorSourceID == source {
-			m.Remove(i)
+			m.RemoveByIndex(i)
 			removed++
 		}
 	}
@@ -66,7 +66,7 @@ func (m *Manager) RemoveConcentration() int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Concentration {
-			m.Remove(i)
+			m.RemoveByIndex(i)
 			removed++
 		}
 	}
@@ -122,7 +122,7 @@ func (m *Manager) Tick() []types.Effect {
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Tick() {
 			expired = append(expired, *m.effects[i])
-			m.Remove(i)
+			m.RemoveByIndex(i)
 		}
 	}
 	return expired

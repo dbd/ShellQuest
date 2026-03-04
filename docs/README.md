@@ -131,34 +131,23 @@ internal/
       die.go      // Die type + local RNG interface (never imports rand)
 
     state/
-      state.go
-      actor.go
-      map.go
-      inventory.go
-      resources.go
-      effect_manager.go
-      feature_set.go
-      spells.go
-      factions.go
+      state.go              // State struct, Actor() getter
+      factory.go            // Factory struct
+      actor.go              // Actor struct; read methods exported, mutation methods unexported
+      actor_factory.go      // ActorConfig, Factory.NewActor()
+      state_factory.go      // Factory.NewState(); extended for save/load
+      reduce.go             // Reduce(s, e) dispatch; only package that calls Actor mutation methods
+      reduce_combat.go
+      reduce_effect.go
+      reduce_feature.go
+      reduce_turn.go
 
     events/
       event.go
-      turn_events.go
-      combat_events.go
-      spell_events.go
-      item_events.go
-      effect_events.go
-      feature_events.go
-
-    reduce/
-      reduce.go
-      reduce_turn.go
-      reduce_combat.go
-      reduce_spell.go
-      reduce_item.go
-      reduce_effect.go
-      reduce_feature.go
-      assert_invariants.go
+      turn.go
+      combat.go
+      effects.go
+      feature.go
 
     intent/
       intent.go
@@ -288,9 +277,8 @@ internal/
 - `rand` → stdlib only, optionally dice
 - `types` → stdlib only
 - `dice` → stdlib only (local `RNG` interface; never imports `rand`)
-- `state` → `types`, `feature`, `effect`, `hooks`
+- `state` → `types`, `feature`, `effect`, `events`
 - `events` → `types`
-- `reduce` → `state`, `events`, `types`
 - `intent` → `types`
 - `specs/*` → `types`
 - `registry` → `specs/*`, `types`
@@ -398,13 +386,14 @@ An Event is a fact that occurred.
 
 ## Reducer
 
-Reducers apply events to state.
+Reducers apply events to state. Reduce logic lives in `domain/state/reduce*.go` — inside the
+state package — so that `Actor` mutation methods can be **unexported**. Only code in the `state`
+package may call `applyDamage`, `addEffect`, `removeEffect`, `addFeature`, `removeFeature`, or
+`tickEffects`. All other packages treat `Actor` as read-only via its exported getter methods.
 
 - No randomness
 - No registry lookups
 - No validation
-
-`assert_invariants.go` is a post-reduce debug check — it panics if the resulting state is illegal. It is not part of the validation pipeline.
 
 ---
 
@@ -755,6 +744,7 @@ Predefined scope constants: `ScopeCombat`, `ScopeSpell`, `ScopeAction`, `ScopeMo
 # Stop Signs (Architecture Violations)
 
 - `state` importing `resolve`
+- Code outside `domain/state` calling Actor mutation methods (`applyDamage`, `addEffect`, etc.) — they are intentionally unexported; all state mutation goes through `state.Reduce`
 - Features mutating state directly
 - Reducers rolling dice
 - UI types in state

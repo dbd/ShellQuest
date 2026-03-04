@@ -120,3 +120,13 @@ func (m *Manager) Rebuild() {
 		}
 	}
 }
+
+// Has checks if a feature with the given instance ID exists
+func (m *Manager) Has(id types.FeatureInstanceID) bool {
+	for _, f := range m.All {
+		if f.ID() == id {
+			return true
+		}
+	}
+	return false
+}

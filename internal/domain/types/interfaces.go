@@ -11,19 +11,16 @@ type Progressor interface {
 	ClassLevel(ClassKey) int // Get level in specific class
 }
 
-// Attacker represents an actor attacking in combat.
-// Used by: AttackCtx for executing attack rolls.
-type Attacker interface {
-	ActorIdentity // Composes base ID() method
-	Stats() Stats // Get ability scores for attack/damage modifiers
-}
-
 // Defender represents an actor defending in combat.
 // Used by: AttackCtx, DamageCtx for receiving attacks/damage.
-type Defender interface {
-	ActorIdentity       // Composes base ID() method
-	IsDead() bool       // Check if defender is dead
-	TakeDamage(int) int // Apply damage, returns actual damage taken
+type Combatant interface {
+	ActorIdentity            // Composes base ID() method
+	AC() int                 // Check if defender is dead
+	IsDead() bool            // Check if defender is dead
+	TakeDamage(int) int      // Apply damage, returns actual damage taken
+	ClassLevel(ClassKey) int // Get level in specific class
+	Stats() Stats            // Get level in specific class
+	Modifier(int) int        // Get level in specific class
 }
 
 // AttackerProgressor represents an attacker with class progression.

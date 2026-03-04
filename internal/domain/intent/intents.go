@@ -34,3 +34,10 @@ type IntentFeatureGrant struct {
 	Unique bool
 	Source string
 }
+
+// EffectIntent represents a request to apply an effect to an actor
+type IntentAttack struct {
+	AttackerID types.ActorID
+	DefenderID types.ActorID
+	Params     map[string]interface{}
+}
