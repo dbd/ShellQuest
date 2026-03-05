@@ -5,6 +5,7 @@
 #   make test            - run tests
 #   make boundaries      - enforce import boundaries
 #   make build           - build cmd/dnt-tui -> ./dnt-tui
+#   make build-internal  - build-check all packages under ./internal/...
 #   make clean           - remove binary
 #   make coverage        - generate coverage report
 #   make coverage-html   - generate HTML coverage report
@@ -18,7 +19,7 @@ GO  ?= go
 BIN := dnt-tui
 CMD := ./cmd/dnt-tui
 
-.PHONY: all test boundaries build clean coverage coverage-html coverage-report lint lint-install fmt check
+.PHONY: all test boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
 
 # ---------------------------------------------------------
 # Default
@@ -252,6 +253,11 @@ boundaries:
 build:
 	@echo "==> building $(BIN)"
 	@$(GO) build -o $(BIN) $(CMD)
+
+build-internal:
+	@echo "==> build-checking ./internal/..."
+	@$(GO) build ./internal/...
+	@echo "==> internal build passed"
 
 
 # ---------------------------------------------------------
