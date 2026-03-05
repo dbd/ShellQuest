@@ -35,6 +35,9 @@ type Manager struct {
 	Activatables []hooks.Activatable
 
 	// TODO: Add more as needed (OnRest, OnKill, etc.)
+	BeforeRoll []hooks.BeforeRoll
+	ModifyRoll []hooks.ModifyRoll
+	AfterRoll  []hooks.AfterRoll
 }
 
 // Add adds a feature to the set
@@ -70,6 +73,9 @@ func (m *Manager) Rebuild() {
 	m.ModifyTurnBudget = m.ModifyTurnBudget[:0]
 	m.BeforeTarget = m.BeforeTarget[:0]
 	m.Activatables = m.Activatables[:0]
+	m.BeforeRoll = m.BeforeRoll[:0]
+	m.ModifyRoll = m.ModifyRoll[:0]
+	m.AfterRoll = m.AfterRoll[:0]
 
 	// Rebuild all indices via type assertions
 	for _, f := range m.All {
@@ -117,6 +123,17 @@ func (m *Manager) Rebuild() {
 		// Activation hooks
 		if h, ok := f.(hooks.Activatable); ok {
 			m.Activatables = append(m.Activatables, h)
+		}
+
+		// Roll hooks
+		if h, ok := f.(hooks.BeforeRoll); ok {
+			m.BeforeRoll = append(m.BeforeRoll, h)
+		}
+		if h, ok := f.(hooks.ModifyRoll); ok {
+			m.ModifyRoll = append(m.ModifyRoll, h)
+		}
+		if h, ok := f.(hooks.AfterRoll); ok {
+			m.AfterRoll = append(m.AfterRoll, h)
 		}
 	}
 }

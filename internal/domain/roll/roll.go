@@ -70,6 +70,10 @@ type Result struct {
 	Success bool // Did the roll meet/exceed DC?
 }
 
+func (r *Result) TotalRoll() int    { return r.Total }
+func (r *Result) IsNatural1() bool  { return r.Natural1 }
+func (r *Result) IsNatural20() bool { return r.Natural20 }
+
 // Decider makes choices during roll execution (e.g., whether to use optional rerolls)
 // Implementation lives in game layer to handle AI vs player differently
 type Decider interface {
@@ -113,6 +117,13 @@ type Context struct {
 	CancelReason string
 }
 
+func (c *Context) SetAdvantage()          { c.Advantage = true }
+func (c *Context) SetDisadvantage()       { c.Disadvantage = true }
+func (c *Context) AddFlatBonus(bonus int) { c.FlatBonus += bonus }
+func (c *Context) SetForceReroll()        { c.ForceReroll = true }
+func (c *Context) GetRawRoll() int        { return c.RawRoll }
+func (c *Context) IsCancelled()           { c.Cancel = true }
+
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
 func NewContext(a Roller, rollType Type, rng Rng) *Context {
 	return &Context{
@@ -133,10 +144,8 @@ func NewContextWithDecider(a Roller, rollType Type, rng Rng, decider Decider) *C
 }
 
 // ExecuteD20 performs a complete d20 roll with hooks
+// It is up to the caller to resolve the roll hooks
 func ExecuteD20(ctx *Context) *Result {
-	// Phase 1: BeforeRoll hooks (setup phase, before any dice)
-	executeBeforeRollSetup(ctx)
-
 	if ctx.Cancel {
 		return &Result{
 			Actor:   ctx.Actor,
@@ -147,12 +156,9 @@ func ExecuteD20(ctx *Context) *Result {
 		}
 	}
 
-	// Phase 2: Roll the d20
+	// Roll the d20
 	roll := ctx.Rng.Roll(20)
 	ctx.RawRoll = roll
-
-	// Phase 2b: BeforeRoll hooks check the raw roll (e.g., Luck checks for 1)
-	executeBeforeRoll(ctx)
 
 	// Check for forced reroll (e.g., Luck on 1)
 	if ctx.ForceReroll {
@@ -175,9 +181,6 @@ func ExecuteD20(ctx *Context) *Result {
 		}
 	}
 
-	// Phase 3: ModifyRoll hooks (add bonuses, roll bonus dice)
-	executeModifyRoll(ctx)
-
 	// Calculate total
 	total := ctx.RawRoll + ctx.StatModifier + ctx.FlatBonus
 	for _, bonusDie := range ctx.BonusDice {
@@ -185,7 +188,7 @@ func ExecuteD20(ctx *Context) *Result {
 	}
 
 	// Build result
-	result := &Result{
+	return &Result{
 		Actor:        ctx.Actor,
 		Type:         ctx.Type,
 		Tags:         ctx.Tags,
@@ -201,56 +204,6 @@ func ExecuteD20(ctx *Context) *Result {
 		Total:        total,
 		DC:           ctx.DC,
 		Success:      total >= ctx.DC,
-	}
-
-	// Phase 4: AfterRoll hooks
-	executeAfterRoll(ctx, result)
-
-	return result
-}
-
-// Hook execution helpers
-
-func executeBeforeRollSetup(ctx *Context) {
-	// Phase for setting up advantage, etc. (before the roll)
-	for _, f := range ctx.Actor.AllFeatures() {
-		if hook, ok := f.(BeforeRoll); ok {
-			// Only call if RawRoll is 0 (hasn't rolled yet)
-			if ctx.RawRoll == 0 {
-				hook.BeforeRoll(ctx)
-			}
-			if ctx.Cancel {
-				break
-			}
-		}
-	}
-}
-
-func executeBeforeRoll(ctx *Context) {
-	// Phase for checking the raw roll result (after d20 rolled)
-	for _, f := range ctx.Actor.AllFeatures() {
-		if hook, ok := f.(BeforeRoll); ok {
-			hook.BeforeRoll(ctx)
-			if ctx.ForceReroll {
-				break // Stop after first reroll request
-			}
-		}
-	}
-}
-
-func executeModifyRoll(ctx *Context) {
-	for _, f := range ctx.Actor.AllFeatures() {
-		if hook, ok := f.(ModifyRoll); ok {
-			hook.ModifyRoll(ctx)
-		}
-	}
-}
-
-func executeAfterRoll(ctx *Context, result *Result) {
-	for _, f := range ctx.Actor.AllFeatures() {
-		if hook, ok := f.(AfterRoll); ok {
-			hook.AfterRoll(result)
-		}
 	}
 }
 

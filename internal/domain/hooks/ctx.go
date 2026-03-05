@@ -40,7 +40,7 @@ type ActionCtx struct {
 // Uses types.Defender (ID, IsDead, TakeDamage) for the target.
 type AttackCtx struct {
 	Attacker types.AttackerProgressor // Composes Attacker + Progressor (features may need ClassLevel)
-	Defender types.Defender           // Minimal interface - ID(), IsDead(), TakeDamage()
+	Defender types.Combatant          // Minimal interface - ID(), IsDead()
 	Tags     types.Tags
 	Rng      RNG
 
@@ -71,7 +71,7 @@ type AttackCtx struct {
 // Uses types.AttackerProgressor (Attacker + Progressor) for features that scale by class level.
 type DamageCtx struct {
 	Attacker types.AttackerProgressor // Composes Attacker + Progressor (for scaling features)
-	Defender types.Defender           // Minimal interface - ID(), IsDead(), TakeDamage()
+	Defender types.Combatant          // Minimal interface - ID(), IsDead()
 	Tags     types.Tags
 	Rng      RNG
 

@@ -6,8 +6,8 @@ import "github.com/dbd/ShellQuest/internal/domain/types"
 type IntentEffect struct {
 	TargetActorID types.ActorID
 	EffectType    types.EffectType
-	Duration      int    // turns (-1 for indefinite)
-	Source        uint64 // types.FeatureInstanceID as uint64
+	Duration      int                     // turns (-1 for indefinite)
+	Source        types.FeatureInstanceID // types.FeatureInstanceID as uint64
 	Params        map[string]interface{}
 }
 
@@ -28,7 +28,7 @@ type IntentCapabilities struct {
 type IntentFeatureGrant struct {
 	TargetActorID types.ActorID
 
-	TypeKey string
+	TypeKey types.EffectType
 
 	Params map[string]any
 	Unique bool

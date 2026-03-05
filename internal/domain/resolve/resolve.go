@@ -10,13 +10,13 @@ type RNG interface {
 	Roll(sides int) int
 }
 
-type Ctx struct {
-	RNG         RNG
-	Sink        trace.Sink
-	ActorLookup func(id types.ActorID) (*Actor, bool)
-}
-
 type Combatant interface {
 	types.Combatant
 	Features() feature.Manager
+}
+
+type Ctx struct {
+	RNG         RNG
+	Sink        trace.Sink
+	ActorLookup func(id types.ActorID) (Combatant, bool)
 }

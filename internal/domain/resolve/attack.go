@@ -10,11 +10,17 @@ import (
 )
 
 func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
-	attacker := intent.Attacker
-	defender := intent.Defender
+	attacker, ok := ctx.ActorLookup(intent.AttackerID)
+	if !ok {
+		return nil, fmt.Errorf("Failed to lookup attacker: %d", intent.AttackerID)
+	}
+	defender, ok := ctx.ActorLookup(intent.DefenderID)
+	if !ok {
+		return nil, fmt.Errorf("Failed to lookup attacker: %d", intent.AttackerID)
+	}
 	actx := hooks.NewAttackCtx(attacker, defender, ctx.RNG)
 
-	if err := executeBeforeAttack(actx, attacker); err != nil {
+	if err := executeBeforeAttack(ctx, actx, attacker); err != nil {
 		return nil, err
 	}
 

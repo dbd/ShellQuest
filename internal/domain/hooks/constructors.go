@@ -14,7 +14,7 @@ func NewActionCtx(a types.ActorIdentity, actionType types.ActionType) *ActionCtx
 	}
 }
 
-func NewAttackCtx(attacker types.AttackerProgressor, defender types.Defender, rng RNG) *AttackCtx {
+func NewAttackCtx(attacker types.AttackerProgressor, defender types.Combatant, rng RNG) *AttackCtx {
 	return &AttackCtx{
 		Attacker: attacker,
 		Defender: defender,
@@ -24,7 +24,7 @@ func NewAttackCtx(attacker types.AttackerProgressor, defender types.Defender, rn
 	}
 }
 
-func NewDamageCtx(attacker types.AttackerProgressor, defender types.Defender, baseDamage int, rng RNG) *DamageCtx {
+func NewDamageCtx(attacker types.AttackerProgressor, defender types.Combatant, baseDamage int, rng RNG) *DamageCtx {
 	return &DamageCtx{
 		Attacker:   attacker,
 		Defender:   defender,

@@ -17,7 +17,6 @@ type Combatant interface {
 	ActorIdentity            // Composes base ID() method
 	AC() int                 // Check if defender is dead
 	IsDead() bool            // Check if defender is dead
-	TakeDamage(int) int      // Apply damage, returns actual damage taken
 	ClassLevel(ClassKey) int // Get level in specific class
 	Stats() Stats            // Get level in specific class
 	Modifier(int) int        // Get level in specific class
@@ -29,6 +28,6 @@ type Combatant interface {
 // This interface composes Attacker and Progressor to provide both
 // combat capabilities and class progression tracking.
 type AttackerProgressor interface {
-	Attacker   // ID(), Stats()
+	Combatant  // ID(), Stats()
 	Progressor // ClassLevel(ClassKey)
 }
