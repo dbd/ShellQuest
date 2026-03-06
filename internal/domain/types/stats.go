@@ -85,3 +85,23 @@ func (s Stats) Get(stat Stat) int {
 		return 10 // Default to 10 (no modifier)
 	}
 }
+
+// Get retrieves an ability score by stat type (for saving throws, spell DCs, etc.)
+func (s Stats) Modifier(stat Stat) int {
+	switch stat {
+	case Strength:
+		return (s.Str - 10) / 2
+	case Dexterity:
+		return (s.Dex - 10) / 2
+	case Constitution:
+		return (s.Con - 10) / 2
+	case Intelligence:
+		return (s.Int - 10) / 2
+	case Wisdom:
+		return (s.Wis - 10) / 2
+	case Charisma:
+		return (s.Cha - 10) / 2
+	default:
+		return 0 // Default to 10 (no modifier)
+	}
+}

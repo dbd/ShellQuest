@@ -7,9 +7,12 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 )
 
 func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
+	var evts []events.Event
+	evts = append(evts, events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID})
 	attacker, ok := ctx.ActorLookup(intent.AttackerID)
 	if !ok {
 		return nil, fmt.Errorf("Failed to lookup attacker: %d", intent.AttackerID)
@@ -29,7 +32,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	}
 
 	// Phase 2: Resolve Attack using roll system
-	defenderAC := defender.AC()
+	defenderAC := rules.AC(defender)
 
 	rollCtx := roll.NewContext(attacker, roll.TypeAttack, ctx.RNG)
 	rollCtx.StatModifier = attacker.Modifier(attacker.Stats().Str)
@@ -46,12 +49,35 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 
 	// Phase 3: OnHit (if hit)
 	if actx.Hit {
+		dctx := hooks.NewDamageCtxFromAttack(actx, intent.BaseDamage)
+		dctx.DamageType = intent.DamageType
 		if err := executeOnHit(ctx, actx, attacker); err != nil {
 			return nil, err
 		}
+		if err := executeBeforeDamage(ctx, dctx, attacker); err != nil {
+			return nil, err
+		}
+		if !dctx.Cancel {
+			if err := executeModifyDamage(ctx, dctx, attacker); err != nil {
+				return nil, err
+			}
+			if err := executeAfterDamage(ctx, dctx, attacker); err != nil {
+				return nil, err
+			}
+			finalType := dctx.DamageType
+			if dctx.ConvertTo != "" {
+				finalType = dctx.ConvertTo
+			}
+			evts = append(evts, events.DamageDealt{
+				AttackerID: intent.AttackerID,
+				DefenderID: intent.DefenderID,
+				Amount:     dctx.Damage,
+				DamageType: finalType,
+			})
+		}
 	}
 
-	return nil, nil
+	return evts, nil
 }
 
 // executeBeforeAttack runs BeforeAttack hooks from cached slice
@@ -71,6 +97,36 @@ func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) err
 func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
 	for _, h := range attacker.Features().OnHit {
 		if err := h.OnHit(actx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
+	for _, h := range attacker.Features().BeforeDamage {
+		if err := h.BeforeDamage(dctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
+	for _, h := range attacker.Features().ModifyDamage {
+		if err := h.ModifyDamage(dctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeAfterDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
+	for _, h := range attacker.Features().AfterDamage {
+		if err := h.AfterDamage(dctx); err != nil {
 			return err
 		}
 	}

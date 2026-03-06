@@ -1,6 +1,8 @@
 package intent
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 // EffectIntent represents a request to apply an effect to an actor
 type IntentEffect struct {
@@ -13,10 +15,11 @@ type IntentEffect struct {
 
 // DamageIntent represents a request to deal direct damage
 type IntentDamage struct {
-	TargetActorID types.ActorID
-	Amount        int
-	DamageType    types.DamageType
-	Tags          types.Tags
+	AttackerID types.ActorID
+	DefenderID types.ActorID
+	BaseDamage int
+	DamageType types.DamageType
+	Tags       types.Tags
 }
 
 // CapabilitiesIntent represents a request request to update capabilties
@@ -39,5 +42,7 @@ type IntentFeatureGrant struct {
 type IntentAttack struct {
 	AttackerID types.ActorID
 	DefenderID types.ActorID
+	BaseDamage int
+	DamageType types.DamageType
 	Params     map[string]interface{}
 }

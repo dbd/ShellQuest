@@ -77,6 +77,7 @@ type DamageCtx struct {
 
 	BaseDamage int
 	Damage     int
+	DamageType types.DamageType
 
 	// Control flags
 	Cancel       bool

@@ -61,6 +61,10 @@ func (a *Actor) IsDead() bool {
 	return a.hp <= 0
 }
 
+func (a *Actor) Stats() types.Stats {
+	return a.baseStats
+}
+
 // Modifiers
 
 func (a *Actor) applyDamage(amount int) {

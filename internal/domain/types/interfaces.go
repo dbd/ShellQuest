@@ -15,7 +15,6 @@ type Progressor interface {
 // Used by: AttackCtx, DamageCtx for receiving attacks/damage.
 type Combatant interface {
 	ActorIdentity            // Composes base ID() method
-	AC() int                 // Check if defender is dead
 	IsDead() bool            // Check if defender is dead
 	ClassLevel(ClassKey) int // Get level in specific class
 	Stats() Stats            // Get level in specific class
