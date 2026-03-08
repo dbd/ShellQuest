@@ -8,9 +8,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func newTurnTestState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceFeet) *state.State {
+func newTurnState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceFeet) (*state.State, *state.Factory) {
 	t.Helper()
-	f := state.Factory{}
+	f := &state.Factory{}
 	s, err := f.NewState(state.StateConfig{})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
@@ -20,21 +20,20 @@ func newTurnTestState(t *testing.T, actorID types.ActorID, moveSpeed types.Dista
 		t.Fatalf("NewActor: %v", err)
 	}
 	s.Actors[actorID] = actor
-	return s
+	return s, f
 }
 
 func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 
-	// Spend some budget first
+	// Spend some budget first.
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostBonusAction})
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostReaction})
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 2})
 
-	// Start a new turn — budget should reset
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 2})
 
 	a, _ := s.Actor(actorID)
@@ -59,7 +58,7 @@ func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_Action(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
@@ -72,7 +71,7 @@ func TestReduceTurnBudgetSpent_Action(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_Attack(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
@@ -85,7 +84,7 @@ func TestReduceTurnBudgetSpent_Attack(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_BonusAction(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostBonusAction})
@@ -98,7 +97,7 @@ func TestReduceTurnBudgetSpent_BonusAction(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_Reaction(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostReaction})
@@ -111,7 +110,7 @@ func TestReduceTurnBudgetSpent_Reaction(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_Movement(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 3})
@@ -125,8 +124,8 @@ func TestReduceTurnBudgetSpent_Movement(t *testing.T) {
 
 func TestReduceTurnBudgetSpent_UnknownActorIsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
-	s := newTurnTestState(t, actorID, 30)
+	s, _ := newTurnState(t, actorID, 30)
 
-	// Should not panic on unknown actor
+	// Should not panic on unknown actor.
 	state.Reduce(s, events.TurnBudgetSpent{ActorID: types.ActorID(99), Cost: types.CostAction})
 }

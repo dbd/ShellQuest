@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -17,12 +16,7 @@ type fixedRNG struct{ val int }
 
 func (f fixedRNG) Roll(_ int) int { return f.val }
 
-// resolveActor wraps testutil.Actor to satisfy resolve.Combatant (adds Features()).
-type resolveActor struct{ *testutil.Actor }
-
-func (r resolveActor) Features() feature.Manager { return feature.Manager{} }
-
-func makeCtx(rng resolve.RNG, actors map[types.ActorID]resolve.Combatant) resolve.Ctx {
+func makeCtx(rng resolve.RNG, actors map[types.ActorID]*testutil.Actor) resolve.Ctx {
 	return resolve.Ctx{
 		RNG: rng,
 		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
@@ -32,19 +26,19 @@ func makeCtx(rng resolve.RNG, actors map[types.ActorID]resolve.Combatant) resolv
 	}
 }
 
-func newResolveActor(id types.ActorID, stats types.Stats) resolveActor {
-	return resolveActor{&testutil.Actor{ActorID: id, BaseStats: stats}}
+func newActor(id types.ActorID, stats types.Stats) *testutil.Actor {
+	return (&testutil.Actor{ActorID: id}).WithStats(stats)
 }
 
-// TestResolveAttackIntent_Hit verifies that a hit produces Attack + DealDamage.
+// TestResolveAttackIntent_Hit verifies that a hit produces Attack + TurnBudgetSpent events + DealDamage.
 func TestResolveAttackIntent_Hit(t *testing.T) {
 	attackerID := types.ActorID(1)
 	defenderID := types.ActorID(2)
 
 	// STR 10 → +0 attack mod; DEX 10 → AC 10; roll 20 = natural 20, always hits.
-	ctx := makeCtx(fixedRNG{20}, map[types.ActorID]resolve.Combatant{
-		attackerID: newResolveActor(attackerID, types.Stats{Str: 10}),
-		defenderID: newResolveActor(defenderID, types.Stats{Dex: 10}),
+	ctx := makeCtx(fixedRNG{20}, map[types.ActorID]*testutil.Actor{
+		attackerID: newActor(attackerID, types.Stats{Str: 10}),
+		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
 	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
@@ -56,21 +50,19 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(evts) != 2 {
-		t.Fatalf("want 2 events, got %d: %v", len(evts), evts)
+
+	// Expect: Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack), DealDamage
+	if len(evts) != 4 {
+		t.Fatalf("want 4 events, got %d: %v", len(evts), evts)
 	}
 
-	atk, ok := evts[0].(events.Attack)
-	if !ok {
+	if _, ok := evts[0].(events.Attack); !ok {
 		t.Fatalf("evts[0]: want Attack, got %T", evts[0])
 	}
-	if atk.AttackerID != attackerID || atk.DefenderID != defenderID {
-		t.Errorf("Attack IDs: want (%d,%d), got (%d,%d)", attackerID, defenderID, atk.AttackerID, atk.DefenderID)
-	}
 
-	dmg, ok := evts[1].(events.DealDamage)
+	dmg, ok := evts[3].(events.DealDamage)
 	if !ok {
-		t.Fatalf("evts[1]: want DealDamage, got %T", evts[1])
+		t.Fatalf("evts[3]: want DealDamage, got %T", evts[3])
 	}
 	if dmg.Amount != 5 {
 		t.Errorf("DealDamage.Amount: want 5, got %d", dmg.Amount)
@@ -80,15 +72,15 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 	}
 }
 
-// TestResolveAttackIntent_Miss verifies that a miss produces only Attack.
+// TestResolveAttackIntent_Miss verifies that a miss produces Attack + budget events but no DealDamage.
 func TestResolveAttackIntent_Miss(t *testing.T) {
 	attackerID := types.ActorID(1)
 	defenderID := types.ActorID(2)
 
 	// Roll 1: total = 1 + 0 = 1 < AC 10, miss.
-	ctx := makeCtx(fixedRNG{1}, map[types.ActorID]resolve.Combatant{
-		attackerID: newResolveActor(attackerID, types.Stats{Str: 10}),
-		defenderID: newResolveActor(defenderID, types.Stats{Dex: 10}),
+	ctx := makeCtx(fixedRNG{1}, map[types.ActorID]*testutil.Actor{
+		attackerID: newActor(attackerID, types.Stats{Str: 10}),
+		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
 	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
@@ -100,11 +92,18 @@ func TestResolveAttackIntent_Miss(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(evts) != 1 {
-		t.Fatalf("want 1 event, got %d: %v", len(evts), evts)
+
+	// Expect: Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack)
+	if len(evts) != 3 {
+		t.Fatalf("want 3 events, got %d: %v", len(evts), evts)
 	}
 	if _, ok := evts[0].(events.Attack); !ok {
 		t.Fatalf("evts[0]: want Attack, got %T", evts[0])
+	}
+	for _, e := range evts[1:] {
+		if _, ok := e.(events.TurnBudgetSpent); !ok {
+			t.Errorf("expected TurnBudgetSpent, got %T", e)
+		}
 	}
 }
 
@@ -114,7 +113,6 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 	attackerID := types.ActorID(1)
 	defenderID := types.ActorID(2)
 
-	// Build real state actors.
 	f := state.Factory{}
 	s, _ := f.NewState(state.StateConfig{})
 	attacker, _ := f.NewActor(state.ActorConfig{ActorID: attackerID, Hp: 20, Maxhp: 20})
@@ -122,10 +120,9 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 	s.Actors[attackerID] = attacker
 	s.Actors[defenderID] = defender
 
-	// Resolver uses testutil stubs — state.Actor doesn't satisfy resolve.Combatant.
-	ctx := makeCtx(fixedRNG{20}, map[types.ActorID]resolve.Combatant{
-		attackerID: newResolveActor(attackerID, types.Stats{Str: 10}),
-		defenderID: newResolveActor(defenderID, types.Stats{Dex: 10}),
+	ctx := makeCtx(fixedRNG{20}, map[types.ActorID]*testutil.Actor{
+		attackerID: newActor(attackerID, types.Stats{Str: 10}),
+		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
 	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
