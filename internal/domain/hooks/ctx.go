@@ -175,6 +175,9 @@ type ActivationResult struct {
 	// Log messages for event system
 	Log []string
 
+	// Cost for even the reduceTurnBudgetSpent
+	Cost types.ActionCost
+
 	// Control flags
 	Cancel       bool
 	CancelReason string

@@ -11,6 +11,7 @@ import (
 )
 
 func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, error) {
+	var evts []events.Event
 	actor, ok := ctx.ActorLookup(i.TargetActorID)
 	if !ok {
 		return nil, fmt.Errorf("actor %d not found", i.TargetActorID)
@@ -38,7 +39,12 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 		return nil, fmt.Errorf("activation cancelled: %s", result.CancelReason)
 	}
 
-	var evts []events.Event
+	if result.Cost > 0 {
+		evts = append(evts, events.TurnBudgetSpent{
+			ActorID: actor.ID(),
+			Cost:    result.Cost,
+		})
+	}
 
 	evts = append(evts, events.ActivateFeature{
 		TargetID:   i.TargetActorID,

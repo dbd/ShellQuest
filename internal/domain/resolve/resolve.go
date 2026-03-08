@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -13,6 +14,7 @@ type RNG interface {
 type Combatant interface {
 	types.Combatant
 	Features() feature.Manager
+	Effects() effect.Manager
 }
 
 type Ctx struct {

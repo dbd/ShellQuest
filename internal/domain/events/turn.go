@@ -21,8 +21,9 @@ func (TurnEnded) EventKind() string {
 }
 
 type TurnBudgetSpent struct {
-	ActorID types.ActorID
-	Cost    types.ActionCost
+	ActorID  types.ActorID
+	Cost     types.ActionCost
+	Distance types.DistanceTiles
 }
 
 func (TurnBudgetSpent) EventKind() string {

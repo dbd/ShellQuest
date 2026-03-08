@@ -1,0 +1,132 @@
+package state_test
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+func newTurnTestState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceFeet) *state.State {
+	t.Helper()
+	f := state.Factory{}
+	s, err := f.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	actor, err := f.NewActor(state.ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20, BaseMoveSpeed: moveSpeed})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	s.Actors[actorID] = actor
+	return s
+}
+
+func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+
+	// Spend some budget first
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostBonusAction})
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostReaction})
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 2})
+
+	// Start a new turn — budget should reset
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 2})
+
+	a, _ := s.Actor(actorID)
+	b := a.TurnBudget()
+
+	if b.ActionsUsed != 0 {
+		t.Errorf("ActionsUsed: got %d, want 0", b.ActionsUsed)
+	}
+	if b.AttacksUsed != 0 {
+		t.Errorf("AttacksUsed: got %d, want 0", b.AttacksUsed)
+	}
+	if b.BonusActionUsed {
+		t.Error("BonusActionUsed: got true, want false")
+	}
+	if b.ReactionUsed {
+		t.Error("ReactionUsed: got true, want false")
+	}
+	if b.MovementUsed != 0 {
+		t.Errorf("MovementUsed: got %d, want 0", b.MovementUsed)
+	}
+}
+
+func TestReduceTurnBudgetSpent_Action(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
+
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
+
+	a, _ := s.Actor(actorID)
+	if got := a.TurnBudget().ActionsUsed; got != 1 {
+		t.Errorf("ActionsUsed: got %d, want 1", got)
+	}
+}
+
+func TestReduceTurnBudgetSpent_Attack(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
+
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
+
+	a, _ := s.Actor(actorID)
+	if got := a.TurnBudget().AttacksUsed; got != 1 {
+		t.Errorf("AttacksUsed: got %d, want 1", got)
+	}
+}
+
+func TestReduceTurnBudgetSpent_BonusAction(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
+
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostBonusAction})
+
+	a, _ := s.Actor(actorID)
+	if !a.TurnBudget().BonusActionUsed {
+		t.Error("BonusActionUsed: got false, want true")
+	}
+}
+
+func TestReduceTurnBudgetSpent_Reaction(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
+
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostReaction})
+
+	a, _ := s.Actor(actorID)
+	if !a.TurnBudget().ReactionUsed {
+		t.Error("ReactionUsed: got false, want true")
+	}
+}
+
+func TestReduceTurnBudgetSpent_Movement(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+	state.Reduce(s, events.TurnStarted{ActorID: actorID, TurnNumber: 1})
+
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 3})
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 2})
+
+	a, _ := s.Actor(actorID)
+	if got := a.TurnBudget().MovementUsed; got != 5 {
+		t.Errorf("MovementUsed: got %d, want 5", got)
+	}
+}
+
+func TestReduceTurnBudgetSpent_UnknownActorIsNoop(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newTurnTestState(t, actorID, 30)
+
+	// Should not panic on unknown actor
+	state.Reduce(s, events.TurnBudgetSpent{ActorID: types.ActorID(99), Cost: types.CostAction})
+}

@@ -8,11 +8,22 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
-	var evts []events.Event
-	evts = append(evts, events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID})
+
+	cost := intent.Cost
+	if cost <= 0 {
+		// Default to action until there is evidence that there
+		// are free attacks
+		cost = types.CostAction
+	}
+	evts := []events.Event{
+		events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID},
+		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
+		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
+	}
 	attacker, ok := ctx.ActorLookup(intent.AttackerID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
