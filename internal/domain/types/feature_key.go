@@ -5,6 +5,7 @@ type FeatureKey string
 
 const (
 	// GENERIC
+	FeatureUnknown                 FeatureKey = "feature.unknown"
 	FeatureExtraAttack             FeatureKey = "feature.extra_attack"
 	FeatureSubclassFeature         FeatureKey = "feature.subclass_feature"
 	FeatureAbilityScoreImprovement FeatureKey = "feature.ability_score_improvement"
@@ -160,4 +161,7 @@ const (
 	FeatureMemorizeSpell   FeatureKey = "feature.memorize_spell"
 	FeatureSpellMastery    FeatureKey = "feature.spell_mastery"
 	FeatureSignatureSpells FeatureKey = "feature.signature_spells"
+
+	// Effect applied Features
+	FeatureRaging FeatureKey = "feature.raging"
 )

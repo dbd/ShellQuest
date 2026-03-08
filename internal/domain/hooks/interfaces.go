@@ -7,60 +7,90 @@ type TurnActor interface {
 	BaseMove() types.DistanceFeet
 }
 
+type Feature interface {
+	// Minimal feature interface
+	ID() types.FeatureInstanceID
+}
+
 type BeforeAction interface {
+	Feature
 	BeforeAction(ctx *ActionCtx) error
 }
 
 type AfterAction interface {
+	Feature
 	AfterAction(ctx *ActionCtx) error
 }
 
 type ModifyTurnBudget interface {
+	Feature
 	ModifyTurnBudget(ctx *TurnCtx) error
 }
 
 type BeforeAttack interface {
+	Feature
 	BeforeAttack(ctx *AttackCtx) error
 }
 
 type OnHit interface {
+	Feature
 	OnHit(ctx *AttackCtx) error
 }
 
 type BeforeDamage interface {
+	Feature
 	BeforeDamage(ctx *DamageCtx) error
 }
 
 type AfterDamage interface {
+	Feature
 	AfterDamage(ctx *DamageCtx) error
 }
 
-type ModifyDamage interface {
-	ModifyDamage(ctx *DamageCtx) error
+type ModifyIncomingDamage interface {
+	Feature
+	ModifyIncomingDamage(ctx *DamageCtx) error
+}
+
+type ModifyAttackingDamage interface {
+	Feature
+	ModifyAttackingDamage(ctx *DamageCtx) error
 }
 
 type OnTurnStart interface {
+	Feature
 	OnTurnStart(ctx *TurnCtx) error
 }
 
 type OnTurnEnd interface {
+	Feature
 	OnTurnEnd(ctx *TurnCtx) error
 }
 
 type OnRest interface {
+	Feature
 	OnRest(ctx *RestCtx) error
 }
 
 type OnKill interface {
+	Feature
 	OnKill(ctx *KillCtx) error
 }
 
 type BeforeTarget interface {
+	Feature
 	BeforeTarget(ctx *TargetCtx) error
 }
 
 type Activatable interface {
+	Feature
 	ActivationSpec(a types.ActorIdentity) ActivationSpec
 	CanActivate(ctx *ActivationCtx) error
 	Activate(ctx *ActivationCtx) (ActivationResult, error)
+	Use()
+}
+
+type Dispel interface {
+	Feature
+	Dispel() DispelResult
 }

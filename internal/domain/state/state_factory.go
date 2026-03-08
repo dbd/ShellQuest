@@ -1,16 +1,30 @@
 package state
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"fmt"
 
-// ActorConfig holds configuration for creating an actor
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	featureclass "github.com/dbd/ShellQuest/internal/domain/feature/class"
+	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+// StateConfig holds configuration for creating a state
 type StateConfig struct {
 	// Empty for now but will be for unmarshalling the save state
 }
 
-// NewActor creates a new actor from configuration
+// NewState creates a new game state with all feature factories registered.
 func (f *Factory) NewState(cfg StateConfig) (*State, error) {
-	// Create base actor instance
-	s := State{Actors: make(map[types.ActorID]*Actor)}
+	reg := feature.NewRegistry()
+	if err := featureclass.RegisterAll(reg); err != nil {
+		return nil, fmt.Errorf("register class features: %w", err)
+	}
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		return nil, fmt.Errorf("register effect features: %w", err)
+	}
 
-	return &s, nil
+	s := &State{Actors: make(map[types.ActorID]*Actor)}
+	s.Features = *reg
+	return s, nil
 }

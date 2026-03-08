@@ -110,8 +110,15 @@ type TurnCtx struct {
 // RestCtx holds context for rest events.
 // Uses ActorIdentity (just ID) since rest only needs actor identification.
 type RestCtx struct {
-	Actor    types.ActorIdentity // Minimal interface - only needs ID()
+	Actor    types.Progressor // Minimal interface - only needs ID()
 	LongRest bool
+}
+
+// RestCtx holds context for rest events.
+// Uses ActorIdentity (just ID) since rest only needs actor identification.
+type DispelResult struct {
+	InstanceID types.FeatureInstanceID
+	Reason     string
 }
 
 // KillCtx holds context for kill events.
@@ -145,7 +152,7 @@ type ActivationSpec struct {
 
 // ActivationCtx provides context for ability activation (read-only)
 type ActivationCtx struct {
-	Actor  types.ActorIdentity // Minimal interface - only needs ID()
+	Actor  types.Progressor // Minimal interface - only needs ID()
 	Turn   *TurnCtx
 	Action *ActionCtx
 	RNG    RNG

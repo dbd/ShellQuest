@@ -58,7 +58,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 			return nil, err
 		}
 		if !dctx.Cancel {
-			if err := executeModifyDamage(ctx, dctx, attacker); err != nil {
+			if err := executeModifyDamage(ctx, dctx, attacker, defender); err != nil {
 				return nil, err
 			}
 			if err := executeAfterDamage(ctx, dctx, attacker); err != nil {
@@ -68,7 +68,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 			if dctx.ConvertTo != "" {
 				finalType = dctx.ConvertTo
 			}
-			evts = append(evts, events.DamageDealt{
+			evts = append(evts, events.DealDamage{
 				AttackerID: intent.AttackerID,
 				DefenderID: intent.DefenderID,
 				Amount:     dctx.Damage,
@@ -114,9 +114,14 @@ func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) err
 }
 
 // executeOnHit runs OnHit hooks from cached slice
-func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
-	for _, h := range attacker.Features().ModifyDamage {
-		if err := h.ModifyDamage(dctx); err != nil {
+func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Combatant) error {
+	for _, h := range attacker.Features().ModifyAttackingDamage {
+		if err := h.ModifyAttackingDamage(dctx); err != nil {
+			return err
+		}
+	}
+	for _, h := range defender.Features().ModifyIncomingDamage {
+		if err := h.ModifyIncomingDamage(dctx); err != nil {
 			return err
 		}
 	}

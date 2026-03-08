@@ -4,6 +4,7 @@ package types
 type ClassKey string
 
 const (
+	ClassUnknown   ClassKey = "class.unknown"
 	ClassBarbarian ClassKey = "class.barbarian"
 	ClassBard      ClassKey = "class.bard"
 	ClassCleric    ClassKey = "class.cleric"
@@ -17,3 +18,35 @@ const (
 	ClassWarlock   ClassKey = "class.warlock"
 	ClassWizard    ClassKey = "class.wizard"
 )
+
+func ClassKeyFromString(s string) ClassKey {
+	switch s {
+	case "class.barbarian":
+		return ClassBarbarian
+	case "class.bard":
+		return ClassBard
+	case "class.cleric":
+		return ClassCleric
+	case "class.druid":
+		return ClassDruid
+	case "class.fighter":
+		return ClassFighter
+	case "class.monk":
+		return ClassMonk
+	case "class.paladin":
+		return ClassPaladin
+	case "class.ranger":
+		return ClassRanger
+	case "class.rogue":
+		return ClassRogue
+	case "class.sorcerer":
+		return ClassSorcerer
+	case "class.warlock":
+		return ClassWarlock
+	case "class.wizard":
+		return ClassWizard
+	default:
+		return ClassUnknown
+
+	}
+}
