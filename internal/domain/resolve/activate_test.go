@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
@@ -122,7 +123,11 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor, rageID := newRageActor(actorID, 1)
 
-	sf := state.Factory{}
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	sf := state.Factory{FeatureRegistry: reg}
 	s, _ := sf.NewState(state.StateConfig{})
 	stateActor, _ := sf.NewActor(state.ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
 	s.Actors[actorID] = stateActor

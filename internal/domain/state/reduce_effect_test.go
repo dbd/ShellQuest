@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -14,7 +16,12 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	actorID := types.ActorID(1)
 	featureSourceID := types.NewFeatureInstanceID()
 
-	f := state.Factory{}
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+
+	f := state.Factory{FeatureRegistry: reg}
 	s, err := f.NewState(state.StateConfig{})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)

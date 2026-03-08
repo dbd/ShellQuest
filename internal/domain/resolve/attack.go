@@ -15,11 +15,11 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	evts = append(evts, events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID})
 	attacker, ok := ctx.ActorLookup(intent.AttackerID)
 	if !ok {
-		return nil, fmt.Errorf("Failed to lookup attacker: %d", intent.AttackerID)
+		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
 	defender, ok := ctx.ActorLookup(intent.DefenderID)
 	if !ok {
-		return nil, fmt.Errorf("Failed to lookup attacker: %d", intent.AttackerID)
+		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
 	actx := hooks.NewAttackCtx(attacker, defender, ctx.RNG)
 
