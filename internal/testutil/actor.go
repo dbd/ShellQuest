@@ -11,22 +11,22 @@ import (
 // required by resolve.Combatant and rules.TurnActor. Use With* methods to
 // configure fields; do not define local wrapper types in individual tests.
 type Actor struct {
-	ActorID      types.ActorID
-	BaseStats    types.Stats
-	HP           int
-	MaxHP        int
-	Classes      map[types.ClassKey]int
-	Feats        feature.Manager
-	Effs         effect.Manager
-	BaseMoveSpd  types.DistanceFeet
-	Budget       types.TurnBudget
+	ActorID     types.ActorID
+	BaseStats   types.Stats
+	HP          int
+	MaxHP       int
+	Classes     map[types.ClassKey]int
+	Feats       feature.Manager
+	Effs        effect.Manager
+	BaseMoveSpd types.DistanceFeet
+	Budget      types.TurnBudget
 }
 
-func (a *Actor) ID() types.ActorID           { return a.ActorID }
-func (a *Actor) IsDead() bool                { return a.HP <= 0 }
-func (a *Actor) Stats() types.Stats          { return a.BaseStats }
-func (a *Actor) Features() feature.Manager   { return a.Feats }
-func (a *Actor) Effects() effect.Manager     { return a.Effs }
+func (a *Actor) ID() types.ActorID            { return a.ActorID }
+func (a *Actor) IsDead() bool                 { return a.HP <= 0 }
+func (a *Actor) Stats() types.Stats           { return a.BaseStats }
+func (a *Actor) Features() feature.Manager    { return a.Feats }
+func (a *Actor) Effects() effect.Manager      { return a.Effs }
 func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
 
