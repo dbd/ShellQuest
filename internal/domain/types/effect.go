@@ -24,12 +24,13 @@ const (
 )
 
 type Effect struct {
-	Type            EffectType
-	FeatureSourceID FeatureInstanceID
-	ActorSourceID   ActorID
-	Concentration   bool
-	Duration        Duration
-	Ticks           Tick
+	Type              EffectType
+	FeatureSourceID   FeatureInstanceID
+	FeatureInstanceID FeatureInstanceID
+	ActorSourceID     ActorID
+	Concentration     bool
+	Duration          Duration
+	Ticks             Tick
 }
 
 func (e *Effect) Tick() bool {

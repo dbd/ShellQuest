@@ -12,11 +12,11 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 	if a == nil {
 		return
 	}
-	a.addEffect(types.Effect{
+	eff := types.Effect{
 		Type:            ev.EffectType,
 		ActorSourceID:   ev.SourceActorID,
 		FeatureSourceID: ev.SourceFeatureID,
-	})
+	}
 	featureKey, ok := effect.FeatureTypeKeyForEffect(ev.EffectType)
 	if ok {
 		feature, err := s.Features.NewWithParams(featureKey, types.NewFeatureInstanceID(), nil, feature.Ctx{OwnerID: ev.TargetID})
@@ -25,6 +25,12 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 			return
 		}
 		a.addFeature(feature)
+		eff.FeatureInstanceID = feature.ID()
+	}
+	err := a.addEffect(eff)
+	if err != nil {
+		// log later
+		return
 	}
 }
 
