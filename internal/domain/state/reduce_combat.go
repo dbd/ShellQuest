@@ -2,7 +2,7 @@ package state
 
 import "github.com/dbd/ShellQuest/internal/domain/events"
 
-func reduceDamageDealt(s *State, ev events.DamageDealt) {
+func reduceDealDamage(s *State, ev events.DealDamage) {
 	a := actorFor(s, ev.DefenderID)
 	if a == nil {
 		return
@@ -13,5 +13,5 @@ func reduceDamageDealt(s *State, ev events.DamageDealt) {
 // reduceActorDied is a no-op: IsDead() derives from hp <= 0, nothing to store.
 func reduceActorDied(s *State, ev events.ActorDied) {}
 
-// reduceHitPointsChanged is informational; hp is authoritative via DamageDealt/heal events.
+// reduceHitPointsChanged is informational; hp is authoritative via DealDamage/heal events.
 func reduceHitPointsChanged(s *State, ev events.HitPointsChanged) {}

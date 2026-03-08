@@ -11,15 +11,15 @@ func (Attack) EventKind() string {
 	return "Attack"
 }
 
-type DamageDealt struct {
+type DealDamage struct {
 	AttackerID types.ActorID
 	DefenderID types.ActorID
 	Amount     int
 	DamageType types.DamageType
 }
 
-func (DamageDealt) EventKind() string {
-	return "Damage Dealt"
+func (DealDamage) EventKind() string {
+	return "Deal Damage"
 }
 
 type ActorDied struct {

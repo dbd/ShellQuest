@@ -36,7 +36,7 @@ func newResolveActor(id types.ActorID, stats types.Stats) resolveActor {
 	return resolveActor{&testutil.Actor{ActorID: id, BaseStats: stats}}
 }
 
-// TestResolveAttackIntent_Hit verifies that a hit produces Attack + DamageDealt.
+// TestResolveAttackIntent_Hit verifies that a hit produces Attack + DealDamage.
 func TestResolveAttackIntent_Hit(t *testing.T) {
 	attackerID := types.ActorID(1)
 	defenderID := types.ActorID(2)
@@ -68,15 +68,15 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 		t.Errorf("Attack IDs: want (%d,%d), got (%d,%d)", attackerID, defenderID, atk.AttackerID, atk.DefenderID)
 	}
 
-	dmg, ok := evts[1].(events.DamageDealt)
+	dmg, ok := evts[1].(events.DealDamage)
 	if !ok {
-		t.Fatalf("evts[1]: want DamageDealt, got %T", evts[1])
+		t.Fatalf("evts[1]: want DealDamage, got %T", evts[1])
 	}
 	if dmg.Amount != 5 {
-		t.Errorf("DamageDealt.Amount: want 5, got %d", dmg.Amount)
+		t.Errorf("DealDamage.Amount: want 5, got %d", dmg.Amount)
 	}
 	if dmg.DamageType != types.DamageSlashing {
-		t.Errorf("DamageDealt.DamageType: want DamageSlashing, got %v", dmg.DamageType)
+		t.Errorf("DealDamage.DamageType: want DamageSlashing, got %v", dmg.DamageType)
 	}
 }
 

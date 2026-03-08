@@ -18,6 +18,9 @@ const (
 	EffectRestrained    EffectType = "Restrained"
 	EffectStunned       EffectType = "Stunned"
 	EffectUnconscious   EffectType = "Unconscious"
+
+	// Features
+	EffectRaging EffectType = "Raging"
 )
 
 type Effect struct {

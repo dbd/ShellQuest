@@ -2,7 +2,7 @@ package events
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
-type FeatureGranted struct {
+type GrantFeature struct {
 	TargetID       types.ActorID
 	SourceActorID  types.ActorID
 	SourceEffectID types.FeatureInstanceID
@@ -11,15 +11,27 @@ type FeatureGranted struct {
 	Key        types.FeatureKey
 }
 
-func (FeatureGranted) EventKind() string {
-	return "Feature Granted"
+func (GrantFeature) EventKind() string {
+	return "Grant Feature"
 }
 
-type FeatureRemoved struct {
+type RemoveFeature struct {
 	TargetID   types.ActorID
 	InstanceID types.FeatureInstanceID
 }
 
-func (FeatureRemoved) EventKind() string {
-	return "Feature Removed"
+func (RemoveFeature) EventKind() string {
+	return "Remove Feature"
+}
+
+type ActivateFeature struct {
+	TargetID      types.ActorID
+	SourceActorID types.ActorID
+
+	InstanceID types.FeatureInstanceID
+	Key        types.FeatureKey
+}
+
+func (ActivateFeature) EventKind() string {
+	return "Activate Feature"
 }

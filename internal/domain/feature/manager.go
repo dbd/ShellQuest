@@ -17,11 +17,12 @@ type Manager struct {
 	AfterAction  []hooks.AfterAction
 
 	// Combat hooks (defined in hooks package to avoid cycles)
-	BeforeAttack []hooks.BeforeAttack
-	OnHit        []hooks.OnHit
-	ModifyDamage []hooks.ModifyDamage
-	BeforeDamage []hooks.BeforeDamage
-	AfterDamage  []hooks.AfterDamage
+	BeforeAttack          []hooks.BeforeAttack
+	OnHit                 []hooks.OnHit
+	ModifyAttackingDamage []hooks.ModifyAttackingDamage
+	ModifyIncomingDamage  []hooks.ModifyIncomingDamage
+	BeforeDamage          []hooks.BeforeDamage
+	AfterDamage           []hooks.AfterDamage
 
 	// Turn hooks
 	OnTurnStart      []hooks.OnTurnStart
@@ -65,7 +66,8 @@ func (m *Manager) Rebuild() {
 	m.AfterAction = m.AfterAction[:0]
 	m.BeforeAttack = m.BeforeAttack[:0]
 	m.OnHit = m.OnHit[:0]
-	m.ModifyDamage = m.ModifyDamage[:0]
+	m.ModifyAttackingDamage = m.ModifyAttackingDamage[:0]
+	m.ModifyIncomingDamage = m.ModifyIncomingDamage[:0]
 	m.BeforeDamage = m.BeforeDamage[:0]
 	m.AfterDamage = m.AfterDamage[:0]
 	m.OnTurnStart = m.OnTurnStart[:0]
@@ -94,8 +96,11 @@ func (m *Manager) Rebuild() {
 		if h, ok := f.(hooks.OnHit); ok {
 			m.OnHit = append(m.OnHit, h)
 		}
-		if h, ok := f.(hooks.ModifyDamage); ok {
-			m.ModifyDamage = append(m.ModifyDamage, h)
+		if h, ok := f.(hooks.ModifyAttackingDamage); ok {
+			m.ModifyAttackingDamage = append(m.ModifyAttackingDamage, h)
+		}
+		if h, ok := f.(hooks.ModifyIncomingDamage); ok {
+			m.ModifyIncomingDamage = append(m.ModifyIncomingDamage, h)
 		}
 		if h, ok := f.(hooks.BeforeDamage); ok {
 			m.BeforeDamage = append(m.BeforeDamage, h)
@@ -146,4 +151,14 @@ func (m *Manager) Has(id types.FeatureInstanceID) bool {
 		}
 	}
 	return false
+}
+
+// Has checks if a feature with the given instance ID exists
+func (m *Manager) Get(id types.FeatureInstanceID) (Feature, bool) {
+	for _, f := range m.All {
+		if f.ID() == id {
+			return f, true
+		}
+	}
+	return nil, false
 }

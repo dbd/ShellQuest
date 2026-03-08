@@ -9,20 +9,22 @@ import (
 // Only this package may call Actor mutation methods.
 func Reduce(s *State, e events.Event) {
 	switch ev := e.(type) {
-	case events.DamageDealt:
-		reduceDamageDealt(s, ev)
+	case events.DealDamage:
+		reduceDealDamage(s, ev)
 	case events.ActorDied:
 		reduceActorDied(s, ev)
 	case events.HitPointsChanged:
 		reduceHitPointsChanged(s, ev)
-	case events.EffectApplied:
-		reduceEffectApplied(s, ev)
-	case events.EffectExpired:
-		reduceEffectExpired(s, ev)
-	case events.FeatureGranted:
-		reduceFeatureGranted(s, ev)
-	case events.FeatureRemoved:
-		reduceFeatureRemoved(s, ev)
+	case events.ApplyEffect:
+		reduceApplyEffect(s, ev)
+	case events.ExpireEffect:
+		reduceExpireEffect(s, ev)
+	case events.GrantFeature:
+		reduceGrantFeature(s, ev)
+	case events.RemoveFeature:
+		reduceRemoveFeature(s, ev)
+	case events.ActivateFeature:
+		reduceActivateFeature(s, ev)
 	case events.TurnStarted:
 		reduceTurnStarted(s, ev)
 	case events.TurnEnded:

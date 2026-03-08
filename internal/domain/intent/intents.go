@@ -46,3 +46,8 @@ type IntentAttack struct {
 	DamageType types.DamageType
 	Params     map[string]interface{}
 }
+
+type IntentActivate struct {
+	TargetActorID     types.ActorID
+	FeatureInstanceID types.FeatureInstanceID
+}

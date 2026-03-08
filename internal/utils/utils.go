@@ -1,0 +1,48 @@
+package utils
+
+import "fmt"
+
+// Int extracts an int parameter with default fallback
+// Returns error if key exists but is wrong type
+func Int(params map[string]any, key string, def int) (int, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	switch x := v.(type) {
+	case int:
+		return x, nil
+	case float64:
+		return int(x), nil
+	default:
+		return 0, fmt.Errorf("param %q: expected int, got %T", key, v)
+	}
+}
+
+// Bool extracts a bool parameter with default fallback
+// Returns error if key exists but is wrong type
+func Bool(params map[string]any, key string, def bool) (bool, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("param %q: expected bool, got %T", key, v)
+	}
+	return b, nil
+}
+
+// String extracts a string parameter with default fallback
+// Returns error if key exists but is wrong type
+func String(params map[string]any, key string, def string) (string, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("param %q: expected string, got %T", key, v)
+	}
+	return s, nil
+}

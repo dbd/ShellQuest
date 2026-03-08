@@ -1,11 +1,13 @@
 package state
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func reduceEffectApplied(s *State, ev events.EffectApplied) {
+func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
 		return
@@ -15,9 +17,18 @@ func reduceEffectApplied(s *State, ev events.EffectApplied) {
 		ActorSourceID:   ev.SourceActorID,
 		FeatureSourceID: ev.SourceFeatureID,
 	})
+	featureKey, ok := effect.FeatureTypeKeyForEffect(ev.EffectType)
+	if ok {
+		feature, err := s.Features.NewWithParams(featureKey, types.NewFeatureInstanceID(), nil, feature.Ctx{OwnerID: ev.TargetID})
+		if err != nil {
+			//trace log the error eventually
+			return
+		}
+		a.addFeature(feature)
+	}
 }
 
-func reduceEffectExpired(s *State, ev events.EffectExpired) {
+func reduceExpireEffect(s *State, ev events.ExpireEffect) {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
 		return
