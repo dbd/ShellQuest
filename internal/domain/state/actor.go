@@ -17,7 +17,7 @@ type Actor struct {
 	maxHp         int
 	baseMoveSpeed types.DistanceFeet
 
-	classes []ClassProgress
+	classes map[types.ClassKey]ClassProgress
 
 	spellSlotState types.SpellSlotState
 
@@ -65,6 +65,14 @@ func (a *Actor) Stats() types.Stats {
 	return a.baseStats
 }
 
+func (a *Actor) ClassLevel(class types.ClassKey) int {
+	return a.classes[class].Level
+}
+
+func (a *Actor) SpellSlotsRemaining() [10]int {
+	return a.spellSlotState.SlotsCurrent
+}
+
 // Modifiers
 
 func (a *Actor) applyDamage(amount int) {
@@ -87,6 +95,6 @@ func (a *Actor) removeEffect(e types.EffectType) int {
 	return a.effects.Remove(e)
 }
 
-func (a *Actor) tickEffects() []types.Effect {
+func (a *Actor) tickEffects() []types.Effect { //nolint:unused
 	return a.effects.Tick()
 }
