@@ -151,95 +151,118 @@ fmt-fix:
 
 boundaries:
 	@set -e; \
+	MOD=github.com/dbd/ShellQuest; \
 	echo "==> boundary checks"; \
 	\
-	echo " -> domain/types must not import internal/domain/*"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/types/... \
-		| grep -E ' internal/domain/' >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/types imports internal/domain/*"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/types/... | grep -E ' internal/domain/'; \
+	echo " -> rand: stdlib only"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/rand/... \
+		| grep -E "$$MOD/internal/" >/dev/null 2>&1; then \
+		echo "ERROR: internal/rand imports internal/*"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/rand/... | grep -E "$$MOD/internal/"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> domain/world must remain pure (no actor/feature/combat/actions/targeting/spell/species)"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/world/... \
-		| grep -E 'internal/domain/(actor|feature|combat|actions|targeting|spell|species)' >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/world imports forbidden packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/world/... \
-			| grep -E 'internal/domain/(actor|feature|combat|actions|targeting|spell|species)'; \
+	echo " -> trace: stdlib only"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/trace/... \
+		| grep -E "$$MOD/internal/" >/dev/null 2>&1; then \
+		echo "ERROR: internal/trace imports internal/*"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/trace/... | grep -E "$$MOD/internal/"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> domain/hooks must stay contracts-only (world.View allowed)"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/hooks/... \
-		| grep -E 'internal/domain/(actor|feature|combat|actions|targeting|spell|species)' >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/hooks imports forbidden packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/hooks/... \
-			| grep -E 'internal/domain/(actor|feature|combat|actions|targeting|spell|species)'; \
+	echo " -> testutil: types only (no domain logic)"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/testutil/... \
+		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks|events|intent|rules|roll|dice)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/testutil imports domain logic packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/testutil/... | grep -E "$$MOD/internal/domain/"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> domain/species must not import actor/combat/actions or feature impl"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/species/... \
-		| grep -E 'internal/domain/(actor|combat|actions)|internal/domain/feature/.*/impl|internal/domain/feature/impl' >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/species imports forbidden packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/species/... \
-			| grep -E 'internal/domain/(actor|combat|actions)|internal/domain/feature/.*/impl|internal/domain/feature/impl'; \
+	echo " -> types: stdlib only (no internal/*)"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/types/... \
+		| grep -E "$$MOD/internal/" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/types imports internal/*"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/types/... | grep -E "$$MOD/internal/"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> domain/targeting must not import actor/feature/combat/actions/spell/species"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/targeting/... \
-		| grep -E 'internal/domain/(actor|feature|combat|actions|spell|species)' >/dev/null 2>&1; then \
+	echo " -> dice: stdlib only (no internal/*)"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/dice/... \
+		| grep -E "$$MOD/internal/" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/dice imports internal/*"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/dice/... | grep -E "$$MOD/internal/"; \
+		exit 1; \
+	fi; \
+	\
+	echo " -> events: no state/feature/effect/resolve/hooks"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/events/... \
+		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/events imports forbidden packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/events/... | grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)"; \
+		exit 1; \
+	fi; \
+	\
+	echo " -> intent: no state/feature/effect/resolve/hooks"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/intent/... \
+		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/intent imports forbidden packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/intent/... | grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)"; \
+		exit 1; \
+	fi; \
+	\
+	echo " -> targeting: no state/feature/effect/resolve/hooks"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/targeting/... \
+		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)" >/dev/null 2>&1; then \
 		echo "ERROR: internal/domain/targeting imports forbidden packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/targeting/... \
-			| grep -E 'internal/domain/(actor|feature|combat|actions|spell|species)'; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/targeting/... | grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks)"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> domain/spell must not import combat/actions/targeting/species/ui/game"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/spell/... \
-		| grep -E 'internal/domain/(combat|actions|targeting|species)|internal/(ui|game)' >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/spell imports forbidden packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/spell/... \
-			| grep -E 'internal/domain/(combat|actions|targeting|species)|internal/(ui|game)'; \
+	echo " -> hooks: no state/feature/effect/resolve"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/hooks/... \
+		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/hooks imports forbidden packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/hooks/... | grep -E "$$MOD/internal/domain/(state|feature|effect|resolve)"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> bridge must NOT import game (cannot access GameState directly)"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/game/bridge/... \
-		| grep -E 'internal/game$$|internal/game[^/]' >/dev/null 2>&1; then \
-		echo "ERROR: internal/game/bridge imports internal/game (forbidden - use server types only)"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/game/bridge/... \
-			| grep -E 'internal/game'; \
+	echo " -> effect: no state/resolve/hooks"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/effect/... \
+		| grep -E "$$MOD/internal/domain/(state|resolve|hooks)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/effect imports forbidden packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/effect/... | grep -E "$$MOD/internal/domain/(state|resolve|hooks)"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> server must NOT import ui or bridge"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/server/... \
-		| grep -E 'internal/(ui|game/bridge)' >/dev/null 2>&1; then \
-		echo "ERROR: internal/server imports ui or bridge (forbidden)"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/server/... \
-			| grep -E 'internal/(ui|game/bridge)'; \
+	echo " -> feature: no state/resolve"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/feature/... \
+		| grep -E "$$MOD/internal/domain/(state|resolve)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/feature imports forbidden packages"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/feature/... | grep -E "$$MOD/internal/domain/(state|resolve)"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> ui must NOT import server (OK to import game for event types)"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/ui/... \
-		| grep -E 'internal/server' >/dev/null 2>&1; then \
-		echo "ERROR: internal/ui imports server directly (must use bridge only)"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/ui/... \
-			| grep -E 'internal/server'; \
+	echo " -> resolve: must not import internal/rand (use hooks.RNG interface)"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/resolve/... \
+		| grep -E "$$MOD/internal/rand" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/resolve imports internal/rand directly"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/resolve/... | grep -E "$$MOD/internal/rand"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> game (core) must NOT import server or ui (subpackages bridge/testutil excluded)"; \
-	if $(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/game/*.go 2>/dev/null \
-		| grep -v "can't load package" \
-		| grep -E 'internal/(server|ui)' >/dev/null 2>&1; then \
-		echo "ERROR: internal/game (core) imports server or ui (forbidden)"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/game/ \
-			| grep -E 'internal/(server|ui)'; \
+	echo " -> state: must not import resolve"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/state/... \
+		| grep -E "$$MOD/internal/domain/resolve" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/state imports internal/domain/resolve (cycle)"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/state/... | grep -E "$$MOD/internal/domain/resolve"; \
+		exit 1; \
+	fi; \
+	\
+	echo " -> domain: no adapters"; \
+	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/... \
+		| grep -E "$$MOD/internal/adapters" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain imports internal/adapters"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/... | grep -E "$$MOD/internal/adapters"; \
 		exit 1; \
 	fi; \
 	\
