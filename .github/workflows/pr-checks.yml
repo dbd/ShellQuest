@@ -113,8 +113,8 @@ jobs:
           path: coverage/coverage.out
           retention-days: 7
 
-  build:
-    name: Build
+  build_internal:
+    name: Build Internal
     runs-on: ubuntu-latest
     
     steps:
@@ -131,14 +131,4 @@ jobs:
         run: go mod download
 
       - name: Build binary
-        run: make build
-
-      - name: Verify binary
-        run: test -f ./dnt-tui && echo "Binary built successfully"
-
-      - name: Upload binary
-        uses: actions/upload-artifact@v4
-        with:
-          name: dnt-tui
-          path: ./dnt-tui
-          retention-days: 7
+        run: make build-internal
