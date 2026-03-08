@@ -44,6 +44,7 @@ type IntentAttack struct {
 	DefenderID types.ActorID
 	BaseDamage int
 	DamageType types.DamageType
+	Cost       types.ActionCost
 	Params     map[string]interface{}
 }
 

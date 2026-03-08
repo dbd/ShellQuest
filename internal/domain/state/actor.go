@@ -21,6 +21,8 @@ type Actor struct {
 
 	spellSlotState types.SpellSlotState
 
+	actionEconomy types.TurnBudget
+
 	features *feature.Manager
 	effects  *effect.Manager
 
@@ -61,6 +63,10 @@ func (a *Actor) IsDead() bool {
 	return a.hp <= 0
 }
 
+func (a *Actor) Movement() types.DistanceFeet {
+	return a.baseMoveSpeed
+}
+
 func (a *Actor) Stats() types.Stats {
 	return a.baseStats
 }
@@ -71,6 +77,10 @@ func (a *Actor) ClassLevel(class types.ClassKey) int {
 
 func (a *Actor) SpellSlotsRemaining() [10]int {
 	return a.spellSlotState.SlotsCurrent
+}
+
+func (a *Actor) TurnBudget() types.TurnBudget {
+	return a.actionEconomy
 }
 
 // Modifiers
@@ -97,4 +107,24 @@ func (a *Actor) removeEffect(e types.EffectType) int {
 
 func (a *Actor) tickEffects() []types.Effect { //nolint:unused
 	return a.effects.Tick()
+}
+
+func (a *Actor) useAction() {
+	a.actionEconomy.ActionsUsed += 1
+}
+
+func (a *Actor) useAttack() {
+	a.actionEconomy.AttacksUsed += 1
+}
+
+func (a *Actor) useBonusAction() {
+	a.actionEconomy.BonusActionUsed = true
+}
+
+func (a *Actor) useReaction() {
+	a.actionEconomy.ReactionUsed = true
+}
+
+func (a *Actor) useMovement(distance types.DistanceTiles) {
+	a.actionEconomy.MovementUsed += distance
 }

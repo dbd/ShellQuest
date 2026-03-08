@@ -52,8 +52,17 @@ func (t ActionType) String() string {
 type ActionCost int
 
 const (
-	CostAction ActionCost = iota
+	CostAction ActionCost = iota + 1
 	CostBonusAction
 	CostReaction
 	CostMovement
+	CostAttack
 )
+
+type TurnBudget struct {
+	ActionsUsed     int
+	AttacksUsed     int
+	BonusActionUsed bool
+	ReactionUsed    bool
+	MovementUsed    DistanceTiles
+}

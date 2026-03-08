@@ -72,6 +72,12 @@ func (f *Rage) ActivationSpec(a types.ActorIdentity) hooks.ActivationSpec {
 }
 
 // CanActivate validates if Cunning Disengage can be used
+func (f *Rage) Cost() types.ActionCost {
+	// Check uses remaining
+	return types.CostBonusAction
+}
+
+// CanActivate validates if Cunning Disengage can be used
 func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
 	// Check uses remaining
 	if f.used >= f.uses {
@@ -84,6 +90,7 @@ func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
 // The engine applies the effect centrally, preserving mutation boundaries
 func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error) {
 	result := hooks.ActivationResult{
+		Cost: f.Cost(),
 		ApplyEffects: []intent.IntentEffect{
 			{
 				TargetActorID: ctx.Actor.ID(),

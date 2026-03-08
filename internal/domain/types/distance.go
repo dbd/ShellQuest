@@ -15,7 +15,15 @@ func FeetToTiles(feet DistanceFeet) DistanceTiles {
 	return DistanceTiles(int(feet) / TileSize)
 }
 
-func ToFeet(distance interface{}) DistanceFeet {
+func (d DistanceFeet) Tiles() DistanceTiles {
+	return ToTiles(d)
+}
+
+func (d DistanceTiles) Feet() DistanceFeet {
+	return ToFeet(d)
+}
+
+func ToFeet(distance any) DistanceFeet {
 	switch d := distance.(type) {
 	case DistanceFeet:
 		return DistanceFeet(d)
@@ -25,7 +33,7 @@ func ToFeet(distance interface{}) DistanceFeet {
 	return 999
 }
 
-func ToTiles(distance interface{}) DistanceTiles {
+func ToTiles(distance any) DistanceTiles {
 	switch d := distance.(type) {
 	case DistanceFeet:
 		return FeetToTiles(d)
