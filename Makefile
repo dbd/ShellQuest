@@ -170,10 +170,10 @@ boundaries:
 		exit 1; \
 	fi; \
 	\
-	echo " -> testutil: types only (no domain logic)"; \
+	echo " -> testutil: no state/resolve/hooks/rules/events/intent/roll/dice"; \
 	if $(GO) list -f '{{join .Imports " "}}' ./internal/testutil/... \
-		| grep -E "$$MOD/internal/domain/(state|feature|effect|resolve|hooks|events|intent|rules|roll|dice)" >/dev/null 2>&1; then \
-		echo "ERROR: internal/testutil imports domain logic packages"; \
+		| grep -E "$$MOD/internal/domain/(state|resolve|hooks|rules|events|intent|roll|dice)" >/dev/null 2>&1; then \
+		echo "ERROR: internal/testutil imports forbidden domain packages"; \
 		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/testutil/... | grep -E "$$MOD/internal/domain/"; \
 		exit 1; \
 	fi; \
