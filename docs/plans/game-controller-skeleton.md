@@ -86,11 +86,16 @@ Dependency direction: `game` → `controller`. `controller` never imports `game`
 
 #### `command.go` ✓
 #### `route.go` ✓ — type switch to resolvers; server calls `Apply` after, not `Route` itself
-#### `combat.go` ✓ — sort descending, wrap `>=`, round starts at 1, emits `events.TickEffects`
+#### `combat.go` ✓ — `StartCombat`, `EndCombat` stubs
+
+#### `turn.go` ✓ — `CurrentActor()` and `AdvanceTurn()` extracted here; both are mode-aware:
+- `CurrentActor()`: returns `combat.order[combat.index]` or `exploration.order[exploration.index]`
+- `AdvanceTurn()`: emits `TurnEnded` + `TickEffects`, advances index (wraps), emits `TurnStarted`;
+  combat tracks round, exploration does not
 
 #### `game.go` ✓
-- `AddController(id, ctrl controller.Controller)` type-switches on the passed value to
-  determine which concrete type to construct; stores result of `NewAI`/`NewPlayer` (pointers).
+- `AddController(id, ctrl controller.Controller)` type-switches on `*controller.AIController`
+  / `*controller.PlayerController` (pointer types, matching what `NewAI`/`NewPlayer` return).
 - `ActorLookup` is a `Game` method returning `(resolve.Combatant, bool)` ✓
 
 #### `apply.go` ✓
@@ -99,10 +104,11 @@ Dependency direction: `game` → `controller`. `controller` never imports `game`
 
 #### `server.go` ✓
 - Perpetual loop dispatches on `g.mode` (CombatMode / ExplorationMode) ✓
-- `runCombatTurn` switches on `*controller.PlayerController` / `*controller.AIController`
-  (pointer types) — consistent with what `AddController` stores ✓
-- `runExplorationTurn` reads from cmds channel; checks for `"Engage"` event to trigger
-  `EndExploration` + `StartCombat` ✓
+- `runCombatTurn` and `runExplorationTurn` both type-switch on controller:
+  `*PlayerController` reads from `cmds`; `*AIController` calls `NextIntent` directly ✓
+- `runExplorationTurn` additionally scans emitted events for `"Engage"` kind to trigger
+  `EndExploration` + `StartCombat(allCombatants())` before applying ✓
+- Both turn runners call `AdvanceTurn()` at the end ✓
 
 #### `snapshot.go` ✓
 - Populates actors from live state ✓
@@ -116,9 +122,9 @@ Dependency direction: `game` → `controller`. `controller` never imports `game`
   `StartExploration(playerIDs)` ✓
 - `allEnemiesDead()`, `allCombatants()`, `allEnemies()` — uses `rules.IsHostile()` ✓
 
-#### `exploration.go` — typo
+#### `exploration.go` ✓
 - `StartExploration` ✓ — calls `roll.SortedInitiative`, sets `g.exploration`
-- **Bug:** `EndExplortation` (misspelled) — rename to `EndExploration`; fix call site in `server.go`
+- `EndExploration` ✓ (typo fixed)
 
 ---
 
@@ -135,17 +141,28 @@ Dependency direction: `game` → `controller`. `controller` never imports `game`
 
 ---
 
-### `cmd/dnt-tui/` — does not exist
+### `cmd/spsq/` ✓ (stub implemented)
+
+`spsq` = single-player ShellQuest. Wires channels, builds game state, registers controllers,
+starts the server goroutine, and runs a stub client loop.
+
+Wiring summary:
+- `state.Factory` constructs `State` and `Actor` values; actors added via `s.AddActor`
+- `g.AddController(id, controller.NewPlayer(id))` / `g.AddController(id, controller.NewAI(id))`
+  — pass pointers; `AddController` type-switches on `*PlayerController`/`*AIController`
+- `g.StartCombat(participants)` — stub starts directly in combat to exercise player/AI dispatch
+- `cmds` unbuffered — server blocks on it only for player turns; AI turns call `NextIntent` directly
+- `evts` buffered (1) — server never blocks after emitting a snapshot
+- Server goroutine: `srv.Run(game.ServerCtx{})`, errors logged to `trace.FileSink`
+- Event drain goroutine: `for range evts {}` — replace with TUI renderer
+- Main loop (stub player input): `cmds <- game.Command{ActorID: ba.ID(), Intent: IntentAttack{...}}`
+  blocks until server reads (i.e. player's turn), so it naturally gates on turn order
 
 ---
 
 ## Remaining Work
 
-| File | Work |
-|---|---|
-| `game/exploration.go` + `game/server.go` | Rename `EndExplortation` → `EndExploration` (typo) |
-| `controller/ai.go` | Map iteration is non-deterministic — deferred until `targeting` + `rules` packages exist |
-| `cmd/dnt-tui/main.go` | Wire channels, actors, controllers; start server goroutine; stub client loop |
+This plan is complete. Deferred items tracked in `docs/PROGRESS.md`.
 
 ---
 
