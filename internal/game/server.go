@@ -70,17 +70,37 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	}
 	s.game.Apply(evts)
 	return s.game.AdvanceTurn()
-
 }
 
 func (s *Server) runExplorationTurn(ctx ServerCtx) error {
-	cmd := <-s.cmds
-	evts, err := s.game.Route(cmd.Intent)
+	actor := s.game.CurrentActor()
+	ctrl := s.game.controllers[actor]
+
+	var i intent.Intent
+	switch c := ctrl.(type) {
+	case *controller.PlayerController:
+		cmd := <-s.cmds
+		i = cmd.Intent
+	case *controller.AIController:
+		var err error
+		i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
+		if err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("no controller for actor %+v", actor)
+	}
+
+	evts, err := s.game.Route(i)
+	if err != nil {
+		return err
+	}
 	for _, evt := range evts {
 		if evt.EventKind() == "Engage" {
 			s.game.EndExploration()
 			s.game.StartCombat(s.game.allCombatants())
 		}
 	}
-	return err
+	s.game.Apply(evts)
+	return s.game.AdvanceTurn()
 }

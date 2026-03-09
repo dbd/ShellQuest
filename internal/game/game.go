@@ -37,9 +37,9 @@ func NewGame(cfg Config, s *state.State) *Game {
 
 func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 	switch ctrl.(type) {
-	case controller.AIController:
+	case *controller.AIController:
 		g.controllers[id] = controller.NewAI(id)
-	case controller.PlayerController:
+	case *controller.PlayerController:
 		g.controllers[id] = controller.NewPlayer(id)
 	}
 }
