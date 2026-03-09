@@ -1,10 +1,10 @@
 # =========================================================
-# dnt Makefile
+# ShellQuest Makefile
 #
 # Targets:
 #   make test            - run tests
 #   make boundaries      - enforce import boundaries
-#   make build           - build cmd/dnt-tui -> ./dnt-tui
+#   make build           - build cmd/spsq -> ./spsq
 #   make build-internal  - build-check all packages under ./internal/...
 #   make clean           - remove binary
 #   make coverage        - generate coverage report
@@ -16,8 +16,8 @@
 SHELL := /bin/sh
 
 GO  ?= go
-BIN := dnt-tui
-CMD := ./cmd/dnt-tui
+BIN := spsq
+CMD := ./cmd/spsq
 
 .PHONY: all test boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
 
@@ -65,7 +65,7 @@ coverage:
 	@failed=0; \
 	pkgs="$$( $(GO) list ./... )"; \
 	for p in $$pkgs; do \
-		pkg_name=$$(echo $$p | sed 's/github.com\/dbd\/dnt\///'); \
+		pkg_name=$$(echo $$p | sed 's/github.com\/dbd\/ShellQuest\///'); \
 		safe_name=$$(echo $$pkg_name | sed 's/\//_/g'); \
 		$(GO) test -coverprofile=coverage/$$safe_name.out -covermode=count $$p 2>&1 > /dev/null || { \
 			echo "FAIL: coverage for $$p"; \
