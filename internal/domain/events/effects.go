@@ -23,3 +23,11 @@ type ExpireEffect struct {
 func (ExpireEffect) EventKind() string {
 	return "Expire Effect"
 }
+
+type TickEffects struct {
+	ActorID types.ActorID
+}
+
+func (TickEffects) EventKind() string {
+	return "Tick Effects"
+}

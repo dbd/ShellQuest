@@ -29,6 +29,10 @@ func AC(actor Actor) int {
 	return ac
 }
 
+func Modifier(actor Actor, stat types.Stat) int {
+	return actor.Stats().Modifier(stat)
+}
+
 func MaxMovement(actor Mover) types.DistanceFeet {
 	return actor.Movement()
 }
@@ -59,4 +63,9 @@ func CanReact(actor TurnActor) bool {
 
 func CanUseMovement(actor TurnActor) bool {
 	return MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
+}
+
+func IsHostile(source, target Actor) bool {
+	// stub for now, will have to add faction system and check effects later
+	return true
 }

@@ -1,6 +1,8 @@
 package utils
 
-import "fmt"
+import (
+	"fmt"
+)
 
 // Int extracts an int parameter with default fallback
 // Returns error if key exists but is wrong type
