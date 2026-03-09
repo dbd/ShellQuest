@@ -41,3 +41,17 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) {
 	}
 	a.removeEffect(ev.EffectType)
 }
+
+func reduceTickEffects(s *State, ev events.TickEffects) {
+	a := actorFor(s, ev.ActorID)
+	if a == nil {
+		return
+	}
+	exps := a.tickEffects()
+	for _, exp := range exps {
+		if exp.FeatureInstanceID >= types.InvalidFeatureInstanceID {
+			a.removeFeature(exp.FeatureInstanceID)
+		}
+		a.removeEffect(exp.Type)
+	}
+}

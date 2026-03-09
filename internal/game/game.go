@@ -1,0 +1,65 @@
+package game
+
+import (
+	"github.com/dbd/ShellQuest/internal/controller"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/resolve"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/trace"
+)
+
+type Config struct {
+	RNG      rand.RNG
+	Sink     trace.Sink
+	Registry *registry.Registry
+}
+
+type Game struct {
+	state       *state.State
+	rng         rand.RNG
+	sink        trace.Sink
+	reg         *registry.Registry
+	controllers map[types.ActorID]controller.Controller
+	combat      *CombatState
+	exploration *ExplorationState
+	mode        Mode
+}
+
+func NewGame(cfg Config, s *state.State) *Game {
+	return &Game{state: s,
+		rng:         cfg.RNG,
+		sink:        cfg.Sink,
+		reg:         cfg.Registry,
+		controllers: make(map[types.ActorID]controller.Controller)}
+}
+
+func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
+	switch ctrl.(type) {
+	case controller.AIController:
+		g.controllers[id] = controller.NewAI(id)
+	case controller.PlayerController:
+		g.controllers[id] = controller.NewPlayer(id)
+	}
+}
+
+func (g *Game) resolveCtx() resolve.Ctx {
+	return resolve.Ctx{
+		RNG:         g.rng,
+		Sink:        g.sink,
+		ActorLookup: g.ActorLookup,
+	}
+}
+func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
+	return controller.TurnCtx{
+		ActorID:  id,
+		State:    g.state,
+		Registry: g.reg,
+	}
+}
+
+func (g *Game) ActorLookup(id types.ActorID) (resolve.Combatant, bool) {
+	a, ok := g.state.Actors[id]
+	return a, ok
+}

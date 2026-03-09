@@ -19,6 +19,8 @@ func Reduce(s *State, e events.Event) {
 		reduceApplyEffect(s, ev)
 	case events.ExpireEffect:
 		reduceExpireEffect(s, ev)
+	case events.TickEffects:
+		reduceTickEffects(s, ev)
 	case events.GrantFeature:
 		reduceGrantFeature(s, ev)
 	case events.RemoveFeature:

@@ -46,7 +46,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	defenderAC := rules.AC(defender)
 
 	rollCtx := roll.NewContext(attacker, roll.TypeAttack, ctx.RNG)
-	rollCtx.StatModifier = attacker.Modifier(attacker.Stats().Str)
+	rollCtx.StatModifier = rules.Modifier(attacker, types.Strength)
 	rollCtx.FlatBonus = actx.HitBonus
 	rollCtx.DC = defenderAC
 

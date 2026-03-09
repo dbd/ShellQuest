@@ -35,6 +35,10 @@ func (a *Actor) ID() types.ActorID {
 	return a.id
 }
 
+func (a *Actor) Name() string {
+	return a.name
+}
+
 func (a *Actor) HP() int {
 	return a.hp
 }
@@ -105,7 +109,7 @@ func (a *Actor) removeEffect(e types.EffectType) int {
 	return a.effects.Remove(e)
 }
 
-func (a *Actor) tickEffects() []types.Effect { //nolint:unused
+func (a *Actor) tickEffects() []types.Effect {
 	return a.effects.Tick()
 }
 

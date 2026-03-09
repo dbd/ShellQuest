@@ -90,7 +90,7 @@ type DamageCtx struct {
 	Natural20    bool
 
 	// Custom data
-	Data map[string]interface{}
+	Data map[string]any
 }
 
 // TurnCtx holds context for turn events.

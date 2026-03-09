@@ -1,6 +1,8 @@
 package roll
 
 import (
+	"sort"
+
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -12,6 +14,11 @@ import (
 // - AllFeatures() - Execute feature hooks
 type Roller interface {
 	types.ActorIdentity // Composes base ID() method
+}
+
+type InitiativeRoller interface {
+	types.ActorIdentity // Composes base ID() method
+	Stats() types.Stats
 }
 
 type Rng interface {
@@ -26,6 +33,7 @@ const (
 	TypeAttack
 	TypeSavingThrow
 	TypeSkillCheck
+	TypeInitiative
 )
 
 func (t Type) String() string {
@@ -38,6 +46,8 @@ func (t Type) String() string {
 		return "Saving Throw"
 	case TypeSkillCheck:
 		return "Skill Check"
+	case TypeInitiative:
+		return "Initiative"
 	default:
 		return "Unknown"
 	}
@@ -205,6 +215,32 @@ func ExecuteD20(ctx *Context) *Result {
 		DC:           ctx.DC,
 		Success:      total >= ctx.DC,
 	}
+}
+
+func Initiative(a InitiativeRoller, rng Rng) int {
+	ctx := NewContext(a, TypeInitiative, rng)
+	roll := ctx.Rng.Roll(20)
+	roll += a.Stats().Modifier(types.Dexterity)
+	return roll
+}
+
+func SortedInititiave(as []InitiativeRoller, rng Rng) []types.ActorID {
+	var ss []types.ActorIDValue
+	var order []types.ActorID
+	initiative := make(map[types.ActorID]int)
+	for _, a := range as {
+		initiative[a.ID()] = Initiative(a, rng)
+	}
+	for k, v := range initiative {
+		ss = append(ss, types.ActorIDValue{Key: k, Value: v})
+	}
+	sort.Slice(ss, func(i, j int) bool {
+		return ss[i].Value > ss[j].Value
+	})
+	for _, k := range ss {
+		order = append(order, k.Key)
+	}
+	return order
 }
 
 func sumSlice(slice []int) int {

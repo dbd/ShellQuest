@@ -114,7 +114,7 @@ func (m *Manager) Count() int {
 	return len(m.effects)
 }
 
-// Tick decrements all effect durations, removes expired effects, and returns
+// Tick decrements all effect durations and returns
 // copies of every effect that expired. Callers use the returned values to
 // produce the appropriate events (ExpireEffect, RemoveFeature, etc.).
 func (m *Manager) Tick() []types.Effect {
@@ -122,7 +122,6 @@ func (m *Manager) Tick() []types.Effect {
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Tick() {
 			expired = append(expired, *m.effects[i])
-			m.RemoveByIndex(i)
 		}
 	}
 	return expired
