@@ -7,6 +7,7 @@ type ActorID uint64
 type FeatureInstanceID uint64
 type ClassInstanceID uint64
 type SpellID uint64
+type AreaID uint64
 
 const InvalidFeatureInstanceID FeatureInstanceID = 1
 const InvalidActorID ActorID = 1

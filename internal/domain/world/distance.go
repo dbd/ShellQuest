@@ -1,0 +1,41 @@
+package world
+
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+func (w *World) Distance(start, end types.Pos) types.DistanceTiles {
+	dx := start.X - end.X
+	if dx < 0 {
+		dx = -dx
+	}
+
+	dy := start.Y - end.Y
+	if dy < 0 {
+		dy = -dy
+	}
+	if dx > dy {
+		return types.DistanceTiles(dx)
+	}
+	return types.DistanceTiles(dy)
+}
+
+func (w *World) IsAdjacent(start, end types.Pos) bool {
+	return w.Distance(start, end) == types.DistanceTiles(1)
+}
+
+func (w *World) InRange(start types.Pos, radius int) []types.Pos {
+	positions := make([]types.Pos, 0, (2*radius+1)^2)
+
+	for dy := -radius; dy <= radius; dy++ {
+		for dx := -radius; dx <= radius; dx++ {
+			pos := types.Pos{X: start.X + dx, Y: start.Y + dy}
+			if w.Distance(start, pos) <= types.DistanceTiles(radius) && w.InBounds(pos) {
+				positions = append(positions, pos)
+			}
+
+		}
+
+	}
+	return positions
+}
