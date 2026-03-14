@@ -153,7 +153,7 @@ func (m *Manager) Has(id types.FeatureInstanceID) bool {
 	return false
 }
 
-// Has checks if a feature with the given instance ID exists
+// Get returns the feature with the given instance ID, or nil and false if not found.
 func (m *Manager) Get(id types.FeatureInstanceID) (Feature, bool) {
 	for _, f := range m.All {
 		if f.ID() == id {
