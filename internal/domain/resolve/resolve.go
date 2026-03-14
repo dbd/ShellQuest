@@ -15,6 +15,8 @@ type Combatant interface {
 	types.Combatant
 	Features() feature.Manager
 	Effects() effect.Manager
+	Equipment() types.ActorEquipment
+	Inventory() types.Inventory
 }
 
 type Ctx struct {

@@ -64,7 +64,8 @@ type AttackType string
 
 const (
 	AttackMelee        AttackType = "melee"
-	AttackRanged       AttackType = "ranged"
+	AttackRanged       AttackType = "ranged" // consumes ammo
+	AttackThrown       AttackType = "thrown" // consumes item
 	AttackMagic        AttackType = "magic"
 	AttackWeapon       AttackType = "weapon"
 	AttackUnarmed      AttackType = "unarmed"

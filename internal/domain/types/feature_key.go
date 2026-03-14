@@ -164,4 +164,8 @@ const (
 
 	// Effect applied Features
 	FeatureRaging FeatureKey = "feature.raging"
+
+	// Features for the equipment on an actor
+	FeatureWeapon FeatureKey = "feature.weapon"
+	FeatureArmor  FeatureKey = "feature.armor"
 )

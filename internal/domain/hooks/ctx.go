@@ -64,7 +64,7 @@ type AttackCtx struct {
 	Natural20 bool
 
 	// Extensibility for features to pass data
-	Data map[string]interface{}
+	Data map[string]any
 }
 
 // DamageCtx holds context for damage resolution.
@@ -156,7 +156,7 @@ type ActivationCtx struct {
 	Turn   *TurnCtx
 	Action *ActionCtx
 	RNG    RNG
-	Params map[string]interface{}
+	Params map[string]any
 }
 
 // ActivationResult contains the intents produced by an activation

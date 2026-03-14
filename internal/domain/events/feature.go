@@ -3,9 +3,8 @@ package events
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
 type GrantFeature struct {
-	TargetID       types.ActorID
-	SourceActorID  types.ActorID
-	SourceEffectID types.FeatureInstanceID
+	TargetID      types.ActorID
+	SourceActorID types.ActorID
 
 	InstanceID types.FeatureInstanceID
 	Key        types.FeatureKey

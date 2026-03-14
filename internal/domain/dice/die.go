@@ -2,6 +2,7 @@ package dice
 
 // Die represents a die type by its number of sides
 type Die int
+type Dice []Die
 
 const (
 	D4   Die = 4
@@ -26,7 +27,7 @@ func (d Die) Roll(rng RNG) int {
 // RollN rolls this die n times and returns the sum
 func (d Die) RollN(rng RNG, n int) int {
 	sum := 0
-	for i := 0; i < n; i++ {
+	for range n {
 		sum += d.Roll(rng)
 	}
 	return sum

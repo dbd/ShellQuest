@@ -33,6 +33,14 @@ func Reduce(s *State, e events.Event) {
 		reduceTurnEnded(s, ev)
 	case events.TurnBudgetSpent:
 		reduceTurnBudgetSpent(s, ev)
+	case events.EquipItem:
+		reduceEquipItem(s, ev)
+	case events.UnequipItem:
+		reduceUnequipItem(s, ev)
+	case events.DisposeItem:
+		reduceDisposeItem(s, ev)
+	case events.GrantItem:
+		reduceGrantItem(s, ev)
 	}
 }
 

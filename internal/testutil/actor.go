@@ -20,6 +20,8 @@ type Actor struct {
 	Effs        effect.Manager
 	BaseMoveSpd types.DistanceFeet
 	Budget      types.TurnBudget
+	Equip       types.ActorEquipment
+	Inv         types.Inventory
 }
 
 func (a *Actor) ID() types.ActorID            { return a.ActorID }
@@ -29,6 +31,9 @@ func (a *Actor) Features() feature.Manager    { return a.Feats }
 func (a *Actor) Effects() effect.Manager      { return a.Effs }
 func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
+
+func (a *Actor) Equipment() types.ActorEquipment { return a.Equip }
+func (a *Actor) Inventory() types.Inventory      { return a.Inv }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

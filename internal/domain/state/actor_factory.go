@@ -13,6 +13,7 @@ type ActorConfig struct {
 	Hp            int
 	Maxhp         int
 	BaseMoveSpeed types.DistanceFeet
+	Inventory     types.Inventory
 }
 
 // NewActor creates a new actor from configuration
@@ -44,6 +45,7 @@ func (f *Factory) NewActor(cfg ActorConfig) (*Actor, error) {
 		effects:       &em,
 		allegiance:    allegiance,
 		baseMoveSpeed: baseMoveSpeed,
+		inventory:     cfg.Inventory,
 	}
 
 	return a, nil
