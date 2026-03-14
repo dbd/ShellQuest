@@ -2,8 +2,6 @@
 package testutil
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/effect"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -12,8 +10,8 @@ import (
 func NewMockActor(id types.ActorID) *Actor {
 	return &Actor{
 		ActorID: id,
-		Feats:   feature.NewManager(),
-		Effs:    effect.NewManager(),
+		Feats:   &MockFeatureManager{},
+		Effs:    &MockEffectManager{},
 	}
 }
 
@@ -21,33 +19,24 @@ func NewMockActor(id types.ActorID) *Actor {
 // required by resolve.Combatant and rules.TurnActor. Use With* methods to
 // configure fields; do not define local wrapper types in individual tests.
 type Actor struct {
-	ActorID                    types.ActorID
-	BaseStats                  types.Stats
-	HP                         int
-	MaxHP                      int
-	Classes                    map[types.ClassKey]int
-	Feats                      feature.Manager
-	Effs                       effect.Manager
-	BaseMoveSpd                types.DistanceFeet
-	Budget                     types.TurnBudget
-	Equip                      types.ActorEquipment
-	Inv                        types.Inventory
-	Armor                      items.Armor
-	Weapon                     items.Weapon
-	beforeAttackHooks          []hooks.BeforeAttack
-	onHitHooks                 []hooks.OnHit
-	beforeDamageHooks          []hooks.BeforeDamage
-	modifyAttackingDamageHooks []hooks.ModifyAttackingDamage
-	modifyIncomingDamageHooks  []hooks.ModifyIncomingDamage
-	afterDamageHooks           []hooks.AfterDamage
-	activatableHooks           []hooks.Activatable
+	ActorID     types.ActorID
+	BaseStats   types.Stats
+	HP          int
+	MaxHP       int
+	Classes     map[types.ClassKey]int
+	Feats       *MockFeatureManager
+	Effs        *MockEffectManager
+	BaseMoveSpd types.DistanceFeet
+	Budget      types.TurnBudget
+	Equip       types.ActorEquipment
+	Inv         types.Inventory
+	Armor       items.Armor
+	Weapon      items.Weapon
 }
 
 func (a *Actor) ID() types.ActorID            { return a.ActorID }
 func (a *Actor) IsDead() bool                 { return a.HP <= 0 }
 func (a *Actor) Stats() types.Stats           { return a.BaseStats }
-func (a *Actor) Features() feature.Manager    { return a.Feats }
-func (a *Actor) Effects() effect.Manager      { return a.Effs }
 func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) BaseMove() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
@@ -99,9 +88,8 @@ func (a *Actor) WithClasses(c map[types.ClassKey]int) *Actor {
 	return a
 }
 
-func (a *Actor) WithFeature(f feature.Feature) *Actor {
+func (a *Actor) WithFeature(f any) *Actor {
 	a.Feats.Add(f)
-	a.Feats.Rebuild()
 	return a
 }
 
