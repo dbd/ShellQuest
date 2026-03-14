@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -27,6 +28,9 @@ type Actor struct {
 	effects  *effect.Manager
 
 	allegiance types.Allegiance
+
+	inventory types.Inventory
+	equipment types.ActorEquipment
 }
 
 // Informational
@@ -85,6 +89,36 @@ func (a *Actor) SpellSlotsRemaining() [10]int {
 
 func (a *Actor) TurnBudget() types.TurnBudget {
 	return a.actionEconomy
+}
+
+func (a *Actor) Equipment() types.ActorEquipment {
+	return a.equipment
+}
+
+func (a *Actor) Inventory() types.Inventory {
+	return a.inventory
+}
+
+func (a *Actor) EquippedArmor() items.Armor {
+	if a.equipment.Armor == nil {
+		return nil
+	}
+	itm := a.inventory.GetItem(*a.equipment.Armor)
+	if armor, ok := itm.(items.Armor); ok {
+		return armor
+	}
+	return nil
+}
+
+func (a *Actor) EquippedWeapon() items.Weapon {
+	if a.equipment.Weapon == nil {
+		return nil
+	}
+	itm := a.inventory.GetItem(*a.equipment.Weapon)
+	if weapon, ok := itm.(items.Weapon); ok {
+		return weapon
+	}
+	return nil
 }
 
 // Modifiers

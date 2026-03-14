@@ -68,3 +68,31 @@ type IntentActivate struct {
 }
 
 func (IntentActivate) Name() string { return "IntentActivate" }
+
+type IntentEquip struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentEquip) Name() string { return "IntentEquip" }
+
+type IntentUnequip struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentUnequip) Name() string { return "IntentUnequip" }
+
+type IntentDisposeItem struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentDisposeItem) Name() string { return "IntentDisposeItem" }
+
+type IntentGrantItem struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentGrantItem) Name() string { return "IntentGrantItem" }
