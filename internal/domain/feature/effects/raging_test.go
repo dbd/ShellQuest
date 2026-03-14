@@ -1,17 +1,16 @@
-package effects_test
+package effects
 
 import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
-	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
-func newRaging() *effects.Raging {
-	return effects.NewRaging(types.NewFeatureInstanceID(), types.ClassBarbarian)
+func newRaging() *Raging {
+	return NewRaging(types.NewFeatureInstanceID(), types.ClassBarbarian)
 }
 
 func TestRaging_BasicAccessors(t *testing.T) {
@@ -56,7 +55,7 @@ func TestRaging_Dispel_WhenInactive_Fields(t *testing.T) {
 func TestRaging_Dispel_WhenActive(t *testing.T) {
 	// Create Raging via RegisterAll with target=true params to set attacked/targeted flags.
 	reg := feature.NewRegistry()
-	_ = effects.RegisterAll(reg)
+	_ = RegisterAll(reg)
 	id := types.NewFeatureInstanceID()
 	// passing "target":true sets both c.attacked and c.targeted via the factory
 	params := map[string]any{"target": true}
@@ -64,7 +63,7 @@ func TestRaging_Dispel_WhenActive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWithParams: %v", err)
 	}
-	r := f.(*effects.Raging)
+	r := f.(*Raging)
 	result := r.Dispel()
 	if result.InstanceID != 0 {
 		t.Errorf("dispel: expected empty result when active, got InstanceID=%v", result.InstanceID)
@@ -135,7 +134,7 @@ func TestRaging_ModifyAttackDamage(t *testing.T) {
 
 func TestRaging_RegisterAll(t *testing.T) {
 	reg := feature.NewRegistry()
-	if err := effects.RegisterAll(reg); err != nil {
+	if err := RegisterAll(reg); err != nil {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	id := types.NewFeatureInstanceID()
@@ -150,9 +149,9 @@ func TestRaging_RegisterAll(t *testing.T) {
 
 func TestRaging_RegisterAll_DuplicateReturnsError(t *testing.T) {
 	reg := feature.NewRegistry()
-	_ = effects.RegisterAll(reg)
+	_ = RegisterAll(reg)
 	// second registration should fail (duplicate key)
-	if err := effects.RegisterAll(reg); err == nil {
+	if err := RegisterAll(reg); err == nil {
 		t.Error("expected error on duplicate RegisterAll")
 	}
 }
