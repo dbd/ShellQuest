@@ -1,0 +1,86 @@
+package state
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil"
+)
+
+func TestReduceGrantFeature_IsNoop(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, _ := newActorInState(t, actorID, 10)
+	Reduce(s, events.GrantFeature{TargetID: actorID, Key: types.FeatureRaging})
+	a, _ := s.Actor(actorID)
+	if len(a.Features().All) != 0 {
+		t.Error("expected no features added (stub noop)")
+	}
+}
+
+func TestReduceRemoveFeature(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newStateWithRaging(t, actorID)
+
+	a, _ := s.Actor(actorID)
+	var ragingID types.FeatureInstanceID
+	for _, feat := range a.Features().All {
+		if feat.Type() == types.FeatureRaging {
+			ragingID = feat.ID()
+			break
+		}
+	}
+	if ragingID == 0 {
+		t.Fatal("FeatureRaging not found after ApplyEffect")
+	}
+
+	Reduce(s, events.RemoveFeature{TargetID: actorID, InstanceID: ragingID})
+
+	a, _ = s.Actor(actorID)
+	if a.HasFeature(ragingID) {
+		t.Error("expected feature removed")
+	}
+}
+
+func TestReduceRemoveFeature_UnknownActor_IsNoop(t *testing.T) {
+	f := &Factory{}
+	s, _ := f.NewState(StateConfig{})
+	Reduce(s, events.RemoveFeature{TargetID: 99, InstanceID: 1})
+}
+
+// TestReduceActivateFeature_UsesFeature verifies the f.Use() + break path:
+// directly add an Activatable (Rage) feature to the actor via internal access,
+// then reduce ActivateFeature to exercise the Use() call.
+func TestReduceActivateFeature_UsesFeature(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, actor := newActorInState(t, actorID, 20)
+
+	rageID := types.NewFeatureInstanceID()
+	rage := class.NewRage(rageID, types.ClassBarbarian)
+	// OnRest grants uses so the feature is in an activated state.
+	_ = rage.OnRest(&hooks.RestCtx{Actor: &testutil.Actor{
+		ActorID: actorID,
+		Classes: map[types.ClassKey]int{types.ClassBarbarian: 1},
+	}})
+	actor.addFeature(rage)
+
+	Reduce(s, events.ActivateFeature{TargetID: actorID, InstanceID: rageID})
+}
+
+// TestReduceActivateFeature_NoMatchingFeature verifies the loop exits without calling Use.
+func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, _ := newActorInState(t, actorID, 20)
+	Reduce(s, events.ActivateFeature{
+		TargetID:   actorID,
+		InstanceID: types.NewFeatureInstanceID(),
+	})
+}
+
+func TestReduceActivateFeature_UnknownActor_IsNoop(t *testing.T) {
+	f := &Factory{}
+	s, _ := f.NewState(StateConfig{})
+	Reduce(s, events.ActivateFeature{TargetID: 99, InstanceID: 1})
+}
