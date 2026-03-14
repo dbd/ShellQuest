@@ -10,6 +10,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
 // TestResolveEquipIntent_Dagger is a full integration test:
@@ -177,5 +178,152 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	}
 	if weapon.ID() != second.ID() {
 		t.Errorf("equipped weapon: want second dagger (%d), got %d", second.ID(), weapon.ID())
+	}
+}
+
+// TestResolveEquipIntent_ActorNotFound verifies error when actor is not in lookup.
+func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
+	ctx := resolve.Ctx{
+		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			return nil, false
+		},
+	}
+	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  99,
+		ItemInstanceID: 1,
+	})
+	if err == nil {
+		t.Fatal("expected error when actor not found")
+	}
+}
+
+// TestResolveEquipIntent_ItemNotInInventory verifies error when item ID is not in actor's inventory.
+func TestResolveEquipIntent_ItemNotInInventory(t *testing.T) {
+	actorID := types.ActorID(10)
+	actor := &testutil.Actor{ActorID: actorID} // empty inventory
+	ctx := resolve.Ctx{
+		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			if id == actorID {
+				return actor, true
+			}
+			return nil, false
+		},
+	}
+	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  actorID,
+		ItemInstanceID: 999,
+	})
+	if err == nil {
+		t.Fatal("expected error when item not in inventory")
+	}
+}
+
+// TestResolveEquipIntent_ItemNotEquipable verifies error when the item is not equipable.
+func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
+	actorID := types.ActorID(10)
+	rope, _ := items.NewItem(types.ItemTemplate{Key: "item.rope", BaseName: "Rope", Weight: 2})
+	var ropeItem types.Item = rope
+
+	f := state.Factory{}
+	s, _ := f.NewState(state.StateConfig{})
+	actor, _ := f.NewActor(state.ActorConfig{
+		ActorID:   actorID,
+		Hp:        10,
+		Maxhp:     10,
+		Inventory: types.Inventory{&ropeItem},
+	})
+	s.Actors[actorID] = actor
+
+	ctx := resolve.Ctx{
+		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			if id == actorID {
+				return actor, true
+			}
+			return nil, false
+		},
+	}
+	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  actorID,
+		ItemInstanceID: rope.ID(),
+	})
+	if err == nil {
+		t.Fatal("expected error when item is not equipable")
+	}
+}
+
+// TestResolveEquipIntent_ReplacesArmor verifies that equipping a second armor emits UnequipItem for the first.
+func TestResolveEquipIntent_ReplacesArmor(t *testing.T) {
+	actorID := types.ActorID(12)
+
+	leatherSpec := types.ItemTemplate{
+		Key:      "armor.leather",
+		BaseName: "Leather Armor",
+		Weight:   10,
+		Armor:    &types.ArmorSpec{AC: 11, Category: types.ArmorCategoryLight},
+	}
+	first, err := items.NewArmor(leatherSpec)
+	if err != nil {
+		t.Fatalf("failed to create first armor: %v", err)
+	}
+	second, err := items.NewArmor(leatherSpec)
+	if err != nil {
+		t.Fatalf("failed to create second armor: %v", err)
+	}
+
+	var firstItem types.Item = first
+	var secondItem types.Item = second
+	f := state.Factory{}
+	s, _ := f.NewState(state.StateConfig{})
+	actor, _ := f.NewActor(state.ActorConfig{
+		ActorID:   actorID,
+		Hp:        10,
+		Maxhp:     10,
+		Inventory: types.Inventory{&firstItem, &secondItem},
+	})
+	s.Actors[actorID] = actor
+
+	ctx := resolve.Ctx{
+		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			if id == actorID {
+				return actor, true
+			}
+			return nil, false
+		},
+	}
+
+	// Equip first armor.
+	evts, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  actorID,
+		ItemInstanceID: first.ID(),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error equipping first: %v", err)
+	}
+	for _, e := range evts {
+		state.Reduce(s, e)
+	}
+
+	// Equip second armor — should unequip first.
+	evts, err = resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  actorID,
+		ItemInstanceID: second.ID(),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error equipping second: %v", err)
+	}
+
+	// Expect: UnequipItem(first), EquipItem(second).
+	if len(evts) != 2 {
+		t.Fatalf("want 2 events, got %d: %v", len(evts), evts)
+	}
+	unequip, ok := evts[0].(events.UnequipItem)
+	if !ok {
+		t.Fatalf("evts[0]: want UnequipItem, got %T", evts[0])
+	}
+	if unequip.ItemID != first.ID() {
+		t.Errorf("UnequipItem.ItemID: want %d, got %d", first.ID(), unequip.ItemID)
+	}
+	if _, ok := evts[1].(events.EquipItem); !ok {
+		t.Fatalf("evts[1]: want EquipItem, got %T", evts[1])
 	}
 }
