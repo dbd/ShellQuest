@@ -1,26 +1,24 @@
-package intent_test
+package intent
 
 import (
 	"testing"
-
-	"github.com/dbd/ShellQuest/internal/domain/intent"
 )
 
 func TestIntentNames(t *testing.T) {
 	data := []struct {
-		i   intent.Intent
+		i   Intent
 		out string
 	}{
-		{intent.IntentEffect{}, "IntentEffect"},
-		{intent.IntentDamage{}, "IntentDamage"},
-		{intent.IntentCapabilities{}, "IntentCapabilities"},
-		{intent.IntentFeatureGrant{}, "IntentFeatureGrant"},
-		{intent.IntentAttack{}, "IntentAttack"},
-		{intent.IntentActivate{}, "IntentActivate"},
-		{intent.IntentEquip{}, "IntentEquip"},
-		{intent.IntentUnequip{}, "IntentUnequip"},
-		{intent.IntentDisposeItem{}, "IntentDisposeItem"},
-		{intent.IntentGrantItem{}, "IntentGrantItem"},
+		{IntentEffect{}, "IntentEffect"},
+		{IntentDamage{}, "IntentDamage"},
+		{IntentCapabilities{}, "IntentCapabilities"},
+		{IntentFeatureGrant{}, "IntentFeatureGrant"},
+		{IntentAttack{}, "IntentAttack"},
+		{IntentActivate{}, "IntentActivate"},
+		{IntentEquip{}, "IntentEquip"},
+		{IntentUnequip{}, "IntentUnequip"},
+		{IntentDisposeItem{}, "IntentDisposeItem"},
+		{IntentGrantItem{}, "IntentGrantItem"},
 	}
 	for _, d := range data {
 		if got := d.i.Name(); got != d.out {
