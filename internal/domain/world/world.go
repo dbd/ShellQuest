@@ -13,9 +13,9 @@ type World struct {
 	Occupant map[types.Pos]types.ActorID
 }
 
-func New(id types.AreaID, width, height int) *World {
+func New(width, height int) *World {
 	return &World{
-		ID:       id,
+		ID:       types.NewAreaID(),
 		Width:    width,
 		Height:   height,
 		Opaque:   make(map[types.Pos]struct{}),
@@ -23,6 +23,24 @@ func New(id types.AreaID, width, height int) *World {
 		ActorPos: make(map[types.ActorID]types.Pos),
 		Occupant: make(map[types.Pos]types.ActorID),
 	}
+}
+
+func NewSimpleWorld() *World {
+	w := New(20, 20)
+	for y := range w.Width {
+		for x := range w.Height {
+			pos := types.Pos{X: x, Y: y}
+			switch {
+			case x == 0 || x == w.Height-1:
+				w.SetWall(pos)
+			case y == 0 || y == w.Width-1:
+				w.SetWall(pos)
+			default:
+				w.SetFloor(pos)
+			}
+		}
+	}
+	return w
 }
 
 func (w *World) SetWall(p types.Pos) {

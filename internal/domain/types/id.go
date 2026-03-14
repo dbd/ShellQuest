@@ -21,6 +21,7 @@ var nextFeatureInstanceID atomic.Int64
 var nextClassInstanceID atomic.Int64
 var nextSpellID atomic.Int64
 var nextItemInstanceID atomic.Int64
+var nextAreaID atomic.Int64
 
 // NewActorID generates a new unique actor ID
 func NewActorID() ActorID {
@@ -45,4 +46,9 @@ func NewSpellID() SpellID {
 // NewItemInstanceID generates a new unique item instance ID.
 func NewItemInstanceID() ItemInstanceID {
 	return ItemInstanceID(nextItemInstanceID.Add(1))
+}
+
+// NewItemInstanceID generates a new unique item instance ID.
+func NewAreaID() AreaID {
+	return AreaID(nextAreaID.Add(1))
 }
