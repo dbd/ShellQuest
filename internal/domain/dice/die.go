@@ -2,6 +2,8 @@ package dice
 
 // Die represents a die type by its number of sides
 type Die int
+
+// Dice represents a slice of Die
 type Dice []Die
 
 const (
@@ -33,7 +35,9 @@ func (d Die) RollN(rng RNG, n int) int {
 	return sum
 }
 
-func RepeatDie(d Die, n int) []Die {
+// RepeatDie takes a die a repeats N times in a Dice slice of Die
+// used when scaling damage die with a feature or attack
+func RepeatDie(d Die, n int) Dice {
 	out := make([]Die, n)
 	for i := range out {
 		out[i] = d
