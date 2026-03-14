@@ -9,7 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// Rage implements the Rogue's Rage feature
+// Rage implements the Barbarian's Rage class feature
 type Rage struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
@@ -71,13 +71,13 @@ func (f *Rage) ActivationSpec(a types.ActorIdentity) hooks.ActivationSpec {
 	}
 }
 
-// CanActivate validates if Cunning Disengage can be used
+// Cost returns the action economy cost of activating Rage.
 func (f *Rage) Cost() types.ActionCost {
 	// Check uses remaining
 	return types.CostBonusAction
 }
 
-// CanActivate validates if Cunning Disengage can be used
+// CanActivate returns an error if no rage uses remain.
 func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
 	// Check uses remaining
 	if f.used >= f.uses {
@@ -86,8 +86,7 @@ func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
 	return nil
 }
 
-// Activate executes Cunning Disengage by returning an intent to apply Disengaged effect
-// The engine applies the effect centrally, preserving mutation boundaries
+// Activate returns an intent to apply EffectRaging to the actor.
 func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error) {
 	result := hooks.ActivationResult{
 		Cost: f.Cost(),
@@ -105,8 +104,7 @@ func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error
 	return result, nil
 }
 
-// Activate executes Cunning Disengage by returning an intent to apply Disengaged effect
-// The engine applies the effect centrally, preserving mutation boundaries
+// OnRest refreshes rage uses after a rest, based on barbarian class level.
 func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 	cl := ctx.Actor.ClassLevel(f.classKey)
 	uses := [20]int{2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}
@@ -114,8 +112,7 @@ func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 	return nil
 }
 
-// Activate executes Cunning Disengage by returning an intent to apply Disengaged effect
-// The engine applies the effect centrally, preserving mutation boundaries
+// Use decrements remaining rage uses after activation.
 func (f *Rage) Use() {
 	f.uses -= 1
 }

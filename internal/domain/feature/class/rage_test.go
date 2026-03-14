@@ -1,0 +1,156 @@
+package class_test
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil"
+)
+
+func newRage() *class.Rage {
+	return class.NewRage(types.NewFeatureInstanceID(), types.ClassBarbarian)
+}
+
+func TestRage_BasicAccessors(t *testing.T) {
+	r := newRage()
+	if r.Type() != types.FeatureRage {
+		t.Errorf("type: expected FeatureRage, got %v", r.Type())
+	}
+	if r.ID() == 0 {
+		t.Error("ID: expected non-zero")
+	}
+	if r.Name() != "Rage" {
+		t.Errorf("name: expected Rage, got %q", r.Name())
+	}
+	if r.Priority() != 0 {
+		t.Errorf("priority: expected 0, got %d", r.Priority())
+	}
+	if r.ClassKey() != types.ClassBarbarian {
+		t.Errorf("class key: expected ClassBarbarian, got %v", r.ClassKey())
+	}
+	if r.Cost() != types.CostBonusAction {
+		t.Errorf("cost: expected CostBonusAction, got %v", r.Cost())
+	}
+}
+
+func TestRage_ActivationSpec(t *testing.T) {
+	r := newRage()
+	a := &testutil.Actor{ActorID: 1}
+	spec := r.ActivationSpec(a)
+	if spec.Key != r.ID() {
+		t.Error("activation spec key: expected feature ID")
+	}
+	if spec.Name != "Rage" {
+		t.Errorf("activation spec name: expected Rage, got %q", spec.Name)
+	}
+	if spec.Cost != types.CostBonusAction {
+		t.Errorf("activation spec cost: expected CostBonusAction")
+	}
+}
+
+func TestRage_CanActivate_NoUses(t *testing.T) {
+	r := newRage()
+	// uses=0 by default; used=0; 0>=0 → error
+	ctx := &hooks.ActivationCtx{Actor: &testutil.Actor{ActorID: 1}}
+	if err := r.CanActivate(ctx); err == nil {
+		t.Error("expected error when no uses remain")
+	}
+}
+
+func TestRage_CanActivate_HasUses(t *testing.T) {
+	r := newRage()
+	a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: 1}}
+	restCtx := &hooks.RestCtx{Actor: a}
+	_ = r.OnRest(restCtx)
+
+	ctx := &hooks.ActivationCtx{Actor: a}
+	if err := r.CanActivate(ctx); err != nil {
+		t.Errorf("expected no error after rest, got %v", err)
+	}
+}
+
+func TestRage_Activate(t *testing.T) {
+	r := newRage()
+	a := &testutil.Actor{ActorID: 42, Classes: map[types.ClassKey]int{types.ClassBarbarian: 1}}
+	restCtx := &hooks.RestCtx{Actor: a}
+	_ = r.OnRest(restCtx)
+
+	ctx := &hooks.ActivationCtx{Actor: a}
+	result, err := r.Activate(ctx)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.ApplyEffects) != 1 {
+		t.Fatalf("expected 1 effect, got %d", len(result.ApplyEffects))
+	}
+	if result.ApplyEffects[0].EffectType != types.EffectRaging {
+		t.Errorf("effect type: expected EffectRaging, got %v", result.ApplyEffects[0].EffectType)
+	}
+	if result.ApplyEffects[0].TargetActorID != 42 {
+		t.Errorf("target ID: expected 42, got %d", result.ApplyEffects[0].TargetActorID)
+	}
+}
+
+func TestRage_OnRest_SetsUses(t *testing.T) {
+	cases := []struct {
+		level    int
+		wantUses int
+	}{
+		{1, 2},
+		{3, 3},
+		{6, 4},
+		{12, 5},
+		{17, 6},
+	}
+	for _, tc := range cases {
+		r := newRage()
+		a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: tc.level}}
+		restCtx := &hooks.RestCtx{Actor: a}
+		_ = r.OnRest(restCtx)
+
+		ctx := &hooks.ActivationCtx{Actor: a}
+		if err := r.CanActivate(ctx); err != nil {
+			t.Errorf("level %d: expected %d uses, got error: %v", tc.level, tc.wantUses, err)
+		}
+	}
+}
+
+func TestRage_Use(t *testing.T) {
+	r := newRage()
+	a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: 1}}
+	restCtx := &hooks.RestCtx{Actor: a}
+	_ = r.OnRest(restCtx)
+
+	r.Use()
+
+	ctx := &hooks.ActivationCtx{Actor: a}
+	if err := r.CanActivate(ctx); err != nil {
+		t.Errorf("expected 1 use remaining after Use(), got error: %v", err)
+	}
+}
+
+func TestRage_RegisterAll(t *testing.T) {
+	reg := feature.NewRegistry()
+	if err := class.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	id := types.NewFeatureInstanceID()
+	f, err := reg.NewWithParams(types.FeatureRage, id, nil, feature.Ctx{})
+	if err != nil {
+		t.Fatalf("NewWithParams: %v", err)
+	}
+	if f.Type() != types.FeatureRage {
+		t.Errorf("expected FeatureRage, got %v", f.Type())
+	}
+}
+
+func TestRage_RegisterAll_DuplicateReturnsError(t *testing.T) {
+	reg := feature.NewRegistry()
+	_ = class.RegisterAll(reg)
+	if err := class.RegisterAll(reg); err == nil {
+		t.Error("expected error on duplicate RegisterAll")
+	}
+}

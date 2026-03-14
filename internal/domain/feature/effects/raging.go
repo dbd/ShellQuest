@@ -7,7 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// Raging implements the Rogue's Raging feature
+// Raging implements the effect-spawned feature that modifies combat behavior while a barbarian is raging.
 type Raging struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
@@ -52,7 +52,8 @@ func (f *Raging) ClassKey() types.ClassKey {
 	return f.classKey
 }
 
-// ClassKey returns the class key
+// Dispel returns a non-zero result if raging should end because the actor
+// neither attacked nor was attacked this turn.
 func (f *Raging) Dispel() hooks.DispelResult {
 	if !f.targeted && !f.attacked {
 		return hooks.DispelResult{
@@ -63,7 +64,7 @@ func (f *Raging) Dispel() hooks.DispelResult {
 	return hooks.DispelResult{}
 }
 
-// ClassKey returns the class key
+// ModifyIncomingDamage halves bludgeoning, piercing, and slashing damage while raging.
 func (f *Raging) ModifyIncomingDamage(ctx *hooks.DamageCtx) error {
 	if slices.Contains([]types.DamageType{types.DamageBludgeoning, types.DamagePiercing, types.DamageSlashing}, ctx.DamageType) {
 		ctx.Damage = ctx.Damage / 2
@@ -71,7 +72,7 @@ func (f *Raging) ModifyIncomingDamage(ctx *hooks.DamageCtx) error {
 	return nil
 }
 
-// ClassKey returns the class key
+// ModifyAttackDamage adds the rage damage bonus to outgoing attacks, scaled by class level.
 func (f *Raging) ModifyAttackDamage(ctx *hooks.DamageCtx) error {
 	cl := ctx.Attacker.ClassLevel(f.classKey)
 	damage := (cl / 8) + 2
