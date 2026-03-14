@@ -30,14 +30,14 @@ type StubWeaponItem struct {
 	ItemDice   dice.Dice
 }
 
-func (s *StubWeaponItem) ID() types.ItemInstanceID   { return 2 }
-func (s *StubWeaponItem) Name() string               { return s.ItemName }
-func (s *StubWeaponItem) Type() types.ItemCategory   { return types.ItemWeapon }
-func (s *StubWeaponItem) Rarity() types.Rarity       { return types.RarityCommon }
-func (s *StubWeaponItem) Weight() int                { return 3 }
-func (s *StubWeaponItem) Category() types.WeaponCategory { return types.WeaponCategoryMartial }
+func (s *StubWeaponItem) ID() types.ItemInstanceID                        { return 2 }
+func (s *StubWeaponItem) Name() string                                    { return s.ItemName }
+func (s *StubWeaponItem) Type() types.ItemCategory                        { return types.ItemWeapon }
+func (s *StubWeaponItem) Rarity() types.Rarity                            { return types.RarityCommon }
+func (s *StubWeaponItem) Weight() int                                     { return 3 }
+func (s *StubWeaponItem) Category() types.WeaponCategory                  { return types.WeaponCategoryMartial }
 func (s *StubWeaponItem) Range() (types.DistanceFeet, types.DistanceFeet) { return 5, 10 }
-func (s *StubWeaponItem) ToHit() int                 { return s.ItemToHit }
-func (s *StubWeaponItem) BaseDamage() int            { return s.ItemDamage }
-func (s *StubWeaponItem) RollDamage() dice.Dice      { return s.ItemDice }
-func (s *StubWeaponItem) Tags() types.Tags           { return nil }
+func (s *StubWeaponItem) ToHit() int                                      { return s.ItemToHit }
+func (s *StubWeaponItem) BaseDamage() int                                 { return s.ItemDamage }
+func (s *StubWeaponItem) RollDamage() dice.Dice                           { return s.ItemDice }
+func (s *StubWeaponItem) Tags() types.Tags                                { return nil }

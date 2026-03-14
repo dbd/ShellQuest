@@ -14,18 +14,18 @@ import (
 // minFeature satisfies feature.Feature with no hook implementations.
 type minFeature struct{ id types.FeatureInstanceID }
 
-func (f *minFeature) Type() types.FeatureKey        { return types.FeatureRaging }
-func (f *minFeature) ID() types.FeatureInstanceID   { return f.id }
-func (f *minFeature) Name() string                  { return "min" }
-func (f *minFeature) Priority() int                 { return 0 }
+func (f *minFeature) Type() types.FeatureKey      { return types.FeatureRaging }
+func (f *minFeature) ID() types.FeatureInstanceID { return f.id }
+func (f *minFeature) Name() string                { return "min" }
+func (f *minFeature) Priority() int               { return 0 }
 
 // fullFeature satisfies feature.Feature and every hook interface tracked by Manager.Rebuild.
 type fullFeature struct{ id types.FeatureInstanceID }
 
-func (f *fullFeature) Type() types.FeatureKey        { return types.FeatureRaging }
-func (f *fullFeature) ID() types.FeatureInstanceID   { return f.id }
-func (f *fullFeature) Name() string                  { return "full" }
-func (f *fullFeature) Priority() int                 { return 0 }
+func (f *fullFeature) Type() types.FeatureKey      { return types.FeatureRaging }
+func (f *fullFeature) ID() types.FeatureInstanceID { return f.id }
+func (f *fullFeature) Name() string                { return "full" }
+func (f *fullFeature) Priority() int               { return 0 }
 
 // hooks.Feature (embedded in action/combat hooks)
 // Action
@@ -34,15 +34,15 @@ func (f *fullFeature) AfterAction(*hooks.ActionCtx) error  { return nil }
 
 // Combat
 func (f *fullFeature) BeforeAttack(*hooks.AttackCtx) error          { return nil }
-func (f *fullFeature) OnHit(*hooks.AttackCtx) error                  { return nil }
-func (f *fullFeature) ModifyAttackingDamage(*hooks.DamageCtx) error  { return nil }
-func (f *fullFeature) ModifyIncomingDamage(*hooks.DamageCtx) error   { return nil }
-func (f *fullFeature) BeforeDamage(*hooks.DamageCtx) error           { return nil }
-func (f *fullFeature) AfterDamage(*hooks.DamageCtx) error            { return nil }
+func (f *fullFeature) OnHit(*hooks.AttackCtx) error                 { return nil }
+func (f *fullFeature) ModifyAttackingDamage(*hooks.DamageCtx) error { return nil }
+func (f *fullFeature) ModifyIncomingDamage(*hooks.DamageCtx) error  { return nil }
+func (f *fullFeature) BeforeDamage(*hooks.DamageCtx) error          { return nil }
+func (f *fullFeature) AfterDamage(*hooks.DamageCtx) error           { return nil }
 
 // Turn
-func (f *fullFeature) OnTurnStart(*hooks.TurnCtx) error    { return nil }
-func (f *fullFeature) OnTurnEnd(*hooks.TurnCtx) error      { return nil }
+func (f *fullFeature) OnTurnStart(*hooks.TurnCtx) error      { return nil }
+func (f *fullFeature) OnTurnEnd(*hooks.TurnCtx) error        { return nil }
 func (f *fullFeature) ModifyTurnBudget(*hooks.TurnCtx) error { return nil }
 
 // Target
@@ -59,8 +59,8 @@ func (f *fullFeature) Activate(*hooks.ActivationCtx) (hooks.ActivationResult, er
 func (f *fullFeature) Use() {}
 
 // Roll hooks (no Feature embedding)
-func (f *fullFeature) BeforeRoll(hooks.RollCtx) {}
-func (f *fullFeature) ModifyRoll(hooks.RollCtx) {}
+func (f *fullFeature) BeforeRoll(hooks.RollCtx)   {}
+func (f *fullFeature) ModifyRoll(hooks.RollCtx)   {}
 func (f *fullFeature) AfterRoll(hooks.RollResult) {}
 
 // --- Registry ---
