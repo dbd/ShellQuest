@@ -1,4 +1,4 @@
-package resolve_test
+package resolve
 
 import (
 	"errors"
@@ -10,7 +10,6 @@ import (
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
@@ -27,22 +26,22 @@ func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.
 	return actor.WithFeature(rage), rageID
 }
 
-func rageCtx(actor *testutil.Actor) resolve.Ctx {
-	return resolve.Ctx{
+func rageCtx(actor *testutil.Actor) Ctx {
+	return Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
-		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			if id == actor.ActorID {
 				return actor, true
 			}
 			return nil, false
 		},
-		ActivatorLookup: func(id types.ActorID) (resolve.Activator, bool) {
+		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
 			if id == actor.ActorID {
 				return actor, true
 			}
 			return nil, false
 		},
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actor.ActorID {
 				return actor, true
 			}
@@ -56,7 +55,7 @@ func TestResolveActivateIntent_Rage(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor, rageID := newRageActor(actorID, 1)
 
-	evts, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: rageID,
 	})
@@ -104,7 +103,7 @@ func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
 	rage := class.NewRage(rageID, types.ClassBarbarian)
 	actor := testutil.NewMockActor(actorID).WithFeature(rage)
 
-	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: rageID,
 	})
@@ -128,7 +127,7 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 	stateActor, _ := sf.NewActor(state.ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
 	s.Actors[actorID] = stateActor
 
-	evts, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: rageID,
 	})
@@ -147,13 +146,13 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 
 // TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
-	ctx := resolve.Ctx{
+	ctx := Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
-		ActivatorLookup: func(id types.ActorID) (resolve.Activator, bool) {
+		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveActivateIntent(ctx, intent.IntentActivate{
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
 		TargetActorID:     99,
 		FeatureInstanceID: 1,
 	})
@@ -164,13 +163,13 @@ func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
 
 // TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveActivateIntent_MissingActivatorLookup(t *testing.T) {
-	ctx := resolve.Ctx{
+	ctx := Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
-		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveActivateIntent(ctx, intent.IntentActivate{
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
 		TargetActorID:     99,
 		FeatureInstanceID: 1,
 	})
@@ -187,7 +186,7 @@ func TestResolveActivateIntent_FeatureNotFound(t *testing.T) {
 	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubFeature{FeatureID: otherID})
 	// Search for a different ID — loop iterates over otherID, continues, then returns "not found".
-	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: types.NewFeatureInstanceID(),
 	})
@@ -204,7 +203,7 @@ func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
 	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubFeature{FeatureID: featID})
 
-	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: featID,
 	})
@@ -223,7 +222,7 @@ func TestResolveActivateIntent_Activate_Error(t *testing.T) {
 			ActivateErr: errors.New("activation error"),
 		})
 
-	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: featID,
 	})
@@ -245,7 +244,7 @@ func TestResolveActivateIntent_Activate_Cancel(t *testing.T) {
 			},
 		})
 
-	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: featID,
 	})

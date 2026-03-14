@@ -1,4 +1,4 @@
-package resolve_test
+package resolve
 
 import (
 	"testing"
@@ -7,7 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	weaponpkg "github.com/dbd/ShellQuest/internal/domain/items/weapon"
-	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
@@ -34,8 +33,8 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 	})
 	s.Actors[actorID] = actor
 
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -43,7 +42,7 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 		},
 	}
 
-	evts, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: dagger.ID(),
 	})
@@ -119,8 +118,8 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	})
 	s.Actors[actorID] = actor
 
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -129,7 +128,7 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	}
 
 	// Equip first weapon.
-	evts, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: first.ID(),
 	})
@@ -141,7 +140,7 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	}
 
 	// Equip second weapon — should unequip first.
-	evts, err = resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err = ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: second.ID(),
 	})
@@ -183,12 +182,12 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 
 // TestResolveEquipIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	_, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  99,
 		ItemInstanceID: 1,
 	})
@@ -201,15 +200,15 @@ func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
 func TestResolveEquipIntent_ItemNotInInventory(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor := &testutil.Actor{ActorID: actorID} // empty inventory
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	_, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: 999,
 	})
@@ -234,15 +233,15 @@ func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
 	})
 	s.Actors[actorID] = actor
 
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	_, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: rope.ID(),
 	})
@@ -282,8 +281,8 @@ func TestResolveEquipIntent_ReplacesArmor(t *testing.T) {
 	})
 	s.Actors[actorID] = actor
 
-	ctx := resolve.Ctx{
-		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
+	ctx := Ctx{
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -292,7 +291,7 @@ func TestResolveEquipIntent_ReplacesArmor(t *testing.T) {
 	}
 
 	// Equip first armor.
-	evts, err := resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: first.ID(),
 	})
@@ -304,7 +303,7 @@ func TestResolveEquipIntent_ReplacesArmor(t *testing.T) {
 	}
 
 	// Equip second armor — should unequip first.
-	evts, err = resolve.ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err = ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actorID,
 		ItemInstanceID: second.ID(),
 	})
