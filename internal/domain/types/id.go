@@ -27,22 +27,22 @@ func NewActorID() ActorID {
 	return ActorID(nextActorID.Add(1))
 }
 
-// NewActorID generates a new unique actor ID
+// NewFeatureInstanceID generates a new unique feature instance ID.
 func NewFeatureInstanceID() FeatureInstanceID {
 	return FeatureInstanceID(nextFeatureInstanceID.Add(1))
 }
 
-// NewActorID generates a new unique actor ID
+// NewClassInstanceID generates a new unique class instance ID.
 func NewClassInstanceID() ClassInstanceID {
 	return ClassInstanceID(nextClassInstanceID.Add(1))
 }
 
-// NewActorID generates a new unique actor ID
+// NewSpellID generates a new unique spell ID.
 func NewSpellID() SpellID {
 	return SpellID(nextSpellID.Add(1))
 }
 
-// NewActorID generates a new unique actor ID
+// NewItemInstanceID generates a new unique item instance ID.
 func NewItemInstanceID() ItemInstanceID {
 	return ItemInstanceID(nextItemInstanceID.Add(1))
 }
