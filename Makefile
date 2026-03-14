@@ -10,7 +10,7 @@
 #   make coverage        - generate coverage report
 #   make coverage-html   - generate HTML coverage report
 #   make coverage-report - generate and serve coverage report via HTTP
-#   make all             - boundaries + test + build
+#   make all             - boundaries + test + lint + fmt + build
 # =========================================================
 
 SHELL := /bin/sh
@@ -170,19 +170,20 @@ boundaries:
 		exit 1; \
 	fi; \
 	\
-	echo " -> testutil: no state/resolve/hooks/rules/events/intent/roll/dice"; \
+	echo " -> testutil: no state/resolve/rules/events/intent/roll/feature/effect"; \
 	if $(GO) list -f '{{join .Imports " "}}' ./internal/testutil/... \
-		| grep -E "$$MOD/internal/domain/(state|resolve|hooks|rules|events|intent|roll|dice)" >/dev/null 2>&1; then \
+		| grep -E "$$MOD/internal/domain/(state|resolve|rules|events|intent|roll|feature|effect)" >/dev/null 2>&1; then \
 		echo "ERROR: internal/testutil imports forbidden domain packages"; \
 		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/testutil/... | grep -E "$$MOD/internal/domain/"; \
 		exit 1; \
 	fi; \
 	\
-	echo " -> types: stdlib only (no internal/*)"; \
+	echo " -> types: stdlib + dice only"; \
 	if $(GO) list -f '{{join .Imports " "}}' ./internal/domain/types/... \
-		| grep -E "$$MOD/internal/" >/dev/null 2>&1; then \
-		echo "ERROR: internal/domain/types imports internal/*"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/types/... | grep -E "$$MOD/internal/"; \
+		| grep -E "$$MOD/internal/" \
+		| grep -Ev "$$MOD/internal/domain/dice" >/dev/null 2>&1; then \
+		echo "ERROR: internal/domain/types imports forbidden internal/* (only dice allowed)"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/domain/types/... | grep -E "$$MOD/internal/" | grep -Ev "$$MOD/internal/domain/dice"; \
 		exit 1; \
 	fi; \
 	\
