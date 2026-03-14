@@ -3,6 +3,7 @@ package rules
 import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -23,13 +24,30 @@ type Mover interface {
 	Movement() types.DistanceFeet
 }
 
-func AC(actor Actor) int {
-	ac := 10
+type Equipper interface {
+	EquippedArmor() items.Armor
+	EquippedWeapon() items.Weapon
+	Stats() types.Stats
+}
+
+type Stater interface {
+	Stats() types.Stats
+}
+
+type Factioner interface {
+}
+
+func AC(actor Equipper) int {
+	base := 10
+	if actor.EquippedArmor() != nil {
+		base = actor.EquippedArmor().AC()
+	}
+	ac := base
 	ac += actor.Stats().Modifier(types.Dexterity)
 	return ac
 }
 
-func Modifier(actor Actor, stat types.Stat) int {
+func Modifier(actor Stater, stat types.Stat) int {
 	return actor.Stats().Modifier(stat)
 }
 
@@ -65,7 +83,7 @@ func CanUseMovement(actor TurnActor) bool {
 	return MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
 }
 
-func IsHostile(source, target Actor) bool {
+func IsHostile(source, target Factioner) bool {
 	// stub for now, will have to add faction system and check effects later
 	return true
 }

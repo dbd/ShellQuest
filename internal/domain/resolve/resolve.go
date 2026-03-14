@@ -1,8 +1,8 @@
 package resolve
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/effect"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -13,14 +13,32 @@ type RNG interface {
 
 type Combatant interface {
 	types.Combatant
-	Features() feature.Manager
-	Effects() effect.Manager
+	rules.Equipper
+	Equipment() types.ActorEquipment
+	Inventory() types.Inventory
+	BeforeAttackHooks() []hooks.BeforeAttack
+	OnHitHooks() []hooks.OnHit
+	BeforeDamageHooks() []hooks.BeforeDamage
+	ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage
+	ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage
+	AfterDamageHooks() []hooks.AfterDamage
+}
+
+type Activator interface {
+	types.Progressor
+	ActivatablesHooks() []hooks.Activatable
+}
+
+type Hoarder interface {
+	types.ActorIdentity
 	Equipment() types.ActorEquipment
 	Inventory() types.Inventory
 }
 
 type Ctx struct {
-	RNG         RNG
-	Sink        trace.Sink
-	ActorLookup func(id types.ActorID) (Combatant, bool)
+	RNG             RNG
+	Sink            trace.Sink
+	CombatantLookup func(id types.ActorID) (Combatant, bool)
+	ActivatorLookup func(id types.ActorID) (Activator, bool)
+	HoarderLookup   func(id types.ActorID) (Hoarder, bool)
 }

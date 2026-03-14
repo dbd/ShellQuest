@@ -72,15 +72,6 @@ func TestActor_Stats(t *testing.T) {
 	}
 }
 
-func TestActor_Effects(t *testing.T) {
-	f := &Factory{}
-	actor, _ := f.NewActor(ActorConfig{ActorID: 1, Hp: 10, Maxhp: 10})
-	effs := actor.Effects()
-	if effs.Count() != 0 {
-		t.Errorf("Effects: expected 0 effects, got %d", effs.Count())
-	}
-}
-
 // TestActor_BadEquipment verifies that EquippedArmor/Weapon return nil when the
 // equipment slot points to an item ID not present in the inventory.
 func TestActor_BadEquipment(t *testing.T) {

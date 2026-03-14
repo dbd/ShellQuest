@@ -132,7 +132,7 @@ func TestReduceUnequipItem_FeatureAlreadyRemoved_IsNoop(t *testing.T) {
 
 	a, _ := s.Actor(actorID)
 	var featID types.FeatureInstanceID
-	for _, feat := range a.Features().All {
+	for _, feat := range a.Features() {
 		featID = feat.ID()
 	}
 

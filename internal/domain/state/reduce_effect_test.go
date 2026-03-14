@@ -83,7 +83,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 		t.Error("actor should have EffectRaging")
 	}
 	var hasRaging bool
-	for _, feat := range a.Features().All {
+	for _, feat := range a.Features() {
 		if feat.Type() == types.FeatureRaging {
 			hasRaging = true
 			break
@@ -126,7 +126,7 @@ func TestReduceTickEffects_RemovesFeatureOnExpiry(t *testing.T) {
 	if a.HasEffect(types.EffectRaging) {
 		t.Error("expected EffectRaging removed after tick")
 	}
-	for _, feat := range a.Features().All {
+	for _, feat := range a.Features() {
 		if feat.Type() == types.FeatureRaging {
 			t.Error("expected FeatureRaging removed when EffectRaging expired")
 		}

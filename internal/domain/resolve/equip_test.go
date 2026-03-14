@@ -35,7 +35,7 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 	s.Actors[actorID] = actor
 
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -120,7 +120,7 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	s.Actors[actorID] = actor
 
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -184,7 +184,7 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 // TestResolveEquipIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			return nil, false
 		},
 	}
@@ -202,7 +202,7 @@ func TestResolveEquipIntent_ItemNotInInventory(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor := &testutil.Actor{ActorID: actorID} // empty inventory
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -235,7 +235,7 @@ func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
 	s.Actors[actorID] = actor
 
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}
@@ -283,7 +283,7 @@ func TestResolveEquipIntent_ReplacesArmor(t *testing.T) {
 	s.Actors[actorID] = actor
 
 	ctx := resolve.Ctx{
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actorID {
 				return actor, true
 			}

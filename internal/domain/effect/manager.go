@@ -2,14 +2,36 @@ package effect
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
-// Manager manages temporary effects on an actor
-type Manager struct {
+// manager manages temporary effects on an actor
+type Manager interface {
+	Add(effect *types.Effect)
+	RemoveByIndex(index int)
+	Remove(effectType types.EffectType) int
+	RemoveByFeatureSource(source types.FeatureInstanceID) int
+	RemoveByActorSource(source types.ActorID) int
+	RemoveConcentration() int
+	Has(effectType types.EffectType) bool
+	Get(effectType types.EffectType) *types.Effect
+	GetAll(effectType types.EffectType) []*types.Effect
+	All() []*types.Effect
+	Count() int
+	Tick() []types.Effect
+	IsConcentrating() bool
+	Extend(effectType types.EffectType, additionalDuration int) int
+}
+
+// manager holds temporary effects on an actor
+type manager struct {
 	effects []*types.Effect
+}
+
+func NewManager() *manager {
+	return &manager{}
 }
 
 // Add adds an effect to the manager. If the effect requires concentration,
 // any existing concentration effects are removed first.
-func (m *Manager) Add(effect *types.Effect) {
+func (m *manager) Add(effect *types.Effect) {
 	if effect.Concentration {
 		m.RemoveConcentration()
 	}
@@ -18,14 +40,14 @@ func (m *Manager) Add(effect *types.Effect) {
 }
 
 // Remove removes an effect by index
-func (m *Manager) RemoveByIndex(index int) {
+func (m *manager) RemoveByIndex(index int) {
 	if index >= 0 && index < len(m.effects) {
 		m.effects = append(m.effects[:index], m.effects[index+1:]...)
 	}
 }
 
 // RemoveByType removes all effects of a specific type
-func (m *Manager) Remove(effectType types.EffectType) int {
+func (m *manager) Remove(effectType types.EffectType) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Type == effectType {
@@ -37,7 +59,7 @@ func (m *Manager) Remove(effectType types.EffectType) int {
 }
 
 // RemoveByFeatureSource removes all effects from a specific feature source
-func (m *Manager) RemoveByFeatureSource(source types.FeatureInstanceID) int {
+func (m *manager) RemoveByFeatureSource(source types.FeatureInstanceID) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].FeatureSourceID == source {
@@ -49,7 +71,7 @@ func (m *Manager) RemoveByFeatureSource(source types.FeatureInstanceID) int {
 }
 
 // RemoveByActorSource removes all effects from a specific actor source
-func (m *Manager) RemoveByActorSource(source types.ActorID) int {
+func (m *manager) RemoveByActorSource(source types.ActorID) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].ActorSourceID == source {
@@ -61,7 +83,7 @@ func (m *Manager) RemoveByActorSource(source types.ActorID) int {
 }
 
 // RemoveConcentration removes all concentration effects
-func (m *Manager) RemoveConcentration() int {
+func (m *manager) RemoveConcentration() int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Concentration {
@@ -73,7 +95,7 @@ func (m *Manager) RemoveConcentration() int {
 }
 
 // Has checks if the actor has an effect of the given type
-func (m *Manager) Has(effectType types.EffectType) bool {
+func (m *manager) Has(effectType types.EffectType) bool {
 	for _, e := range m.effects {
 		if e.Type == effectType {
 			return true
@@ -83,7 +105,7 @@ func (m *Manager) Has(effectType types.EffectType) bool {
 }
 
 // Get returns the first effect of the given type (nil if not found)
-func (m *Manager) Get(effectType types.EffectType) *types.Effect {
+func (m *manager) Get(effectType types.EffectType) *types.Effect {
 	for _, e := range m.effects {
 		if e.Type == effectType {
 			return e
@@ -93,7 +115,7 @@ func (m *Manager) Get(effectType types.EffectType) *types.Effect {
 }
 
 // GetAll returns all effects of the given type
-func (m *Manager) GetAll(effectType types.EffectType) []*types.Effect {
+func (m *manager) GetAll(effectType types.EffectType) []*types.Effect {
 	var result []*types.Effect
 	for _, e := range m.effects {
 		if e.Type == effectType {
@@ -104,19 +126,19 @@ func (m *Manager) GetAll(effectType types.EffectType) []*types.Effect {
 }
 
 // All returns all effects
-func (m *Manager) All() []*types.Effect {
+func (m *manager) All() []*types.Effect {
 	return m.effects
 }
 
 // Count returns the total number of effects
-func (m *Manager) Count() int {
+func (m *manager) Count() int {
 	return len(m.effects)
 }
 
 // Tick decrements all effect durations and returns
 // copies of every effect that expired. Callers use the returned values to
 // produce the appropriate events (ExpireEffect, RemoveFeature, etc.).
-func (m *Manager) Tick() []types.Effect {
+func (m *manager) Tick() []types.Effect {
 	var expired []types.Effect
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].Tick() {
@@ -127,7 +149,7 @@ func (m *Manager) Tick() []types.Effect {
 }
 
 // IsConcentrating returns true if the actor has any concentration effect
-func (m *Manager) IsConcentrating() bool {
+func (m *manager) IsConcentrating() bool {
 	for _, e := range m.effects {
 		if e.Concentration {
 			return true
@@ -137,7 +159,7 @@ func (m *Manager) IsConcentrating() bool {
 }
 
 // Extend extends the duration of effects of a given type
-func (m *Manager) Extend(effectType types.EffectType, additionalDuration int) int {
+func (m *manager) Extend(effectType types.EffectType, additionalDuration int) int {
 	extended := 0
 	for _, e := range m.effects {
 		if e.Type == effectType {

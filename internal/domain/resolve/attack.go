@@ -24,11 +24,11 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
 	}
-	attacker, ok := ctx.ActorLookup(intent.AttackerID)
+	attacker, ok := ctx.CombatantLookup(intent.AttackerID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
-	defender, ok := ctx.ActorLookup(intent.DefenderID)
+	defender, ok := ctx.CombatantLookup(intent.DefenderID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
@@ -93,7 +93,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 
 // executeBeforeAttack runs BeforeAttack hooks from cached slice
 func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
-	for _, h := range attacker.Features().BeforeAttack {
+	for _, h := range attacker.BeforeAttackHooks() {
 		if err := h.BeforeAttack(actx); err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) err
 
 // executeOnHit runs OnHit hooks from cached slice
 func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
-	for _, h := range attacker.Features().OnHit {
+	for _, h := range attacker.OnHitHooks() {
 		if err := h.OnHit(actx); err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
 
 // executeOnHit runs OnHit hooks from cached slice
 func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
-	for _, h := range attacker.Features().BeforeDamage {
+	for _, h := range attacker.BeforeDamageHooks() {
 		if err := h.BeforeDamage(dctx); err != nil {
 			return err
 		}
@@ -126,12 +126,12 @@ func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) err
 
 // executeOnHit runs OnHit hooks from cached slice
 func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Combatant) error {
-	for _, h := range attacker.Features().ModifyAttackingDamage {
+	for _, h := range attacker.ModifyAttackingDamageHooks() {
 		if err := h.ModifyAttackingDamage(dctx); err != nil {
 			return err
 		}
 	}
-	for _, h := range defender.Features().ModifyIncomingDamage {
+	for _, h := range defender.ModifyIncomingDamageHooks() {
 		if err := h.ModifyIncomingDamage(dctx); err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Comb
 
 // executeOnHit runs OnHit hooks from cached slice
 func executeAfterDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
-	for _, h := range attacker.Features().AfterDamage {
+	for _, h := range attacker.AfterDamageHooks() {
 		if err := h.AfterDamage(dctx); err != nil {
 			return err
 		}

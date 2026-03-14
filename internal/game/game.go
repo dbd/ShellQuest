@@ -46,9 +46,11 @@ func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 
 func (g *Game) resolveCtx() resolve.Ctx {
 	return resolve.Ctx{
-		RNG:         g.rng,
-		Sink:        g.sink,
-		ActorLookup: g.ActorLookup,
+		RNG:             g.rng,
+		Sink:            g.sink,
+		CombatantLookup: g.CombatantLookup,
+		ActivatorLookup: g.ActivatorLookup,
+		HoarderLookup:   g.HoarderLookup,
 	}
 }
 func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
@@ -59,7 +61,17 @@ func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
 	}
 }
 
-func (g *Game) ActorLookup(id types.ActorID) (resolve.Combatant, bool) {
+func (g *Game) CombatantLookup(id types.ActorID) (resolve.Combatant, bool) {
+	a, ok := g.state.Actors[id]
+	return a, ok
+}
+
+func (g *Game) ActivatorLookup(id types.ActorID) (resolve.Activator, bool) {
+	a, ok := g.state.Actors[id]
+	return a, ok
+}
+
+func (g *Game) HoarderLookup(id types.ActorID) (resolve.Hoarder, bool) {
 	a, ok := g.state.Actors[id]
 	return a, ok
 }

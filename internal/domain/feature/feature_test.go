@@ -122,35 +122,35 @@ func TestRegistry_NewWithParams_UnknownType(t *testing.T) {
 // --- Manager ---
 
 func TestManager_Add(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
-	if len(m.All) != 1 {
-		t.Errorf("expected 1 feature, got %d", len(m.All))
+	if len(m.All()) != 1 {
+		t.Errorf("expected 1 feature, got %d", len(m.All()))
 	}
 }
 
 func TestManager_Remove_Found(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 	if !m.Remove(1) {
 		t.Error("expected true when removing existing feature")
 	}
-	if len(m.All) != 0 {
-		t.Errorf("expected 0 features, got %d", len(m.All))
+	if len(m.All()) != 0 {
+		t.Errorf("expected 0 features, got %d", len(m.All()))
 	}
 }
 
 func TestManager_Remove_NotFound(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	if m.Remove(99) {
 		t.Error("expected false when removing non-existent feature")
 	}
 }
 
 func TestManager_Has(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 	if !m.Has(1) {
@@ -162,7 +162,7 @@ func TestManager_Has(t *testing.T) {
 }
 
 func TestManager_Get(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 
@@ -178,7 +178,7 @@ func TestManager_Get(t *testing.T) {
 
 func TestManager_Rebuild_AllHooks(t *testing.T) {
 	// fullFeature implements every hook — Rebuild should index it into every slice.
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &fullFeature{id: 1}
 	m.Add(f) // triggers Rebuild
 
@@ -186,22 +186,22 @@ func TestManager_Rebuild_AllHooks(t *testing.T) {
 		name string
 		got  int
 	}{
-		{"BeforeAction", len(m.BeforeAction)},
-		{"AfterAction", len(m.AfterAction)},
-		{"BeforeAttack", len(m.BeforeAttack)},
-		{"OnHit", len(m.OnHit)},
-		{"ModifyAttackingDamage", len(m.ModifyAttackingDamage)},
-		{"ModifyIncomingDamage", len(m.ModifyIncomingDamage)},
-		{"BeforeDamage", len(m.BeforeDamage)},
-		{"AfterDamage", len(m.AfterDamage)},
-		{"OnTurnStart", len(m.OnTurnStart)},
-		{"OnTurnEnd", len(m.OnTurnEnd)},
-		{"ModifyTurnBudget", len(m.ModifyTurnBudget)},
-		{"BeforeTarget", len(m.BeforeTarget)},
-		{"Activatables", len(m.Activatables)},
-		{"BeforeRoll", len(m.BeforeRoll)},
-		{"ModifyRoll", len(m.ModifyRoll)},
-		{"AfterRoll", len(m.AfterRoll)},
+		{"BeforeAction", len(m.BeforeActionHooks())},
+		{"AfterAction", len(m.AfterActionHooks())},
+		{"BeforeAttack", len(m.BeforeAttackHooks())},
+		{"OnHit", len(m.OnHitHooks())},
+		{"ModifyAttackingDamage", len(m.ModifyAttackingDamageHooks())},
+		{"ModifyIncomingDamage", len(m.ModifyIncomingDamageHooks())},
+		{"BeforeDamage", len(m.BeforeDamageHooks())},
+		{"AfterDamage", len(m.AfterDamageHooks())},
+		{"OnTurnStart", len(m.OnTurnStartHooks())},
+		{"OnTurnEnd", len(m.OnTurnEndHooks())},
+		{"ModifyTurnBudget", len(m.ModifyTurnBudgetHooks())},
+		{"BeforeTarget", len(m.BeforeTargetHooks())},
+		{"Activatables", len(m.ActivatablesHooks())},
+		{"BeforeRoll", len(m.BeforeRollHooks())},
+		{"ModifyRoll", len(m.ModifyRollHooks())},
+		{"AfterRoll", len(m.AfterRollHooks())},
 	}
 	for _, c := range checks {
 		if c.got != 1 {
@@ -211,12 +211,12 @@ func TestManager_Rebuild_AllHooks(t *testing.T) {
 }
 
 func TestManager_Rebuild_ClearsOnRemove(t *testing.T) {
-	var m feature.Manager
+	m := feature.NewManager()
 	f := &fullFeature{id: 1}
 	m.Add(f)
 	m.Remove(1)
-	if len(m.BeforeAction) != 0 {
-		t.Errorf("expected BeforeAction cleared after remove, got %d", len(m.BeforeAction))
+	if len(m.BeforeActionHooks()) != 0 {
+		t.Errorf("expected BeforeAction cleared after remove, got %d", len(m.BeforeActionHooks()))
 	}
 }
 
