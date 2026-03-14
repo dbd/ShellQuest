@@ -86,20 +86,38 @@ func (s Stats) Get(stat Stat) int {
 	}
 }
 
-// Get retrieves an ability score by stat type (for saving throws, spell DCs, etc.)
+// Modifier returns the D&D ability modifier for the given stat: (score-10)/2.
 func (s Stats) Modifier(stat Stat) int {
 	switch stat {
 	case Strength:
+		if s.Str < 10 {
+			s.Str -= 1
+		}
 		return (s.Str - 10) / 2
 	case Dexterity:
+		if s.Dex < 10 {
+			s.Dex -= 1
+		}
 		return (s.Dex - 10) / 2
 	case Constitution:
+		if s.Con < 10 {
+			s.Con -= 1
+		}
 		return (s.Con - 10) / 2
 	case Intelligence:
+		if s.Int < 10 {
+			s.Int -= 1
+		}
 		return (s.Int - 10) / 2
 	case Wisdom:
+		if s.Wis < 10 {
+			s.Wis -= 1
+		}
 		return (s.Wis - 10) / 2
 	case Charisma:
+		if s.Cha < 10 {
+			s.Cha -= 1
+		}
 		return (s.Cha - 10) / 2
 	default:
 		return 0 // Default to 10 (no modifier)
