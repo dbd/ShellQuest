@@ -2,6 +2,9 @@ package events
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
+// ApplyEffect adds an effect to an actor. The reducer calls EffectManager.Add,
+// which will drop any existing concentration effect if the new one also
+// requires concentration.
 type ApplyEffect struct {
 	TargetID        types.ActorID
 	SourceActorID   types.ActorID
@@ -13,6 +16,9 @@ func (ApplyEffect) EventKind() string {
 	return "Apply Effect"
 }
 
+// ExpireEffect removes a specific effect from an actor. Emitted by the
+// pipeline when TickEffects causes an effect's duration to reach zero, or when
+// concentration is broken.
 type ExpireEffect struct {
 	TargetID        types.ActorID
 	SourceActorID   types.ActorID
@@ -24,6 +30,9 @@ func (ExpireEffect) EventKind() string {
 	return "Expire Effect"
 }
 
+// TickEffects advances the effect clock for an actor by one tick. The reducer
+// calls EffectManager.Tick and emits ExpireEffect for any effects whose
+// duration reaches zero.
 type TickEffects struct {
 	ActorID types.ActorID
 }
