@@ -9,13 +9,12 @@ type Manager struct {
 
 // Add adds an effect to the manager. If the effect requires concentration,
 // any existing concentration effects are removed first.
-func (m *Manager) Add(effect *types.Effect) error {
+func (m *Manager) Add(effect *types.Effect) {
 	if effect.Concentration {
 		m.RemoveConcentration()
 	}
 
 	m.effects = append(m.effects, effect)
-	return nil
 }
 
 // Remove removes an effect by index

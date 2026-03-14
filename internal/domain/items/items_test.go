@@ -13,11 +13,11 @@ var weaponSpec = types.ItemTemplate{
 	Weight:   3,
 	Rarity:   types.RarityCommon,
 	Weapon: &types.WeaponSpec{
-		BaseDamage: 4,
-		ToHit:      2,
+		BaseDamage:  4,
+		ToHit:       2,
 		RangeNormal: 5,
 		RangeLong:   10,
-		Category:   types.WeaponCategoryMartial,
+		Category:    types.WeaponCategoryMartial,
 	},
 }
 

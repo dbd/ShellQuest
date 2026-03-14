@@ -79,11 +79,11 @@ func TestInBounds(t *testing.T) {
 		p   types.Pos
 		out bool
 	}{
-		{types.Pos{0, 0}, true},
-		{types.Pos{9, 9}, true},
-		{types.Pos{10, 0}, false},
-		{types.Pos{0, 10}, false},
-		{types.Pos{-1, 0}, false},
+		{types.Pos{X: 0, Y: 0}, true},
+		{types.Pos{X: 9, Y: 9}, true},
+		{types.Pos{X: 10, Y: 0}, false},
+		{types.Pos{X: 0, Y: 10}, false},
+		{types.Pos{X: -1, Y: 0}, false},
 	}
 	for _, d := range data {
 		if got := w.InBounds(d.p); got != d.out {
@@ -96,7 +96,7 @@ func TestInBounds(t *testing.T) {
 
 func TestIsPassable_OOB(t *testing.T) {
 	w := newWorld()
-	if w.IsPassable(types.Pos{-1, 0}) {
+	if w.IsPassable(types.Pos{X: -1, Y: 0}) {
 		t.Error("expected not passable out of bounds")
 	}
 }
@@ -105,14 +105,14 @@ func TestIsPassable_OOB(t *testing.T) {
 
 func TestIsOpaque_OOB(t *testing.T) {
 	w := newWorld()
-	if !w.IsOpaque(types.Pos{-1, 0}) {
+	if !w.IsOpaque(types.Pos{X: -1, Y: 0}) {
 		t.Error("expected opaque out of bounds")
 	}
 }
 
 func TestIsOpaque_InBoundsNotOpaque(t *testing.T) {
 	w := newWorld()
-	if w.IsOpaque(types.Pos{0, 0}) {
+	if w.IsOpaque(types.Pos{X: 0, Y: 0}) {
 		t.Error("expected not opaque for empty tile")
 	}
 }
@@ -121,7 +121,7 @@ func TestIsOpaque_InBoundsNotOpaque(t *testing.T) {
 
 func TestPlaceActor_Success(t *testing.T) {
 	w := newWorld()
-	if err := w.PlaceActor(1, types.Pos{1, 1}); err != nil {
+	if err := w.PlaceActor(1, types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	pos, ok := w.PosOf(1)
@@ -132,14 +132,14 @@ func TestPlaceActor_Success(t *testing.T) {
 
 func TestPlaceActor_OutOfBounds(t *testing.T) {
 	w := newWorld()
-	if err := w.PlaceActor(1, types.Pos{99, 99}); err == nil {
+	if err := w.PlaceActor(1, types.Pos{X: 99, Y: 99}); err == nil {
 		t.Error("expected error for out-of-bounds placement")
 	}
 }
 
 func TestPlaceActor_Blocked(t *testing.T) {
 	w := newWorld()
-	p := types.Pos{2, 2}
+	p := types.Pos{X: 2, Y: 2}
 	w.SetWall(p)
 	if err := w.PlaceActor(1, p); err == nil {
 		t.Error("expected error placing on wall")
@@ -148,7 +148,7 @@ func TestPlaceActor_Blocked(t *testing.T) {
 
 func TestPlaceActor_Occupied(t *testing.T) {
 	w := newWorld()
-	p := types.Pos{3, 3}
+	p := types.Pos{X: 3, Y: 3}
 	_ = w.PlaceActor(1, p)
 	if err := w.PlaceActor(2, p); err == nil {
 		t.Error("expected error for occupied tile")
@@ -158,11 +158,11 @@ func TestPlaceActor_Occupied(t *testing.T) {
 func TestPlaceActor_MovesExisting(t *testing.T) {
 	// Placing same actor again clears old position.
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{1, 1})
-	if err := w.PlaceActor(1, types.Pos{2, 2}); err != nil {
+	_ = w.PlaceActor(1, types.Pos{X: 1, Y: 1})
+	if err := w.PlaceActor(1, types.Pos{X: 2, Y: 2}); err != nil {
 		t.Fatalf("expected no error re-placing actor, got %v", err)
 	}
-	_, occupied := w.ActorAt(types.Pos{1, 1})
+	_, occupied := w.ActorAt(types.Pos{X: 1, Y: 1})
 	if occupied {
 		t.Error("expected old position vacated")
 	}
@@ -172,8 +172,8 @@ func TestPlaceActor_MovesExisting(t *testing.T) {
 
 func TestMoveActor_Success(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	if err := w.MoveActor(1, types.Pos{1, 0}); err != nil {
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	pos, _ := w.PosOf(1)
@@ -184,33 +184,33 @@ func TestMoveActor_Success(t *testing.T) {
 
 func TestMoveActor_NotInWorld(t *testing.T) {
 	w := newWorld()
-	if err := w.MoveActor(99, types.Pos{1, 1}); err == nil {
+	if err := w.MoveActor(99, types.Pos{X: 1, Y: 1}); err == nil {
 		t.Error("expected error for unknown actor")
 	}
 }
 
 func TestMoveActor_OutOfBounds(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	if err := w.MoveActor(1, types.Pos{99, 99}); err == nil {
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	if err := w.MoveActor(1, types.Pos{X: 99, Y: 99}); err == nil {
 		t.Error("expected error for out-of-bounds destination")
 	}
 }
 
 func TestMoveActor_Blocked(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	w.SetWall(types.Pos{1, 0})
-	if err := w.MoveActor(1, types.Pos{1, 0}); err == nil {
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	w.SetWall(types.Pos{X: 1, Y: 0})
+	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err == nil {
 		t.Error("expected error for blocked destination")
 	}
 }
 
 func TestMoveActor_OccupiedByOther(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	_ = w.PlaceActor(2, types.Pos{1, 0})
-	if err := w.MoveActor(1, types.Pos{1, 0}); err == nil {
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 0})
+	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err == nil {
 		t.Error("expected error for occupied destination")
 	}
 }
@@ -219,7 +219,7 @@ func TestMoveActor_OccupiedByOther(t *testing.T) {
 
 func TestRemoveActor_Success(t *testing.T) {
 	w := newWorld()
-	p := types.Pos{1, 1}
+	p := types.Pos{X: 1, Y: 1}
 	_ = w.PlaceActor(1, p)
 	if err := w.RemoveActor(1); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -243,8 +243,8 @@ func TestRemoveActor_NotInWorld(t *testing.T) {
 
 func TestSwap_Success(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	_ = w.PlaceActor(2, types.Pos{1, 1})
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
 	if err := w.Swap(1, 2); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -260,7 +260,7 @@ func TestSwap_Success(t *testing.T) {
 
 func TestSwap_MissingA(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(2, types.Pos{1, 1})
+	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
 	if err := w.Swap(1, 2); err == nil {
 		t.Error("expected error when actor a not in world")
 	}
@@ -268,7 +268,7 @@ func TestSwap_MissingA(t *testing.T) {
 
 func TestSwap_MissingB(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	if err := w.Swap(1, 2); err == nil {
 		t.Error("expected error when actor b not in world")
 	}
@@ -278,7 +278,7 @@ func TestSwap_MissingB(t *testing.T) {
 
 func TestActorAt_NotFound(t *testing.T) {
 	w := newWorld()
-	_, ok := w.ActorAt(types.Pos{5, 5})
+	_, ok := w.ActorAt(types.Pos{X: 5, Y: 5})
 	if ok {
 		t.Error("expected not found")
 	}
@@ -296,8 +296,8 @@ func TestPosOf_NotFound(t *testing.T) {
 
 func TestActorsInArea(t *testing.T) {
 	w := newWorld()
-	_ = w.PlaceActor(1, types.Pos{0, 0})
-	_ = w.PlaceActor(2, types.Pos{1, 1})
+	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
+	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
 	actors := w.ActorsInArea()
 	if len(actors) != 2 {
 		t.Errorf("expected 2 actors, got %d", len(actors))
@@ -312,10 +312,10 @@ func TestDistance(t *testing.T) {
 		a, b types.Pos
 		out  types.DistanceTiles
 	}{
-		{types.Pos{0, 0}, types.Pos{3, 0}, 3},
-		{types.Pos{0, 0}, types.Pos{0, 4}, 4},
-		{types.Pos{0, 0}, types.Pos{3, 4}, 4}, // Chebyshev: max(3,4)
-		{types.Pos{5, 5}, types.Pos{5, 5}, 0},
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 3, Y: 0}, 3},
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 0, Y: 4}, 4},
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 3, Y: 4}, 4}, // Chebyshev: max(3,4)
+		{types.Pos{X: 5, Y: 5}, types.Pos{X: 5, Y: 5}, 0},
 	}
 	for _, d := range data {
 		if got := w.Distance(d.a, d.b); got != d.out {
@@ -332,9 +332,9 @@ func TestIsAdjacent(t *testing.T) {
 		a, b types.Pos
 		out  bool
 	}{
-		{types.Pos{0, 0}, types.Pos{1, 0}, true},
-		{types.Pos{0, 0}, types.Pos{2, 0}, false},
-		{types.Pos{0, 0}, types.Pos{1, 1}, true}, // diagonal
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 1, Y: 0}, true},
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 2, Y: 0}, false},
+		{types.Pos{X: 0, Y: 0}, types.Pos{X: 1, Y: 1}, true}, // diagonal
 	}
 	for _, d := range data {
 		if got := w.IsAdjacent(d.a, d.b); got != d.out {
@@ -347,7 +347,7 @@ func TestIsAdjacent(t *testing.T) {
 
 func TestInRange(t *testing.T) {
 	w := newWorld()
-	center := types.Pos{5, 5}
+	center := types.Pos{X: 5, Y: 5}
 	tiles := w.InRange(center, 1)
 	// radius 1 Chebyshev square: all tiles where max(|dx|,|dy|) <= 1, within bounds
 	if len(tiles) == 0 {
@@ -364,33 +364,33 @@ func TestInRange(t *testing.T) {
 
 func TestHasLineOfSight_Clear(t *testing.T) {
 	w := newWorld()
-	if !w.HasLineOfSight(types.Pos{0, 0}, types.Pos{5, 5}) {
+	if !w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 5, Y: 5}) {
 		t.Error("expected LOS on clear path")
 	}
 }
 
 func TestHasLineOfSight_Blocked(t *testing.T) {
 	w := newWorld()
-	w.SetWall(types.Pos{3, 0})
+	w.SetWall(types.Pos{X: 3, Y: 0})
 	// straight horizontal path blocked by wall at x=3
-	if w.HasLineOfSight(types.Pos{0, 0}, types.Pos{5, 0}) {
+	if w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 5, Y: 0}) {
 		t.Error("expected no LOS through wall")
 	}
 }
 
 func TestHasLineOfSight_OOB(t *testing.T) {
 	w := newWorld()
-	if w.HasLineOfSight(types.Pos{-1, 0}, types.Pos{5, 5}) {
+	if w.HasLineOfSight(types.Pos{X: -1, Y: 0}, types.Pos{X: 5, Y: 5}) {
 		t.Error("expected false for out-of-bounds source")
 	}
-	if w.HasLineOfSight(types.Pos{0, 0}, types.Pos{99, 99}) {
+	if w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 99, Y: 99}) {
 		t.Error("expected false for out-of-bounds target")
 	}
 }
 
 func TestHasLineOfSight_Adjacent(t *testing.T) {
 	w := newWorld()
-	if !w.HasLineOfSight(types.Pos{0, 0}, types.Pos{1, 0}) {
+	if !w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 1, Y: 0}) {
 		t.Error("expected LOS to adjacent tile")
 	}
 }
@@ -398,7 +398,7 @@ func TestHasLineOfSight_Adjacent(t *testing.T) {
 func TestHasLineOfSight_NegativeDirection(t *testing.T) {
 	w := newWorld()
 	// from (5,5) to (0,0): dx<0 and dy<0 — exercises negative sx/sy branches
-	if !w.HasLineOfSight(types.Pos{5, 5}, types.Pos{0, 0}) {
+	if !w.HasLineOfSight(types.Pos{X: 5, Y: 5}, types.Pos{X: 0, Y: 0}) {
 		t.Error("expected LOS on clear path in negative direction")
 	}
 }

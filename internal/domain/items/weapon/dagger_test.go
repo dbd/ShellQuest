@@ -7,8 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-
-
 func TestTemplateDagger(t *testing.T) {
 	tmpl := weapon.TemplateDagger()
 	if tmpl == nil {
