@@ -25,8 +25,8 @@ func (f *Factory) NewActor(cfg ActorConfig) (*Actor, error) {
 	maxHP := cfg.Maxhp
 	baseMoveSpeed := cfg.BaseMoveSpeed
 
-	fm := feature.Manager{}
-	em := effect.Manager{}
+	fm := feature.NewManager()
+	em := effect.NewManager()
 
 	// Determine ActorID (use provided or generate new)
 	actorID := cfg.ActorID
@@ -41,8 +41,8 @@ func (f *Factory) NewActor(cfg ActorConfig) (*Actor, error) {
 		baseStats:     stats,
 		hp:            hp,
 		maxHp:         maxHP,
-		features:      &fm,
-		effects:       &em,
+		features:      fm,
+		effects:       em,
 		allegiance:    allegiance,
 		baseMoveSpeed: baseMoveSpeed,
 		inventory:     cfg.Inventory,

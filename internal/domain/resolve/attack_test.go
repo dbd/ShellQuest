@@ -15,7 +15,7 @@ import (
 func makeCtx(rng resolve.RNG, actors map[types.ActorID]*testutil.Actor) resolve.Ctx {
 	return resolve.Ctx{
 		RNG: rng,
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
 			a, ok := actors[id]
 			return a, ok
 		},
@@ -23,7 +23,7 @@ func makeCtx(rng resolve.RNG, actors map[types.ActorID]*testutil.Actor) resolve.
 }
 
 func newActor(id types.ActorID, stats types.Stats) *testutil.Actor {
-	return (&testutil.Actor{ActorID: id}).WithStats(stats)
+	return testutil.NewMockActor(id).WithStats(stats)
 }
 
 // TestResolveAttackIntent_Hit verifies that a hit produces Attack + TurnBudgetSpent events + DealDamage.
@@ -145,7 +145,7 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 func TestResolveAttackIntent_AttackerNotFound(t *testing.T) {
 	ctx := resolve.Ctx{
 		RNG: testutil.FixedRNGVal{Val: 20},
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
 			return nil, false
 		},
 	}
@@ -164,7 +164,7 @@ func TestResolveAttackIntent_DefenderNotFound(t *testing.T) {
 	attacker := newActor(attackerID, types.Stats{Str: 10})
 	ctx := resolve.Ctx{
 		RNG: testutil.FixedRNGVal{Val: 20},
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
 			if id == attackerID {
 				return attacker, true
 			}

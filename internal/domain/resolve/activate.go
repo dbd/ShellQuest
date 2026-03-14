@@ -12,12 +12,15 @@ import (
 
 func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, error) {
 	var evts []events.Event
-	actor, ok := ctx.ActorLookup(i.TargetActorID)
+	if ctx.ActivatorLookup == nil {
+		return nil, fmt.Errorf("ctx is missing ActivatorLookup")
+	}
+	actor, ok := ctx.ActivatorLookup(i.TargetActorID)
 	if !ok {
 		return nil, fmt.Errorf("actor %d not found", i.TargetActorID)
 	}
 
-	feat, activatable, err := findActivatable(actor.Features(), i.FeatureInstanceID)
+	feat, activatable, err := findActivatable(actor, i.FeatureInstanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -64,12 +67,12 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 	return evts, nil
 }
 
-func findActivatable(features feature.Manager, id types.FeatureInstanceID) (feature.Feature, hooks.Activatable, error) {
-	for _, f := range features.All {
-		if f.ID() != id {
+func findActivatable(activator Activator, id types.FeatureInstanceID) (feature.Feature, hooks.Activatable, error) {
+	for _, a := range activator.ActivatablesHooks() {
+		if a.ID() != id {
 			continue
 		}
-		a, ok := f.(hooks.Activatable)
+		f, ok := a.(feature.Feature)
 		if !ok {
 			return nil, nil, fmt.Errorf("feature %d is not activatable", id)
 		}

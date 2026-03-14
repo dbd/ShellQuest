@@ -5,9 +5,44 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
+func NewManager() *manager {
+	return &manager{all: []Feature{}}
+}
+
 // FeatureSet holds features with pre-indexed hook slices for performance
-type Manager struct {
-	All []Feature
+type Manager interface {
+	Add(f Feature)
+	Remove(id types.FeatureInstanceID) bool
+	Has(id types.FeatureInstanceID) bool
+	Get(id types.FeatureInstanceID) (Feature, bool)
+	Rebuild()
+	All() []Feature
+
+	BeforeActionHooks() []hooks.BeforeAction
+	AfterActionHooks() []hooks.AfterAction
+
+	BeforeAttackHooks() []hooks.BeforeAttack
+	OnHitHooks() []hooks.OnHit
+	ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage
+	ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage
+	BeforeDamageHooks() []hooks.BeforeDamage
+	AfterDamageHooks() []hooks.AfterDamage
+
+	OnTurnStartHooks() []hooks.OnTurnStart
+	OnTurnEndHooks() []hooks.OnTurnEnd
+	ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget
+
+	BeforeTargetHooks() []hooks.BeforeTarget
+
+	ActivatablesHooks() []hooks.Activatable
+
+	BeforeRollHooks() []hooks.BeforeRoll
+	ModifyRollHooks() []hooks.ModifyRoll
+	AfterRollHooks() []hooks.AfterRoll
+}
+
+type manager struct {
+	all []Feature
 
 	// Pre-indexed hook slices (populated via Rebuild())
 	// Type assertions happen at rebuild time, not in hot path
@@ -42,16 +77,16 @@ type Manager struct {
 }
 
 // Add adds a feature to the set
-func (m *Manager) Add(f Feature) {
-	m.All = append(m.All, f)
+func (m *manager) Add(f Feature) {
+	m.all = append(m.all, f)
 	m.Rebuild()
 }
 
 // Remove removes a feature by its instance ID
-func (m *Manager) Remove(id types.FeatureInstanceID) bool {
-	for i, f := range m.All {
+func (m *manager) Remove(id types.FeatureInstanceID) bool {
+	for i, f := range m.all {
 		if f.ID() == id {
-			m.All = append(m.All[:i], m.All[i+1:]...)
+			m.all = append(m.all[:i], m.all[i+1:]...)
 			m.Rebuild()
 			return true
 		}
@@ -60,7 +95,7 @@ func (m *Manager) Remove(id types.FeatureInstanceID) bool {
 }
 
 // Rebuild re-indexes all hook slices (call after bulk modifications)
-func (m *Manager) Rebuild() {
+func (m *manager) Rebuild() {
 	// Clear existing caches
 	m.BeforeAction = m.BeforeAction[:0]
 	m.AfterAction = m.AfterAction[:0]
@@ -80,7 +115,7 @@ func (m *Manager) Rebuild() {
 	m.AfterRoll = m.AfterRoll[:0]
 
 	// Rebuild all indices via type assertions
-	for _, f := range m.All {
+	for _, f := range m.all {
 		// Action hooks
 		if h, ok := f.(hooks.BeforeAction); ok {
 			m.BeforeAction = append(m.BeforeAction, h)
@@ -144,8 +179,8 @@ func (m *Manager) Rebuild() {
 }
 
 // Has checks if a feature with the given instance ID exists
-func (m *Manager) Has(id types.FeatureInstanceID) bool {
-	for _, f := range m.All {
+func (m *manager) Has(id types.FeatureInstanceID) bool {
+	for _, f := range m.all {
 		if f.ID() == id {
 			return true
 		}
@@ -154,11 +189,40 @@ func (m *Manager) Has(id types.FeatureInstanceID) bool {
 }
 
 // Get returns the feature with the given instance ID, or nil and false if not found.
-func (m *Manager) Get(id types.FeatureInstanceID) (Feature, bool) {
-	for _, f := range m.All {
+func (m *manager) Get(id types.FeatureInstanceID) (Feature, bool) {
+	for _, f := range m.all {
 		if f.ID() == id {
 			return f, true
 		}
 	}
 	return nil, false
 }
+func (m *manager) All() []Feature {
+	return m.all
+}
+
+func (m *manager) BeforeActionHooks() []hooks.BeforeAction { return m.BeforeAction }
+func (m *manager) AfterActionHooks() []hooks.AfterAction   { return m.AfterAction }
+
+func (m *manager) BeforeAttackHooks() []hooks.BeforeAttack { return m.BeforeAttack }
+func (m *manager) OnHitHooks() []hooks.OnHit               { return m.OnHit }
+func (m *manager) ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage {
+	return m.ModifyAttackingDamage
+}
+func (m *manager) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
+	return m.ModifyIncomingDamage
+}
+func (m *manager) BeforeDamageHooks() []hooks.BeforeDamage { return m.BeforeDamage }
+func (m *manager) AfterDamageHooks() []hooks.AfterDamage   { return m.AfterDamage }
+
+func (m *manager) OnTurnStartHooks() []hooks.OnTurnStart           { return m.OnTurnStart }
+func (m *manager) OnTurnEndHooks() []hooks.OnTurnEnd               { return m.OnTurnEnd }
+func (m *manager) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget { return m.ModifyTurnBudget }
+
+func (m *manager) BeforeTargetHooks() []hooks.BeforeTarget { return m.BeforeTarget }
+
+func (m *manager) ActivatablesHooks() []hooks.Activatable { return m.Activatables }
+
+func (m *manager) BeforeRollHooks() []hooks.BeforeRoll { return m.BeforeRoll }
+func (m *manager) ModifyRollHooks() []hooks.ModifyRoll { return m.ModifyRoll }
+func (m *manager) AfterRollHooks() []hooks.AfterRoll   { return m.AfterRoll }

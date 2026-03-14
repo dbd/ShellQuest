@@ -17,7 +17,7 @@ import (
 )
 
 func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.FeatureInstanceID) {
-	actor := (&testutil.Actor{ActorID: actorID}).
+	actor := testutil.NewMockActor(actorID).
 		WithClasses(map[types.ClassKey]int{types.ClassBarbarian: barbLevel})
 
 	rageID := types.NewFeatureInstanceID()
@@ -30,7 +30,19 @@ func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.
 func rageCtx(actor *testutil.Actor) resolve.Ctx {
 	return resolve.Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			if id == actor.ActorID {
+				return actor, true
+			}
+			return nil, false
+		},
+		ActivatorLookup: func(id types.ActorID) (resolve.Activator, bool) {
+			if id == actor.ActorID {
+				return actor, true
+			}
+			return nil, false
+		},
+		HoarderLookup: func(id types.ActorID) (resolve.Hoarder, bool) {
 			if id == actor.ActorID {
 				return actor, true
 			}
@@ -90,7 +102,7 @@ func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
 	// Skip OnRest: uses=0 — CanActivate returns error immediately.
 	rageID := types.NewFeatureInstanceID()
 	rage := class.NewRage(rageID, types.ClassBarbarian)
-	actor := (&testutil.Actor{ActorID: actorID}).WithFeature(rage)
+	actor := testutil.NewMockActor(actorID).WithFeature(rage)
 
 	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
@@ -137,7 +149,24 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
 	ctx := resolve.Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
-		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		ActivatorLookup: func(id types.ActorID) (resolve.Activator, bool) {
+			return nil, false
+		},
+	}
+	_, err := resolve.ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     99,
+		FeatureInstanceID: 1,
+	})
+	if err == nil {
+		t.Fatal("expected error when actor not found")
+	}
+}
+
+// TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
+func TestResolveActivateIntent_MissingActivatorLookup(t *testing.T) {
+	ctx := resolve.Ctx{
+		RNG: testutil.FixedRNGVal{Val: 0},
+		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
 			return nil, false
 		},
 	}
@@ -155,7 +184,7 @@ func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
 func TestResolveActivateIntent_FeatureNotFound(t *testing.T) {
 	actorID := types.ActorID(10)
 	otherID := types.NewFeatureInstanceID()
-	actor := (&testutil.Actor{ActorID: actorID}).
+	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubFeature{FeatureID: otherID})
 	// Search for a different ID — loop iterates over otherID, continues, then returns "not found".
 	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
@@ -172,7 +201,7 @@ func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
 	actorID := types.ActorID(10)
 	featID := types.NewFeatureInstanceID()
 	// StubFeature does not implement hooks.Activatable.
-	actor := (&testutil.Actor{ActorID: actorID}).
+	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubFeature{FeatureID: featID})
 
 	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
@@ -188,7 +217,7 @@ func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
 func TestResolveActivateIntent_Activate_Error(t *testing.T) {
 	actorID := types.ActorID(10)
 	featID := types.NewFeatureInstanceID()
-	actor := (&testutil.Actor{ActorID: actorID}).
+	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubActivatable{
 			StubFeature: testutil.StubFeature{FeatureID: featID},
 			ActivateErr: errors.New("activation error"),
@@ -207,7 +236,7 @@ func TestResolveActivateIntent_Activate_Error(t *testing.T) {
 func TestResolveActivateIntent_Activate_Cancel(t *testing.T) {
 	actorID := types.ActorID(10)
 	featID := types.NewFeatureInstanceID()
-	actor := (&testutil.Actor{ActorID: actorID}).
+	actor := testutil.NewMockActor(actorID).
 		WithFeature(&testutil.StubActivatable{
 			StubFeature: testutil.StubFeature{FeatureID: featID},
 			ActivateResult: hooks.ActivationResult{

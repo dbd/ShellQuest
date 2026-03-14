@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -24,8 +25,8 @@ type Actor struct {
 
 	actionEconomy types.TurnBudget
 
-	features *feature.Manager
-	effects  *effect.Manager
+	features feature.Manager
+	effects  effect.Manager
 
 	allegiance types.Allegiance
 
@@ -59,12 +60,12 @@ func (a *Actor) HasEffect(e types.EffectType) bool {
 	return a.effects.Has(e)
 }
 
-func (a *Actor) Features() feature.Manager {
-	return *a.features
+func (a *Actor) Features() []feature.Feature {
+	return a.features.All()
 }
 
-func (a *Actor) Effects() effect.Manager {
-	return *a.effects
+func (a *Actor) Effects() []*types.Effect {
+	return a.effects.All()
 }
 
 func (a *Actor) IsDead() bool {
@@ -120,6 +121,34 @@ func (a *Actor) EquippedWeapon() items.Weapon {
 	}
 	return nil
 }
+
+func (a *Actor) BeforeActionHooks() []hooks.BeforeAction { return a.features.BeforeActionHooks() }
+func (a *Actor) AfterActionHooks() []hooks.AfterAction   { return a.features.AfterActionHooks() }
+
+func (a *Actor) BeforeAttackHooks() []hooks.BeforeAttack { return a.features.BeforeAttackHooks() }
+func (a *Actor) OnHitHooks() []hooks.OnHit               { return a.features.OnHitHooks() }
+func (a *Actor) ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage {
+	return a.features.ModifyAttackingDamageHooks()
+}
+func (a *Actor) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
+	return a.features.ModifyIncomingDamageHooks()
+}
+func (a *Actor) BeforeDamageHooks() []hooks.BeforeDamage { return a.features.BeforeDamageHooks() }
+func (a *Actor) AfterDamageHooks() []hooks.AfterDamage   { return a.features.AfterDamageHooks() }
+
+func (a *Actor) OnTurnStartHooks() []hooks.OnTurnStart { return a.features.OnTurnStartHooks() }
+func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd     { return a.features.OnTurnEndHooks() }
+func (a *Actor) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget {
+	return a.features.ModifyTurnBudgetHooks()
+}
+
+func (a *Actor) BeforeTargetHooks() []hooks.BeforeTarget { return a.features.BeforeTargetHooks() }
+
+func (a *Actor) ActivatablesHooks() []hooks.Activatable { return a.features.ActivatablesHooks() }
+
+func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll { return a.features.BeforeRollHooks() }
+func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll { return a.features.ModifyRollHooks() }
+func (a *Actor) AfterRollHooks() []hooks.AfterRoll   { return a.features.AfterRollHooks() }
 
 // Modifiers
 

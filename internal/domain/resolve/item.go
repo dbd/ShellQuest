@@ -10,7 +10,7 @@ import (
 )
 
 func ResolveEquipIntent(ctx Ctx, intent intent.IntentEquip) ([]events.Event, error) {
-	actor, ok := ctx.ActorLookup(intent.TargetActorID)
+	actor, ok := ctx.HoarderLookup(intent.TargetActorID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup actor: %d", intent.TargetActorID)
 	}

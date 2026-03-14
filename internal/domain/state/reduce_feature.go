@@ -20,8 +20,7 @@ func reduceActivateFeature(s *State, ev events.ActivateFeature) {
 	if a == nil {
 		return
 	}
-	features := a.Features()
-	for _, f := range features.Activatables {
+	for _, f := range a.ActivatablesHooks() {
 		if f.ID() == ev.InstanceID {
 			f.Use()
 			break

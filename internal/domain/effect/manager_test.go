@@ -9,14 +9,14 @@ import (
 func TestManagerAdd(t *testing.T) {
 	con := types.Effect{Concentration: true}
 	data := []struct {
-		m      Manager
+		m      manager
 		t      types.Effect
 		outErr error
 		outLen int
 	}{
-		{Manager{}, types.Effect{}, nil, 1},
-		{Manager{effects: []*types.Effect{&con}}, types.Effect{}, nil, 2},
-		{Manager{effects: []*types.Effect{&con}}, con, nil, 1},
+		{manager{}, types.Effect{}, nil, 1},
+		{manager{effects: []*types.Effect{&con}}, types.Effect{}, nil, 2},
+		{manager{effects: []*types.Effect{&con}}, con, nil, 1},
 	}
 	for _, d := range data {
 		d.m.Add(&d.t)
@@ -42,7 +42,7 @@ func TestManagerRemoveByIndex(t *testing.T) {
 		{[]*types.Effect{&a, &b, &c}, 3, 3},  // out of range: no-op
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		m.RemoveByIndex(d.index)
 		if len(m.All()) != d.outLen {
 			t.Errorf("index %d: expected %d effects, got %d", d.index, d.outLen, len(m.All()))
@@ -65,7 +65,7 @@ func TestManagerRemove(t *testing.T) {
 		{[]*types.Effect{&a, &b, &c}, types.EffectCharmed, 0, 3},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		removed := m.Remove(d.effectType)
 		if removed != d.outRemoved {
 			t.Errorf("expected %d removed, got %d", d.outRemoved, removed)
@@ -91,7 +91,7 @@ func TestManagerRemoveByFeatureSource(t *testing.T) {
 		{[]*types.Effect{&a, &b, &c}, 99, 0, 3},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		removed := m.RemoveByFeatureSource(d.source)
 		if removed != d.outRemoved {
 			t.Errorf("source %d: expected %d removed, got %d", d.source, d.outRemoved, removed)
@@ -117,7 +117,7 @@ func TestManagerRemoveByActorSource(t *testing.T) {
 		{[]*types.Effect{&a, &b, &c}, 99, 0, 3},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		removed := m.RemoveByActorSource(d.source)
 		if removed != d.outRemoved {
 			t.Errorf("actor %d: expected %d removed, got %d", d.source, d.outRemoved, removed)
@@ -143,7 +143,7 @@ func TestManagerRemoveConcentration(t *testing.T) {
 		{[]*types.Effect{}, 0, 0},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		removed := m.RemoveConcentration()
 		if removed != d.outRemoved {
 			t.Errorf("expected %d removed, got %d", d.outRemoved, removed)
@@ -166,7 +166,7 @@ func TestManagerHas(t *testing.T) {
 		{[]*types.Effect{}, types.EffectBlinded, false},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		if m.Has(d.effectType) != d.out {
 			t.Errorf("has(%s): expected %t, got %t", d.effectType, d.out, m.Has(d.effectType))
 		}
@@ -187,7 +187,7 @@ func TestManagerGet(t *testing.T) {
 		{[]*types.Effect{&a, &b}, types.EffectPoisoned, true, ""},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		got := m.Get(d.effectType)
 		if d.outNil && got != nil {
 			t.Errorf("get(%s): expected nil, got %v", d.effectType, got)
@@ -212,7 +212,7 @@ func TestManagerGetAll(t *testing.T) {
 		{[]*types.Effect{&a, &b, &c}, types.EffectPoisoned, 0},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		got := m.GetAll(d.effectType)
 		if len(got) != d.outLen {
 			t.Errorf("getAll(%s): expected %d, got %d", d.effectType, d.outLen, len(got))
@@ -232,7 +232,7 @@ func TestManagerCount(t *testing.T) {
 		{[]*types.Effect{&a, &b}, 2},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		if m.Count() != d.out {
 			t.Errorf("expected %d, got %d", d.out, m.Count())
 		}
@@ -253,7 +253,7 @@ func TestManagerTick(t *testing.T) {
 		{[]*types.Effect{}, 0, 0},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		expired := m.Tick()
 		if len(expired) != d.outExpired {
 			t.Errorf("expected %d expired, got %d", d.outExpired, len(expired))
@@ -277,7 +277,7 @@ func TestManagerIsConcentrating(t *testing.T) {
 		{[]*types.Effect{}, false},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		if m.IsConcentrating() != d.out {
 			t.Errorf("expected %t, got %t", d.out, m.IsConcentrating())
 		}
@@ -300,7 +300,7 @@ func TestManagerExtend(t *testing.T) {
 		{[]*types.Effect{mk(types.EffectBlinded, 3), mk(types.EffectCharmed, 3)}, types.EffectPoisoned, 2, 0, 3},
 	}
 	for _, d := range data {
-		m := Manager{effects: d.effects}
+		m := manager{effects: d.effects}
 		extended := m.Extend(d.effectType, d.additional)
 		if extended != d.outExtended {
 			t.Errorf("extend(%s, %d): expected %d extended, got %d", d.effectType, d.additional, d.outExtended, extended)
