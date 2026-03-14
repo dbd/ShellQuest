@@ -52,12 +52,13 @@ func (IntentFeatureGrant) Name() string { return "IntentFeatureGrant" }
 
 // EffectIntent represents a request to apply an effect to an actor
 type IntentAttack struct {
-	AttackerID types.ActorID
-	DefenderID types.ActorID
-	BaseDamage int
-	DamageType types.DamageType
-	Cost       types.ActionCost
-	Params     map[string]any
+	AttackerID   types.ActorID
+	DefenderID   types.ActorID
+	BaseDamage   int
+	DamageType   types.DamageType
+	Cost         types.ActionCost
+	Disadvantage bool
+	Params       map[string]any
 }
 
 func (IntentAttack) Name() string { return "IntentAttack" }

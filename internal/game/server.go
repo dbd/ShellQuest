@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/dbd/ShellQuest/internal/controller"
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 )
 
@@ -64,9 +65,13 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 		return fmt.Errorf("no controller for actor %+v", actor)
 	}
 
-	evts, err := s.game.Route(i)
-	if err != nil {
-		return err
+	var evts []events.Event
+	if i != nil {
+		var err error
+		evts, err = s.game.Route(i)
+		if err != nil {
+			return err
+		}
 	}
 	s.game.Apply(evts)
 	return s.game.AdvanceTurn()

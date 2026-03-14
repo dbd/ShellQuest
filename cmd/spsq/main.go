@@ -42,7 +42,10 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	s.World.PlaceActor(ba.ID(), types.Pos{X: 2, Y: 2})
+	err = s.World.PlaceActor(ba.ID(), types.Pos{X: 2, Y: 2})
+	if err != nil {
+		panic(err)
+	}
 	g.AddController(ba.ID(), controller.NewPlayer(ac.ActorID))
 	ac = state.ActorConfig{
 		ActorID:       types.NewActorID(),
@@ -55,7 +58,10 @@ func main() {
 	if err != nil {
 		panic("failed to create Gorwin")
 	}
-	s.World.PlaceActor(ga.ID(), types.Pos{X: 4, Y: 4})
+	err = s.World.PlaceActor(ga.ID(), types.Pos{X: 4, Y: 4})
+	if err != nil {
+		panic(err)
+	}
 	err = s.AddActor(ga)
 	if err != nil {
 		panic(err)
