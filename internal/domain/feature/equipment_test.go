@@ -1,20 +1,19 @@
-package feature_test
+package feature
 
 import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
-// --- feature.Armor tests ---
+// --- Armor tests ---
 
 func TestFeatureArmor_Accessors(t *testing.T) {
 	armor := &testutil.StubArmorItem{ItemName: "Chain Mail", ItemAC: 16}
-	f := feature.NewArmor(types.ItemInstanceID(1), armor)
+	f := NewArmor(types.ItemInstanceID(1), armor)
 
 	if f.Type() != types.FeatureArmor {
 		t.Errorf("type: expected FeatureArmor, got %v", f.Type())
@@ -30,11 +29,11 @@ func TestFeatureArmor_Accessors(t *testing.T) {
 	}
 }
 
-// --- feature.Weapon tests ---
+// --- Weapon tests ---
 
 func TestFeatureWeapon_Accessors(t *testing.T) {
 	weapon := &testutil.StubWeaponItem{ItemName: "Sword", ItemDamage: 4, ItemToHit: 2}
-	f := feature.NewWeapon(types.ItemInstanceID(2), weapon)
+	f := NewWeapon(types.ItemInstanceID(2), weapon)
 
 	if f.Type() != types.FeatureWeapon {
 		t.Errorf("type: expected FeatureWeapon, got %v", f.Type())
@@ -52,7 +51,7 @@ func TestFeatureWeapon_Accessors(t *testing.T) {
 
 func TestFeatureWeapon_BeforeAttack(t *testing.T) {
 	weapon := &testutil.StubWeaponItem{ItemName: "Sword", ItemToHit: 3}
-	f := feature.NewWeapon(types.ItemInstanceID(2), weapon)
+	f := NewWeapon(types.ItemInstanceID(2), weapon)
 
 	ctx := &hooks.AttackCtx{HitBonus: 0}
 	if err := f.BeforeAttack(ctx); err != nil {
@@ -65,7 +64,7 @@ func TestFeatureWeapon_BeforeAttack(t *testing.T) {
 
 func TestFeatureWeapon_BeforeDamage_NoDice(t *testing.T) {
 	weapon := &testutil.StubWeaponItem{ItemName: "Dagger", ItemDamage: 2}
-	f := feature.NewWeapon(types.ItemInstanceID(2), weapon)
+	f := NewWeapon(types.ItemInstanceID(2), weapon)
 
 	ctx := &hooks.DamageCtx{BaseDamage: 0, Damage: 0, Rng: testutil.FixedRNG{}}
 	if err := f.BeforeDamage(ctx); err != nil {
@@ -81,7 +80,7 @@ func TestFeatureWeapon_BeforeDamage_WithDice(t *testing.T) {
 		ItemName: "Greatsword",
 		ItemDice: dice.Dice{dice.D6, dice.D6},
 	}
-	f := feature.NewWeapon(types.ItemInstanceID(3), weapon)
+	f := NewWeapon(types.ItemInstanceID(3), weapon)
 
 	ctx := &hooks.DamageCtx{BaseDamage: 0, Damage: 0, Rng: testutil.FixedRNG{}}
 	if err := f.BeforeDamage(ctx); err != nil {

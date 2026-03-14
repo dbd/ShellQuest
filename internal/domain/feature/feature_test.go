@@ -1,9 +1,8 @@
-package feature_test
+package feature
 
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -11,7 +10,7 @@ import (
 
 // --- stubs ---
 
-// minFeature satisfies feature.Feature with no hook implementations.
+// minFeature satisfies Feature with no hook implementations.
 type minFeature struct{ id types.FeatureInstanceID }
 
 func (f *minFeature) Type() types.FeatureKey      { return types.FeatureRaging }
@@ -19,7 +18,7 @@ func (f *minFeature) ID() types.FeatureInstanceID { return f.id }
 func (f *minFeature) Name() string                { return "min" }
 func (f *minFeature) Priority() int               { return 0 }
 
-// fullFeature satisfies feature.Feature and every hook interface tracked by Manager.Rebuild.
+// fullFeature satisfies Feature and every hook interface tracked by Manager.Rebuild.
 type fullFeature struct{ id types.FeatureInstanceID }
 
 func (f *fullFeature) Type() types.FeatureKey      { return types.FeatureRaging }
@@ -66,8 +65,8 @@ func (f *fullFeature) AfterRoll(hooks.RollResult) {}
 // --- Registry ---
 
 func TestRegistry_RegisterFactory_Success(t *testing.T) {
-	reg := feature.NewRegistry()
-	err := reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx feature.Ctx) (feature.Feature, error) {
+	reg := NewRegistry()
+	err := reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
 		return &minFeature{id: id}, nil
 	})
 	if err != nil {
@@ -76,8 +75,8 @@ func TestRegistry_RegisterFactory_Success(t *testing.T) {
 }
 
 func TestRegistry_RegisterFactory_CannotRegisterUnknown(t *testing.T) {
-	reg := feature.NewRegistry()
-	err := reg.RegisterFactory(types.FeatureUnknown, func(id types.FeatureInstanceID, _ map[string]any, ctx feature.Ctx) (feature.Feature, error) {
+	reg := NewRegistry()
+	err := reg.RegisterFactory(types.FeatureUnknown, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
 		return &minFeature{id: id}, nil
 	})
 	if err == nil {
@@ -86,8 +85,8 @@ func TestRegistry_RegisterFactory_CannotRegisterUnknown(t *testing.T) {
 }
 
 func TestRegistry_RegisterFactory_Duplicate(t *testing.T) {
-	reg := feature.NewRegistry()
-	factory := func(id types.FeatureInstanceID, _ map[string]any, ctx feature.Ctx) (feature.Feature, error) {
+	reg := NewRegistry()
+	factory := func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
 		return &minFeature{id: id}, nil
 	}
 	_ = reg.RegisterFactory(types.FeatureRaging, factory)
@@ -97,12 +96,12 @@ func TestRegistry_RegisterFactory_Duplicate(t *testing.T) {
 }
 
 func TestRegistry_NewWithParams_Success(t *testing.T) {
-	reg := feature.NewRegistry()
-	_ = reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx feature.Ctx) (feature.Feature, error) {
+	reg := NewRegistry()
+	_ = reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
 		return &minFeature{id: id}, nil
 	})
 	id := types.NewFeatureInstanceID()
-	f, err := reg.NewWithParams(types.FeatureRaging, id, nil, feature.Ctx{})
+	f, err := reg.NewWithParams(types.FeatureRaging, id, nil, Ctx{})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -112,8 +111,8 @@ func TestRegistry_NewWithParams_Success(t *testing.T) {
 }
 
 func TestRegistry_NewWithParams_UnknownType(t *testing.T) {
-	reg := feature.NewRegistry()
-	_, err := reg.NewWithParams(types.FeatureRaging, 1, nil, feature.Ctx{})
+	reg := NewRegistry()
+	_, err := reg.NewWithParams(types.FeatureRaging, 1, nil, Ctx{})
 	if err == nil {
 		t.Error("expected error for unregistered type")
 	}
@@ -122,7 +121,7 @@ func TestRegistry_NewWithParams_UnknownType(t *testing.T) {
 // --- Manager ---
 
 func TestManager_Add(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 	if len(m.All()) != 1 {
@@ -131,7 +130,7 @@ func TestManager_Add(t *testing.T) {
 }
 
 func TestManager_Remove_Found(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 	if !m.Remove(1) {
@@ -143,14 +142,14 @@ func TestManager_Remove_Found(t *testing.T) {
 }
 
 func TestManager_Remove_NotFound(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	if m.Remove(99) {
 		t.Error("expected false when removing non-existent feature")
 	}
 }
 
 func TestManager_Has(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 	if !m.Has(1) {
@@ -162,7 +161,7 @@ func TestManager_Has(t *testing.T) {
 }
 
 func TestManager_Get(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	f := &minFeature{id: 1}
 	m.Add(f)
 
@@ -178,7 +177,7 @@ func TestManager_Get(t *testing.T) {
 
 func TestManager_Rebuild_AllHooks(t *testing.T) {
 	// fullFeature implements every hook — Rebuild should index it into every slice.
-	m := feature.NewManager()
+	m := NewManager()
 	f := &fullFeature{id: 1}
 	m.Add(f) // triggers Rebuild
 
@@ -211,7 +210,7 @@ func TestManager_Rebuild_AllHooks(t *testing.T) {
 }
 
 func TestManager_Rebuild_ClearsOnRemove(t *testing.T) {
-	m := feature.NewManager()
+	m := NewManager()
 	f := &fullFeature{id: 1}
 	m.Add(f)
 	m.Remove(1)
