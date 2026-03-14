@@ -1,15 +1,14 @@
-package class_test
+package class
 
 import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
-	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 func TestBarbarian(t *testing.T) {
-	spec := class.Barbarian()
+	spec := Barbarian()
 
 	if spec.Key != types.ClassBarbarian {
 		t.Errorf("key: expected ClassBarbarian, got %v", spec.Key)
