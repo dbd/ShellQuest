@@ -1,16 +1,12 @@
 package rules
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/effect"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 type Actor interface {
 	Stats() types.Stats
-	Features() feature.Manager
-	Effects() effect.Manager
 }
 
 type TurnActor interface {
