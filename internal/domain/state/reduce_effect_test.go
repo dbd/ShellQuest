@@ -1,4 +1,4 @@
-package state_test
+package state
 
 import (
 	"testing"
@@ -6,12 +6,55 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
-	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// TestReduceApplyEffect_Raging verifies that applying EffectRaging to an actor
-// both records the effect and spawns the FeatureRaging behavior feature.
+// newStateWithRaging returns a State where actorID already has EffectRaging applied.
+func newStateWithRaging(t *testing.T, actorID types.ActorID) *State {
+	t.Helper()
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	f := Factory{FeatureRegistry: reg}
+	s, err := f.NewState(StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	actor, _ := f.NewActor(ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
+	s.Actors[actorID] = actor
+	Reduce(s, events.ApplyEffect{
+		TargetID:   actorID,
+		EffectType: types.EffectRaging,
+	})
+	return s
+}
+
+func TestReduceApplyEffect_DuplicateEffect_IsNoop(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, _ := newActorInState(t, actorID, 10)
+
+	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+
+	a, _ := s.Actor(actorID)
+	if !a.HasEffect(types.EffectBlinded) {
+		t.Error("expected EffectBlinded still present")
+	}
+}
+
+func TestReduceApplyEffect_RegistryMissing_IsNoop(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, _ := newActorInState(t, actorID, 10)
+
+	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectRaging})
+
+	a, _ := s.Actor(actorID)
+	if a.HasEffect(types.EffectRaging) {
+		t.Error("expected EffectRaging NOT applied when registry missing")
+	}
+}
+
 func TestReduceApplyEffect_Raging(t *testing.T) {
 	actorID := types.ActorID(1)
 	featureSourceID := types.NewFeatureInstanceID()
@@ -20,16 +63,15 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	if err := featureeffects.RegisterAll(reg); err != nil {
 		t.Fatalf("RegisterAll: %v", err)
 	}
-
-	f := state.Factory{FeatureRegistry: reg}
-	s, err := f.NewState(state.StateConfig{})
+	f := Factory{FeatureRegistry: reg}
+	s, err := f.NewState(StateConfig{})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actor, _ := f.NewActor(state.ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
+	actor, _ := f.NewActor(ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
 	s.Actors[actorID] = actor
 
-	state.Reduce(s, events.ApplyEffect{
+	Reduce(s, events.ApplyEffect{
 		TargetID:        actorID,
 		SourceActorID:   actorID,
 		SourceFeatureID: featureSourceID,
@@ -37,11 +79,9 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	})
 
 	a, _ := s.Actor(actorID)
-
 	if !a.HasEffect(types.EffectRaging) {
 		t.Error("actor should have EffectRaging")
 	}
-
 	var hasRaging bool
 	for _, feat := range a.Features().All {
 		if feat.Type() == types.FeatureRaging {
@@ -52,4 +92,62 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	if !hasRaging {
 		t.Error("actor should have FeatureRaging spawned by EffectRaging")
 	}
+}
+
+func TestReduceApplyEffect_UnknownActor_IsNoop(t *testing.T) {
+	f := &Factory{}
+	s, _ := f.NewState(StateConfig{})
+	Reduce(s, events.ApplyEffect{TargetID: 99, EffectType: types.EffectBlinded})
+}
+
+func TestReduceExpireEffect(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newStateWithRaging(t, actorID)
+	Reduce(s, events.ExpireEffect{TargetID: actorID, EffectType: types.EffectRaging})
+	a, _ := s.Actor(actorID)
+	if a.HasEffect(types.EffectRaging) {
+		t.Error("expected EffectRaging removed after ExpireEffect")
+	}
+}
+
+func TestReduceExpireEffect_UnknownActor_IsNoop(t *testing.T) {
+	f := &Factory{}
+	s, _ := f.NewState(StateConfig{})
+	Reduce(s, events.ExpireEffect{TargetID: 99, EffectType: types.EffectRaging})
+}
+
+func TestReduceTickEffects_RemovesFeatureOnExpiry(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newStateWithRaging(t, actorID)
+
+	Reduce(s, events.TickEffects{ActorID: actorID})
+
+	a, _ := s.Actor(actorID)
+	if a.HasEffect(types.EffectRaging) {
+		t.Error("expected EffectRaging removed after tick")
+	}
+	for _, feat := range a.Features().All {
+		if feat.Type() == types.FeatureRaging {
+			t.Error("expected FeatureRaging removed when EffectRaging expired")
+		}
+	}
+}
+
+func TestReduceTickEffects_ExpiresEffect(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, _ := newActorInState(t, actorID, 10)
+
+	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	Reduce(s, events.TickEffects{ActorID: actorID})
+
+	a, _ := s.Actor(actorID)
+	if a.HasEffect(types.EffectBlinded) {
+		t.Error("expected EffectBlinded expired after TickEffects with Ticks=0")
+	}
+}
+
+func TestReduceTickEffects_UnknownActor_IsNoop(t *testing.T) {
+	f := &Factory{}
+	s, _ := f.NewState(StateConfig{})
+	Reduce(s, events.TickEffects{ActorID: 99})
 }
