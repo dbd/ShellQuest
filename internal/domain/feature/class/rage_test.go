@@ -1,17 +1,16 @@
-package class_test
+package class
 
 import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
-	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
-func newRage() *class.Rage {
-	return class.NewRage(types.NewFeatureInstanceID(), types.ClassBarbarian)
+func newRage() *Rage {
+	return NewRage(types.NewFeatureInstanceID(), types.ClassBarbarian)
 }
 
 func TestRage_BasicAccessors(t *testing.T) {
@@ -134,7 +133,7 @@ func TestRage_Use(t *testing.T) {
 
 func TestRage_RegisterAll(t *testing.T) {
 	reg := feature.NewRegistry()
-	if err := class.RegisterAll(reg); err != nil {
+	if err := RegisterAll(reg); err != nil {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	id := types.NewFeatureInstanceID()
@@ -149,8 +148,8 @@ func TestRage_RegisterAll(t *testing.T) {
 
 func TestRage_RegisterAll_DuplicateReturnsError(t *testing.T) {
 	reg := feature.NewRegistry()
-	_ = class.RegisterAll(reg)
-	if err := class.RegisterAll(reg); err == nil {
+	_ = RegisterAll(reg)
+	if err := RegisterAll(reg); err == nil {
 		t.Error("expected error on duplicate RegisterAll")
 	}
 }
