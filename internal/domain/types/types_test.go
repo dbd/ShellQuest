@@ -226,13 +226,9 @@ func TestStats_Modifier(t *testing.T) {
 
 // --- tags ---
 
-type testTag string
-
-func (t testTag) String() string { return string(t) }
-
 func TestTags_HasAddRemove(t *testing.T) {
 	tags := make(Tags)
-	tag := testTag("fire")
+	tag := DamageSlashing
 
 	if tags.Has(tag) {
 		t.Error("expected false before add")
@@ -472,10 +468,10 @@ type stubItem struct {
 }
 
 func (s *stubItem) ID() ItemInstanceID { return s.id }
-func (s *stubItem) Name() string             { return s.name }
+func (s *stubItem) Name() string       { return s.name }
 func (s *stubItem) Type() ItemCategory { return s.category }
 func (s *stubItem) Rarity() Rarity     { return RarityCommon }
-func (s *stubItem) Weight() int              { return 1 }
+func (s *stubItem) Weight() int        { return 1 }
 
 func TestInventory_GetItem(t *testing.T) {
 	a := &stubItem{id: 10, name: "sword"}
