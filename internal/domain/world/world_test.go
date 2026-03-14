@@ -1,20 +1,19 @@
-package world_test
+package world
 
 import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 )
 
-func newWorld() *world.World {
-	return world.New(1, 10, 10)
+func newWorld() *World {
+	return New(1, 10, 10)
 }
 
 // --- New / Bounds ---
 
 func TestNew_Bounds(t *testing.T) {
-	w := world.New(1, 8, 5)
+	w := New(1, 8, 5)
 	h, width := w.Bounds()
 	if h != 5 || width != 8 {
 		t.Errorf("expected (5,8), got (%d,%d)", h, width)
