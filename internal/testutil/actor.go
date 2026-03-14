@@ -30,6 +30,7 @@ func (a *Actor) Stats() types.Stats           { return a.BaseStats }
 func (a *Actor) Features() feature.Manager    { return a.Feats }
 func (a *Actor) Effects() effect.Manager      { return a.Effs }
 func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
+func (a *Actor) BaseMove() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
 
 func (a *Actor) Equipment() types.ActorEquipment { return a.Equip }
