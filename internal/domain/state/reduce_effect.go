@@ -27,11 +27,7 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 		a.addFeature(feature)
 		eff.FeatureInstanceID = feature.ID()
 	}
-	err := a.addEffect(eff)
-	if err != nil {
-		// log later
-		return
-	}
+	a.addEffect(eff)
 }
 
 func reduceExpireEffect(s *State, ev events.ExpireEffect) {
