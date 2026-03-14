@@ -135,8 +135,8 @@ func (a *Actor) removeFeature(f types.FeatureInstanceID) bool {
 	return a.features.Remove(f)
 }
 
-func (a *Actor) addEffect(e types.Effect) error {
-	return a.effects.Add(&e)
+func (a *Actor) addEffect(e types.Effect) {
+	a.effects.Add(&e)
 }
 
 func (a *Actor) removeEffect(e types.EffectType) int {
