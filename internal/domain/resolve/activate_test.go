@@ -1,6 +1,7 @@
 package resolve_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -28,7 +29,7 @@ func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.
 
 func rageCtx(actor *testutil.Actor) resolve.Ctx {
 	return resolve.Ctx{
-		RNG: fixedRNG{0},
+		RNG: testutil.FixedRNGVal{Val: 0},
 		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
 			if id == actor.ActorID {
 				return actor, true
@@ -129,5 +130,97 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 	a, _ := s.Actor(actorID)
 	if !a.HasEffect(types.EffectRaging) {
 		t.Error("actor should have EffectRaging after rage activation")
+	}
+}
+
+// TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
+func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
+	ctx := resolve.Ctx{
+		RNG: testutil.FixedRNGVal{Val: 0},
+		ActorLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+			return nil, false
+		},
+	}
+	_, err := resolve.ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     99,
+		FeatureInstanceID: 1,
+	})
+	if err == nil {
+		t.Fatal("expected error when actor not found")
+	}
+}
+
+// TestResolveActivateIntent_FeatureNotFound verifies error when feature ID is not on actor.
+// The actor has a feature with a different ID, exercising the continue branch in findActivatable.
+func TestResolveActivateIntent_FeatureNotFound(t *testing.T) {
+	actorID := types.ActorID(10)
+	otherID := types.NewFeatureInstanceID()
+	actor := (&testutil.Actor{ActorID: actorID}).
+		WithFeature(&testutil.StubFeature{FeatureID: otherID})
+	// Search for a different ID — loop iterates over otherID, continues, then returns "not found".
+	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: types.NewFeatureInstanceID(),
+	})
+	if err == nil {
+		t.Fatal("expected error when feature not found")
+	}
+}
+
+// TestResolveActivateIntent_FeatureNotActivatable verifies error when feature exists but is not activatable.
+func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
+	actorID := types.ActorID(10)
+	featID := types.NewFeatureInstanceID()
+	// StubFeature does not implement hooks.Activatable.
+	actor := (&testutil.Actor{ActorID: actorID}).
+		WithFeature(&testutil.StubFeature{FeatureID: featID})
+
+	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: featID,
+	})
+	if err == nil {
+		t.Fatal("expected error when feature is not activatable")
+	}
+}
+
+// TestResolveActivateIntent_Activate_Error verifies Activate error propagates.
+func TestResolveActivateIntent_Activate_Error(t *testing.T) {
+	actorID := types.ActorID(10)
+	featID := types.NewFeatureInstanceID()
+	actor := (&testutil.Actor{ActorID: actorID}).
+		WithFeature(&testutil.StubActivatable{
+			StubFeature: testutil.StubFeature{FeatureID: featID},
+			ActivateErr: errors.New("activation error"),
+		})
+
+	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: featID,
+	})
+	if err == nil {
+		t.Fatal("expected error from Activate")
+	}
+}
+
+// TestResolveActivateIntent_Activate_Cancel verifies result.Cancel returns error.
+func TestResolveActivateIntent_Activate_Cancel(t *testing.T) {
+	actorID := types.ActorID(10)
+	featID := types.NewFeatureInstanceID()
+	actor := (&testutil.Actor{ActorID: actorID}).
+		WithFeature(&testutil.StubActivatable{
+			StubFeature: testutil.StubFeature{FeatureID: featID},
+			ActivateResult: hooks.ActivationResult{
+				Cancel:       true,
+				CancelReason: "test cancel",
+			},
+		})
+
+	_, err := resolve.ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: featID,
+	})
+	if err == nil {
+		t.Fatal("expected error when activation is cancelled")
 	}
 }
