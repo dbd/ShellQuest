@@ -114,8 +114,7 @@ type RestCtx struct {
 	LongRest bool
 }
 
-// RestCtx holds context for rest events.
-// Uses ActorIdentity (just ID) since rest only needs actor identification.
+// DispelResult carries the outcome of a feature dispel attempt.
 type DispelResult struct {
 	InstanceID types.FeatureInstanceID
 	Reason     string
