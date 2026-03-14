@@ -1,4 +1,4 @@
-package resolve_test
+package resolve
 
 import (
 	"errors"
@@ -6,16 +6,15 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
-func makeCtx(rng resolve.RNG, actors map[types.ActorID]*testutil.Actor) resolve.Ctx {
-	return resolve.Ctx{
+func makeCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
+	return Ctx{
 		RNG: rng,
-		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			a, ok := actors[id]
 			return a, ok
 		},
@@ -37,7 +36,7 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -79,7 +78,7 @@ func TestResolveAttackIntent_Miss(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -121,7 +120,7 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 7,
@@ -143,13 +142,13 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 
 // TestResolveAttackIntent_AttackerNotFound verifies error when attacker is not in lookup.
 func TestResolveAttackIntent_AttackerNotFound(t *testing.T) {
-	ctx := resolve.Ctx{
+	ctx := Ctx{
 		RNG: testutil.FixedRNGVal{Val: 20},
-		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: 1,
 		DefenderID: 2,
 	})
@@ -162,16 +161,16 @@ func TestResolveAttackIntent_AttackerNotFound(t *testing.T) {
 func TestResolveAttackIntent_DefenderNotFound(t *testing.T) {
 	attackerID := types.ActorID(1)
 	attacker := newActor(attackerID, types.Stats{Str: 10})
-	ctx := resolve.Ctx{
+	ctx := Ctx{
 		RNG: testutil.FixedRNGVal{Val: 20},
-		CombatantLookup: func(id types.ActorID) (resolve.Combatant, bool) {
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			if id == attackerID {
 				return attacker, true
 			}
 			return nil, false
 		},
 	}
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: 2,
 	})
@@ -197,7 +196,7 @@ func TestResolveAttackIntent_BeforeAttack_Error(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 	})
@@ -222,7 +221,7 @@ func TestResolveAttackIntent_BeforeAttack_Cancel(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 	})
@@ -249,7 +248,7 @@ func TestResolveAttackIntent_OnHit_Error(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -276,7 +275,7 @@ func TestResolveAttackIntent_BeforeDamage_Error(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -302,7 +301,7 @@ func TestResolveAttackIntent_DamageCancelled(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -334,7 +333,7 @@ func TestResolveAttackIntent_ModifyAttackingDamage_Error(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -361,7 +360,7 @@ func TestResolveAttackIntent_ModifyIncomingDamage_Error(t *testing.T) {
 		defenderID: defender,
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -387,7 +386,7 @@ func TestResolveAttackIntent_ConvertDamageType(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	evts, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
@@ -425,7 +424,7 @@ func TestResolveAttackIntent_AfterDamage_Error(t *testing.T) {
 		defenderID: newActor(defenderID, types.Stats{Dex: 10}),
 	})
 
-	_, err := resolve.ResolveAttackIntent(ctx, intent.IntentAttack{
+	_, err := ResolveAttackIntent(ctx, intent.IntentAttack{
 		AttackerID: attackerID,
 		DefenderID: defenderID,
 		BaseDamage: 5,
