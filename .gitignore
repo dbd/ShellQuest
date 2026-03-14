@@ -1,3 +1,4 @@
 spsq
 spsq.log
 !cmd/spsq
+coverage/
