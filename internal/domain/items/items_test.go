@@ -1,9 +1,8 @@
-package items_test
+package items
 
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -37,7 +36,7 @@ var armorSpec = types.ItemTemplate{
 
 func TestNewItem(t *testing.T) {
 	spec := types.ItemTemplate{Key: "item.rope", BaseName: "Rope", Weight: 2}
-	item, err := items.NewItem(spec)
+	item, err := NewItem(spec)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -61,7 +60,7 @@ func TestNewItem(t *testing.T) {
 // --- WeaponItem ---
 
 func TestNewWeapon_Success(t *testing.T) {
-	w, err := items.NewWeapon(weaponSpec)
+	w, err := NewWeapon(weaponSpec)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -103,14 +102,14 @@ func TestNewWeapon_Success(t *testing.T) {
 
 func TestNewWeapon_NilSpec(t *testing.T) {
 	spec := types.ItemTemplate{Key: "bad", BaseName: "Bad"}
-	_, err := items.NewWeapon(spec)
+	_, err := NewWeapon(spec)
 	if err == nil {
 		t.Error("expected error for nil weapon spec")
 	}
 }
 
 func TestWeaponItem_GrantedFeature(t *testing.T) {
-	w, _ := items.NewWeapon(weaponSpec)
+	w, _ := NewWeapon(weaponSpec)
 	if w.GrantedFeature() != nil {
 		t.Error("expected nil before set")
 	}
@@ -128,7 +127,7 @@ func TestWeaponItem_GrantedFeature(t *testing.T) {
 // --- ArmorItem ---
 
 func TestNewArmor_Success(t *testing.T) {
-	a, err := items.NewArmor(armorSpec)
+	a, err := NewArmor(armorSpec)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -166,14 +165,14 @@ func TestNewArmor_Success(t *testing.T) {
 
 func TestNewArmor_NilSpec(t *testing.T) {
 	spec := types.ItemTemplate{Key: "bad", BaseName: "Bad"}
-	_, err := items.NewArmor(spec)
+	_, err := NewArmor(spec)
 	if err == nil {
 		t.Error("expected error for nil armor spec")
 	}
 }
 
 func TestArmorItem_GrantedFeature(t *testing.T) {
-	a, _ := items.NewArmor(armorSpec)
+	a, _ := NewArmor(armorSpec)
 	if a.GrantedFeature() != nil {
 		t.Error("expected nil before set")
 	}
@@ -191,7 +190,7 @@ func TestArmorItem_GrantedFeature(t *testing.T) {
 // --- Registry ---
 
 func TestRegistry_RegisterAndGet(t *testing.T) {
-	reg := items.NewRegistry()
+	reg := NewRegistry()
 	tmpl := weaponSpec
 	reg.Register(&tmpl)
 	got := reg.Get("weapon.sword")
@@ -204,15 +203,15 @@ func TestRegistry_RegisterAndGet(t *testing.T) {
 }
 
 func TestRegistry_Get_Missing(t *testing.T) {
-	reg := items.NewRegistry()
+	reg := NewRegistry()
 	if got := reg.Get("nope"); got != nil {
 		t.Error("expected nil for missing key")
 	}
 }
 
 func TestRegistry_RegisterDefaultItems(t *testing.T) {
-	reg := items.NewRegistry()
-	items.RegisterDefaultItems(reg)
+	reg := NewRegistry()
+	RegisterDefaultItems(reg)
 	if got := reg.Get("weapon.dagger"); got == nil {
 		t.Error("expected dagger registered")
 	}

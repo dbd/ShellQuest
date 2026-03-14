@@ -1,14 +1,13 @@
-package weapon_test
+package weapon
 
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 func TestTemplateDagger(t *testing.T) {
-	tmpl := weapon.TemplateDagger()
+	tmpl := TemplateDagger()
 	if tmpl == nil {
 		t.Fatal("expected non-nil template")
 	}
