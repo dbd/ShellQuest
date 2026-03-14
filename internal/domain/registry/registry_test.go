@@ -1,9 +1,8 @@
-package registry_test
+package registry
 
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -11,7 +10,7 @@ import (
 // --- ClassRegistry ---
 
 func TestClassRegistry_RegisterAndGet(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	spec := specsclass.Barbarian()
 	if err := reg.Register(spec); err != nil {
 		t.Fatalf("register: %v", err)
@@ -26,7 +25,7 @@ func TestClassRegistry_RegisterAndGet(t *testing.T) {
 }
 
 func TestClassRegistry_Register_EmptyKey(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	spec := specsclass.ClassSpec{}
 	if err := reg.Register(spec); err == nil {
 		t.Error("expected error for empty key")
@@ -34,7 +33,7 @@ func TestClassRegistry_Register_EmptyKey(t *testing.T) {
 }
 
 func TestClassRegistry_Register_Duplicate(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	spec := specsclass.Barbarian()
 	_ = reg.Register(spec)
 	if err := reg.Register(spec); err == nil {
@@ -43,7 +42,7 @@ func TestClassRegistry_Register_Duplicate(t *testing.T) {
 }
 
 func TestClassRegistry_MustRegister_Panics(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	spec := specsclass.Barbarian()
 	reg.MustRegister(spec)
 	defer func() {
@@ -55,7 +54,7 @@ func TestClassRegistry_MustRegister_Panics(t *testing.T) {
 }
 
 func TestClassRegistry_Get_Missing(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	_, ok := reg.Get(types.ClassBarbarian)
 	if ok {
 		t.Error("expected not-found for missing key")
@@ -63,7 +62,7 @@ func TestClassRegistry_Get_Missing(t *testing.T) {
 }
 
 func TestClassRegistry_RegisterAll(t *testing.T) {
-	reg := registry.NewClassRegistry()
+	reg := NewClassRegistry()
 	reg.RegisterAll()
 	_, ok := reg.Get(types.ClassBarbarian)
 	if !ok {
@@ -74,7 +73,7 @@ func TestClassRegistry_RegisterAll(t *testing.T) {
 // --- Registry.New ---
 
 func TestRegistry_New(t *testing.T) {
-	reg := registry.New()
+	reg := New()
 	if reg == nil {
 		t.Fatal("expected non-nil Registry")
 	}
