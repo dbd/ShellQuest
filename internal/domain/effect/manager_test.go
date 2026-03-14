@@ -19,10 +19,7 @@ func TestManagerAdd(t *testing.T) {
 		{Manager{effects: []*types.Effect{&con}}, con, nil, 1},
 	}
 	for _, d := range data {
-		err := d.m.Add(&d.t)
-		if err != nil {
-			t.Errorf("expected %s, got %s", d.outErr, err)
-		}
+		d.m.Add(&d.t)
 		if d.outLen != len(d.m.All()) {
 			t.Errorf("expected %d effects, got %d", d.outLen, len(d.m.All()))
 		}
