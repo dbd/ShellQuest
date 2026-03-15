@@ -63,7 +63,9 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	for _, id := range playerIDs {
 		ids[id] = struct{}{}
 	}
-	return &Client{playerIds: ids, cmds: cmds, evts: evts, sink: sink}
+	c := Client{playerIds: ids, cmds: cmds, evts: evts, sink: sink}
+	c.send(game.CommandJoin{})
+	return &c
 }
 
 func (c *Client) Next() Frame {
@@ -72,16 +74,15 @@ func (c *Client) Next() Frame {
 	return c.frame
 }
 
-func (c *Client) send(i intent.Intent) error {
+func (c *Client) send(cmd game.Command) {
+	c.cmds <- cmd
+}
+
+func (c *Client) sendIntent(i intent.Intent) error {
 	if !c.IsPlayerTurn() {
 		return fmt.Errorf("it's not your turn")
 	}
-	c.sink.Emit(&trace.EventRaw{
-		Lvl:  trace.Debug,
-		Scp:  "client.send",
-		Name: "sending command",
-	})
-	c.cmds <- game.Command{ActorID: c.currentActor, Intent: i}
+	c.cmds <- game.CommandIntent{ActorID: c.currentActor, Intent: i}
 	return nil
 }
 
@@ -90,11 +91,11 @@ func (c *Client) Attack(target types.ActorID) error {
 		AttackerID: c.currentActor,
 		DefenderID: target,
 	}
-	return c.send(i)
+	return c.sendIntent(i)
 }
 
 func (c *Client) Wait() error {
-	return c.send(nil)
+	return c.sendIntent(nil)
 }
 
 func (c *Client) Move(dir Direction) error {
@@ -114,7 +115,7 @@ func (c *Client) Move(dir Direction) error {
 		tpos = cpos.AddXY(-1, 0)
 	}
 
-	return c.send(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: tpos})
+	return c.sendIntent(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: tpos})
 }
 
 func (c *Client) IsPlayerTurn() bool {

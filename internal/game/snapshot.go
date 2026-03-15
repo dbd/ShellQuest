@@ -70,11 +70,6 @@ func (g *Game) Snapshot() Snapshot {
 	}
 	switch g.mode {
 	case CombatMode:
-		g.sink.Emit(&trace.EventRaw{
-			Lvl:  trace.Debug,
-			Scp:  "snapshot.Snapshot()",
-			Name: "build CombatMode snap",
-		})
 		s.Combat = CombatSnapshot{
 			Order:   g.combat.order,
 			Current: g.combat.order[g.combat.index],
