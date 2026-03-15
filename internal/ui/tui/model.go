@@ -45,8 +45,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		switch msg.String() {
-		case "q", "ctrl+c":
-			return m, tea.Quit
+		case "w":
+			go m.cl.Move(client.Up)
+		case "d":
+			go m.cl.Move(client.Right)
+		case "s":
+			go m.cl.Move(client.Down)
+		case "a":
+			go m.cl.Move(client.Left)
 		case "A":
 			go m.cl.Attack(types.ActorID(2))
 		case ".":
@@ -58,12 +64,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) View() string {
-	sideW := m.width / 4
-	mapW := m.width - sideW*2
+	w := m.width - 6
+	sideW := w / 4
+	mapW := w - sideW*2
 
 	return lipgloss.JoinHorizontal(lipgloss.Top,
-		renderSidebar(m.frame, sideW, m.height),
-		renderMap(m.frame, mapW, m.height),
-		renderLogs(m.frame, sideW, m.height),
+		renderSidebar(m.frame, sideW, m.height-2),
+		renderMap(m.frame, mapW, m.height-2),
+		renderLogs(m.frame, sideW, m.height-2),
 	)
 }

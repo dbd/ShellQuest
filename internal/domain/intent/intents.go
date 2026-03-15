@@ -97,3 +97,10 @@ type IntentGrantItem struct {
 }
 
 func (IntentGrantItem) Name() string { return "IntentGrantItem" }
+
+type IntentMove struct {
+	TargetActorID types.ActorID
+	TargetPos     types.Pos
+}
+
+func (IntentMove) Name() string { return "IntentMove" }
