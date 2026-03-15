@@ -34,6 +34,7 @@ func NewGame(cfg Config, s *state.State) *Game {
 	return &Game{state: s,
 		rng:         cfg.RNG,
 		sink:        sink,
+		capture:     c,
 		reg:         cfg.Registry,
 		controllers: make(map[types.ActorID]controller.Controller)}
 }

@@ -101,6 +101,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	}
 	_, needsInput := c.playerIds[c.currentActor]
 	c.frame.NeedsInput = needsInput
+	c.frame.Actors = c.frame.Actors[:0]
 	for _, id := range order {
 		a, ok := snap.Actors[id]
 		if !ok {

@@ -61,6 +61,7 @@ func (g *Game) Snapshot() Snapshot {
 	}
 	logs := make([]trace.Event, len(g.capture.Events))
 	copy(logs, g.capture.Events)
+	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
 		WorldSnapshot: WorldSnapshot{Width: w.Width, Height: w.Height, ActorPos: w.ActorPos},
