@@ -76,7 +76,7 @@ func (c *Client) Attack(target types.ActorID) error {
 	return c.send(i)
 }
 
-func (c *Client) Wait(target types.ActorID) error {
+func (c *Client) Wait() error {
 	return c.send(nil)
 }
 
