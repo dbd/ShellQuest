@@ -37,6 +37,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.frame = msg.frame
 		return m, waitForFrame(m.cl)
 	case tea.KeyMsg:
+		switch msg.String() {
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		}
 		if !m.frame.NeedsInput {
 			break
 		}
