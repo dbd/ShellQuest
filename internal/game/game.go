@@ -20,6 +20,7 @@ type Game struct {
 	state       *state.State
 	rng         rand.RNG
 	sink        trace.Sink
+	capture     *trace.CaptureSink
 	reg         *registry.Registry
 	controllers map[types.ActorID]controller.Controller
 	combat      *CombatState
@@ -28,9 +29,11 @@ type Game struct {
 }
 
 func NewGame(cfg Config, s *state.State) *Game {
+	c := trace.NewCaptureSink()
+	sink := trace.NewMultiSink(cfg.Sink, c)
 	return &Game{state: s,
 		rng:         cfg.RNG,
-		sink:        cfg.Sink,
+		sink:        sink,
 		reg:         cfg.Registry,
 		controllers: make(map[types.ActorID]controller.Controller)}
 }
