@@ -70,7 +70,9 @@ type CombatSnapshot struct {
 type Snapshot struct {
     Actors      map[types.ActorID]ActorSnapshot
     World       WorldSnapshot
-    Logs        []trace.Event // trace events from this turn's resolve/reduce
+    Logs        []trace.Event // structured trace events from this turn's resolve/reduce.
+                              // trace.EventRaw is debug-only and must not appear here;
+                              // structured events are defined in their respective caller packages.
     Mode        Mode
     Combat      CombatSnapshot
     Exploration ExplorationSnapshot
@@ -172,14 +174,6 @@ import (
     "github.com/dbd/ShellQuest/internal/game"
 )
 
-// Action is a renderer-level input event. No game knowledge required to produce one.
-type Action int
-
-const (
-    ActionAttack Action = iota
-    ActionWait
-)
-
 // ActorFrame is the UI's view of a single actor.
 type ActorFrame struct {
     Name               string
@@ -243,22 +237,30 @@ func (c *Client) Next() Frame {
     return c.frame
 }
 
-// Send translates a UI Action into a game Command for the currently acting local player.
-// No-op if it is not a local player's turn.
-func (c *Client) Send(a Action) {
-    if _, ok := c.playerIDs[c.currentActor]; !ok {
+// Attack sends an attack intent for the currently acting player-controlled actor.
+// No-op if it is not a player-controlled actor's turn or there is no valid target.
+func (c *Client) Attack() {
+    if !c.isPlayerTurn() || c.targetID == types.InvalidActorID {
         return
     }
-    var i intent.Intent
-    switch a {
-    case ActionAttack:
-        if c.targetID != types.InvalidActorID {
-            i = intent.IntentAttack{AttackerID: c.currentActor, DefenderID: c.targetID}
-        }
-    case ActionWait:
-        // nil intent = wait/pass
+    c.cmds <- game.Command{
+        ActorID: c.currentActor,
+        Intent:  intent.IntentAttack{AttackerID: c.currentActor, DefenderID: c.targetID},
     }
-    c.cmds <- game.Command{ActorID: c.currentActor, Intent: i}
+}
+
+// Wait passes the current player-controlled actor's turn.
+// No-op if it is not a player-controlled actor's turn.
+func (c *Client) Wait() {
+    if !c.isPlayerTurn() {
+        return
+    }
+    c.cmds <- game.Command{ActorID: c.currentActor, Intent: nil}
+}
+
+func (c *Client) isPlayerTurn() bool {
+    _, ok := c.playerIDs[c.currentActor]
+    return ok
 }
 
 func (c *Client) applySnapshot(snap game.Snapshot) {
@@ -419,9 +421,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
         case "q", "ctrl+c":
             return m, tea.Quit
         case "f":
-            go m.cl.Send(client.ActionAttack)
+            go m.cl.Attack()
         case ".", " ":
-            go m.cl.Send(client.ActionWait)
+            go m.cl.Wait()
         }
     }
     return m, nil
