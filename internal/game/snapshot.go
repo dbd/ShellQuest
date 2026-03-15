@@ -59,9 +59,12 @@ func (g *Game) Snapshot() Snapshot {
 		}
 		mas[a.ID()] = as
 	}
+	logs := make([]trace.Event, len(g.capture.Events))
+	copy(logs, g.capture.Events)
 	s := Snapshot{
 		Actors:        mas,
 		WorldSnapshot: WorldSnapshot{Width: w.Width, Height: w.Height, ActorPos: w.ActorPos},
+		LogEvents:     logs,
 	}
 	switch g.mode {
 	case CombatMode:
