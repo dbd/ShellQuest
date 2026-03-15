@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -10,9 +11,13 @@ import (
 )
 
 type Server struct {
-	game   *Game
-	cmds   <-chan Command
-	events chan<- ServerEvent
+	game    *Game
+	cmds    <-chan Command
+	events  chan<- ServerEvent
+	intents chan CommandIntent
+
+	mu   sync.RWMutex
+	snap Snapshot
 }
 
 type ServerCtx struct {
@@ -21,10 +26,13 @@ type ServerCtx struct {
 }
 
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
-	return &Server{game: g, cmds: cmds, events: evs}
+	intents := make(chan CommandIntent)
+	return &Server{game: g, cmds: cmds, events: evs, intents: intents}
 }
 
 func (s *Server) Run(ctx ServerCtx) error {
+	s.snapshot()
+	go s.eventLoop()
 	for {
 		if ctx.Cancel {
 			if ctx.CancelReason != "" {
@@ -43,12 +51,8 @@ func (s *Server) Run(ctx ServerCtx) error {
 			}
 		}
 		s.game.checkTransition()
-		s.game.sink.Emit(&trace.EventRaw{
-			Lvl:  trace.Debug,
-			Scp:  "server.run",
-			Name: "sending Snapshot",
-		})
-		s.events <- ServerEvent{Snapshot: s.game.Snapshot()}
+		s.snapshot()
+		s.events <- ServerEvent{Snapshot: s.snap}
 	}
 }
 
@@ -59,7 +63,7 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	var i intent.Intent
 	switch c := ctrl.(type) {
 	case *controller.PlayerController:
-		cmd := <-s.cmds
+		cmd := <-s.intents
 		i = cmd.Intent
 	case *controller.AIController:
 		var err error
@@ -90,7 +94,7 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 	var i intent.Intent
 	switch c := ctrl.(type) {
 	case *controller.PlayerController:
-		cmd := <-s.cmds
+		cmd := <-s.intents
 		i = cmd.Intent
 	case *controller.AIController:
 		var err error
@@ -114,4 +118,32 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 	}
 	s.game.Apply(evts)
 	return s.game.AdvanceTurn()
+}
+
+func (s *Server) snapshot() {
+	snap := s.game.Snapshot()
+	s.mu.Lock()
+	s.snap = snap
+	s.mu.Unlock()
+}
+
+func (s *Server) eventLoop() {
+	for cmd := range s.cmds {
+		switch c := cmd.(type) {
+		case CommandIntent:
+			s.intents <- c
+		case CommandJoin:
+			s.game.sink.Emit(&trace.EventRaw{
+				Lvl:  trace.Debug,
+				Scp:  "Server.eventLoop",
+				Name: "sending join",
+			})
+			s.events <- ServerEvent{Snapshot: s.snap}
+		}
+	}
+	s.game.sink.Emit(&trace.EventRaw{
+		Lvl:  trace.Debug,
+		Scp:  "Server.eventLoop",
+		Name: "done?",
+	})
 }
