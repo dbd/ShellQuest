@@ -1,597 +1,111 @@
 # Plan: Vertical Slice — Bubble Tea TUI
 
-## Context
-The game loop, server, and domain are wired but the UI is a stub. This plan introduces a `client` layer between the game server and the UI, then builds a bubbletea UI on top of it.
+## Status
+Core TUI skeleton is implemented and functional. Actors and map render correctly. Quit works. Log panel renders but is empty (no structured trace events emitted yet — expected). Movement and targeting remain.
 
-**Layer responsibilities:**
-- **Game server**: authoritative state, intent resolution, emits `game.ServerEvent`
-- **Client** (`internal/client`): translates `game.ServerEvent` → `client.Frame`; translates UI `Action`s → `game.Command`s. Knows which actors are locally player-controlled. Networking seam lives here.
-- **UI** (`internal/ui`): renders `client.Frame`, emits `client.Action`s. Zero game or domain knowledge. Swappable for ebitengine or any other renderer.
+---
 
-**Multiple player-controlled actors from the start.** A single human may control a party of actors, each taking their turn through initiative. The client holds the full set of player-controlled actor IDs. `Frame` exposes all actors uniformly — the client annotates which are player-controlled and whose turn it is. `Send(action)` routes to whichever player-controlled actor is currently acting; the UI never deals with actor IDs.
+## Architecture
 
 ```
 [game.Server] --ServerEvent--> [client.Client] --Frame--> [ui.Model]
-[ui.Model]    --Action-->      [client.Client] --Command-> [game.Server]
+[ui.Model]    --intent-->      [client.Client] --Command-> [game.Server]
 ```
+
+**Layer responsibilities:**
+- **Game server**: authoritative state, intent resolution, emits `game.ServerEvent` (snapshot + logs)
+- **Client** (`internal/client`): translates `game.ServerEvent` → `client.Frame`; builds intents from named methods; routes commands to the correct player-controlled actor. Networking seam lives here.
+- **UI** (`internal/ui/tui`): renders `client.Frame`, calls client methods on key input. Zero game or domain knowledge. Swappable for ebitengine or any other renderer.
+
+**Multiple player-controlled actors from the start.** `client.New` takes `[]types.ActorID` — the full set of player-controlled actors (a party). `Frame.NeedsInput` gates key handling; `client.IsPlayerTurn()` guards command dispatch. Adding a second player controller requires only passing an additional ID to `client.New`.
 
 ---
 
-## Layout
-
-```
-┌─ Sidebar (25%) ─┬──── Map (50%) ────┬─ Log (25%) ─┐
-│ Bobert [P]       │  . . . . . . .   │ [Combat]     │
-│ HP: 20/30        │  . @ . . . . .   │ AttackRoll   │
-│ Weapon: —        │  . . . . E . .   │ DamageApply  │
-│ Armor:  —        │  . . . . . . .   │ Gorwin turn  │
-│                  │                  │              │
-│ Gorwin  30/30    │  f=attack        │              │
-│                  │  .=wait  q=quit  │              │
-└──────────────────┴──────────────────┴──────────────┘
-* = current turn
-```
-
----
-
-## Phase 1 — Extend Snapshot
-
-**Files:** `internal/game/snapshot.go`, `internal/game/game.go`
-
-### `internal/game/snapshot.go`
-
-```go
-type ActorSnapshot struct {
-    ID         types.ActorID
-    Name       string
-    HP         int
-    MaxHP      int
-    Dead       bool
-    WeaponName string // empty if none equipped
-    ArmorName  string // empty if none equipped
-}
-
-// WorldSnapshot carries the spatial state of the world.
-// ActorPos is the authoritative position relation for this area.
-// In future this will also carry the generation method and seed for PCG.
-type WorldSnapshot struct {
-    Width    int
-    Height   int
-    ActorPos map[types.ActorID]types.Pos
-}
-
-type CombatSnapshot struct {
-    Order        []types.ActorID
-    Current      types.ActorID
-    Round        int
-    PlayerTarget types.ActorID // game-resolved default attack target
-}
-
-type Snapshot struct {
-    Actors      map[types.ActorID]ActorSnapshot
-    World       WorldSnapshot
-    Logs        []trace.Event // structured trace events from this turn's resolve/reduce.
-                              // trace.EventRaw is debug-only and must not appear here;
-                              // structured events are defined in their respective caller packages.
-    Mode        Mode
-    Combat      CombatSnapshot
-    Exploration ExplorationSnapshot
-}
-
-func (g *Game) Snapshot() Snapshot {
-    as := make(map[types.ActorID]ActorSnapshot)
-    for _, a := range g.state.Actors {
-        snap := ActorSnapshot{
-            ID:    a.ID(),
-            Name:  a.Name(),
-            HP:    a.HP(),
-            MaxHP: a.MaxHP(),
-            Dead:  a.IsDead(),
-        }
-        if w := a.EquippedWeapon(); w != nil {
-            snap.WeaponName = w.Name()
-        }
-        if ar := a.EquippedArmor(); ar != nil {
-            snap.ArmorName = ar.Name()
-        }
-        as[a.ID()] = snap
-    }
-
-    actorPos := make(map[types.ActorID]types.Pos, len(g.state.World.ActorPos))
-    for id, pos := range g.state.World.ActorPos {
-        actorPos[id] = pos
-    }
-
-    logs := make([]trace.Event, len(g.capture.Events))
-    copy(logs, g.capture.Events)
-    g.capture.Reset()
-
-    s := Snapshot{
-        Actors: as,
-        World:  WorldSnapshot{Width: g.state.World.Width, Height: g.state.World.Height, ActorPos: actorPos},
-        Logs:   logs,
-    }
-
-    switch g.mode {
-    case CombatMode:
-        var target types.ActorID
-        for _, id := range g.combat.order {
-            if id != g.combat.order[g.combat.index] {
-                if a := g.state.Actors[id]; a != nil && !a.IsDead() {
-                    target = id
-                    break
-                }
-            }
-        }
-        s.Combat = CombatSnapshot{
-            Order:        g.combat.order,
-            Current:      g.combat.order[g.combat.index],
-            Round:        g.combat.round,
-            PlayerTarget: target,
-        }
-    case ExplorationMode:
-        s.Exploration = ExplorationSnapshot{
-            Order:   g.exploration.order,
-            Current: g.exploration.order[g.exploration.index],
-        }
-    }
-    return s
-}
-```
+## Implemented
 
 ### `internal/game/game.go`
+- Added `capture *trace.CaptureSink` field
+- `NewGame` wraps external sink in `MultiSink(externalSink, capture)`
 
-```go
-type Game struct {
-    // ... existing fields ...
-    sink    trace.Sink
-    capture *trace.CaptureSink
-}
-
-func NewGame(cfg Config, s *state.State) *Game {
-    capture := trace.NewCaptureSink()
-    sink := trace.NewMultiSink(cfg.Sink, capture)
-    return &Game{
-        // ... existing fields ...
-        sink:    sink,
-        capture: capture,
-    }
-}
-```
-
----
-
-## Phase 2 — `internal/client/` Package
+### `internal/game/snapshot.go`
+- `ActorSnapshot`: ID, Name, HP, MaxHP, Dead, WeaponName, ArmorName
+- `WorldSnapshot`: Width, Height, `ActorPos map[ActorID]Pos` (position is a world relation, not on the actor)
+- `CombatSnapshot`: Order, Current, Round, PlayerTarget
+- `Snapshot.LogEvents []trace.Event` — drained and reset from capture each turn
+- `Snapshot()` populates all of the above
 
 ### `internal/client/client.go`
+- `ActorFrame`: Name, HP, MaxHP, Dead, IsPlayerControlled, WeaponName, ArmorName
+- `MapFrame`: Width, Height, `Glyphs [][]rune` (`@` player-controlled, `E` other, `x` dead, `·` empty)
+- `LogEntry`: Scope, Kind
+- `Frame`: Actors (initiative order), Map, Log, NeedsInput, Round, Mode
+- `Client.Next()` blocks on `<-evts`, applies snapshot, returns frame
+- `Client.Attack(target ActorID) error` — builds `IntentAttack`, sends via `send()`
+- `Client.Wait() error` — sends nil intent
+- `Client.IsPlayerTurn() bool`
+- `applySnapshot`: resets `frame.Actors` before repopulating (bug fix), builds glyph grid from `WorldSnapshot.ActorPos`, appends log entries
 
-```go
-package client
+### `internal/ui/tui/model.go`
+- `waitForFrame` tea.Cmd pattern — blocks on `cl.Next()` in goroutine
+- `q`/`ctrl+c` handled before `NeedsInput` gate (always quits)
+- Turn-gated keys: `A` (attack, currently hardcoded target), `.` (wait)
+- Layout: sidebar 25%, map 50%, log 25%
 
-import (
-    "github.com/dbd/ShellQuest/internal/domain/intent"
-    "github.com/dbd/ShellQuest/internal/domain/types"
-    "github.com/dbd/ShellQuest/internal/game"
-)
+### `internal/ui/tui/sidebar.go`
+- Lists all actors in initiative order
+- `[P]` tag on player-controlled actors
+- Shows weapon/armor for player-controlled actors only
 
-// ActorFrame is the UI's view of a single actor.
-type ActorFrame struct {
-    Name               string
-    HP, MaxHP          int
-    Dead               bool
-    IsPlayerControlled bool // controlled by the player (vs AI)
-    WeaponName         string
-    ArmorName          string
-}
+### `internal/ui/tui/mapview.go`
+- Renders `frame.Map.Glyphs` row by row with space separation
 
-// MapFrame is the UI's view of the world grid.
-// Glyphs is a [height][width] grid, ready to render row by row.
-type MapFrame struct {
-    Width, Height int
-    Glyphs        [][]rune // '@' local player, 'P' remote player, 'E' other, 'x' dead, '.' empty
-}
+### `internal/ui/tui/logs.go`
+- Shows last N log entries fitting panel height
+- Format: `[scope] kind`
 
-// LogEntry is a single rendered line for the log panel.
-type LogEntry struct {
-    Scope string
-    Kind  string
-}
-
-// Frame is everything the UI needs to render one tick.
-// Actors preserves combat initiative order (or exploration order).
-type Frame struct {
-    Actors     []ActorFrame
-    Map        MapFrame
-    Log        []LogEntry // accumulated across turns, capped
-    NeedsInput bool       // true when it is a local player's turn
-    Round      int
-    Mode       string // "combat" | "exploration"
-}
-
-// Client translates between the game server and the UI.
-// playerIDs is the set of locally controlled actors — multiple from the start.
-// For networking: replace the channel pair with a network connection.
-type Client struct {
-    playerIDs map[types.ActorID]struct{}
-    cmds      chan<- game.Command
-    evts      <-chan game.ServerEvent
-
-    currentActor types.ActorID // whose turn it is, updated each snapshot
-    targetID     types.ActorID // game-resolved attack target, updated each snapshot
-    frame        Frame
-    logCap       int
-}
-
-func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent) *Client {
-    ids := make(map[types.ActorID]struct{}, len(playerIDs))
-    for _, id := range playerIDs {
-        ids[id] = struct{}{}
-    }
-    return &Client{playerIDs: ids, cmds: cmds, evts: evts, logCap: 200}
-}
-
-// Next blocks until a ServerEvent arrives, updates and returns the Frame.
-func (c *Client) Next() Frame {
-    evt := <-c.evts
-    c.applySnapshot(evt.Snapshot)
-    return c.frame
-}
-
-// Attack sends an attack intent for the currently acting player-controlled actor.
-// No-op if it is not a player-controlled actor's turn or there is no valid target.
-func (c *Client) Attack() {
-    if !c.isPlayerTurn() || c.targetID == types.InvalidActorID {
-        return
-    }
-    c.cmds <- game.Command{
-        ActorID: c.currentActor,
-        Intent:  intent.IntentAttack{AttackerID: c.currentActor, DefenderID: c.targetID},
-    }
-}
-
-// Wait passes the current player-controlled actor's turn.
-// No-op if it is not a player-controlled actor's turn.
-func (c *Client) Wait() {
-    if !c.isPlayerTurn() {
-        return
-    }
-    c.cmds <- game.Command{ActorID: c.currentActor, Intent: nil}
-}
-
-func (c *Client) isPlayerTurn() bool {
-    _, ok := c.playerIDs[c.currentActor]
-    return ok
-}
-
-func (c *Client) applySnapshot(snap game.Snapshot) {
-    c.currentActor = snap.Combat.Current
-    c.targetID = snap.Combat.PlayerTarget
-
-    _, needsInput := c.playerIDs[c.currentActor]
-    c.frame.NeedsInput = needsInput
-    c.frame.Round = snap.Combat.Round
-    c.frame.Mode = modeString(snap.Mode)
-
-    // Actors in initiative order
-    order := snap.Combat.Order
-    if snap.Mode == game.ExplorationMode {
-        order = snap.Exploration.Order
-    }
-    c.frame.Actors = c.frame.Actors[:0]
-    for _, id := range order {
-        a, ok := snap.Actors[id]
-        if !ok {
-            continue
-        }
-        _, isLocal := c.playerIDs[id]
-        c.frame.Actors = append(c.frame.Actors, ActorFrame{
-            Name:          a.Name,
-            HP:            a.HP,
-            MaxHP:         a.MaxHP,
-            Dead:          a.Dead,
-            IsPlayerControlled: isLocal,
-            WeaponName:         a.WeaponName,
-            ArmorName:     a.ArmorName,
-        })
-    }
-
-    // Map: build glyph grid from world position relation
-    w := snap.World
-    glyphs := make([][]rune, w.Height)
-    for y := range glyphs {
-        glyphs[y] = make([]rune, w.Width)
-        for x := range glyphs[y] {
-            glyphs[y][x] = '.'
-        }
-    }
-    for id, pos := range w.ActorPos {
-        if pos.Y >= w.Height || pos.X >= w.Width {
-            continue
-        }
-        a := snap.Actors[id]
-        _, isLocal := c.playerIDs[id]
-        switch {
-        case a.Dead:
-            glyphs[pos.Y][pos.X] = 'x'
-        case isLocal:
-            glyphs[pos.Y][pos.X] = '@'
-        default:
-            glyphs[pos.Y][pos.X] = 'E'
-        }
-    }
-    c.frame.Map = MapFrame{Width: w.Width, Height: w.Height, Glyphs: glyphs}
-
-    // Log: append, cap
-    for _, e := range snap.Logs {
-        c.frame.Log = append(c.frame.Log, LogEntry{Scope: e.Scope(), Kind: e.Kind()})
-    }
-    if len(c.frame.Log) > c.logCap {
-        c.frame.Log = c.frame.Log[len(c.frame.Log)-c.logCap:]
-    }
-}
-
-func modeString(m game.Mode) string {
-    switch m {
-    case game.CombatMode:
-        return "combat"
-    default:
-        return "exploration"
-    }
-}
-```
+### `cmd/spsq/main.go`
+- `client.New([]types.ActorID{ba.ID()}, cmds, evts)`
+- `ui.NewModel(cl)` → `tea.NewProgram(..., tea.WithAltScreen()).Run()`
 
 ---
 
-## Phase 3 — Wire `cmd/spsq/main.go`
+## Remaining: Movement
 
+Movement has no intent type yet. Two pieces needed:
+
+### 1. `internal/domain/intent/` — add move intent
+Define `IntentMove` with actor ID and destination or direction. Design decision needed: absolute position or directional delta?
+
+### 2. `internal/game/` — route move intent
+`Game.Route()` needs a case for `IntentMove` → movement resolver → `[]events.Event`.
+
+### 3. `internal/client/client.go` — add `Move` method
 ```go
-func main() {
-    // ... existing setup through g.StartCombat(...) unchanged ...
-
-    cmds := make(chan game.Command)
-    evts := make(chan game.ServerEvent, 1)
-
-    srv := game.NewServer(g, cmds, evts)
-    go func() {
-        if err := srv.Run(game.ServerCtx{}); err != nil {
-            sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
-        }
-    }()
-
-    // Pass all local player actor IDs — multi-player ready from the start.
-    cl := client.New([]types.ActorID{ba.ID()}, cmds, evts)
-    m := ui.NewModel(cl)
-    if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
-        panic(err)
-    }
-}
+func (c *Client) Move(dir Direction) error
 ```
+`Direction` is a client-level type (Up/Down/Left/Right) that the client translates to a target position using the actor's current position from the last snapshot.
+
+### 4. `internal/ui/tui/model.go` — wire movement keys
+Arrow keys / WASD → `cl.Move(dir)` when `NeedsInput`.
 
 ---
 
-## Phase 4 — `internal/ui/` Package
+## Remaining: Targeting
 
-The UI imports only `client`. No `game`, `intent`, `types`, or `trace` imports.
+Attack currently passes a hardcoded `types.ActorID(2)` from the UI — this is a placeholder.
 
-### `internal/ui/model.go`
+The proper flow when implemented:
+1. UI enters a targeting mode (player presses `A`)
+2. Client exposes `Targets() []TargetFrame` — available targets from the last snapshot filtered by the current actor's weapon range (this filtering is game logic; client calls into domain rules)
+3. UI renders target list or map cursor; player selects
+4. UI calls `cl.Attack(selectedTarget)` with the chosen target
 
-```go
-package ui
-
-import (
-    tea "github.com/charmbracelet/bubbletea"
-    "github.com/charmbracelet/lipgloss"
-    "github.com/dbd/ShellQuest/internal/client"
-)
-
-type frameMsg struct{ frame client.Frame }
-
-func waitForFrame(cl *client.Client) tea.Cmd {
-    return func() tea.Msg { return frameMsg{frame: cl.Next()} }
-}
-
-type Model struct {
-    cl            *client.Client
-    frame         client.Frame
-    width, height int
-}
-
-func NewModel(cl *client.Client) Model {
-    return Model{cl: cl}
-}
-
-func (m Model) Init() tea.Cmd {
-    return waitForFrame(m.cl)
-}
-
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-    switch msg := msg.(type) {
-    case tea.WindowSizeMsg:
-        m.width, m.height = msg.Width, msg.Height
-
-    case frameMsg:
-        m.frame = msg.frame
-        return m, waitForFrame(m.cl)
-
-    case tea.KeyMsg:
-        if !m.frame.NeedsInput {
-            break // not a local player's turn; ignore key input
-        }
-        switch msg.String() {
-        case "q", "ctrl+c":
-            return m, tea.Quit
-        case "f":
-            go m.cl.Attack()
-        case ".", " ":
-            go m.cl.Wait()
-        }
-    }
-    return m, nil
-}
-
-func (m Model) View() string {
-    sideW := m.width / 4
-    logW  := m.width / 4
-    mapW  := m.width - sideW - logW
-
-    return lipgloss.JoinHorizontal(lipgloss.Top,
-        renderSidebar(m.frame, sideW, m.height),
-        renderMap(m.frame, mapW, m.height),
-        renderLog(m.frame, logW, m.height),
-    )
-}
-```
-
-### `internal/ui/sidebar.go`
-
-```go
-package ui
-
-import (
-    "fmt"
-    "strings"
-
-    "github.com/charmbracelet/lipgloss"
-    "github.com/dbd/ShellQuest/internal/client"
-)
-
-func renderSidebar(frame client.Frame, width, height int) string {
-    style := lipgloss.NewStyle().
-        Width(width).Height(height).
-        Border(lipgloss.NormalBorder(), false, true, false, false)
-
-    var b strings.Builder
-    for _, a := range frame.Actors {
-        tag := ""
-        if a.IsPlayerControlled { tag = " [P]" }
-        fmt.Fprintf(&b, "%s%s\n", a.Name, tag)
-        fmt.Fprintf(&b, "  HP: %d/%d\n", a.HP, a.MaxHP)
-        if a.IsPlayerControlled {
-            weapon := a.WeaponName
-            if weapon == "" { weapon = "—" }
-            armor := a.ArmorName
-            if armor == "" { armor = "—" }
-            fmt.Fprintf(&b, "  Weapon: %s\n", weapon)
-            fmt.Fprintf(&b, "  Armor:  %s\n", armor)
-        }
-        b.WriteByte('\n')
-    }
-
-    return style.Render(b.String())
-}
-```
-
-### `internal/ui/mapview.go`
-
-```go
-package ui
-
-import (
-    "strings"
-
-    "github.com/charmbracelet/lipgloss"
-    "github.com/dbd/ShellQuest/internal/client"
-)
-
-func renderMap(frame client.Frame, width, height int) string {
-    style := lipgloss.NewStyle().Width(width).Height(height)
-
-    var b strings.Builder
-    for _, row := range frame.Map.Glyphs {
-        for i, g := range row {
-            b.WriteRune(g)
-            if i < len(row)-1 {
-                b.WriteByte(' ')
-            }
-        }
-        b.WriteByte('\n')
-    }
-    b.WriteString("\nf=attack  .=wait  q=quit")
-
-    return style.Render(b.String())
-}
-```
-
-### `internal/ui/logview.go`
-
-```go
-package ui
-
-import (
-    "fmt"
-    "strings"
-
-    "github.com/charmbracelet/lipgloss"
-    "github.com/dbd/ShellQuest/internal/client"
-)
-
-func renderLog(frame client.Frame, width, height int) string {
-    style := lipgloss.NewStyle().
-        Width(width).Height(height).
-        Border(lipgloss.NormalBorder(), false, false, false, true)
-
-    maxLines := height - 2
-    if maxLines < 1 { maxLines = 1 }
-    logs := frame.Log
-    if len(logs) > maxLines {
-        logs = logs[len(logs)-maxLines:]
-    }
-
-    var b strings.Builder
-    for _, e := range logs {
-        fmt.Fprintf(&b, "[%s] %s\n", e.Scope, e.Kind)
-    }
-
-    return style.Render(b.String())
-}
-```
+`PlayerTarget` on `CombatSnapshot` (game-resolved default) exists for a simple auto-target path, but full targeting is a separate slice.
 
 ---
 
-## File Summary
-
-### Modified
-
-| File | Change |
-|------|--------|
-| `internal/game/game.go` | Add `capture *trace.CaptureSink`; wrap sink in `MultiSink` |
-| `internal/game/snapshot.go` | Add `WorldSnapshot`, `CombatSnapshot.PlayerTarget`, `Logs`, weapon/armor names |
-| `cmd/spsq/main.go` | Create `client.New([]ActorID{...})`, pass to `ui.NewModel`, run program |
-
-### New
-
-| File | Purpose |
-|------|---------|
-| `internal/client/client.go` | Frame/Action types; snapshot→Frame projection; Action→Command translation; multi-player routing |
-| `internal/ui/model.go` | Bubbletea root model; input gated by `frame.NeedsInput` |
-| `internal/ui/sidebar.go` | All actors in initiative order; marks local players and current turn |
-| `internal/ui/mapview.go` | Grid from `frame.Map.Glyphs` |
-| `internal/ui/logview.go` | Recent log entries |
-
-### Dependency Rules
-
-```
-game    → domain/*, trace, rand, controller
-client  → game, domain/intent, domain/types, trace
-ui      → client, bubbletea, lipgloss   // nothing from game or domain
-```
-
----
-
-## Dependencies to Add
-
-```
-go get github.com/charmbracelet/bubbletea
-go get github.com/charmbracelet/lipgloss
-```
-
----
-
-## Verification
-
-1. `make build` — compiles cleanly
-2. `./spsq` → TUI opens, all actors listed in sidebar in initiative order
-3. Gorwin (AI) acts; log shows trace; UI does not accept key input during AI turn (`NeedsInput=false`)
-4. Bobert's turn: `f` → attacks `PlayerTarget`; HP decrements; log shows roll
-5. Add a second `PlayerController` in `main.go` and pass both IDs to `client.New` — the second actor's turn accepts input without any UI changes
-6. `q` exits cleanly
+## Known Issues
+- `frame.Log` always empty — expected until structured `trace.Event` types are defined and emitted from resolvers. `trace.EventRaw` is debug-only and must not appear in `Snapshot.LogEvents`.
+- Duplicate `q`/`ctrl+c` case in `model.go` (lines 41-43 and 48-49) — the second is unreachable, can be cleaned up.
+- `logCap` on `Client` is zero (never set in `New`) — log will grow unbounded until capped.
+- `Attack` takes `types.ActorID` parameter (target from UI) rather than routing through `PlayerTarget` — intentional placeholder until targeting is implemented.

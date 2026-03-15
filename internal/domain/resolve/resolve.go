@@ -41,4 +41,5 @@ type Ctx struct {
 	CombatantLookup func(id types.ActorID) (Combatant, bool)
 	ActivatorLookup func(id types.ActorID) (Activator, bool)
 	HoarderLookup   func(id types.ActorID) (Hoarder, bool)
+	ActorPosLookup  func(id types.ActorID) (types.Pos, error)
 }

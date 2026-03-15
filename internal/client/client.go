@@ -8,6 +8,15 @@ import (
 	"github.com/dbd/ShellQuest/internal/game"
 )
 
+type Direction int
+
+const (
+	Up Direction = iota
+	Right
+	Down
+	Left
+)
+
 type ActorFrame struct {
 	Name               string
 	HP, MaxHP          int
@@ -19,6 +28,7 @@ type ActorFrame struct {
 
 type MapFrame struct {
 	Width, Height int
+	ActorPos      map[types.ActorID]types.Pos
 	Glyphs        [][]rune
 }
 
@@ -78,6 +88,26 @@ func (c *Client) Attack(target types.ActorID) error {
 
 func (c *Client) Wait() error {
 	return c.send(nil)
+}
+
+func (c *Client) Move(dir Direction) error {
+	cpos, ok := c.frame.Map.ActorPos[c.currentActor]
+	if !ok {
+		return fmt.Errorf("%d is not in the world", c.currentActor)
+	}
+	var tpos types.Pos
+	switch dir {
+	case Up:
+		tpos = cpos.AddXY(1, 0)
+	case Right:
+		tpos = cpos.AddXY(0, 1)
+	case Down:
+		tpos = cpos.AddXY(-1, 0)
+	case Left:
+		tpos = cpos.AddXY(0, 1)
+	}
+
+	return c.send(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: tpos})
 }
 
 func (c *Client) IsPlayerTurn() bool {
@@ -143,9 +173,10 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		}
 	}
 	c.frame.Map = MapFrame{
-		Width:  w.Width,
-		Height: w.Height,
-		Glyphs: glyphs,
+		Width:    w.Width,
+		Height:   w.Height,
+		Glyphs:   glyphs,
+		ActorPos: w.ActorPos,
 	}
 
 	for _, e := range snap.LogEvents {

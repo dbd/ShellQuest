@@ -41,6 +41,8 @@ func Reduce(s *State, e events.Event) {
 		reduceDisposeItem(s, ev)
 	case events.GrantItem:
 		reduceGrantItem(s, ev)
+	case events.Move:
+		reduceMove(s, ev)
 	}
 }
 
