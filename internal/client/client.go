@@ -1,0 +1,155 @@
+package client
+
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/game"
+)
+
+type ActorFrame struct {
+	Name               string
+	HP, MaxHP          int
+	Dead               bool
+	IsPlayerControlled bool
+	WeaponName         string
+	ArmorName          string
+}
+
+type MapFrame struct {
+	Width, Height int
+	Glyphs        [][]rune
+}
+
+type LogEntry struct {
+	Scope string
+	Kind  string
+}
+
+type Frame struct {
+	Actors     []ActorFrame
+	Map        MapFrame
+	Log        []LogEntry
+	NeedsInput bool
+	Round      int
+	Mode       string
+}
+
+type Client struct {
+	playerIds map[types.ActorID]struct{}
+	cmds      chan<- game.Command
+	evts      <-chan game.ServerEvent
+
+	currentActor types.ActorID
+	frame        Frame
+	logCap       int
+}
+
+func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent) *Client {
+	ids := make(map[types.ActorID]struct{}, len(playerIDs))
+	for _, id := range playerIDs {
+		ids[id] = struct{}{}
+	}
+	return &Client{playerIds: ids, cmds: cmds, evts: evts}
+}
+
+func (c *Client) Next() Frame {
+	evt := <-c.evts
+	c.applySnapshot(evt.Snapshot)
+	return c.frame
+}
+
+func (c *Client) send(i intent.Intent) error {
+	if !c.IsPlayerTurn() {
+		return fmt.Errorf("it's not your turn")
+	}
+	c.cmds <- game.Command{ActorID: c.currentActor, Intent: i}
+	return nil
+}
+
+func (c *Client) Attack(target types.ActorID) error {
+	i := intent.IntentAttack{
+		AttackerID: c.currentActor,
+		DefenderID: target,
+	}
+	return c.send(i)
+}
+
+func (c *Client) Wait(target types.ActorID) error {
+	return c.send(nil)
+}
+
+func (c *Client) IsPlayerTurn() bool {
+	_, ok := c.playerIds[c.currentActor]
+	return ok
+}
+
+func (c *Client) applySnapshot(snap game.Snapshot) {
+	var order []types.ActorID
+	switch snap.Mode {
+	case game.CombatMode:
+		c.currentActor = snap.Combat.Current
+		c.frame.Round = snap.Combat.Round
+		c.frame.Mode = "Combat"
+		order = snap.Combat.Order
+	case game.ExplorationMode:
+		c.currentActor = snap.Exploration.Current
+		c.frame.Round = 0
+		c.frame.Mode = "Exploration"
+		order = snap.Exploration.Order
+	}
+	_, needsInput := c.playerIds[c.currentActor]
+	c.frame.NeedsInput = needsInput
+	for _, id := range order {
+		a, ok := snap.Actors[id]
+		if !ok {
+			continue
+		}
+		_, isLocal := c.playerIds[id]
+		c.frame.Actors = append(c.frame.Actors, ActorFrame{
+			Name:               a.Name,
+			HP:                 a.HP,
+			MaxHP:              a.MaxHP,
+			Dead:               a.Dead,
+			IsPlayerControlled: isLocal,
+			WeaponName:         a.WeaponName,
+			ArmorName:          a.ArmorName,
+		})
+	}
+	w := snap.WorldSnapshot
+	glyphs := make([][]rune, w.Height)
+	for y := range glyphs {
+		glyphs[y] = make([]rune, w.Width)
+		for x := range glyphs[y] {
+			glyphs[y][x] = '·'
+		}
+	}
+	for id, pos := range w.ActorPos {
+		if pos.Y >= w.Height || pos.X >= w.Width {
+			// out of bounds
+			continue
+		}
+		a := snap.Actors[id]
+		_, isLocal := c.playerIds[id]
+		switch {
+		case a.Dead:
+			glyphs[pos.Y][pos.X] = 'x'
+		case isLocal:
+			glyphs[pos.Y][pos.X] = '@'
+		default:
+			glyphs[pos.Y][pos.X] = 'E'
+		}
+	}
+	c.frame.Map = MapFrame{
+		Width:  w.Width,
+		Height: w.Height,
+		Glyphs: glyphs,
+	}
+
+	for _, e := range snap.LogEvents {
+		c.frame.Log = append(c.frame.Log, LogEntry{Scope: e.Scope(), Kind: e.Kind()})
+	}
+}
+
+// func (c *Client) X() Y {}
