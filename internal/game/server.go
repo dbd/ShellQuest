@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type Server struct {
@@ -42,6 +43,11 @@ func (s *Server) Run(ctx ServerCtx) error {
 			}
 		}
 		s.game.checkTransition()
+		s.game.sink.Emit(&trace.EventRaw{
+			Lvl:  trace.Debug,
+			Scp:  "server.run",
+			Name: "sending Snapshot",
+		})
 		s.events <- ServerEvent{Snapshot: s.game.Snapshot()}
 	}
 }

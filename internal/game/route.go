@@ -21,6 +21,8 @@ func (g *Game) Route(i intent.Intent) ([]events.Event, error) {
 		evts, err = resolve.ResolveAttackIntent(g.resolveCtx(), v)
 	case intent.IntentActivate:
 		evts, err = resolve.ResolveActivateIntent(g.resolveCtx(), v)
+	case intent.IntentMove:
+		evts, err = resolve.ResolveMoveIntent(g.resolveCtx(), v)
 	default:
 		return nil, ErrUnknownIntent
 	}

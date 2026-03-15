@@ -55,6 +55,7 @@ func (g *Game) resolveCtx() resolve.Ctx {
 		CombatantLookup: g.CombatantLookup,
 		ActivatorLookup: g.ActivatorLookup,
 		HoarderLookup:   g.HoarderLookup,
+		ActorPosLookup:  g.state.World.PosOf,
 	}
 }
 func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
