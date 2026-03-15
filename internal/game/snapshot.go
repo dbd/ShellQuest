@@ -66,15 +66,26 @@ func (g *Game) Snapshot() Snapshot {
 		Actors:        mas,
 		WorldSnapshot: WorldSnapshot{Width: w.Width, Height: w.Height, ActorPos: w.ActorPos},
 		LogEvents:     logs,
+		Mode:          g.mode,
 	}
 	switch g.mode {
 	case CombatMode:
+		g.sink.Emit(&trace.EventRaw{
+			Lvl:  trace.Debug,
+			Scp:  "snapshot.Snapshot()",
+			Name: "build CombatMode snap",
+		})
 		s.Combat = CombatSnapshot{
 			Order:   g.combat.order,
 			Current: g.combat.order[g.combat.index],
 			Round:   g.combat.round,
 		}
 	case ExplorationMode:
+		g.sink.Emit(&trace.EventRaw{
+			Lvl:  trace.Debug,
+			Scp:  "snapshot.Snapshot()",
+			Name: "build CombatMode snap",
+		})
 		s.Exploration = ExplorationSnapshot{
 			Order:   g.exploration.order,
 			Current: g.exploration.order[g.exploration.index],

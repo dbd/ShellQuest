@@ -8,7 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/client"
 )
 
-func renderLogs(frame client.Frame, width, height int) string {
+func renderLogs(ctx RenderCtx, frame client.Frame, width, height int) string {
 	style := lipgloss.NewStyle().
 		Width(width).Height(height).
 		Border(lipgloss.NormalBorder())
@@ -24,5 +24,6 @@ func renderLogs(frame client.Frame, width, height int) string {
 	for _, e := range logs {
 		fmt.Fprintf(&b, "[%s] %s\n", e.Scope, e.Kind)
 	}
-	return style.Render(b.String())
+	ctx.logsView.SetContent(b.String())
+	return style.Render(ctx.logsView.View())
 }

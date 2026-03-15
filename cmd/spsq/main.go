@@ -16,9 +16,13 @@ import (
 
 func main() {
 	rng := rand.New()
-	sink, err := trace.NewFileSink("spsq.log")
+	ssink, err := trace.NewFileSink("spsq_server.log")
 	if err != nil {
-		panic("failed to create log trace")
+		panic("failed to create server log trace")
+	}
+	csink, err := trace.NewFileSink("spsq_client.log")
+	if err != nil {
+		panic("failed to create server log trace")
 	}
 
 	feat_reg := feature.NewRegistry()
@@ -28,7 +32,7 @@ func main() {
 	if err != nil {
 		panic("failed to create state")
 	}
-	g := game.NewGame(game.Config{RNG: rng, Sink: sink, Registry: reg}, s)
+	g := game.NewGame(game.Config{RNG: rng, Sink: ssink, Registry: reg}, s)
 	ac := state.ActorConfig{
 		ActorID:       types.NewActorID(),
 		Name:          "Bobert",
@@ -77,12 +81,12 @@ func main() {
 	srv := game.NewServer(g, cmds, evts)
 	go func() {
 		if err := srv.Run(game.ServerCtx{}); err != nil {
-			sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
+			ssink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
 		}
 	}()
 
 	// Drain server events; the TUI renderer will replace this.
-	cl := client.New([]types.ActorID{ba.ID()}, cmds, evts)
+	cl := client.New([]types.ActorID{ba.ID()}, cmds, evts, csink)
 	m := ui.NewModel(cl)
 	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
 		panic(err)

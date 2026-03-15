@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"charm.land/bubbles/v2/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/dbd/ShellQuest/internal/client"
@@ -19,10 +20,12 @@ type Model struct {
 	cl            *client.Client
 	frame         client.Frame
 	width, height int
+	rctx          RenderCtx
 }
 
 func NewModel(cl *client.Client) Model {
-	return Model{cl: cl}
+	lv := viewport.New()
+	return Model{cl: cl, rctx: RenderCtx{logsView: &lv}}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -33,6 +36,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.rctx.logsView.SetWidth(((m.width - 6) / 4) - 2)
+		m.rctx.logsView.SetHeight(m.height - 4)
 	case frameMsg:
 		m.frame = msg.frame
 		return m, waitForFrame(m.cl)
@@ -64,13 +69,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) View() string {
+	// borders at top and bottom
+	h := m.height - 2
+	// borders between the elements
 	w := m.width - 6
 	sideW := w / 4
 	mapW := w - sideW*2
 
 	return lipgloss.JoinHorizontal(lipgloss.Top,
-		renderSidebar(m.frame, sideW, m.height-2),
-		renderMap(m.frame, mapW, m.height-2),
-		renderLogs(m.frame, sideW, m.height-2),
+		renderSidebar(m.rctx, m.frame, sideW, h),
+		renderMap(m.rctx, m.frame, mapW, h),
+		renderLogs(m.rctx, m.frame, sideW, h),
 	)
 }

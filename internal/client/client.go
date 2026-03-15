@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type Direction int
@@ -50,18 +51,19 @@ type Client struct {
 	playerIds map[types.ActorID]struct{}
 	cmds      chan<- game.Command
 	evts      <-chan game.ServerEvent
+	sink      trace.Sink
 
 	currentActor types.ActorID
 	frame        Frame
 	logCap       int
 }
 
-func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent) *Client {
+func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
 	ids := make(map[types.ActorID]struct{}, len(playerIDs))
 	for _, id := range playerIDs {
 		ids[id] = struct{}{}
 	}
-	return &Client{playerIds: ids, cmds: cmds, evts: evts}
+	return &Client{playerIds: ids, cmds: cmds, evts: evts, sink: sink}
 }
 
 func (c *Client) Next() Frame {
@@ -74,6 +76,11 @@ func (c *Client) send(i intent.Intent) error {
 	if !c.IsPlayerTurn() {
 		return fmt.Errorf("it's not your turn")
 	}
+	c.sink.Emit(&trace.EventRaw{
+		Lvl:  trace.Debug,
+		Scp:  "client.send",
+		Name: "sending command",
+	})
 	c.cmds <- game.Command{ActorID: c.currentActor, Intent: i}
 	return nil
 }
@@ -98,13 +105,13 @@ func (c *Client) Move(dir Direction) error {
 	var tpos types.Pos
 	switch dir {
 	case Up:
-		tpos = cpos.AddXY(1, 0)
+		tpos = cpos.AddXY(0, -1)
 	case Right:
-		tpos = cpos.AddXY(0, 1)
+		tpos = cpos.AddXY(1, 0)
 	case Down:
-		tpos = cpos.AddXY(-1, 0)
-	case Left:
 		tpos = cpos.AddXY(0, 1)
+	case Left:
+		tpos = cpos.AddXY(-1, 0)
 	}
 
 	return c.send(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: tpos})
@@ -132,6 +139,12 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	_, needsInput := c.playerIds[c.currentActor]
 	c.frame.NeedsInput = needsInput
 	c.frame.Actors = c.frame.Actors[:0]
+	c.sink.Emit(&trace.EventRaw{
+		Lvl:    trace.Debug,
+		Scp:    "client.send",
+		Name:   "sending command",
+		Fields: map[string]any{"order": len(order)},
+	})
 	for _, id := range order {
 		a, ok := snap.Actors[id]
 		if !ok {

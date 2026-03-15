@@ -8,7 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/client"
 )
 
-func renderSidebar(frame client.Frame, width, height int) string {
+func renderSidebar(ctx RenderCtx, frame client.Frame, width, height int) string {
 	style := lipgloss.NewStyle().
 		Width(width).Height(height).
 		Border(lipgloss.NormalBorder())

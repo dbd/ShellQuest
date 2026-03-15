@@ -1,4 +1,4 @@
 spsq
-spsq.log
+spsq*.log
 !cmd/spsq
 coverage/
