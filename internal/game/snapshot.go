@@ -1,20 +1,33 @@
 package game
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
+)
 
 type Snapshot struct {
-	Actors      map[types.ActorID]ActorSnapshot
-	Mode        Mode
-	Combat      CombatSnapshot
-	Exploration ExplorationSnapshot
+	Actors        map[types.ActorID]ActorSnapshot
+	Mode          Mode
+	Combat        CombatSnapshot
+	Exploration   ExplorationSnapshot
+	WorldSnapshot WorldSnapshot
+	LogEvents     []trace.Event
 }
 
 type ActorSnapshot struct {
-	ID    types.ActorID
-	Name  string
-	HP    int
-	MaxHP int
-	Dead  bool
+	ID         types.ActorID
+	Name       string
+	HP         int
+	MaxHP      int
+	Dead       bool
+	WeaponName string
+	ArmorName  string
+}
+
+type WorldSnapshot struct {
+	Width    int
+	Height   int
+	ActorPos map[types.ActorID]types.Pos
 }
 
 type CombatSnapshot struct {
@@ -28,17 +41,28 @@ type ExplorationSnapshot struct {
 }
 
 func (g *Game) Snapshot() Snapshot {
-	as := make(map[types.ActorID]ActorSnapshot)
+	mas := make(map[types.ActorID]ActorSnapshot)
+	w := g.state.World
 	for _, a := range g.state.Actors {
-		as[a.ID()] = ActorSnapshot{
+		as := ActorSnapshot{
 			ID:    a.ID(),
 			Name:  a.Name(),
 			HP:    a.HP(),
 			MaxHP: a.MaxHP(),
 			Dead:  a.IsDead(),
 		}
+		if wpn := a.EquippedWeapon(); wpn != nil {
+			as.WeaponName = wpn.Name()
+		}
+		if armr := a.EquippedArmor(); armr != nil {
+			as.ArmorName = armr.Name()
+		}
+		mas[a.ID()] = as
 	}
-	s := Snapshot{Actors: as}
+	s := Snapshot{
+		Actors:        mas,
+		WorldSnapshot: WorldSnapshot{Width: w.Width, Height: w.Height, ActorPos: w.ActorPos},
+	}
 	switch g.mode {
 	case CombatMode:
 		s.Combat = CombatSnapshot{
