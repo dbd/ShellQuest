@@ -55,7 +55,6 @@ type Client struct {
 
 	currentActor types.ActorID
 	frame        Frame
-	logCap       int
 }
 
 func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
