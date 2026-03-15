@@ -1,9 +1,10 @@
 package main
 
 import (
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
-	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -80,21 +81,9 @@ func main() {
 	}()
 
 	// Drain server events; the TUI renderer will replace this.
-	go func() {
-		for range evts {
-		}
-	}()
-
-	// Stub player input: attack on every turn.
-	// cmds is unbuffered so this blocks until the server reads (player's turn only).
-	// TODO: replace with real TUI input.
-	for {
-		cmds <- game.Command{
-			ActorID: ba.ID(),
-			Intent: intent.IntentAttack{
-				AttackerID: ba.ID(),
-				DefenderID: ga.ID(),
-			},
-		}
+	cl := client.New([]types.ActorID{ba.ID()}, cmds, evts)
+	m := ui.NewModel(cl)
+	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
+		panic(err)
 	}
 }
