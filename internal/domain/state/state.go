@@ -6,12 +6,14 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type State struct {
 	Actors   map[types.ActorID]*Actor
 	Features feature.Registry
 	World    *world.World
+	Sink     trace.Sink
 }
 
 func (s *State) Actor(id types.ActorID) (*Actor, bool) {

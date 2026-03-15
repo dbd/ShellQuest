@@ -3,17 +3,22 @@ package state
 import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 // StateConfig holds configuration for creating a state
 type StateConfig struct {
-	// Empty for now but will be for unmarshalling the save state
+	Sink trace.Sink
 }
 
 // NewState creates a new game state with all feature factories registered.
 func (f *Factory) NewState(cfg StateConfig) (*State, error) {
 	w := world.NewSimpleWorld()
-	s := &State{Actors: make(map[types.ActorID]*Actor), World: w}
+	sink := cfg.Sink
+	if cfg.Sink == nil {
+		sink = trace.NopSink{}
+	}
+	s := &State{Actors: make(map[types.ActorID]*Actor), World: w, Sink: sink}
 	if f.FeatureRegistry != nil {
 		s.Features = *f.FeatureRegistry
 	}

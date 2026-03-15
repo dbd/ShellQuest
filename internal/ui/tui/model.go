@@ -51,17 +51,35 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "w":
-			go m.cl.Move(client.Up)
+			err := m.cl.Move(client.Up)
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+			}
 		case "d":
-			go m.cl.Move(client.Right)
+			err := m.cl.Move(client.Right)
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+			}
 		case "s":
-			go m.cl.Move(client.Down)
+			err := m.cl.Move(client.Down)
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+			}
 		case "a":
-			go m.cl.Move(client.Left)
+			err := m.cl.Move(client.Left)
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+			}
 		case "A":
-			go m.cl.Attack(types.ActorID(2))
+			err := m.cl.Attack(types.ActorID(2))
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to attack"})
+			}
 		case ".":
-			go m.cl.Wait()
+			err := m.cl.Wait()
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to wait"})
+			}
 		}
 
 	}
