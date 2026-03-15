@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/trace"
+	ui "github.com/dbd/ShellQuest/internal/ui/tui"
 )
 
 func main() {

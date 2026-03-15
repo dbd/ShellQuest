@@ -1,0 +1,65 @@
+package tui
+
+import (
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+type frameMsg struct {
+	frame client.Frame
+}
+
+func waitForFrame(cl *client.Client) tea.Cmd {
+	return func() tea.Msg { return frameMsg{frame: cl.Next()} }
+}
+
+type Model struct {
+	cl            *client.Client
+	frame         client.Frame
+	width, height int
+}
+
+func NewModel(cl *client.Client) Model {
+	return Model{cl: cl}
+}
+
+func (m Model) Init() tea.Cmd {
+	return waitForFrame(m.cl)
+}
+
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case frameMsg:
+		m.frame = msg.frame
+		return m, waitForFrame(m.cl)
+	case tea.KeyMsg:
+		if !m.frame.NeedsInput {
+			break
+		}
+		switch msg.String() {
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		case "A":
+			go m.cl.Attack(types.ActorID(2))
+		case ".":
+			go m.cl.Wait()
+		}
+
+	}
+	return m, nil
+}
+
+func (m Model) View() string {
+	sideW := m.width / 4
+	mapW := m.width - sideW*2
+
+	return lipgloss.JoinHorizontal(lipgloss.Top,
+		renderSidebar(m.frame, sideW, m.height),
+		renderMap(m.frame, mapW, m.height),
+		renderLogs(m.frame, sideW, m.height),
+	)
+}
