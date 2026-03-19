@@ -135,7 +135,6 @@ func (s *Server) eventLoop() {
 		case CommandJoin:
 			s.game.sink.Emit(&trace.EventRaw{
 				Lvl:  trace.Debug,
-				Scp:  "Server.eventLoop",
 				Name: "sending join",
 			})
 			s.events <- ServerEvent{Snapshot: s.snap}

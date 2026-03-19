@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -116,6 +118,26 @@ func (c *CaptureSink) Emit(e Event) {
 		if raw.Timestamp.IsZero() {
 			raw.Timestamp = time.Now()
 		}
+		if raw.Scope() == "" {
+			pc, _, _, ok := runtime.Caller(2)
+			if !ok {
+				raw.Scp = "unknown"
+			}
+
+			details := runtime.FuncForPC(pc)
+			if details == nil {
+				raw.Scp = "unknown"
+			}
+
+			// The full name includes the package path (e.g., "main.bar").
+			// To get just "bar", we can do some string manipulation.
+			fullName := details.Name()
+			lastDotIndex := strings.LastIndex(fullName, ".")
+			if lastDotIndex == -1 {
+				raw.Scp = fullName
+			}
+			raw.Scp = fullName[lastDotIndex+1:]
+		}
 		e = raw
 	}
 
@@ -176,12 +198,35 @@ func NewFileSink(path string) (*FileSink, error) {
 func (f *FileSink) Emit(e Event) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	var scp string
+	if e.Scope() == "" {
+		pc, _, _, ok := runtime.Caller(2)
+		if ok {
+			details := runtime.FuncForPC(pc)
+			if details != nil {
+				// The full name includes the package path (e.g., "main.bar").
+				// To get just "bar", we can do some string manipulation.
+				pathName, line := details.FileLine(pc)
+				fullName := details.Name()
+				lastSlashIndex := strings.LastIndex(pathName, "/")
+				lastDotIndex := strings.LastIndex(fullName, ".")
+				if lastSlashIndex == -1 || lastDotIndex == -1 {
+					scp = fmt.Sprintf("%s:%s:%d", pathName, fullName, line)
+				} else {
+					scp = fmt.Sprintf("%s:%s:%d", pathName[lastSlashIndex+1:], fullName[lastDotIndex+1:], line)
+				}
+			} else {
+				scp = "unknown"
+			}
+		}
+
+	}
 
 	// Convert to JSON-friendly format
 	record := map[string]any{
 		"ts":           time.Now().Format(time.RFC3339Nano),
 		"level":        e.Level().String(),
-		"scope":        e.Scope(),
+		"scope":        scp,
 		"kind":         e.Kind(),
 		"spanID":       e.SpanID(),
 		"parentSpanID": e.ParentSpanID(),
