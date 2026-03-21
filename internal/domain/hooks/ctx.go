@@ -184,9 +184,9 @@ type ActivationResult struct {
 
 // ReactionCtx provides context for reaction ability (read-only)
 type ReactionCtx struct {
-	Trigger       types.ReactionTrigger
-	SourceActorID types.ActorID
-	TargetActorID types.ActorID
+	Trigger          types.ReactionTrigger
+	ReactorActorID   types.ActorID
+	InitiatorActorID types.ActorID
 }
 
 type ReactionSpec struct {
@@ -206,9 +206,13 @@ type ReactionResult struct {
 	CapabilitiesIntent []intent.IntentCapabilities
 
 	FeatureGrantIntent []intent.IntentFeatureGrant
+	AttackIntent       []intent.IntentAttack
 
 	RequiresLOS bool
 	Range       types.DistanceFeet
+
+	Negate       bool
+	NegateReason string
 
 	// Control flags
 	Cancel       bool

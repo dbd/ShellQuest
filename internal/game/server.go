@@ -6,7 +6,9 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -53,6 +55,53 @@ func (s *Server) Run(ctx ServerCtx) error {
 		s.game.checkTransition()
 		s.snapshot()
 		s.events <- ServerEvent{Snapshot: s.snap}
+	}
+}
+
+func (s *Server) processEvents(evts []events.Event) {
+	stack := evts
+	for len(stack) > 0 {
+		ev, stack := stack[0], stack[1:]
+		s.game.Apply([]events.Event{ev})
+		if rctx := reactionCtxFor(ev); rctx != nil {
+			reactions, err := s.collectReactions(rctx)
+			if err != nil {
+				return err
+			}
+			stack = append(reactions, stack...)
+		}
+	}
+}
+
+func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
+	switch e := ev.(type) {
+	case events.Attack:
+		return &hooks.ReactionCtx{Trigger: types.TriggerAfterAttack, InitiatorActorID: e.AttackerID, ReactorActorID: e.DefenderID}
+	case events.DealDamage:
+		return &hooks.ReactionCtx{Trigger: types.TriggerAfterDamage, InitiatorActorID: e.AttackerID, ReactorActorID: e.DefenderID}
+	case events.Move:
+		return &hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: e.TargetActorID}
+	}
+	return nil
+}
+func (s *Server) collectReactions(ctx ServerCtx, rctx *hooks.ReactionCtx) ([]events.Event, error) {
+	var result []events.Event
+	order := s.game.combat.order
+	if s.game.mode == game.ExplorationMode {
+		order = s.game.exploration.order
+	}
+	for _, actorID := range order {
+		actor, ok := s.game.state.Actors[actorID]
+		if !ok {
+			continue
+		}
+		var available []hooks.ReactionSpec
+		for _, h := range actor.ReactionHooks() {
+			available = append(available, h.ReactionSpec())
+		}
+		if len(available) == 0 {
+			continue
+		}
 	}
 }
 
