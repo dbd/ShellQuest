@@ -28,7 +28,7 @@ func main() {
 	feat_reg := feature.NewRegistry()
 	reg := registry.New()
 	f := state.Factory{FeatureRegistry: feat_reg}
-	s, err := f.NewState(state.StateConfig{})
+	s, err := f.NewState(state.StateConfig{Sink: ssink})
 	if err != nil {
 		panic("failed to create state")
 	}
