@@ -181,3 +181,39 @@ type ActivationResult struct {
 	Cancel       bool
 	CancelReason string
 }
+
+// ReactionCtx provides context for reaction ability (read-only)
+type ReactionCtx struct {
+	Trigger       types.ReactionTrigger
+	SourceActorID types.ActorID
+	TargetActorID types.ActorID
+}
+
+type ReactionSpec struct {
+	FeatureInstanceID types.FeatureInstanceID
+	Name              string
+	Description       string
+	Tags              types.Tags
+}
+
+type ReactionResult struct {
+	// Effect intents to apply
+	ApplyEffects []intent.IntentEffect
+
+	// Direct damage intents
+	DirectDamage []intent.IntentDamage
+
+	CapabilitiesIntent []intent.IntentCapabilities
+
+	FeatureGrantIntent []intent.IntentFeatureGrant
+
+	// Log messages for event system
+	Log []string
+
+	// Cost for even the reduceTurnBudgetSpent
+	Cost types.ActionCost
+
+	// Control flags
+	Cancel       bool
+	CancelReason string
+}
