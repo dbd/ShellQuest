@@ -94,3 +94,9 @@ type Dispel interface {
 	Feature
 	Dispel() DispelResult
 }
+
+type Reaction interface {
+	Feature
+	ReactionSpec() ReactionSpec
+	React(ctx *ReactionSpec) (ReactionResult, error)
+}
