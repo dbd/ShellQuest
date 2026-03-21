@@ -2,234 +2,98 @@
 
 ## Context
 
-The reaction pipeline is fully wired. This plan adds `OpportunityAttack` as the first concrete `Reaction` feature.
+The reaction pipeline is fully wired and `OpportunityAttack` is implemented. Two bugs remain.
 
 Per SRD 5.2.1: when a hostile creature voluntarily leaves your melee reach, you may use your reaction to make one melee weapon attack against it. Suppressed when the mover has the Disengaged effect.
 
 ---
 
-## Completed
+## Already Completed
 
-- `internal/domain/types/reaction.go` — `ReactionTrigger` constants including `TriggerAfterMove`
-- `internal/domain/hooks/` — `Reaction` interface, `ReactionCtx`, `ReactionResult`, `ReactionSpec`
-- `internal/domain/rules/rules.go` — `CanReact` with Disengaged check; renamed `Has*` functions
-- `internal/domain/rules/rules_test.go` — updated to new names
-- `internal/domain/feature/manager.go` — `ReactionHooks()`
-- `internal/domain/intent/intents.go` — `IntentReact`
-- `internal/domain/resolve/reaction.go` — `ResolveReactIntent`
-- `internal/game/route.go` — `IntentReact` case
-- `internal/game/command.go` — `ServerEvent` interface; `EventSnapshot`, `EventReaction`, `ReactionOption` as value types
-- `internal/game/server.go` — `processEvents`, `reactionCtxFor`, `collectReactions`; player blocking read; `processEvents` error propagated
-
----
-
-## Step 1 — Capture pre-move position in `events.Move`
-
-**`internal/domain/events/move.go`**
-
-Add `FromPos types.Pos`. Required for range checking: OA fires when the creature *leaves* reach, so we need the position before the move.
-
-```go
-type Move struct {
-    TargetActorID types.ActorID
-    FromPos       types.Pos
-    TargetPos     types.Pos
-}
-```
-
-**`internal/domain/resolve/move.go`**
-
-`ResolveMoveIntent` already looks up `pos` (current = from). Set it on the event:
-
-```go
-evts = append(evts, events.Move{
-    TargetActorID: intent.TargetActorID,
-    FromPos:       pos,
-    TargetPos:     intent.TargetPos,
-})
-```
+- `internal/domain/events/move.go` — `FromPos types.Pos` added
+- `internal/domain/resolve/move.go` — `FromPos: pos` set on emitted `Move` event
+- `internal/domain/hooks/ctx.go` — `InitiatorFromPos types.Pos` in `ReactionCtx`; `Trigger` field in `ReactionSpec`
+- `internal/domain/intent/intents.go` — `InitiatorFromPos types.Pos` in `IntentReact`
+- `internal/domain/rules/rules.go` — `ReactionCtx` uses `InitiatorPos`/`InitiatorFromPos`; `CanReact` checks `InitiatorFromPos.IsAdjacent8` (was in reach) and `!InitiatorPos.IsAdjacent8` (left reach) for `TriggerAfterMove`
+- `internal/domain/resolve/reaction.go` — uses `InitiatorPos`/`InitiatorFromPos` in `rules.ReactionCtx`
+- `internal/game/server.go` — `reactionCtxFor` populates `InitiatorFromPos`; initiator skipped; trigger filter in `available` loop; AI case uses `actorID` (not `rctx.ReactorActorID`)
+- `internal/domain/types/feature_key.go` — `FeatureOpportunityAttack` added
+- `internal/domain/feature/opportunity_attack.go` — implemented; `ReactionSpec()` sets `Trigger: TriggerAfterMove`
+- `internal/domain/state/actor_factory.go` — `NewOpportunityAttack()` granted to all actors
 
 ---
 
-## Step 2 — Thread `FromPos` through `ReactionCtx` and `IntentReact`
+## Remaining Bugs
 
-**`internal/domain/hooks/ctx.go`**
+### Bug 1 — Snapshot crash after movement (`internal/game/snapshot.go`)
 
-Add `InitiatorFromPos types.Pos` to `ReactionCtx`:
+`make([]trace.Event, len(g.capture.Events))` pre-allocates a slice of N nil interface values, then the loop appends to the end — result is N nils followed by actual events. The client iterates `snap.LogEvents` and calls `e.Scope()` / `e.Kind()` on the nils, causing a nil pointer panic.
 
-```go
-type ReactionCtx struct {
-    Trigger          types.ReactionTrigger
-    ReactorActorID   types.ActorID
-    InitiatorActorID types.ActorID
-    InitiatorFromPos types.Pos // pre-move position for TriggerAfterMove
-}
-```
-
-**`internal/game/server.go`** — `reactionCtxFor`
+Fix: change to `make([]trace.Event, 0, len(g.capture.Events))` (length 0, capacity N).
 
 ```go
-case events.Move:
-    return &hooks.ReactionCtx{
-        Trigger:          types.TriggerAfterMove,
-        InitiatorActorID: e.TargetActorID,
-        InitiatorFromPos: e.FromPos,
+logs := make([]trace.Event, 0, len(g.capture.Events))
+for _, e := range g.capture.Events {
+    if e.SendToBridge() {
+        logs = append(logs, e)
     }
-```
-
-**`internal/domain/intent/intents.go`**
-
-Add `InitiatorFromPos types.Pos` to `IntentReact`:
-
-```go
-type IntentReact struct {
-    ReactorActorID   types.ActorID
-    InitiatorActorID types.ActorID
-    ReactorPos       types.Pos
-    InitiatorPos     types.Pos
-    InitiatorFromPos types.Pos
-    Trigger          types.ReactionTrigger
-    FeatureInstanceID types.FeatureInstanceID
 }
 ```
 
-**`internal/game/server.go`** — `collectReactions` AI case
+### Bug 2 — `CanReact` fires when OA should be suppressed (`internal/domain/rules/rules.go`)
 
-Pass `InitiatorFromPos` when building `IntentReact`:
+OA fires more often than expected — possibly on moves that don't leave melee reach, or when Gorwin has already used their reaction. The `CanReact` position check uses `ctx.InitiatorPos` (post-move, from world) and `ctx.InitiatorFromPos` (pre-move, from intent). Need to confirm via trace logging that positions are correctly populated at the point `CanReact` is evaluated. Candidate causes:
+- `InitiatorFromPos` not propagating correctly through the intent chain
+- `HasReaction(reactor)` always returning true (reaction budget not being spent)
+
+Add trace logging to `CanReact` callers to verify positions and `ReactionUsed` state.
+
+### Work Item 3 — Handle `EventReaction` in client (`internal/client/client.go`)
+
+`client.Next()` only handles `EventSnapshot`. `EventReaction` handling, `React()`, and TUI prompting are not yet implemented.
+
+Implement: handle `EventReaction` in `Next()`, expose reaction state on `Frame`, add a `React()` method. TUI must check `frame.ReactionPending` and send response.
 
 ```go
-ri = intent.IntentReact{
+type Frame struct {
     ...
-    InitiatorFromPos: rctx.InitiatorFromPos,
+    ReactionPending bool
+    ReactionOptions []game.ReactionOption
+    ReactionTrigger types.ReactionTrigger
 }
-```
 
----
-
-## Step 3 — Threat-range check in `CanReact`
-
-### Add `ChebyshevDist` to `types.Pos`
-
-**`internal/domain/types/pos.go`**
-
-```go
-// ChebyshevDist returns the Chebyshev distance in tiles between two positions.
-func (p Pos) ChebyshevDist(q Pos) int {
-    dx := p.X - q.X
-    if dx < 0 { dx = -dx }
-    dy := p.Y - q.Y
-    if dy < 0 { dy = -dy }
-    if dx > dy { return dx }
-    return dy
-}
-```
-
-### Populate `Range` in `ResolveReactIntent`
-
-**`internal/domain/resolve/reaction.go`**
-
-For `TriggerAfterMove`, use `InitiatorFromPos` as `AttackerPos` and look up reactor's weapon reach via `CombatantLookup`. Default reach is 5 feet (unarmed/no weapon).
-
-```go
-attackerPos := apos
-reach := types.DistanceFeet(5)
-if i.Trigger == types.TriggerAfterMove {
-    attackerPos = i.InitiatorFromPos
-    if c, ok := ctx.CombatantLookup(i.ReactorActorID); ok {
-        if w := c.EquippedWeapon(); w != nil {
-            reach = w.Spec().Reach
-        }
+func (c *Client) Next() Frame {
+    evt := <-c.evts
+    switch e := evt.(type) {
+    case game.EventSnapshot:
+        c.applySnapshot(e.Snapshot)
+    case game.EventReaction:
+        c.applySnapshot(e.Snapshot)
+        c.frame.ReactionPending = true
+        c.frame.ReactionOptions = e.ReactionOptions
+        c.frame.ReactionTrigger = e.Trigger
     }
+    return c.frame
 }
-rctx := rules.ReactionCtx{
-    Trigger:     i.Trigger,
-    AttackerPos: attackerPos,
-    ReactorPos:  rpos,
-    Range:       reach,
+
+func (c *Client) React(featureID types.FeatureInstanceID) {
+    c.cmds <- game.CommandIntent{
+        ActorID: c.currentActor,
+        Intent:  intent.IntentReact{FeatureInstanceID: featureID},
+    }
+    c.frame.ReactionPending = false
+    c.frame.ReactionOptions = nil
 }
 ```
-
-### Range check in `CanReact`
-
-**`internal/domain/rules/rules.go`**
-
-```go
-case types.TriggerAfterMove:
-    if attacker.HasEffect(types.EffectDisengaged) {
-        return false
-    }
-    if ctx.Range > 0 {
-        dist := ctx.AttackerPos.ChebyshevDist(ctx.ReactorPos)
-        if types.DistanceFeet(dist*5) > ctx.Range {
-            return false
-        }
-    }
-```
-
----
-
-## Step 4 — `OpportunityAttack` feature
-
-**`internal/domain/types/feature_key.go`**
-
-```go
-FeatureOpportunityAttack FeatureKey = "feature.opportunity_attack"
-```
-
-**`internal/domain/feature/opportunity_attack.go`** — new file
-
-Implements `hooks.Reaction`. Returns an `IntentAttack` (reactor attacks initiator). `ResolveReactIntent` already sets `Cost = CostReaction`.
-
-```go
-type OpportunityAttack struct {
-    id    types.FeatureInstanceID
-    owner types.ActorID
-}
-
-func (f *OpportunityAttack) ID() types.FeatureInstanceID { return f.id }
-
-func (f *OpportunityAttack) ReactionSpec() hooks.ReactionSpec {
-    return hooks.ReactionSpec{
-        FeatureInstanceID: f.id,
-        Name:              "Opportunity Attack",
-        Description:       "Make one melee weapon attack against a creature that leaves your reach.",
-    }
-}
-
-func (f *OpportunityAttack) React(ctx *hooks.ReactionCtx) (hooks.ReactionResult, error) {
-    if ctx.Trigger != types.TriggerAfterMove {
-        return hooks.ReactionResult{Cancel: true}, nil
-    }
-    return hooks.ReactionResult{
-        AttackIntent: []intent.IntentAttack{{
-            AttackerID: ctx.ReactorActorID,
-            DefenderID: ctx.InitiatorActorID,
-        }},
-    }, nil
-}
-```
-
----
-
-## Step 5 — Grant feature to all actors
-
-`FeatureOpportunityAttack` is a universal combat rule. Grant it to all actors at initialization (wherever melee actors are constructed, add the feature to their `FeatureSet`).
 
 ---
 
 ## Files to Modify
 
-1. `internal/domain/events/move.go` — add `FromPos`
-2. `internal/domain/resolve/move.go` — set `FromPos` on emitted Move event
-3. `internal/domain/hooks/ctx.go` — add `InitiatorFromPos` to `ReactionCtx`
-4. `internal/domain/intent/intents.go` — add `InitiatorFromPos` to `IntentReact`
-5. `internal/game/server.go` — `reactionCtxFor` + `collectReactions`
-6. `internal/domain/types/pos.go` — add `ChebyshevDist`
-7. `internal/domain/types/feature_key.go` — add `FeatureOpportunityAttack`
-8. `internal/domain/resolve/reaction.go` — populate `Range` and use `InitiatorFromPos`
-9. `internal/domain/rules/rules.go` — range check in `CanReact`
-10. `internal/domain/feature/opportunity_attack.go` — NEW
-11. Actor initialization — grant `FeatureOpportunityAttack` to all actors
+1. `internal/game/snapshot.go` — fix nil slice in log event collection
+2. `internal/domain/rules/rules.go` — investigate and fix `CanReact` over-triggering
+3. `internal/client/client.go` — handle `EventReaction`; add `React()`; reaction fields on `Frame`
+4. `internal/ui/tui/model.go` — prompt when `frame.ReactionPending`
 
 ---
 
@@ -237,4 +101,4 @@ func (f *OpportunityAttack) React(ctx *hooks.ReactionCtx) (hooks.ReactionResult,
 
 - `make build` — no compilation errors
 - `make test` — existing tests pass
-- Manual: move an actor adjacent to a hostile → OA fires; move with Disengage → no OA; move from non-adjacent tile → no OA
+- Manual: player moves away from adjacent NPC → OA fires; player moves adjacent → no OA; player attacked → no OA prompt; NPC moves away from adjacent player → player prompted; Disengage → no OA

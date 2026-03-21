@@ -55,6 +55,7 @@ func (g *Game) resolveCtx() resolve.Ctx {
 		CombatantLookup: g.CombatantLookup,
 		ActivatorLookup: g.ActivatorLookup,
 		HoarderLookup:   g.HoarderLookup,
+		ReactorLookup:   g.ReactorLookup,
 		ActorPosLookup:  g.state.World.PosOf,
 	}
 }
@@ -77,6 +78,11 @@ func (g *Game) ActivatorLookup(id types.ActorID) (resolve.Activator, bool) {
 }
 
 func (g *Game) HoarderLookup(id types.ActorID) (resolve.Hoarder, bool) {
+	a, ok := g.state.Actors[id]
+	return a, ok
+}
+
+func (g *Game) ReactorLookup(id types.ActorID) (resolve.Reactor, bool) {
 	a, ok := g.state.Actors[id]
 	return a, ok
 }

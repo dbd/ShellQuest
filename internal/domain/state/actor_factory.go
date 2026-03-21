@@ -26,6 +26,7 @@ func (f *Factory) NewActor(cfg ActorConfig) (*Actor, error) {
 	baseMoveSpeed := cfg.BaseMoveSpeed
 
 	fm := feature.NewManager()
+	fm.Add(feature.NewOpportunityAttack())
 	em := effect.NewManager()
 
 	// Determine ActorID (use provided or generate new)

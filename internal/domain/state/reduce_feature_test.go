@@ -15,7 +15,7 @@ func TestReduceGrantFeature_IsNoop(t *testing.T) {
 	s, _ := newActorInState(t, actorID, 10)
 	Reduce(s, events.GrantFeature{TargetID: actorID, Key: types.FeatureRaging})
 	a, _ := s.Actor(actorID)
-	if len(a.Features()) != 0 {
+	if len(a.Features()) != 1 {
 		t.Error("expected no features added (stub noop)")
 	}
 }

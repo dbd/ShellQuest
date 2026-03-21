@@ -93,6 +93,9 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		order = s.game.exploration.order
 	}
 	for _, actorID := range order {
+		if rctx.InitiatorActorID == actorID {
+			continue
+		}
 		actor, ok := s.game.state.Actors[actorID]
 		if !ok {
 			continue
@@ -100,6 +103,9 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		var available []ReactionOption
 		for _, h := range actor.ReactionHooks() {
 			spec := h.ReactionSpec()
+			if spec.Trigger != rctx.Trigger {
+				continue
+			}
 			available = append(available, ReactionOption{
 				FeatureInstanceID: spec.FeatureInstanceID,
 				Name:              spec.Name,
@@ -114,6 +120,14 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		switch ctrl.(type) {
 		case *controller.PlayerController:
 			s.snapshot()
+			s.game.sink.Emit(&trace.EventRaw{
+				Name: "sending event reaction",
+				Fields: map[string]any{
+					"InitiatorActorID": rctx.InitiatorActorID,
+					"CurrentActorID":   s.game.CurrentActor(),
+					"OrderActorID":     actorID,
+				},
+			})
 			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
 			cmd := <-s.intents
 			ri = cmd.Intent
@@ -122,18 +136,19 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			if !ok {
 				continue
 			}
-			rpos, ok := s.game.state.World.ActorPos[rctx.ReactorActorID]
+			rpos, ok := s.game.state.World.ActorPos[actorID]
 			if !ok {
 				continue
 			}
 			ri = intent.IntentReact{
-				ReactorActorID:   rctx.ReactorActorID,
+				ReactorActorID:   actorID,
 				InitiatorActorID: rctx.InitiatorActorID,
 				ReactorPos:       rpos,
 				InitiatorPos:     ipos,
 				InitiatorFromPos: rctx.InitiatorFromPos,
 				Trigger:          rctx.Trigger,
 			}
+			s.game.sink.Emit(&trace.EventRaw{Name: "created intent react for AI"})
 		}
 		if ri == nil {
 			continue
@@ -229,7 +244,7 @@ func (s *Server) eventLoop() {
 		case CommandJoin:
 			s.game.sink.Emit(&trace.EventRaw{
 				Lvl:  trace.Debug,
-				Name: "sending join",
+				Name: "Received join",
 			})
 			s.events <- EventSnapshot{Snapshot: s.snap}
 		}

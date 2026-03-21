@@ -59,8 +59,12 @@ func (g *Game) Snapshot() Snapshot {
 		}
 		mas[a.ID()] = as
 	}
-	logs := make([]trace.Event, len(g.capture.Events))
-	copy(logs, g.capture.Events)
+	logs := []trace.Event{}
+	for _, e := range g.capture.Events {
+		if e.SendToBridge() {
+			logs = append(logs, e)
+		}
+	}
 	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
