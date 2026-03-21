@@ -207,11 +207,8 @@ type ReactionResult struct {
 
 	FeatureGrantIntent []intent.IntentFeatureGrant
 
-	// Log messages for event system
-	Log []string
-
-	// Cost for even the reduceTurnBudgetSpent
-	Cost types.ActionCost
+	RequiresLOS bool
+	Range       types.DistanceFeet
 
 	// Control flags
 	Cancel       bool

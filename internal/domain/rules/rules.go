@@ -33,6 +33,18 @@ type Stater interface {
 type Factioner interface {
 }
 
+type Reactor interface {
+	TurnBudget() types.TurnBudget
+	Effects() []*types.Effect
+}
+
+func CanReact(attacker, reactor Reactor) bool {
+	if reactor.TurnBudget().ReactionUsed {
+		return false
+	}
+	return true
+}
+
 func AC(actor Equipper) int {
 	base := 10
 	if actor.EquippedArmor() != nil {
