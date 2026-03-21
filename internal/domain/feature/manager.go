@@ -35,6 +35,7 @@ type Manager interface {
 	BeforeTargetHooks() []hooks.BeforeTarget
 
 	ActivatablesHooks() []hooks.Activatable
+	ReactionHooks() []hooks.Reaction
 
 	BeforeRollHooks() []hooks.BeforeRoll
 	ModifyRollHooks() []hooks.ModifyRoll
@@ -69,6 +70,7 @@ type manager struct {
 
 	// Activation hooks (for abilities/powers)
 	Activatables []hooks.Activatable
+	Reactions    []hooks.Reaction
 
 	// TODO: Add more as needed (OnRest, OnKill, etc.)
 	BeforeRoll []hooks.BeforeRoll
@@ -110,6 +112,7 @@ func (m *manager) Rebuild() {
 	m.ModifyTurnBudget = m.ModifyTurnBudget[:0]
 	m.BeforeTarget = m.BeforeTarget[:0]
 	m.Activatables = m.Activatables[:0]
+	m.Reactions = m.Reactions[:0]
 	m.BeforeRoll = m.BeforeRoll[:0]
 	m.ModifyRoll = m.ModifyRoll[:0]
 	m.AfterRoll = m.AfterRoll[:0]
@@ -163,6 +166,10 @@ func (m *manager) Rebuild() {
 		// Activation hooks
 		if h, ok := f.(hooks.Activatable); ok {
 			m.Activatables = append(m.Activatables, h)
+		}
+		// Reaction hooks
+		if h, ok := f.(hooks.Reaction); ok {
+			m.Reactions = append(m.Reactions, h)
 		}
 
 		// Roll hooks
@@ -222,6 +229,7 @@ func (m *manager) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget { return m.Mo
 func (m *manager) BeforeTargetHooks() []hooks.BeforeTarget { return m.BeforeTarget }
 
 func (m *manager) ActivatablesHooks() []hooks.Activatable { return m.Activatables }
+func (m *manager) ReactionHooks() []hooks.Reaction        { return m.Reactions }
 
 func (m *manager) BeforeRollHooks() []hooks.BeforeRoll { return m.BeforeRoll }
 func (m *manager) ModifyRollHooks() []hooks.ModifyRoll { return m.ModifyRoll }
