@@ -2,7 +2,7 @@
 
 ## Context
 
-The server loop currently applies all events from a resolved intent as a single batch. Reactions need to fire mid-batch: after each event that opens a reaction window, the server iterates actors and calls a resolver. The resolver — not the server — owns all the logic: iterating reactor hooks, calling `React`, validating with `rules.CanReact`, and translating results into events. Valid reaction events are inserted at the front of the queue. Player-controlled actors are prompted via the existing `ServerEvent`/`s.intents` channel mechanism.
+The server loop currently applies all events from a resolved intent as a single batch. Reactions need to fire mid-batch: after each event that opens a reaction window, the server iterates actors and calls a resolver. The resolver — not the server — owns all the logic: iterating reaction hooks, calling `React`, validating with `rules.CanReact`, and translating results into events. Valid reaction events are inserted at the front of the queue. Player-controlled actors are prompted via the existing `ServerEvent`/`s.intents` channel mechanism.
 
 ---
 
@@ -22,24 +22,24 @@ const (
 
 ---
 
-## Step 2: `Reactor` hook interface — `internal/domain/hooks/`
+## Step 2: `Reaction` hook interface — `internal/domain/hooks/`
 
 **`interfaces.go`** — add:
 
 ```go
-type Reactor interface {
+type Reaction interface {
     Feature
-    ReactorSpec() ReactorSpec       // static discovery — name, description, key; no ctx needed
+    ReactionSpec() ReactionSpec
     React(ctx *ReactionCtx) (ReactionResult, error)
 }
 ```
 
-`ReactorSpec` mirrors `ActivationSpec` on `Activatable` — lets the server enumerate available reactions to present to the player without calling `React` first.
+`ReactionSpec` mirrors `ActivationSpec` on `Activatable` — static discovery for presenting options to the player without calling `React` first.
 
-**`ctx.go`** — add `ReactionCtx`, `ReactionResult`, `ReactorSpec`:
+**`ctx.go`** — add `ReactionSpec`, `ReactionCtx`, `ReactionResult`:
 
 ```go
-type ReactorSpec struct {
+type ReactionSpec struct {
     Key         types.FeatureInstanceID
     Name        string
     Description string
@@ -73,19 +73,16 @@ type ReactionResult struct {
 `rules` defines its own interfaces and context — no import of `hooks`. Add:
 
 ```go
-// ReactionTarget is the actor being reacted to (e.g. the mover for opportunity attacks).
 type ReactionTarget interface {
     Effects() types.EffectSet // for checking Disengage, etc.
 }
 
-// ReactionCtx carries pre-computed spatial and contextual values for validation.
 type ReactionCtx struct {
     ReactorPos types.Pos
     TargetPos  types.Pos
-    Range      types.DistanceFeet // 0 = melee/adjacent
+    Range      types.DistanceFeet
 }
 
-// CanReact validates budget and contextual constraints.
 func CanReact(actor TurnActor, target ReactionTarget, ctx ReactionCtx) bool {
     if actor.TurnBudget().ReactionUsed {
         return false
@@ -100,19 +97,19 @@ func CanReact(actor TurnActor, target ReactionTarget, ctx ReactionCtx) bool {
 
 ---
 
-## Step 4: Pre-index `ReactorHooks` in feature manager
+## Step 4: Pre-index `ReactionHooks` in feature manager
 
 **`internal/domain/feature/manager.go`**:
 
-- Add to `Manager` interface: `ReactorHooks() []hooks.Reactor`
-- Add field to `manager` struct: `Reactors []hooks.Reactor`
+- Add to `Manager` interface: `ReactionHooks() []hooks.Reaction`
+- Add field to `manager` struct: `Reactions []hooks.Reaction`
 - Clear and rebuild in `Rebuild()`:
   ```go
-  if h, ok := f.(hooks.Reactor); ok {
-      m.Reactors = append(m.Reactors, h)
+  if h, ok := f.(hooks.Reaction); ok {
+      m.Reactions = append(m.Reactions, h)
   }
   ```
-- Add accessor: `func (m *manager) ReactorHooks() []hooks.Reactor { return m.Reactors }`
+- Add accessor: `func (m *manager) ReactionHooks() []hooks.Reaction { return m.Reactions }`
 
 ---
 
@@ -156,8 +153,7 @@ func ResolveReaction(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
     rulesCtx := rules.ReactionCtx{ReactorPos: reactorPos, TargetPos: targetPos}
 
     var evts []events.Event
-    for _, h := range actor.ReactorHooks() {
-        // if player specified a feature, skip all others
+    for _, h := range actor.ReactionHooks() {
         if i.FeatureInstanceID != 0 && h.ID() != i.FeatureInstanceID {
             continue
         }
@@ -187,7 +183,7 @@ func ResolveReaction(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 }
 ```
 
-The `Combatant` interface in `resolve.go` needs `ReactorHooks() []hooks.Reactor` added.
+The `Combatant` interface in `resolve.go` needs `ReactionHooks() []hooks.Reaction` added.
 
 ---
 
@@ -197,7 +193,7 @@ Replace `s.game.Apply(evts)` in `runCombatTurn` with `s.processEvents(evts)`.
 
 **`processEvents`**
 
-```
+```go 
 stack := evts
 for len(stack) > 0:
     ev, stack = stack[0], stack[1:]
@@ -227,14 +223,14 @@ func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
 
 **`collectReactions`** — type-switch on controller, same pattern as `runCombatTurn`:
 
-```
+```go
 var result []events.Event
 for _, actorID := range s.game.combat.order:
     actor, ok := s.game.state.Actor(actorID)
     if !ok: continue
-    var available []hooks.ReactorSpec
-    for _, h := range actor.Features().ReactorHooks():
-        available = append(available, h.ReactorSpec())
+    var available []hooks.ReactionSpec
+    for _, h := range actor.Features().ReactionHooks():
+        available = append(available, h.ReactionSpec())
     if len(available) == 0: continue
 
     ctrl := s.game.controllers[actorID]
@@ -260,13 +256,13 @@ for _, actorID := range s.game.combat.order:
 return result, nil
 ```
 
-Add `ReactionPrompt` struct and field to `ServerEvent`:
+Add `ReactionPrompt` struct and optional field to `ServerEvent`:
 
 ```go
 type ReactionPrompt struct {
     ActorID   types.ActorID
     Trigger   types.ReactionTrigger
-    Available []hooks.ReactorSpec
+    Available []hooks.ReactionSpec
 }
 ```
 
@@ -280,9 +276,9 @@ type ReactionPrompt struct {
 
 **Mirrors `Activatable`/`ResolveActivateIntent`**: `React` expresses intent; `rules.CanReact` validates it. `rules` defines its own interfaces and `ReactionCtx` — no import of `hooks`.
 
-**Player prompt reuses existing channel**: same `s.intents` channel and `CommandIntent` used for normal turns. `ServerEvent` gains an optional `ReactionPrompt` field the client acts on.
-
 **`ReactionCtx` carries trigger and actor IDs only**: no speculative fields for features that don't exist yet.
+
+**Player prompt reuses existing channel**: same `s.intents` channel and `CommandIntent` as normal turns. `ServerEvent` gains an optional `ReactionPrompt` field.
 
 **Budget consumed via result**: `ReactionResult.Cost = CostReaction` → `TurnBudgetSpent` reduced before next actor is processed.
 
@@ -293,13 +289,13 @@ type ReactionPrompt struct {
 ## Files to Modify
 
 1. `internal/domain/types/` — `ReactionTrigger` type + constants
-2. `internal/domain/hooks/interfaces.go` — `Reactor` interface
-3. `internal/domain/hooks/ctx.go` — `ReactionCtx`, `ReactionResult`, `ReactorSpec`
+2. `internal/domain/hooks/interfaces.go` — `Reaction` interface
+3. `internal/domain/hooks/ctx.go` — `ReactionSpec`, `ReactionCtx`, `ReactionResult`
 4. `internal/domain/rules/rules.go` — `ReactionCtx`, `ReactionTarget` interface, updated `CanReact`; no new imports
-5. `internal/domain/feature/manager.go` — `ReactorHooks()` on interface + manager + Rebuild
+5. `internal/domain/feature/manager.go` — `ReactionHooks()` on interface + manager + Rebuild
 6. `internal/domain/intent/intents.go` — add `IntentReact`
 7. `internal/domain/resolve/reaction.go` — new `ResolveReaction(ctx Ctx, i intent.IntentReact)`
-8. `internal/domain/resolve/resolve.go` — add `ReactorHooks` to `Combatant` interface; add `IntentReact` case to router
+8. `internal/domain/resolve/resolve.go` — add `ReactionHooks` to `Combatant` interface; add `IntentReact` case to router
 9. `internal/game/` — `processEvents`, `reactionCtxFor`, `collectReactions`; `ReactionPrompt` on `ServerEvent`
 
 ---
