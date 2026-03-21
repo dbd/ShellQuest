@@ -24,7 +24,7 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
 	}
-	apos, ok := ctx.ActorPosLookup(i.InitiatorActorID)
+	ipos, ok := ctx.ActorPosLookup(i.InitiatorActorID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.InitiatorActorID)
 	}
@@ -35,9 +35,10 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		InitiatorActorID: i.InitiatorActorID,
 	}
 	rctx := rules.ReactionCtx{
-		Trigger:     i.Trigger,
-		AttackerPos: apos,
-		ReactorPos:  rpos,
+		Trigger:          i.Trigger,
+		InitiatorPos:     ipos,
+		InitiatorFromPos: i.InitiatorFromPos,
+		ReactorPos:       rpos,
 	}
 	var evts []events.Event
 	for _, h := range reactor.ReactionHooks() {
@@ -58,6 +59,10 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		}
 		for _, ai := range res.AttackIntent {
 			ai.Cost = types.CostReaction
+			span, end := ctx.Sink.BeginSpan(ReactedEvent(attacker.ID(), reactor.ID(), i.Trigger))
+			ctx.Sink = span
+			defer end(nil)
+
 			revts, err := ResolveAttackIntent(ctx, ai)
 			if err != nil {
 				ctx.Sink.Emit(&trace.EventRaw{Name: "failed to resolve attack intent on reaction"})
@@ -65,6 +70,20 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 			}
 			evts = append(evts, revts...)
 		}
+	}
+	if len(evts) > 1 {
+		levts := make(map[string][]events.Event)
+		for _, evt := range evts {
+			levts[evt.EventKind()] = append(levts[evt.EventKind()], evt)
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved reacted intent",
+			Fields: map[string]any{
+				"rctx":           rctx,
+				"rules.CanReact": rules.CanReact(attacker, reactor, rctx),
+				"evts":           levts,
+			},
+		})
 	}
 	return evts, nil
 

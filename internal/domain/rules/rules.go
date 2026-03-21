@@ -61,8 +61,11 @@ func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
 		if attacker.HasEffect(types.EffectDisengaged) {
 			return false
 		}
-		if ok := ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos); !ok {
-			return false
+		if !ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos) {
+			return false // wasn't in reach
+		}
+		if ctx.InitiatorPos.IsAdjacent8(ctx.ReactorPos) {
+			return false // still in reach
 		}
 	}
 	return HasReaction(reactor)

@@ -18,6 +18,8 @@ const (
 	FeatureEvasion                 FeatureKey = "feature.evasion"
 	FeatureFightingStyle           FeatureKey = "feature.fighting_style"
 
+	FeatureOpportunityAttack FeatureKey = "feature.opportunity_attack"
+
 	// Barbarian
 	FeatureRage                 FeatureKey = "feature.rage"
 	FeatureDangerSense          FeatureKey = "feature.danger_sense"

@@ -191,6 +191,7 @@ type ReactionCtx struct {
 }
 
 type ReactionSpec struct {
+	Trigger           types.ReactionTrigger
 	FeatureInstanceID types.FeatureInstanceID
 	Name              string
 	Description       string
