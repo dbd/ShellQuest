@@ -54,14 +54,15 @@ func (s *Server) Run(ctx ServerCtx) error {
 		}
 		s.game.checkTransition()
 		s.snapshot()
-		s.events <- ServerEvent{Snapshot: s.snap}
+		s.events <- EventSnapshot{Snapshot: s.snap}
 	}
 }
 
-func (s *Server) processEvents(evts []events.Event) {
+func (s *Server) processEvents(evts []events.Event) error {
 	stack := evts
 	for len(stack) > 0 {
-		ev, stack := stack[0], stack[1:]
+		ev := stack[0]
+		stack = stack[1:]
 		s.game.Apply([]events.Event{ev})
 		if rctx := reactionCtxFor(ev); rctx != nil {
 			reactions, err := s.collectReactions(rctx)
@@ -71,6 +72,7 @@ func (s *Server) processEvents(evts []events.Event) {
 			stack = append(reactions, stack...)
 		}
 	}
+	return nil
 }
 
 func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
@@ -84,10 +86,10 @@ func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
 	}
 	return nil
 }
-func (s *Server) collectReactions(ctx ServerCtx, rctx *hooks.ReactionCtx) ([]events.Event, error) {
+func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, error) {
 	var result []events.Event
 	order := s.game.combat.order
-	if s.game.mode == game.ExplorationMode {
+	if s.game.mode == ExplorationMode {
 		order = s.game.exploration.order
 	}
 	for _, actorID := range order {
@@ -95,14 +97,51 @@ func (s *Server) collectReactions(ctx ServerCtx, rctx *hooks.ReactionCtx) ([]eve
 		if !ok {
 			continue
 		}
-		var available []hooks.ReactionSpec
+		var available []ReactionOption
 		for _, h := range actor.ReactionHooks() {
-			available = append(available, h.ReactionSpec())
+			spec := h.ReactionSpec()
+			available = append(available, ReactionOption{
+				FeatureInstanceID: spec.FeatureInstanceID,
+				Name:              spec.Name,
+				Description:       spec.Description,
+			})
 		}
 		if len(available) == 0 {
 			continue
 		}
+		ctrl := s.game.controllers[actorID]
+		var ri intent.Intent
+		switch ctrl.(type) {
+		case *controller.PlayerController:
+			s.snapshot()
+			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
+		case *controller.AIController:
+			ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
+			if !ok {
+				continue
+			}
+			rpos, ok := s.game.state.World.ActorPos[rctx.ReactorActorID]
+			if !ok {
+				continue
+			}
+			ri = intent.IntentReact{
+				ReactorActorID:   rctx.ReactorActorID,
+				InitiatorActorID: rctx.InitiatorActorID,
+				ReactorPos:       rpos,
+				InitiatorPos:     ipos,
+				Trigger:          rctx.Trigger,
+			}
+		}
+		if ri == nil {
+			continue
+		}
+		evts, err := s.game.Route(ri)
+		if err != nil {
+			continue
+		}
+		result = append(result, evts...)
 	}
+	return result, nil
 }
 
 func (s *Server) runCombatTurn(ctx ServerCtx) error {
@@ -132,7 +171,9 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 			return err
 		}
 	}
-	s.game.Apply(evts)
+	if err := s.processEvents(evts); err != nil {
+		s.game.sink.Emit(&trace.EventRaw{Name: "failed to processEvents"})
+	}
 	return s.game.AdvanceTurn()
 }
 
@@ -186,7 +227,7 @@ func (s *Server) eventLoop() {
 				Lvl:  trace.Debug,
 				Name: "sending join",
 			})
-			s.events <- ServerEvent{Snapshot: s.snap}
+			s.events <- EventSnapshot{Snapshot: s.snap}
 		}
 	}
 	s.game.sink.Emit(&trace.EventRaw{

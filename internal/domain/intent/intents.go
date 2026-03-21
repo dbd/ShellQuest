@@ -109,8 +109,8 @@ type IntentReact struct {
 	Trigger           types.ReactionTrigger
 	ReactorActorID    types.ActorID
 	ReactorPos        types.Pos
-	AttackActorID     types.ActorID
-	AttackPos         types.Pos
+	InitiatorActorID  types.ActorID
+	InitiatorPos      types.Pos
 	FeatureInstanceID types.FeatureInstanceID
 }
 
