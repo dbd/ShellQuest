@@ -12,6 +12,13 @@ const (
 	CommandTypeIntent
 )
 
+type event int
+
+const (
+	EventTypeSnapshot event = iota
+	EventTypeReaction
+)
+
 type Command interface {
 	Type() command
 }
@@ -28,6 +35,26 @@ type CommandJoin struct {
 
 func (c CommandJoin) Type() command { return CommandTypeJoin }
 
-type ServerEvent struct {
+type ServerEvent interface {
+	Type() event
+}
+
+type EventSnapshot struct {
 	Snapshot Snapshot
 }
+
+func (e EventSnapshot) Type() event { return EventTypeSnapshot }
+
+type ReactionOption struct {
+	FeatureInstanceID types.FeatureInstanceID
+	Name              string
+	Description       string
+}
+
+type EventReaction struct {
+	EventSnapshot
+	ReactionOptions []ReactionOption
+	Trigger         types.ReactionTrigger
+}
+
+func (e EventReaction) Type() event { return EventTypeReaction }

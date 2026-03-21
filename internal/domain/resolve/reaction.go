@@ -16,23 +16,23 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup actor: %d", i.ReactorActorID)
 	}
-	attacker, ok := ctx.ReactorLookup(i.AttackActorID)
+	attacker, ok := ctx.ReactorLookup(i.InitiatorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup actor: %d", i.AttackActorID)
+		return nil, fmt.Errorf("failed to lookup actor: %d", i.InitiatorActorID)
 	}
 	rpos, ok := ctx.ActorPosLookup(i.ReactorActorID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
 	}
-	apos, ok := ctx.ActorPosLookup(i.AttackActorID)
+	apos, ok := ctx.ActorPosLookup(i.InitiatorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.AttackActorID)
+		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.InitiatorActorID)
 	}
 
 	hctx := hooks.ReactionCtx{
-		Trigger:        i.Trigger,
-		ReactorActorID: i.ReactorActorID,
-		AttackActorID:  i.AttackActorID,
+		Trigger:          i.Trigger,
+		ReactorActorID:   i.ReactorActorID,
+		InitiatorActorID: i.InitiatorActorID,
 	}
 	rctx := rules.ReactionCtx{
 		Trigger:     i.Trigger,

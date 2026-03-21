@@ -69,7 +69,10 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 
 func (c *Client) Next() Frame {
 	evt := <-c.evts
-	c.applySnapshot(evt.Snapshot)
+	switch e := evt.(type) {
+	case game.EventSnapshot:
+		c.applySnapshot(e.Snapshot)
+	}
 	return c.frame
 }
 
