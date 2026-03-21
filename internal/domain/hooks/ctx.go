@@ -187,6 +187,7 @@ type ReactionCtx struct {
 	Trigger          types.ReactionTrigger
 	ReactorActorID   types.ActorID
 	InitiatorActorID types.ActorID
+	InitiatorFromPos types.Pos
 }
 
 type ReactionSpec struct {
