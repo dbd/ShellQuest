@@ -82,7 +82,7 @@ func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
 	case events.DealDamage:
 		return &hooks.ReactionCtx{Trigger: types.TriggerAfterDamage, InitiatorActorID: e.AttackerID, ReactorActorID: e.DefenderID}
 	case events.Move:
-		return &hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: e.TargetActorID}
+		return &hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: e.TargetActorID, InitiatorFromPos: e.FromPos}
 	}
 	return nil
 }
@@ -131,6 +131,7 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 				InitiatorActorID: rctx.InitiatorActorID,
 				ReactorPos:       rpos,
 				InitiatorPos:     ipos,
+				InitiatorFromPos: rctx.InitiatorFromPos,
 				Trigger:          rctx.Trigger,
 			}
 		}

@@ -37,11 +37,12 @@ type Reactor interface {
 }
 
 type ReactionCtx struct {
-	Trigger     types.ReactionTrigger
-	AttackerPos types.Pos
-	ReactorPos  types.Pos
-	Range       types.DistanceFeet
-	RequiresLOS bool
+	Trigger          types.ReactionTrigger
+	InitiatorPos     types.Pos
+	InitiatorFromPos types.Pos
+	ReactorPos       types.Pos
+	Range            types.DistanceFeet
+	RequiresLOS      bool
 }
 
 func AC(actor Equipper) int {
@@ -58,6 +59,9 @@ func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
 	switch ctx.Trigger {
 	case types.TriggerAfterMove:
 		if attacker.HasEffect(types.EffectDisengaged) {
+			return false
+		}
+		if ok := ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos); !ok {
 			return false
 		}
 	}

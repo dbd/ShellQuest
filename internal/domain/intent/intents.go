@@ -111,6 +111,7 @@ type IntentReact struct {
 	ReactorPos        types.Pos
 	InitiatorActorID  types.ActorID
 	InitiatorPos      types.Pos
+	InitiatorFromPos  types.Pos
 	FeatureInstanceID types.FeatureInstanceID
 }
 
