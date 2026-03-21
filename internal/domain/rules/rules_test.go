@@ -68,7 +68,7 @@ func TestCanAct(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
-		if got := CanAct(a); got != d.out {
+		if got := HasAction(a); got != d.out {
 			t.Errorf("CanAct(actionsUsed=%d): expected %t, got %t", d.budget.ActionsUsed, d.out, got)
 		}
 	}
@@ -84,7 +84,7 @@ func TestCanAttack(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
-		if got := CanAttack(a); got != d.out {
+		if got := HasAttack(a); got != d.out {
 			t.Errorf("CanAttack(attacksUsed=%d): expected %t, got %t", d.budget.AttacksUsed, d.out, got)
 		}
 	}
@@ -100,7 +100,7 @@ func TestCanBonusAct(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
-		if got := CanBonusAct(a); got != d.out {
+		if got := HasBonusAct(a); got != d.out {
 			t.Errorf("CanBonusAct(used=%v): expected %t, got %t", d.budget.BonusActionUsed, d.out, got)
 		}
 	}
@@ -116,7 +116,7 @@ func TestCanReact(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
-		if got := CanReact(a); got != d.out {
+		if got := HasReaction(a); got != d.out {
 			t.Errorf("CanReact(used=%v): expected %t, got %t", d.budget.ReactionUsed, d.out, got)
 		}
 	}
@@ -136,7 +136,7 @@ func TestCanUseMovement(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, d.move, d.budget)
-		if got := CanUseMovement(a); got != d.out {
+		if got := HasMovement(a); got != d.out {
 			t.Errorf("CanUseMovement(move=%d, used=%d): expected %t, got %t",
 				d.move, d.budget.MovementUsed, d.out, got)
 		}
