@@ -115,6 +115,8 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		case *controller.PlayerController:
 			s.snapshot()
 			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
+			cmd := <-s.intents
+			ri = cmd.Intent
 		case *controller.AIController:
 			ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
 			if !ok {
@@ -173,6 +175,7 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	}
 	if err := s.processEvents(evts); err != nil {
 		s.game.sink.Emit(&trace.EventRaw{Name: "failed to processEvents"})
+		return err
 	}
 	return s.game.AdvanceTurn()
 }
