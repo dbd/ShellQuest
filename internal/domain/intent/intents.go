@@ -104,3 +104,14 @@ type IntentMove struct {
 }
 
 func (IntentMove) Name() string { return "IntentMove" }
+
+type IntentReact struct {
+	Trigger           types.ReactionTrigger
+	ReactorActorID    types.ActorID
+	ReactorPos        types.Pos
+	AttackActorID     types.ActorID
+	AttackPos         types.Pos
+	FeatureInstanceID types.FeatureInstanceID
+}
+
+func (IntentReact) Name() string { return "IntentReact" }

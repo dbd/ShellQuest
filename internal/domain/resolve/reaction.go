@@ -1,0 +1,71 @@
+package resolve
+
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
+)
+
+func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
+	reactor, ok := ctx.ReactorLookup(i.ReactorActorID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup actor: %d", i.ReactorActorID)
+	}
+	attacker, ok := ctx.ReactorLookup(i.AttackActorID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup actor: %d", i.AttackActorID)
+	}
+	rpos, ok := ctx.ActorPosLookup(i.ReactorActorID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
+	}
+	apos, ok := ctx.ActorPosLookup(i.AttackActorID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.AttackActorID)
+	}
+
+	hctx := hooks.ReactionCtx{
+		Trigger:        i.Trigger,
+		ReactorActorID: i.ReactorActorID,
+		AttackActorID:  i.AttackActorID,
+	}
+	rctx := rules.ReactionCtx{
+		Trigger:     i.Trigger,
+		AttackerPos: apos,
+		ReactorPos:  rpos,
+	}
+	var evts []events.Event
+	for _, h := range reactor.ReactionHooks() {
+		res, err := h.React(&hctx)
+		if err != nil {
+			return nil, err
+		}
+		if res.Cancel {
+			continue
+		}
+		if !rules.CanReact(attacker, reactor, rctx) {
+			continue
+		}
+		if res.Negate {
+			evts = append(evts, events.Negate{SourceActorID: reactor.ID(), Reason: res.NegateReason})
+			evts = append(evts, events.TurnBudgetSpent{ActorID: reactor.ID(), Cost: types.CostReaction})
+			return evts, nil
+		}
+		for _, ai := range res.AttackIntent {
+			ai.Cost = types.CostReaction
+			revts, err := ResolveAttackIntent(ctx, ai)
+			if err != nil {
+				ctx.Sink.Emit(&trace.EventRaw{Name: "failed to resolve attack intent on reaction"})
+				continue
+			}
+			evts = append(evts, revts...)
+		}
+	}
+	return evts, nil
+
+}

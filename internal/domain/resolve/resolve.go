@@ -35,6 +35,13 @@ type Hoarder interface {
 	Inventory() types.Inventory
 }
 
+type Reactor interface {
+	types.ActorIdentity
+	ReactionHooks() []hooks.Reaction
+	HasEffect(e types.EffectType) bool
+	TurnBudget() types.TurnBudget
+}
+
 type Ctx struct {
 	RNG             RNG
 	Sink            trace.Sink
@@ -42,4 +49,5 @@ type Ctx struct {
 	ActivatorLookup func(id types.ActorID) (Activator, bool)
 	HoarderLookup   func(id types.ActorID) (Hoarder, bool)
 	ActorPosLookup  func(id types.ActorID) (types.Pos, bool)
+	ReactorLookup   func(id types.ActorID) (Reactor, bool)
 }

@@ -36,3 +36,14 @@ type TurnBudgetSpent struct {
 func (TurnBudgetSpent) EventKind() string {
 	return "Turn Budget Spent"
 }
+
+// Negate signals that an actor's intent has been cancelled
+// all following events in the stack will be skipped.
+type Negate struct {
+	SourceActorID types.ActorID
+	Reason        string
+}
+
+func (Negate) EventKind() string {
+	return "Negated"
+}
