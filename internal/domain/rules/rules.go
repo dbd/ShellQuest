@@ -10,13 +10,11 @@ type Actor interface {
 }
 
 type TurnActor interface {
-	Actor
 	TurnBudget() types.TurnBudget
-	Movement() types.DistanceFeet
 }
 
 type Mover interface {
-	Actor
+	TurnActor
 	Movement() types.DistanceFeet
 }
 
@@ -35,14 +33,15 @@ type Factioner interface {
 
 type Reactor interface {
 	TurnBudget() types.TurnBudget
-	Effects() []*types.Effect
+	HasEffect(e types.EffectType) bool
 }
 
-func CanReact(attacker, reactor Reactor) bool {
-	if reactor.TurnBudget().ReactionUsed {
-		return false
-	}
-	return true
+type ReactionCtx struct {
+	Trigger     types.ReactionTrigger
+	AttackerPos types.Pos
+	ReactorPos  types.Pos
+	Range       types.DistanceFeet
+	RequiresLOS bool
 }
 
 func AC(actor Equipper) int {
@@ -55,6 +54,16 @@ func AC(actor Equipper) int {
 	return ac
 }
 
+func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
+	switch ctx.Trigger {
+	case types.TriggerAfterMove:
+		if attacker.HasEffect(types.EffectDisengaged) {
+			return false
+		}
+	}
+	return HasReaction(reactor)
+}
+
 func Modifier(actor Stater, stat types.Stat) int {
 	return actor.Stats().Modifier(stat)
 }
@@ -63,31 +72,31 @@ func MaxMovement(actor Mover) types.DistanceFeet {
 	return actor.Movement()
 }
 
-func MaxActions(actor Actor) int {
+func MaxActions(actor TurnActor) int {
 	return 1
 }
 
-func MaxAttacks(actor Actor) int {
+func MaxAttacks(actor TurnActor) int {
 	return 1
 }
 
-func CanAct(actor TurnActor) bool {
+func HasAction(actor TurnActor) bool {
 	return MaxActions(actor) >= actor.TurnBudget().ActionsUsed+1
 }
 
-func CanAttack(actor TurnActor) bool {
+func HasAttack(actor TurnActor) bool {
 	return MaxAttacks(actor) >= actor.TurnBudget().AttacksUsed+1
 }
 
-func CanBonusAct(actor TurnActor) bool {
+func HasBonusAct(actor TurnActor) bool {
 	return !actor.TurnBudget().BonusActionUsed
 }
 
-func CanReact(actor TurnActor) bool {
+func HasReaction(actor TurnActor) bool {
 	return !actor.TurnBudget().ReactionUsed
 }
 
-func CanUseMovement(actor TurnActor) bool {
+func HasMovement(actor Mover) bool {
 	return MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
 }
 
