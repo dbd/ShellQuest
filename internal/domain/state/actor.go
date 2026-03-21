@@ -145,6 +145,7 @@ func (a *Actor) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget {
 func (a *Actor) BeforeTargetHooks() []hooks.BeforeTarget { return a.features.BeforeTargetHooks() }
 
 func (a *Actor) ActivatablesHooks() []hooks.Activatable { return a.features.ActivatablesHooks() }
+func (a *Actor) ReactionHooks() []hooks.Reaction        { return a.features.ReactionHooks() }
 
 func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll { return a.features.BeforeRollHooks() }
 func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll { return a.features.ModifyRollHooks() }
