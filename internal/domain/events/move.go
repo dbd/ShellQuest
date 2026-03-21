@@ -6,6 +6,7 @@ import "github.com/dbd/ShellQuest/internal/domain/types"
 type Move struct {
 	TargetActorID types.ActorID
 	TargetPos     types.Pos
+	FromPos       types.Pos
 }
 
 func (Move) EventKind() string {

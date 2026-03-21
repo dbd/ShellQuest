@@ -19,6 +19,6 @@ func ResolveMoveIntent(ctx Ctx, intent intent.IntentMove) ([]events.Event, error
 	if ok := intent.TargetPos.IsAdjacent8(pos); !ok {
 		return nil, fmt.Errorf("actor is trying to move to a non adjacent tile")
 	}
-	evts = append(evts, events.Move{TargetActorID: intent.TargetActorID, TargetPos: intent.TargetPos})
+	evts = append(evts, events.Move{TargetActorID: intent.TargetActorID, TargetPos: intent.TargetPos, FromPos: pos})
 	return evts, nil
 }
