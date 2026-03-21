@@ -2,7 +2,7 @@
 
 ## Context
 
-The reaction pipeline is fully wired and `OpportunityAttack` is implemented. Two bugs remain.
+The reaction pipeline is fully wired and `OpportunityAttack` is implemented. One work item remains.
 
 Per SRD 5.2.1: when a hostile creature voluntarily leaves your melee reach, you may use your reaction to make one melee weapon attack against it. Suppressed when the mover has the Disengaged effect.
 
@@ -17,38 +17,16 @@ Per SRD 5.2.1: when a hostile creature voluntarily leaves your melee reach, you 
 - `internal/domain/rules/rules.go` — `ReactionCtx` uses `InitiatorPos`/`InitiatorFromPos`; `CanReact` checks `InitiatorFromPos.IsAdjacent8` (was in reach) and `!InitiatorPos.IsAdjacent8` (left reach) for `TriggerAfterMove`
 - `internal/domain/resolve/reaction.go` — uses `InitiatorPos`/`InitiatorFromPos` in `rules.ReactionCtx`
 - `internal/game/server.go` — `reactionCtxFor` populates `InitiatorFromPos`; initiator skipped; trigger filter in `available` loop; AI case uses `actorID` (not `rctx.ReactorActorID`)
+- `internal/game/snapshot.go` — `SendToBridge()` filter; clean `[]trace.Event{}` init
 - `internal/domain/types/feature_key.go` — `FeatureOpportunityAttack` added
 - `internal/domain/feature/opportunity_attack.go` — implemented; `ReactionSpec()` sets `Trigger: TriggerAfterMove`
 - `internal/domain/state/actor_factory.go` — `NewOpportunityAttack()` granted to all actors
 
 ---
 
-## Remaining Bugs
+## Remaining Work
 
-### Bug 1 — Snapshot crash after movement (`internal/game/snapshot.go`)
-
-`make([]trace.Event, len(g.capture.Events))` pre-allocates a slice of N nil interface values, then the loop appends to the end — result is N nils followed by actual events. The client iterates `snap.LogEvents` and calls `e.Scope()` / `e.Kind()` on the nils, causing a nil pointer panic.
-
-Fix: change to `make([]trace.Event, 0, len(g.capture.Events))` (length 0, capacity N).
-
-```go
-logs := make([]trace.Event, 0, len(g.capture.Events))
-for _, e := range g.capture.Events {
-    if e.SendToBridge() {
-        logs = append(logs, e)
-    }
-}
-```
-
-### Bug 2 — `CanReact` fires when OA should be suppressed (`internal/domain/rules/rules.go`)
-
-OA fires more often than expected — possibly on moves that don't leave melee reach, or when Gorwin has already used their reaction. The `CanReact` position check uses `ctx.InitiatorPos` (post-move, from world) and `ctx.InitiatorFromPos` (pre-move, from intent). Need to confirm via trace logging that positions are correctly populated at the point `CanReact` is evaluated. Candidate causes:
-- `InitiatorFromPos` not propagating correctly through the intent chain
-- `HasReaction(reactor)` always returning true (reaction budget not being spent)
-
-Add trace logging to `CanReact` callers to verify positions and `ReactionUsed` state.
-
-### Work Item 3 — Handle `EventReaction` in client (`internal/client/client.go`)
+### Work Item — Handle `EventReaction` in client (`internal/client/client.go`)
 
 `client.Next()` only handles `EventSnapshot`. `EventReaction` handling, `React()`, and TUI prompting are not yet implemented.
 
@@ -90,10 +68,8 @@ func (c *Client) React(featureID types.FeatureInstanceID) {
 
 ## Files to Modify
 
-1. `internal/game/snapshot.go` — fix nil slice in log event collection
-2. `internal/domain/rules/rules.go` — investigate and fix `CanReact` over-triggering
-3. `internal/client/client.go` — handle `EventReaction`; add `React()`; reaction fields on `Frame`
-4. `internal/ui/tui/model.go` — prompt when `frame.ReactionPending`
+1. `internal/client/client.go` — handle `EventReaction`; add `React()`; reaction fields on `Frame`
+2. `internal/ui/tui/model.go` — prompt when `frame.ReactionPending`
 
 ---
 
