@@ -40,6 +40,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.logsView.SetHeight(m.height - 4)
 	case frameMsg:
 		m.frame = msg.frame
+		m.rctx.frame = m.frame
 		return m, waitForFrame(m.cl)
 	case tea.KeyMsg:
 		switch msg.String() {
@@ -94,9 +95,16 @@ func (m Model) View() string {
 	sideW := w / 4
 	mapW := w - sideW*2
 
-	return lipgloss.JoinHorizontal(lipgloss.Top,
-		renderSidebar(m.rctx, m.frame, sideW, h),
-		renderMap(m.rctx, m.frame, mapW, h),
-		renderLogs(m.rctx, m.frame, sideW, h),
+	body := lipgloss.JoinHorizontal(lipgloss.Top,
+		renderSidebar(m.rctx, sideW, h),
+		renderMap(m.rctx, mapW, h),
+		renderLogs(m.rctx, sideW, h),
 	)
+
+	if m.frame.ReactionPending {
+		modal := renderReactionsPicker(m.rctx, w/4, h/4)
+		body = OverlayModal(body, modal, w, h)
+	}
+
+	return body
 }

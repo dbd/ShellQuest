@@ -2,17 +2,11 @@ package tui
 
 import (
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/dbd/ShellQuest/internal/client"
 )
 
-func renderMap(ctx RenderCtx, frame client.Frame, width, height int) string {
-	style := lipgloss.NewStyle().
-		Width(width).Height(height).
-		Border(lipgloss.NormalBorder())
+func renderMap(ctx RenderCtx, width, height int) string {
 	var b strings.Builder
-	rows := frame.Map.Glyphs
+	rows := ctx.frame.Map.Glyphs
 	if height > 1 && len(rows) > height {
 		rows = rows[:height]
 	}
@@ -26,5 +20,5 @@ func renderMap(ctx RenderCtx, frame client.Frame, width, height int) string {
 		b.WriteByte('\n')
 
 	}
-	return style.Render(b.String())
+	return MapBorderStyle.Width(width).Height(height).Render(b.String())
 }

@@ -3,17 +3,11 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/dbd/ShellQuest/internal/client"
 )
 
-func renderSidebar(ctx RenderCtx, frame client.Frame, width, height int) string {
-	style := lipgloss.NewStyle().
-		Width(width).Height(height).
-		Border(lipgloss.NormalBorder())
+func renderSidebar(ctx RenderCtx, width, height int) string {
 	var b strings.Builder
-	for _, a := range frame.Actors {
+	for _, a := range ctx.frame.Actors {
 		tag := ""
 		if a.IsPlayerControlled {
 			tag = " [p]"
@@ -38,5 +32,5 @@ func renderSidebar(ctx RenderCtx, frame client.Frame, width, height int) string 
 	fmt.Fprint(&b, "Attack: A\n")
 	fmt.Fprint(&b, "Wait: .\n")
 	fmt.Fprint(&b, "Quit: q/CTRL+c\n")
-	return style.Render(b.String())
+	return SidebarBorderStyle.Width(width).Height(height).Render(b.String())
 }
