@@ -20,6 +20,9 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		cost = types.CostAction
 	}
 	attacker, ok := ctx.CombatantLookup(intent.AttackerID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
+	}
 	if !rules.HasAction(attacker) || !rules.HasAttack(attacker) {
 		return evts, fmt.Errorf("out of actions/attacks")
 	}
@@ -27,9 +30,6 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
-	}
-	if !ok {
-		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
 	defender, ok := ctx.CombatantLookup(intent.DefenderID)
 	if !ok {
