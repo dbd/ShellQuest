@@ -59,7 +59,7 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		}
 		for _, ai := range res.AttackIntent {
 			ai.Cost = types.CostReaction
-			span, end := ctx.Sink.BeginSpan(ReactedEvent(attacker.ID(), reactor.ID(), i.Trigger))
+			span, end := ctx.Sink.BeginSpan(NewReactedEvent(attacker.ID(), reactor.ID(), i.Trigger))
 			ctx.Sink = span
 			defer end(nil)
 
