@@ -39,12 +39,15 @@ type LogEntry struct {
 }
 
 type Frame struct {
-	Actors     []ActorFrame
-	Map        MapFrame
-	Log        []LogEntry
-	NeedsInput bool
-	Round      int
-	Mode       string
+	Actors          []ActorFrame
+	Map             MapFrame
+	Log             []LogEntry
+	NeedsInput      bool
+	Round           int
+	Mode            string
+	ReactionPending bool
+	ReactionOptions []game.ReactionOption
+	ReactionTrigger types.ReactionTrigger
 }
 
 type Client struct {
@@ -72,6 +75,11 @@ func (c *Client) Next() Frame {
 	switch e := evt.(type) {
 	case game.EventSnapshot:
 		c.applySnapshot(e.Snapshot)
+	case game.EventReaction:
+		c.applySnapshot(e.Snapshot)
+		c.frame.ReactionPending = true
+		c.frame.ReactionOptions = e.ReactionOptions
+		c.frame.ReactionTrigger = e.Trigger
 	}
 	return c.frame
 }
@@ -98,6 +106,17 @@ func (c *Client) Attack(target types.ActorID) error {
 
 func (c *Client) Wait() error {
 	return c.sendIntent(nil)
+}
+
+func (c *Client) React(featureID types.FeatureInstanceID) error {
+	c.frame.ReactionPending = false
+	c.frame.ReactionOptions = nil
+	i := intent.IntentReact{
+		Trigger:           c.frame.ReactionTrigger,
+		ReactorActorID:    c.currentActor,
+		FeatureInstanceID: featureID,
+	}
+	return c.sendIntent(i)
 }
 
 func (c *Client) Move(dir Direction) error {
