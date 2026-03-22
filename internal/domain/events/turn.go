@@ -2,6 +2,8 @@ package events
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
+const TypeTurnStarted string = "TypeTurnStarted"
+
 // TurnStarted signals the beginning of an actor's turn. The reducer resets
 // per-turn state (reactions, used features, movement budget).
 type TurnStarted struct {
@@ -10,8 +12,10 @@ type TurnStarted struct {
 }
 
 func (TurnStarted) EventKind() string {
-	return "Turn Started"
+	return TypeTurnStarted
 }
+
+const TypeTurnEnded string = "TypeTurnEnded"
 
 // TurnEnded signals that an actor's turn is over and control returns to the
 // initiative order.
@@ -21,8 +25,10 @@ type TurnEnded struct {
 }
 
 func (TurnEnded) EventKind() string {
-	return "Turn Ended"
+	return TypeTurnEnded
 }
+
+const TypeTurnBudget string = "TypeTurnBudget"
 
 // TurnBudgetSpent records action economy and movement consumed by an intent.
 // The reducer decrements the actor's remaining action cost and movement for
@@ -34,8 +40,10 @@ type TurnBudgetSpent struct {
 }
 
 func (TurnBudgetSpent) EventKind() string {
-	return "Turn Budget Spent"
+	return TypeTurnBudget
 }
+
+const TypeNegate string = "TypeNegate"
 
 // Negate signals that an actor's intent has been cancelled
 // all following events in the stack will be skipped.
@@ -45,5 +53,5 @@ type Negate struct {
 }
 
 func (Negate) EventKind() string {
-	return "Negated"
+	return TypeNegate
 }

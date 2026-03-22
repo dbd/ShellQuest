@@ -2,6 +2,8 @@ package events
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
+const TypeAttack = "TypeAttack"
+
 // Attack records that an attack was made, hit or miss. The reducer is a no-op
 // on a miss, but the controller uses this event to open reaction windows (e.g.
 // Shield).
@@ -11,8 +13,10 @@ type Attack struct {
 }
 
 func (Attack) EventKind() string {
-	return "Attack"
+	return TypeAttack
 }
+
+const TypeDealDamage = "TypeDealDamage"
 
 // DealDamage records damage applied to an actor after a successful hit or
 // effect. The reducer adjusts HP and may emit ActorDied.
@@ -24,8 +28,10 @@ type DealDamage struct {
 }
 
 func (DealDamage) EventKind() string {
-	return "Deal Damage"
+	return TypeDealDamage
 }
+
+const TypeActorDied = "TypeActorDied"
 
 // ActorDied signals that an actor's HP reached zero. Triggers death-save
 // mechanics and reaction windows for nearby actors.
@@ -34,8 +40,10 @@ type ActorDied struct {
 }
 
 func (ActorDied) EventKind() string {
-	return "Actor Died"
+	return TypeActorDied
 }
+
+const TypeHitPointsChanged = "TypeHitPointsChanged"
 
 // HitPointsChanged records the net HP delta and the resulting HP total after
 // healing or damage is applied.
@@ -46,5 +54,5 @@ type HitPointsChanged struct {
 }
 
 func (HitPointsChanged) EventKind() string {
-	return "Hit Points Changed"
+	return TypeHitPointsChanged
 }
