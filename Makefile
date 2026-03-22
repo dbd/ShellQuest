@@ -278,6 +278,10 @@ build:
 	@echo "==> building $(BIN)"
 	@$(GO) build -o $(BIN) $(CMD)
 
+build-logtail:
+	@echo "==> building logtail"
+	@$(GO) build -o logtail ./cmd/logtail
+
 build-internal:
 	@echo "==> build-checking ./internal/..."
 	@$(GO) build ./internal/...
