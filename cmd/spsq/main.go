@@ -1,7 +1,7 @@
 package main
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
@@ -88,7 +88,7 @@ func main() {
 	// Drain server events; the TUI renderer will replace this.
 	cl := client.New([]types.ActorID{ba.ID()}, cmds, evts, csink)
 	m := ui.NewModel(cl)
-	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
+	if _, err := tea.NewProgram(m).Run(); err != nil {
 		panic(err)
 	}
 }

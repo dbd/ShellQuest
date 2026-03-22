@@ -3,7 +3,7 @@ package tui
 import (
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -24,6 +24,7 @@ func waitForFrame(cl *client.Client) tea.Cmd {
 
 type Model struct {
 	cl            *client.Client
+	v             tea.View
 	frame         client.Frame
 	width, height int
 	rctx          RenderCtx
@@ -32,7 +33,9 @@ type Model struct {
 func NewModel(cl *client.Client) Model {
 	lv := viewport.New()
 	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
-	return Model{cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}}
+	v := tea.NewView("")
+	v.AltScreen = true
+	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -40,6 +43,7 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -58,6 +62,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if !m.frame.NeedsInput {
 			break
+		}
+		if m.frame.ReactionPending {
+			var rl list.Model
+			rl, cmd = m.rctx.reactionsList.Update(msg)
+			m.rctx.reactionsList = &rl
 		}
 		switch msg.String() {
 		case "w":
@@ -93,10 +102,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	}
-	return m, nil
+	return m, cmd
 }
 
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	// borders at top and bottom
 	h := m.height - 2
 	// borders between the elements
@@ -119,6 +128,6 @@ func (m Model) View() string {
 		modal := renderReactionsPicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
-
-	return body
+	m.v.Content = body
+	return m.v
 }
