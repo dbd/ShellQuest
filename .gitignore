@@ -1,4 +1,6 @@
 spsq
 spsq*.log
+logtail
 !cmd/spsq
+!cmd/logtail
 coverage/
