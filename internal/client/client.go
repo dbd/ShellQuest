@@ -104,8 +104,8 @@ func (c *Client) Attack(target types.ActorID) error {
 	return c.sendIntent(i)
 }
 
-func (c *Client) Wait() error {
-	return c.sendIntent(nil)
+func (c *Client) EndTurn() error {
+	return c.sendIntent(intent.IntentEndTurn{TargetActorID: c.currentActor})
 }
 
 func (c *Client) React(featureID types.FeatureInstanceID) error {

@@ -77,7 +77,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to attack"})
 			}
 		case ".":
-			err := m.cl.Wait()
+			err := m.cl.EndTurn()
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to wait"})
 			}
