@@ -6,171 +6,76 @@
 
 Additionally, `AdvanceTurn()` directly creates and applies domain events (`TurnEnded`, `TickEffects`, `TurnStarted`) bypassing the pipeline. Per the architecture rule: the `game` package must never create its own domain events.
 
-`IntentEndTurn` already exists in `internal/domain/intent/intents.go` but is not handled in `Route()` or any resolver.
+---
+
+## Already Completed
+
+- `internal/domain/resolve/turn.go` — `ResolveEndTurnIntent` returns `[TurnEnded, TickEffects]`
+- `internal/game/route.go` — `IntentEndTurn` case wired to `ResolveEndTurnIntent`
+- `internal/game/turn.go` — `TurnEnded`/`TickEffects` removed from `AdvanceTurn`; only advances index and applies `TurnStarted`
+- `internal/game/server.go` — `runCombatTurn` and `runExplorationTurn` loop on intents; detect `events.TypeTurnEnded` to break; send snapshot after each intent; log route errors via `NewRouteError`; exploration also checks `TypeAttack` to engage combat
+- `internal/controller/ai.go` — returns `nil` (→ `IntentEndTurn`) early when `!rules.HasAction || !rules.HasAttack`
+- `internal/domain/events/` — type constants added (`TypeTurnEnded`, `TypeTurnStarted`, `TypeAttack`, etc.) for safe string comparison
+- `internal/domain/rules/rules.go` — `HasAction` and `HasAttack` added; check `MaxActions`/`MaxAttacks` vs `TurnBudget.ActionsUsed`/`AttacksUsed`
+- `internal/domain/types/interfaces.go` — `TurnBudget() TurnBudget` added to `Combatant`
+- `internal/trace/trace.go` — `ErrorEvent(name, err)` helper added
+- `internal/game/events.go` — `RouteError` typed trace event and `NewRouteError` constructor added
+- `internal/client/client.go` — `Frame.Log` changed to `[]trace.Event`; `applySnapshot` appends `snap.LogEvents` directly
+- `internal/ui/tui/model.go` — error logging uses `trace.ErrorEvent()`
 
 ---
 
-## Changes
+## Remaining Work
 
-### 1. New resolver — `internal/domain/resolve/turn.go`
+### 1. AI movement — `internal/controller/ai.go`
+
+The AI returns `nil` (treated as `IntentEndTurn`) when out of attack range. It should instead move one step toward the target, enabling OA testing.
+
+Add `stepToward(from, to types.Pos) types.Pos` — clamp delta to [-1, 0, 1] on each axis. Pure function, no world state needed. Check movement budget with `rules.HasMovement` (or `budget.MovementUsed == 0` directly).
 
 ```go
-func ResolveEndTurnIntent(_ Ctx, i intent.IntentEndTurn) ([]events.Event, error) {
-    return []events.Event{
-        events.TurnEnded{ActorID: i.TargetActorID},
-        events.TickEffects{ActorID: i.TargetActorID},
-    }, nil
+// after the action-spent check:
+distance := turn.State.World.Distance(aPos, tPos)
+
+if distance <= 1 || withinWeaponRange(actor, distance) {
+    return attackIntent(...), nil
 }
-```
 
-### 2. Wire into `Route` — `internal/game/route.go`
-
-Add:
-```go
-case intent.IntentEndTurn:
-    evts, err = resolve.ResolveEndTurnIntent(g.resolveCtx(), v)
-```
-
-### 3. Simplify `AdvanceTurn` — `internal/game/turn.go`
-
-Remove event generation. `AdvanceTurn` only advances the index and applies `TurnStarted` for the next actor. `TurnStarted` is applied directly (not via `processEvents`) because it does not trigger reactions — its sole purpose is to reset per-turn state on the incoming actor.
-
-```go
-func (g *Game) AdvanceTurn() error {
-    switch g.mode {
-    case CombatMode:
-        if g.combat.index+1 >= len(g.combat.order) {
-            g.combat.round++
-            g.combat.index = 0
-        } else {
-            g.combat.index++
-        }
-        g.Apply([]events.Event{events.TurnStarted{ActorID: g.CurrentActor(), TurnNumber: g.combat.round}})
-    case ExplorationMode:
-        if g.exploration.index+1 >= len(g.exploration.order) {
-            g.exploration.index = 0
-        } else {
-            g.exploration.index++
-        }
-        g.Apply([]events.Event{events.TurnStarted{ActorID: g.CurrentActor()}})
-    }
-    return nil
+// move toward target if movement available
+if budget.MovementUsed == 0 {
+    return intent.IntentMove{TargetActorID: c.actorID, TargetPos: stepToward(aPos, tPos)}, nil
 }
+
+return nil, nil // -> IntentEndTurn
 ```
 
-### 4. Loop on intents — `internal/game/server.go`
+### 2. Reaction key handling — `internal/ui/tui/model.go`
 
-`runCombatTurn` loops reading intents until a `TurnEnded` event is seen in the processed results, then calls `AdvanceTurn()`. If the AI returns `nil`, treat it as `IntentEndTurn` to preserve backward compatibility during the transition.
+`Update()` has no key handling for the reaction modal. When `m.frame.ReactionPending`, key presses must accept or decline. The server blocks on `<-s.intents` in `collectReactions` waiting for the player's intent.
 
-```go
-func (s *Server) runCombatTurn(ctx ServerCtx) error {
-    actor := s.game.CurrentActor()
-    ctrl := s.game.controllers[actor]
-    for {
-        var i intent.Intent
-        switch c := ctrl.(type) {
-        case *controller.PlayerController:
-            cmd := <-s.intents
-            i = cmd.Intent
-        case *controller.AIController:
-            var err error
-            i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
-            if err != nil {
-                return err
-            }
-            if i == nil {
-                i = intent.IntentEndTurn{TargetActorID: actor}
-            }
-        default:
-            return fmt.Errorf("no controller for actor %+v", actor)
-        }
-        evts, err := s.game.Route(i)
-        if err != nil {
-            s.game.sink.Emit(&trace.EventRaw{Name: "route error", Fields: map[string]any{"err": err.Error()}})
-            continue
-        }
-        if err := s.processEvents(evts); err != nil {
-            return err
-        }
-        for _, e := range evts {
-            if _, ok := e.(events.TurnEnded); ok {
-                return s.game.AdvanceTurn()
-            }
-        }
-    }
-}
-```
+Accept: call `m.cl.React(m.frame.ReactionOptions[0].FeatureInstanceID)` on `"y"`.
 
-`runExplorationTurn` follows the same loop pattern. The existing Engage-detection block stays inside the loop, checked after each intent.
-
-### 5. AI end-turn and movement — `internal/controller/ai.go`
-
-`NextIntent` must check whether the actor's action budget is spent before attacking, move toward the target when out of attack range, and return `IntentEndTurn` when nothing more can be done.
-
-`TurnBudget` (defined in `internal/domain/types/action.go`) has field `ActionsUsed int`. An action is spent when `ActionsUsed >= 1` (actors get one action per turn).
+Decline: requires a pass/skip mechanism. Add `IntentPass` to the domain and `Pass()` to the client. In the `collectReactions` player branch, if the received intent is `IntentPass`, set `ri = nil` so the `if ri == nil { continue }` guard skips reaction resolution.
 
 ```go
-func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
-    // resolve actor/target/positions as now ...
-
-    budget := actor.TurnBudget()
-
-    // action spent — end turn
-    if budget.ActionsUsed >= 1 {
-        return intent.IntentEndTurn{TargetActorID: c.actorID}, nil
-    }
-
-    distance := turn.State.World.Distance(aPos, tPos)
-
-    // in melee or weapon range — attack
-    if distance <= 1 || withinWeaponRange(actor, distance) {
-        return attackIntent(...), nil
-    }
-
-    // move one step toward target if movement budget available
-    if budget.MovementUsed == 0 {
-        next := stepToward(aPos, tPos)
-        return intent.IntentMove{TargetActorID: c.actorID, TargetPos: next}, nil
-    }
-
-    return intent.IntentEndTurn{TargetActorID: c.actorID}, nil
-}
-```
-
-`stepToward(from, to types.Pos) types.Pos` — computes the adjacent tile one step closer on each axis (clamp delta to [-1, 0, 1] for X and Y). Pure function in `ai.go`, no world state needed. `World.Distance` already exists in `internal/domain/world/distance.go`.
-
-Note: The current AI does not track per-turn movement budget precisely (it moves once and that exhausts `MovementUsed`). More sophisticated movement budgeting can be added later.
-
-### 6. Reaction key handling — `internal/ui/tui/model.go`
-
-`Update()` has no key handling for the reaction modal. When `m.frame.ReactionPending`, key presses must call `m.cl.React(featureID)` to accept or send a pass/decline to unblock the server.
-
-The server blocks on `<-s.intents` in `collectReactions` waiting for the player's intent. A "decline" path requires an intent the server receives and skips. Add `IntentPass` to the domain and handle it in the player branch of `collectReactions` (set `ri = nil`, which causes the `if ri == nil { continue }` guard to skip reaction resolution).
-
-```go
-// in Update(), inside the tea.KeyMsg case, when m.frame.ReactionPending:
+// model.go Update(), inside tea.KeyMsg, when m.frame.ReactionPending:
 case "y":
     if len(m.frame.ReactionOptions) > 0 {
-        m.cl.React(m.frame.ReactionOptions[0].FeatureInstanceID)
+        _ = m.cl.React(m.frame.ReactionOptions[0].FeatureInstanceID)
     }
 case "n":
-    m.cl.Pass()
+    _ = m.cl.Pass()
 ```
-
-`Pass()` on the client sends `IntentPass{ActorID: c.currentActor}` via `CommandIntent`.
 
 ---
 
 ## Files to Modify
 
-1. `internal/domain/resolve/turn.go` — **new file**: `ResolveEndTurnIntent`
-2. `internal/game/route.go` — add `intent.IntentEndTurn` case
-3. `internal/game/turn.go` — remove event generation from `AdvanceTurn`; advance index + apply `TurnStarted` only
-4. `internal/game/server.go` — `runCombatTurn` and `runExplorationTurn` loop on intents; handle `IntentPass` in `collectReactions` player branch
-5. `internal/controller/ai.go` — check `TurnBudget.ActionsUsed`, return `IntentEndTurn`, add move-toward logic
-6. `internal/domain/intent/intents.go` — add `IntentPass`
-7. `internal/client/client.go` — add `Pass()` method
-8. `internal/ui/tui/model.go` — reaction key handling in `Update()` when `m.frame.ReactionPending`
+1. `internal/controller/ai.go` — add `stepToward`; move toward target when out of range and has movement
+2. `internal/domain/intent/intents.go` — add `IntentPass`
+3. `internal/client/client.go` — add `Pass()` method
+4. `internal/game/server.go` — handle `IntentPass` in `collectReactions` player branch
+5. `internal/ui/tui/model.go` — reaction key handling in `Update()` when `m.frame.ReactionPending`
 
 ---
 
