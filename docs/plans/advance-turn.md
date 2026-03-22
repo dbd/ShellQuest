@@ -2,11 +2,11 @@
 
 ## Context
 
-`runCombatTurn` and `runExplorationTurn` each read a single intent, route it, and immediately call `AdvanceTurn()`. This means every action (move, attack) ends the turn instantly. The correct behavior is multi-intent turns: a player or AI can move, then attack, then signal end-of-turn explicitly.
+`runCombatTurn` and `runExplorationTurn` each read a single intent, route it, and immediately call `AdvanceTurn()`. This means every action (move, attack) ends the turn instantly. The correct behavior is multi-intent turns: a player or AI submits multiple intents per turn (move, attack) and signals end-of-turn explicitly.
 
 Additionally, `AdvanceTurn()` directly creates and applies domain events (`TurnEnded`, `TickEffects`, `TurnStarted`) bypassing the pipeline. Per the architecture rule: the `game` package must never create its own domain events.
 
-`IntentEndTurn` already exists in `internal/domain/intent/intents.go` but is not wired into `Route()` or any resolver.
+`IntentEndTurn` already exists in `internal/domain/intent/intents.go` but is not handled in `Route()` or any resolver.
 
 ---
 
@@ -33,7 +33,7 @@ case intent.IntentEndTurn:
 
 ### 3. Simplify `AdvanceTurn` — `internal/game/turn.go`
 
-Remove event generation. `AdvanceTurn` only advances the index and applies `TurnStarted` for the next actor:
+Remove event generation. `AdvanceTurn` only advances the index and applies `TurnStarted` for the next actor. `TurnStarted` is applied directly (not via `processEvents`) because it does not trigger reactions — its sole purpose is to reset per-turn state on the incoming actor.
 
 ```go
 func (g *Game) AdvanceTurn() error {
@@ -58,11 +58,9 @@ func (g *Game) AdvanceTurn() error {
 }
 ```
 
-`TurnStarted` is applied directly (not via `processEvents`) because it does not trigger reactions and its purpose is purely to reset per-turn state on the incoming actor.
-
 ### 4. Loop on intents — `internal/game/server.go`
 
-`runCombatTurn` and `runExplorationTurn` loop until a `TurnEnded` event is seen in the processed results, then call `AdvanceTurn()`:
+`runCombatTurn` loops reading intents until a `TurnEnded` event is seen in the processed results, then calls `AdvanceTurn()`. If the AI returns `nil`, treat it as `IntentEndTurn` to preserve backward compatibility during the transition.
 
 ```go
 func (s *Server) runCombatTurn(ctx ServerCtx) error {
@@ -103,36 +101,35 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 }
 ```
 
-`runExplorationTurn` follows the same pattern. The existing Engage-detection block stays but moves inside the loop.
+`runExplorationTurn` follows the same loop pattern. The existing Engage-detection block stays inside the loop, checked after each intent.
 
 ### 5. AI end-turn and movement — `internal/controller/ai.go`
 
-`NextIntent` must:
-1. Return `IntentEndTurn` when the actor's action budget is spent
-2. Move one step toward target when out of attack range (enables OA testing)
-3. Return `IntentEndTurn` when out of moves and can't attack
+`NextIntent` must check whether the actor's action budget is spent before attacking, move toward the target when out of attack range, and return `IntentEndTurn` when nothing more can be done.
+
+`TurnBudget` (defined in `internal/domain/types/action.go`) has field `ActionsUsed int`. An action is spent when `ActionsUsed >= 1` (actors get one action per turn).
 
 ```go
 func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
-    actor, ok := turn.State.Actors[c.actorID]
-    // ... resolve actor/target/positions as now ...
+    // resolve actor/target/positions as now ...
 
     budget := actor.TurnBudget()
-    distance := turn.State.World.Distance(aPos, tPos)
 
-    // can attack?
-    if budget.Actions > 0 && (distance <= 1 || withinWeaponRange(actor, distance)) {
-        return attackIntent(...), nil
-    }
-
-    // end turn if no actions and no movement
-    if budget.Actions == 0 {
+    // action spent — end turn
+    if budget.ActionsUsed >= 1 {
         return intent.IntentEndTurn{TargetActorID: c.actorID}, nil
     }
 
-    // move one step toward target if has movement budget
-    if budget.Movement > 0 {
-        next := turn.State.World.StepToward(aPos, tPos)
+    distance := turn.State.World.Distance(aPos, tPos)
+
+    // in melee or weapon range — attack
+    if distance <= 1 || withinWeaponRange(actor, distance) {
+        return attackIntent(...), nil
+    }
+
+    // move one step toward target if movement budget available
+    if budget.MovementUsed == 0 {
+        next := stepToward(aPos, tPos)
         return intent.IntentMove{TargetActorID: c.actorID, TargetPos: next}, nil
     }
 
@@ -140,7 +137,27 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 }
 ```
 
-`World.StepToward(from, to Pos) Pos` — computes the adjacent tile one step closer to `to`. This needs to be added to `internal/domain/state/world.go` (or wherever `World` is defined).
+`stepToward(from, to types.Pos) types.Pos` — computes the adjacent tile one step closer on each axis (clamp delta to [-1, 0, 1] for X and Y). Pure function in `ai.go`, no world state needed. `World.Distance` already exists in `internal/domain/world/distance.go`.
+
+Note: The current AI does not track per-turn movement budget precisely (it moves once and that exhausts `MovementUsed`). More sophisticated movement budgeting can be added later.
+
+### 6. Reaction key handling — `internal/ui/tui/model.go`
+
+`Update()` has no key handling for the reaction modal. When `m.frame.ReactionPending`, key presses must call `m.cl.React(featureID)` to accept or send a pass/decline to unblock the server.
+
+The server blocks on `<-s.intents` in `collectReactions` waiting for the player's intent. A "decline" path requires an intent the server receives and skips. Add `IntentPass` to the domain and handle it in the player branch of `collectReactions` (set `ri = nil`, which causes the `if ri == nil { continue }` guard to skip reaction resolution).
+
+```go
+// in Update(), inside the tea.KeyMsg case, when m.frame.ReactionPending:
+case "y":
+    if len(m.frame.ReactionOptions) > 0 {
+        m.cl.React(m.frame.ReactionOptions[0].FeatureInstanceID)
+    }
+case "n":
+    m.cl.Pass()
+```
+
+`Pass()` on the client sends `IntentPass{ActorID: c.currentActor}` via `CommandIntent`.
 
 ---
 
@@ -149,9 +166,11 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 1. `internal/domain/resolve/turn.go` — **new file**: `ResolveEndTurnIntent`
 2. `internal/game/route.go` — add `intent.IntentEndTurn` case
 3. `internal/game/turn.go` — remove event generation from `AdvanceTurn`; advance index + apply `TurnStarted` only
-4. `internal/game/server.go` — `runCombatTurn` and `runExplorationTurn` loop on intents
-5. `internal/controller/ai.go` — check `TurnBudget`, return `IntentEndTurn`, add move-toward logic
-6. `internal/domain/state/world.go` (or equivalent) — add `StepToward(from, to Pos) Pos`
+4. `internal/game/server.go` — `runCombatTurn` and `runExplorationTurn` loop on intents; handle `IntentPass` in `collectReactions` player branch
+5. `internal/controller/ai.go` — check `TurnBudget.ActionsUsed`, return `IntentEndTurn`, add move-toward logic
+6. `internal/domain/intent/intents.go` — add `IntentPass`
+7. `internal/client/client.go` — add `Pass()` method
+8. `internal/ui/tui/model.go` — reaction key handling in `Update()` when `m.frame.ReactionPending`
 
 ---
 
@@ -159,5 +178,5 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 
 - `make build` — no compilation errors
 - `make test` — existing tests pass
-- Manual combat: player can move then attack before ending turn; AI moves toward player across multiple intents; AI attacks when adjacent; turn advances only on explicit end-turn
-- Manual OA: NPC moves away from adjacent player → player prompted for OA
+- Manual combat: player can move then attack before ending turn with `.`; AI moves toward player across multiple intents; AI attacks when adjacent; turn advances only after explicit end-turn
+- Manual OA: NPC moves away from adjacent player → player prompted; `y` fires OA; `n` skips
