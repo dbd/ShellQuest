@@ -162,3 +162,13 @@ const (
 	// Misc
 	EventRebuiltCapCache = "RebuiltCapCache"
 )
+
+func ErrorEvent(name string, err error) *EventRaw {
+	return &EventRaw{
+		Name: name,
+		Lvl:  Error,
+		Fields: map[string]any{
+			"err": err.Error(),
+		},
+	}
+}
