@@ -178,6 +178,11 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 			if err != nil {
 				return err
 			}
+			s.game.sink.Emit(&trace.EventRaw{
+				Lvl:    trace.Debug,
+				Name:   "controller intent",
+				Fields: map[string]any{"i": i},
+			})
 			if i == nil {
 				i = intent.IntentEndTurn{TargetActorID: actor}
 			}
@@ -187,8 +192,7 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 
 		evts, err := s.game.Route(i)
 		if err != nil {
-			s.game.sink.Emit(trace.ErrorEvent("failed to route events", err))
-			return err
+			s.game.sink.Emit(NewRouteError(err))
 		}
 		if err := s.processEvents(evts); err != nil {
 			s.game.sink.Emit(trace.ErrorEvent("failed to processEvents", err))

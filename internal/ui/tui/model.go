@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type frameMsg struct {
@@ -54,32 +55,32 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "w":
 			err := m.cl.Move(client.Up)
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
 			}
 		case "d":
 			err := m.cl.Move(client.Right)
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
 			}
 		case "s":
 			err := m.cl.Move(client.Down)
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
 			}
 		case "a":
 			err := m.cl.Move(client.Left)
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to move"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
 			}
 		case "A":
 			err := m.cl.Attack(types.ActorID(2))
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to attack"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to attack", err))
 			}
 		case ".":
 			err := m.cl.EndTurn()
 			if err != nil {
-				m.frame.Log = append(m.frame.Log, client.LogEntry{Scope: "Error", Kind: "Failed to wait"})
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to end turn", err))
 			}
 		}
 

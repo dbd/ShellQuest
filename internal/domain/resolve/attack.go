@@ -12,19 +12,22 @@ import (
 )
 
 func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
-
+	var evts []events.Event
 	cost := intent.Cost
 	if cost <= 0 {
 		// Default to action until there is evidence that there
 		// are free attacks
 		cost = types.CostAction
 	}
-	evts := []events.Event{
+	attacker, ok := ctx.CombatantLookup(intent.AttackerID)
+	if !rules.HasAction(attacker) || !rules.HasAttack(attacker) {
+		return evts, fmt.Errorf("out of actions/attacks")
+	}
+	evts = []events.Event{
 		events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
 	}
-	attacker, ok := ctx.CombatantLookup(intent.AttackerID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}

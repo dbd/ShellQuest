@@ -18,6 +18,7 @@ type Combatant interface {
 	IsDead() bool            // Check if defender is dead
 	ClassLevel(ClassKey) int // Get level in specific class
 	Stats() Stats            // Get level in specific class
+	TurnBudget() TurnBudget
 }
 
 // AttackerProgressor represents an attacker with class progression.

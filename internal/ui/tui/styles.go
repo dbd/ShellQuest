@@ -33,4 +33,7 @@ var (
 
 	PopupBorderStyle = NormalBorder.
 				BorderForeground(Green)
+
+	ErrorMessageStyle = lipgloss.NewStyle().
+				Bold(true).Foreground(Red)
 )
