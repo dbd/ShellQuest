@@ -1,8 +1,11 @@
 package state
 
 import (
+	"fmt"
+
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 // reduceTurnStarted is a skeleton; per-turn budget resets land here once
@@ -13,10 +16,13 @@ func reduceTurnStarted(s *State, ev events.TurnStarted) {
 		return
 	}
 	a.actionEconomy = types.TurnBudget{}
+	s.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn started for %d", ev.ActorID)})
 }
 
 // reduceTurnEnded is a skeleton.
-func reduceTurnEnded(s *State, ev events.TurnEnded) {}
+func reduceTurnEnded(s *State, ev events.TurnEnded) {
+	s.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn ended for %d", ev.ActorID)})
+}
 
 // reduceTurnBudgetSpent is a skeleton.
 func reduceTurnBudgetSpent(s *State, ev events.TurnBudgetSpent) {

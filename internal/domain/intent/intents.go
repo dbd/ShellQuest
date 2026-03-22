@@ -116,3 +116,9 @@ type IntentReact struct {
 }
 
 func (IntentReact) Name() string { return "IntentReact" }
+
+type IntentEndTurn struct {
+	TargetActorID types.ActorID
+}
+
+func (IntentEndTurn) Name() string { return "IntentEndTurn" }
