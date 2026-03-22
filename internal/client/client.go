@@ -49,10 +49,11 @@ type Client struct {
 	playerIds map[types.ActorID]struct{}
 	cmds      chan<- game.Command
 	evts      <-chan game.ServerEvent
-	sink      trace.Sink
 
 	currentActor types.ActorID
-	frame        Frame
+	frame        *Frame
+
+	Sink trace.Sink
 }
 
 func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
@@ -60,12 +61,13 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	for _, id := range playerIDs {
 		ids[id] = struct{}{}
 	}
-	c := Client{playerIds: ids, cmds: cmds, evts: evts, sink: sink}
+	f := Frame{}
+	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f}
 	c.send(game.CommandJoin{})
 	return &c
 }
 
-func (c *Client) Next() Frame {
+func (c *Client) Next() *Frame {
 	evt := <-c.evts
 	switch e := evt.(type) {
 	case game.EventSnapshot:
@@ -84,9 +86,11 @@ func (c *Client) send(cmd game.Command) {
 }
 
 func (c *Client) sendIntent(i intent.Intent) error {
-	if !c.IsPlayerTurn() {
+	if !c.IsPlayerTurn() && !c.frame.ReactionPending {
 		return fmt.Errorf("it's not your turn")
 	}
+	c.Sink.Emit(&trace.EventRaw{Name: "sent intent",
+		Fields: map[string]any{"intent": i}})
 	c.cmds <- game.CommandIntent{ActorID: c.currentActor, Intent: i}
 	return nil
 }
@@ -104,14 +108,15 @@ func (c *Client) EndTurn() error {
 }
 
 func (c *Client) React(featureID types.FeatureInstanceID) error {
-	c.frame.ReactionPending = false
-	c.frame.ReactionOptions = nil
 	i := intent.IntentReact{
 		Trigger:           c.frame.ReactionTrigger,
 		ReactorActorID:    c.currentActor,
 		FeatureInstanceID: featureID,
 	}
-	return c.sendIntent(i)
+	err := c.sendIntent(i)
+	c.frame.ReactionPending = false
+	c.frame.ReactionOptions = nil
+	return err
 }
 
 func (c *Client) Move(dir Direction) error {
@@ -156,12 +161,6 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	_, needsInput := c.playerIds[c.currentActor]
 	c.frame.NeedsInput = needsInput
 	c.frame.Actors = c.frame.Actors[:0]
-	c.sink.Emit(&trace.EventRaw{
-		Lvl:    trace.Debug,
-		Scp:    "client.send",
-		Name:   "sending command",
-		Fields: map[string]any{"order": len(order)},
-	})
 	for _, id := range order {
 		a, ok := snap.Actors[id]
 		if !ok {

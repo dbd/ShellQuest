@@ -10,11 +10,11 @@ type SpellID uint64
 type AreaID uint64
 type ItemInstanceID uint64
 
-const InvalidFeatureInstanceID FeatureInstanceID = 1
-const InvalidActorID ActorID = 1
-const InvalidClassInstanceID ClassInstanceID = 1
-const InvalidSpellID SpellID = 1
-const InvalidItemInstanceID ItemInstanceID = 1
+const InvalidFeatureInstanceID FeatureInstanceID = 0
+const InvalidActorID ActorID = 0
+const InvalidClassInstanceID ClassInstanceID = 0
+const InvalidSpellID SpellID = 0
+const InvalidItemInstanceID ItemInstanceID = 0
 
 var nextActorID atomic.Int64
 var nextFeatureInstanceID atomic.Int64

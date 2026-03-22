@@ -131,6 +131,10 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
 			cmd := <-s.intents
 			ri = cmd.Intent
+			i, ok := ri.(intent.IntentReact)
+			if ok && i.FeatureInstanceID == types.InvalidFeatureInstanceID {
+				continue
+			}
 		case *controller.AIController:
 			ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
 			if !ok {
