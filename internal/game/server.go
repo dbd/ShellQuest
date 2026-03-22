@@ -109,7 +109,7 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			available = append(available, ReactionOption{
 				FeatureInstanceID: spec.FeatureInstanceID,
 				Name:              spec.Name,
-				Description:       spec.Description,
+				Desc:              spec.Description,
 			})
 		}
 		if len(available) == 0 {

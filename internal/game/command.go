@@ -48,8 +48,14 @@ func (e EventSnapshot) Type() event { return EventTypeSnapshot }
 type ReactionOption struct {
 	FeatureInstanceID types.FeatureInstanceID
 	Name              string
-	Description       string
+	Desc              string
 }
+
+// Indirectly providing functions for the UI by implementing
+// the bubbletea list.Item interface
+func (r ReactionOption) Title() string       { return r.Name }
+func (r ReactionOption) Description() string { return r.Desc }
+func (r ReactionOption) FilterValue() string { return r.Name }
 
 type EventReaction struct {
 	EventSnapshot
