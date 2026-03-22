@@ -166,34 +166,42 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	actor := s.game.CurrentActor()
 	ctrl := s.game.controllers[actor]
 
-	var i intent.Intent
-	switch c := ctrl.(type) {
-	case *controller.PlayerController:
-		cmd := <-s.intents
-		i = cmd.Intent
-	case *controller.AIController:
-		var err error
-		i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
-		if err != nil {
-			return err
+	for {
+		var i intent.Intent
+		switch c := ctrl.(type) {
+		case *controller.PlayerController:
+			cmd := <-s.intents
+			i = cmd.Intent
+		case *controller.AIController:
+			var err error
+			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
+			if err != nil {
+				return err
+			}
+			if i == nil {
+				i = intent.IntentEndTurn{TargetActorID: actor}
+			}
+		default:
+			return fmt.Errorf("no controller for actor %+v", actor)
 		}
-	default:
-		return fmt.Errorf("no controller for actor %+v", actor)
-	}
 
-	var evts []events.Event
-	if i != nil {
-		var err error
-		evts, err = s.game.Route(i)
+		evts, err := s.game.Route(i)
 		if err != nil {
+			s.game.sink.Emit(trace.ErrorEvent("failed to route events", err))
 			return err
 		}
+		if err := s.processEvents(evts); err != nil {
+			s.game.sink.Emit(trace.ErrorEvent("failed to processEvents", err))
+			return err
+		}
+		for _, e := range evts {
+			if e.EventKind() == events.TypeTurnEnded {
+				return s.game.AdvanceTurn()
+			}
+		}
+		s.snapshot()
+		s.events <- EventSnapshot{Snapshot: s.snap}
 	}
-	if err := s.processEvents(evts); err != nil {
-		s.game.sink.Emit(&trace.EventRaw{Name: "failed to processEvents"})
-		return err
-	}
-	return s.game.AdvanceTurn()
 }
 
 func (s *Server) runExplorationTurn(ctx ServerCtx) error {
