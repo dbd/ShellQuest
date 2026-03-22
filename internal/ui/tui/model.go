@@ -7,15 +7,12 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type frameMsg struct {
-	frame client.Frame
-}
-
-type item struct {
-	title, desc string
+	frame *client.Frame
 }
 
 func waitForFrame(cl *client.Client) tea.Cmd {
@@ -25,9 +22,10 @@ func waitForFrame(cl *client.Client) tea.Cmd {
 type Model struct {
 	cl            *client.Client
 	v             tea.View
-	frame         client.Frame
+	frame         *client.Frame
 	width, height int
 	rctx          RenderCtx
+	sink          trace.Sink
 }
 
 func NewModel(cl *client.Client) Model {
@@ -35,7 +33,7 @@ func NewModel(cl *client.Client) Model {
 	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	v := tea.NewView("")
 	v.AltScreen = true
-	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}}
+	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}, sink: cl.Sink}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -53,20 +51,43 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.reactionsList.SetWidth((m.width - 4) / 3)
 	case frameMsg:
 		m.frame = msg.frame
-		m.rctx.frame = m.frame
+		m.rctx.frame = *m.frame
 		return m, waitForFrame(m.cl)
 	case tea.KeyMsg:
+		if m.frame.ReactionPending {
+			switch msg.String() {
+			case "enter":
+				if sel, ok := m.rctx.reactionsList.SelectedItem().(game.ReactionOption); ok {
+					m.sink.Emit(&trace.EventRaw{Name: "sending intent",
+						Fields: map[string]any{"featureID": sel.FeatureInstanceID}})
+					err := m.cl.React(sel.FeatureInstanceID)
+					if err != nil {
+						m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to react", err))
+					}
+				}
+				return m, nil
+			case "q":
+				err := m.cl.React(types.InvalidFeatureInstanceID)
+				if err != nil {
+					m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to react", err))
+				}
+				return m, nil
+			default:
+				var rl list.Model
+				rl, cmd = m.rctx.reactionsList.Update(msg)
+				m.rctx.reactionsList = &rl
+				return m, cmd
+			}
+		}
 		switch msg.String() {
 		case "q", "ctrl+c":
+			if m.frame.ReactionPending {
+				break
+			}
 			return m, tea.Quit
 		}
 		if !m.frame.NeedsInput {
 			break
-		}
-		if m.frame.ReactionPending {
-			var rl list.Model
-			rl, cmd = m.rctx.reactionsList.Update(msg)
-			m.rctx.reactionsList = &rl
 		}
 		switch msg.String() {
 		case "w":
@@ -119,7 +140,7 @@ func (m Model) View() tea.View {
 		renderLogs(m.rctx, sideW, h),
 	)
 
-	if m.frame.ReactionPending {
+	if m.frame != nil && m.frame.ReactionPending {
 		var items []list.Item
 		for _, o := range m.frame.ReactionOptions {
 			items = append(items, o)
