@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -35,6 +36,9 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 		}
 	}
 	if target == nil || actor == nil || !ok {
+		return nil, nil
+	}
+	if !rules.HasAction(actor) || !rules.HasAttack(actor) {
 		return nil, nil
 	}
 	aPos, inWorld := turn.State.World.ActorPos[c.actorID]

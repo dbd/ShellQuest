@@ -3,10 +3,15 @@ package tui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/dbd/ShellQuest/internal/game"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 func renderLogs(ctx RenderCtx, width, height int) string {
 	var b strings.Builder
+	c := cases.Title(language.English)
 	maxLines := height - 2
 	if maxLines < 1 {
 		maxLines = 1
@@ -15,8 +20,12 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 	if len(logs) > maxLines {
 		logs = logs[len(logs)-maxLines:]
 	}
-	for _, e := range logs {
-		fmt.Fprintf(&b, "[%s] %s\n", e.Scope, e.Kind)
+	for _, log := range logs {
+		switch l := log.(type) {
+		case *game.RouteError:
+			s := ErrorMessageStyle.Render(fmt.Sprintf("%s!\n", c.String(l.String())))
+			b.WriteString(s)
+		}
 	}
 	ctx.logsView.SetContent(b.String())
 	return LogsBorderStyle.Width(width).Height(height).Render(b.String())

@@ -33,15 +33,10 @@ type MapFrame struct {
 	Glyphs        [][]rune
 }
 
-type LogEntry struct {
-	Scope string
-	Kind  string
-}
-
 type Frame struct {
 	Actors          []ActorFrame
 	Map             MapFrame
-	Log             []LogEntry
+	Log             []trace.Event
 	NeedsInput      bool
 	Round           int
 	Mode            string
@@ -214,9 +209,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		ActorPos: w.ActorPos,
 	}
 
-	for _, e := range snap.LogEvents {
-		c.frame.Log = append(c.frame.Log, LogEntry{Scope: e.Scope(), Kind: e.Kind()})
-	}
+	c.frame.Log = append(c.frame.Log, snap.LogEvents...)
 }
 
 // func (c *Client) X() Y {}
