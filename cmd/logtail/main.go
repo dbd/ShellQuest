@@ -194,7 +194,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "logtail: open %s: %v\n", *file, err)
 		os.Exit(1)
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck
 
 	if *nLines == 0 {
 		if _, err := f.Seek(0, io.SeekEnd); err != nil {

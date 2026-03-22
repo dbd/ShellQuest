@@ -12,4 +12,3 @@ func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, erro
 	}
 	return evts, nil
 }
-
