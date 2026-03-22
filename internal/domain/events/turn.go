@@ -28,7 +28,7 @@ func (TurnEnded) EventKind() string {
 	return TypeTurnEnded
 }
 
-const TypeTurnBudget string = "TypeTurnBudget"
+const TypeTurnBudgetSpent string = "TypeTurnBudgetSpent"
 
 // TurnBudgetSpent records action economy and movement consumed by an intent.
 // The reducer decrements the actor's remaining action cost and movement for
@@ -40,7 +40,7 @@ type TurnBudgetSpent struct {
 }
 
 func (TurnBudgetSpent) EventKind() string {
-	return TypeTurnBudget
+	return TypeTurnBudgetSpent
 }
 
 const TypeNegate string = "TypeNegate"
