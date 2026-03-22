@@ -104,7 +104,7 @@ func (m Model) View() string {
 
 	if m.frame.ReactionPending {
 		modal := renderReactionsPicker(m.rctx, w/4, h/4)
-		body = OverlayModal(body, modal, w, h)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 
 	return body
