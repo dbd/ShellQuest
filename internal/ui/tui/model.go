@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -11,6 +12,10 @@ import (
 
 type frameMsg struct {
 	frame client.Frame
+}
+
+type item struct {
+	title, desc string
 }
 
 func waitForFrame(cl *client.Client) tea.Cmd {
@@ -26,7 +31,8 @@ type Model struct {
 
 func NewModel(cl *client.Client) Model {
 	lv := viewport.New()
-	return Model{cl: cl, rctx: RenderCtx{logsView: &lv}}
+	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
+	return Model{cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -39,6 +45,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.rctx.logsView.SetWidth(((m.width - 6) / 4) - 2)
 		m.rctx.logsView.SetHeight(m.height - 4)
+		m.rctx.reactionsList.SetHeight((m.height - 6) / 2)
+		m.rctx.reactionsList.SetWidth((m.width - 4) / 3)
 	case frameMsg:
 		m.frame = msg.frame
 		m.rctx.frame = m.frame
@@ -103,7 +111,12 @@ func (m Model) View() string {
 	)
 
 	if m.frame.ReactionPending {
-		modal := renderReactionsPicker(m.rctx, w/4, h/4)
+		var items []list.Item
+		for _, o := range m.frame.ReactionOptions {
+			items = append(items, o)
+		}
+		m.rctx.reactionsList.SetItems(items)
+		modal := renderReactionsPicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 
