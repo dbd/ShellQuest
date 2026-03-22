@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/game"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -25,6 +26,8 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 		case *game.RouteError:
 			s := ErrorMessageStyle.Render(fmt.Sprintf("%s!\n", c.String(l.String())))
 			b.WriteString(s)
+		case *resolve.ReactedEvent:
+			b.WriteString(l.Kind())
 		}
 	}
 	ctx.logsView.SetContent(b.String())
