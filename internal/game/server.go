@@ -220,7 +220,7 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 		return err
 	}
 	for _, evt := range evts {
-		if evt.EventKind() == "Engage" {
+		if evt.EventKind() == events.TypeAttack {
 			s.game.EndExploration()
 			s.game.StartCombat(s.game.allCombatants())
 		}
