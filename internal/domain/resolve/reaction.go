@@ -14,19 +14,27 @@ import (
 func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 	reactor, ok := ctx.ReactorLookup(i.ReactorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup actor: %d", i.ReactorActorID)
+		err := fmt.Errorf("failed to lookup initiator: %d", i.ReactorActorID)
+		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
+		return nil, err
 	}
 	attacker, ok := ctx.ReactorLookup(i.InitiatorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup actor: %d", i.InitiatorActorID)
+		err := fmt.Errorf("failed to lookup reactor: %d", i.InitiatorActorID)
+		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
+		return nil, err
 	}
 	rpos, ok := ctx.ActorPosLookup(i.ReactorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
+		err := fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
+		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup reacter in world", err))
+		return nil, err
 	}
 	ipos, ok := ctx.ActorPosLookup(i.InitiatorActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup reactor in the world: %d", i.InitiatorActorID)
+		err := fmt.Errorf("failed to lookup reactor in the world: %d", i.InitiatorActorID)
+		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup initiator in world", err))
+		return nil, err
 	}
 
 	hctx := hooks.ReactionCtx{
@@ -39,17 +47,21 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		InitiatorPos:     ipos,
 		InitiatorFromPos: i.InitiatorFromPos,
 		ReactorPos:       rpos,
+		Sink:             ctx.Sink,
 	}
 	var evts []events.Event
 	for _, h := range reactor.ReactionHooks() {
 		res, err := h.React(&hctx)
 		if err != nil {
+			ctx.Sink.Emit(trace.ErrorEvent("failed to react", err))
 			return nil, err
 		}
 		if res.Cancel {
+			ctx.Sink.Emit(&trace.EventRaw{Name: "reaction returned cancel"})
 			continue
 		}
 		if !rules.CanReact(attacker, reactor, rctx) {
+			ctx.Sink.Emit(&trace.EventRaw{Name: "reacter can't react"})
 			continue
 		}
 		if res.Negate {
