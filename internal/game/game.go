@@ -31,6 +31,7 @@ type Game struct {
 func NewGame(cfg Config, s *state.State) *Game {
 	c := trace.NewCaptureSink()
 	sink := trace.NewMultiSink(cfg.Sink, c)
+	s.Sink = sink
 	return &Game{state: s,
 		rng:         cfg.RNG,
 		sink:        sink,

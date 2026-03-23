@@ -17,6 +17,7 @@ func reduceTurnStarted(s *State, ev events.TurnStarted) {
 	}
 	a.actionEconomy = types.TurnBudget{}
 	s.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn started for %d", ev.ActorID)})
+	s.Sink.Emit(NewTurnStartedEvent(ev.ActorID))
 }
 
 // reduceTurnEnded is a skeleton.

@@ -8,6 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -100,10 +101,30 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		if !ok {
 			continue
 		}
+		rpos, ok := s.game.state.World.ActorPos[actorID]
+		if !ok {
+			continue
+		}
+		ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
+		if !ok {
+			continue
+		}
+		attacker, ok := s.game.state.Actors[rctx.InitiatorActorID]
+		if !ok {
+			continue
+		}
 		var available []ReactionOption
 		for _, h := range actor.ReactionHooks() {
 			spec := h.ReactionSpec()
 			if spec.Trigger != rctx.Trigger {
+				continue
+			}
+			if !rules.CanReact(attacker, actor, rules.ReactionCtx{
+				Trigger:          rctx.Trigger,
+				InitiatorPos:     ipos,
+				InitiatorFromPos: rctx.InitiatorFromPos,
+				ReactorPos:       rpos,
+			}) {
 				continue
 			}
 			available = append(available, ReactionOption{
@@ -131,19 +152,16 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
 			cmd := <-s.intents
 			ri = cmd.Intent
+			s.game.sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("%d reacted: %s", actorID, ri.Name())})
 			i, ok := ri.(intent.IntentReact)
-			if ok && i.FeatureInstanceID == types.InvalidFeatureInstanceID {
+			if !ok || i.FeatureInstanceID == types.InvalidFeatureInstanceID {
 				continue
+			}
+			if ok {
+				i.InitiatorActorID = rctx.InitiatorActorID
+				ri = i
 			}
 		case *controller.AIController:
-			ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
-			if !ok {
-				continue
-			}
-			rpos, ok := s.game.state.World.ActorPos[actorID]
-			if !ok {
-				continue
-			}
 			ri = intent.IntentReact{
 				ReactorActorID:   actorID,
 				InitiatorActorID: rctx.InitiatorActorID,
@@ -158,6 +176,13 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			continue
 		}
 		evts, err := s.game.Route(ri)
+		s.game.sink.Emit(&trace.EventRaw{
+			Name: fmt.Sprintf("%d reacted: %s", actorID, ri.Name()),
+			Fields: map[string]any{
+				"events": evts,
+				"err":    err,
+			},
+		})
 		if err != nil {
 			continue
 		}

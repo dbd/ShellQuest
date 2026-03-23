@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
+	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/game"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -28,6 +29,10 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			b.WriteString(s)
 		case *resolve.ReactedEvent:
 			b.WriteString(l.Kind())
+			b.WriteRune('\n')
+		case *state.TurnStartedEvent:
+			b.WriteString(l.String())
+			b.WriteRune('\n')
 		}
 	}
 	ctx.logsView.SetContent(b.String())

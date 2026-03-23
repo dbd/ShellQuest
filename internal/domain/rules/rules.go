@@ -3,6 +3,7 @@ package rules
 import (
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type Actor interface {
@@ -43,6 +44,7 @@ type ReactionCtx struct {
 	ReactorPos       types.Pos
 	Range            types.DistanceFeet
 	RequiresLOS      bool
+	Sink             trace.Sink
 }
 
 func AC(actor Equipper) int {
@@ -58,17 +60,20 @@ func AC(actor Equipper) int {
 func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
 	switch ctx.Trigger {
 	case types.TriggerAfterMove:
-		if attacker.HasEffect(types.EffectDisengaged) {
+		if reactor.HasEffect(types.EffectDisengaged) {
+			if ctx.Sink != nil {
+				ctx.Sink.Emit(&trace.EventRaw{Name: "reacter is disengaged"})
+			}
 			return false
 		}
-		if !ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos) {
-			return false // wasn't in reach
-		}
-		if ctx.InitiatorPos.IsAdjacent8(ctx.ReactorPos) {
-			return false // still in reach
+		if ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos) && !ctx.InitiatorPos.IsAdjacent8(ctx.ReactorPos) {
+			if ctx.Sink != nil {
+				ctx.Sink.Emit(&trace.EventRaw{Name: "initiator is moving away"})
+			}
+			return HasReaction(reactor)
 		}
 	}
-	return HasReaction(reactor)
+	return false
 }
 
 func Modifier(actor Stater, stat types.Stat) int {
