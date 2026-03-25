@@ -144,6 +144,9 @@ func TestRage_RegisterAll(t *testing.T) {
 	if f.Type() != types.FeatureRage {
 		t.Errorf("expected FeatureRage, got %v", f.Type())
 	}
+	if f.ID() != id {
+		t.Errorf("expected %d, got %d", id, f.ID())
+	}
 }
 
 func TestRage_RegisterAll_DuplicateReturnsError(t *testing.T) {
