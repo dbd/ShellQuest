@@ -24,6 +24,8 @@ type Param struct {
 	Hint    ParamHint
 }
 
+type Params map[string]Param
+
 type Saveable interface {
-	ToParams() map[string]Param
+	ToParams() Params
 }
