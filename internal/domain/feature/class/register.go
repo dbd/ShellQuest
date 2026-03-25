@@ -12,22 +12,36 @@ import (
 func RegisterAll(r *feature.Registry) error {
 	// CunningDisengage
 	if err := r.RegisterFactory(types.FeatureRage, func(id types.FeatureInstanceID, params map[string]any, ctx feature.Ctx) (feature.Feature, error) {
-		class := types.ClassBarbarian
-		if c, err := utils.String(params, "class", string(types.ClassBarbarian)); err == nil {
-			class = types.ClassKeyFromString(c)
-		}
-		c := NewRage(id, class)
+		c := Rage{}
+		bp := c.ToParams()
+		for key, param := range bp {
+			if key == "id" {
+				if _, ok := params[key]; !ok {
+					param.Set(id)
+					continue
+				}
+			}
+			switch param.Hint {
+			case types.HintString:
+				if params == nil {
+					param.Set(param.Default.(string))
+					continue
+				}
+				if v, err := utils.String(params, key, param.Default.(string)); err == nil {
+					param.Set(v)
+				}
+			case types.HintInt:
+				if params == nil {
+					param.Set(param.Default.(int))
+					continue
+				}
+				if v, err := utils.Int(params, key, param.Default.(int)); err == nil {
+					param.Set(v)
+				}
+			}
 
-		// Restore state (factory is in same package, can access private fields)
-		if used, err := utils.Int(params, "used", 0); err == nil {
-			c.used = used
 		}
-		// Restore state (factory is in same package, can access private fields)
-		if uses, err := utils.Int(params, "uses", 2); err == nil {
-			c.used = uses
-		}
-
-		return c, nil
+		return &c, nil
 	}); err != nil {
 		return fmt.Errorf("failed to register Rage factory: %w", err)
 	}
