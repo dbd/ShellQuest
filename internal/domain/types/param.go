@@ -19,9 +19,10 @@ const (
 )
 
 type Param struct {
-	Value   any
 	Default any
 	Hint    ParamHint
+	Get     func() any
+	Set     func(any)
 }
 
 type Params map[string]Param

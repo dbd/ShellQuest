@@ -90,20 +90,29 @@ const (
     HintItemTemplate    // types.ItemTemplate — full spec stored inline on item params
 )
 
+// Param describes a single saveable field. Get reads the current value for
+// serialization; Set restores it on load. Hint tells the adapter how to
+// convert the raw JSON value before calling Set (e.g. float64 → int).
+// Default is used when the key is absent from the loaded params map.
 type Param struct {
-    Value   any
     Default any
     Hint    ParamHint
+    Get     func() any
+    Set     func(any)
 }
 
 // Saveable is implemented by any object that can produce its own save params.
-// Both feature.Feature implementations and state.Actor implement this.
+// Both feature.Feature implementations, state.Actor, and items.Item implement this.
 type Saveable interface {
     ToParams() map[string]Param
 }
 ```
 
-`types` is stdlib-only — `Param` and `Saveable` use only `any` and `int`. Build passes.
+`types` is stdlib-only — function types `func() any` and `func(any)` are stdlib. Build passes.
+
+**Save flow:** adapter calls `obj.ToParams()`, iterates params, calls `p.Get()` per key → builds `map[string]any` → JSON.
+
+**Load flow:** JSON → `map[string]any` → construct zero-value object → call `obj.ToParams()` to get schema → for each key, look up loaded value (fall back to `p.Default`), apply hint conversion, call `p.Set(v)`.
 
 **`types/id.go`**
 Add `RestoreIDCounters(actor, featureInstance, itemInstance, area uint64)` that calls `Store()` on each atomic.
@@ -118,11 +127,13 @@ Add `RestoreIDCounters(actor, featureInstance, itemInstance, area uint64)` that 
 No changes — `Saveable` is not defined here. Features that have save state implement `types.Saveable` independently alongside `Feature`.
 
 **`feature/class/rage.go`**
-- Implement `Saveable.ToParams()` returning:
+- Implement `types.Saveable.ToParams()` returning:
   ```go
-  {"class": {Value: string(r.classKey), Default: "barbarian", Hint: HintString},
-   "used":  {Value: r.used,             Default: 0,           Hint: HintInt},
-   "uses":  {Value: r.uses,             Default: 2,           Hint: HintInt}}
+  {
+    "class": {Default: "barbarian", Hint: HintString, Get: func() any { return string(r.classKey) }, Set: func(v any) { r.classKey = ClassKey(v.(string)) }},
+    "used":  {Default: 0,           Hint: HintInt,    Get: func() any { return r.used },             Set: func(v any) { r.used = v.(int) }},
+    "uses":  {Default: 2,           Hint: HintInt,    Get: func() any { return r.uses },             Set: func(v any) { r.uses = v.(int) }},
+  }
   ```
 
 **`feature/class/register.go`**
@@ -156,28 +167,29 @@ Add `ToParams() map[string]types.Param` using Option B (nested structs as Value)
 ```go
 func (a *Actor) ToParams() map[string]types.Param {
     return map[string]types.Param{
-        "name":            {Value: a.name,           Default: "",                        Hint: HintString},
-        "hp":              {Value: a.hp,             Default: 0,                         Hint: HintInt},
-        "max_hp":          {Value: a.maxHp,          Default: 0,                         Hint: HintInt},
-        "base_move_speed": {Value: a.baseMoveSpeed,  Default: types.DistanceFeet(30),    Hint: HintInt},
-        "stats":           {Value: a.baseStats,      Default: types.Stats{},             Hint: HintStats},
-        "allegiance":      {Value: a.allegiance,     Default: types.Allegiance{},        Hint: HintAllegiance},
-        "classes":         {Value: classMap(a),      Default: map[types.ClassKey]int{},  Hint: HintClassMap},
-        "spell_slot_state":{Value: a.spellSlotState, Default: types.SpellSlotState{},   Hint: HintSpellSlotState},
-        "action_economy":  {Value: a.actionEconomy,  Default: types.TurnBudget{},        Hint: HintTurnBudget},
-        "features":        {Value: saveableParams(a.features), Default: nil,             Hint: HintFeatureSlice},
-        "effects":         {Value: a.effects.All(),  Default: nil,                       Hint: HintEffectSlice},
-        "inventory":       {Value: a.inventory,      Default: nil,                       Hint: HintInventory},
-        "equipment":       {Value: a.equipment,      Default: types.ActorEquipment{},    Hint: HintEquipment},
+        "name":            {Default: "",                       Hint: HintString,       Get: func() any { return a.name },           Set: func(v any) { a.name = v.(string) }},
+        "hp":              {Default: 0,                        Hint: HintInt,          Get: func() any { return a.hp },             Set: func(v any) { a.hp = v.(int) }},
+        "max_hp":          {Default: 0,                        Hint: HintInt,          Get: func() any { return a.maxHp },          Set: func(v any) { a.maxHp = v.(int) }},
+        "base_move_speed": {Default: types.DistanceFeet(30),   Hint: HintInt,          Get: func() any { return a.baseMoveSpeed },  Set: func(v any) { a.baseMoveSpeed = v.(types.DistanceFeet) }},
+        "stats":           {Default: types.Stats{},            Hint: HintStats,        Get: func() any { return a.baseStats },      Set: func(v any) { a.baseStats = v.(types.Stats) }},
+        "allegiance":      {Default: types.Allegiance{},       Hint: HintAllegiance,   Get: func() any { return a.allegiance },     Set: func(v any) { a.allegiance = v.(types.Allegiance) }},
+        "classes":         {Default: map[types.ClassKey]int{}, Hint: HintClassMap,     Get: func() any { return classMap(a) },      Set: func(v any) { applyClassMap(a, v) }},
+        "spell_slot_state":{Default: types.SpellSlotState{},   Hint: HintSpellSlotState,Get: func() any { return a.spellSlotState },Set: func(v any) { a.spellSlotState = v.(types.SpellSlotState) }},
+        "action_economy":  {Default: types.TurnBudget{},       Hint: HintTurnBudget,   Get: func() any { return a.actionEconomy },  Set: func(v any) { a.actionEconomy = v.(types.TurnBudget) }},
+        "features":        {Default: nil,                      Hint: HintFeatureSlice, Get: func() any { return saveableParams(a.features) }, Set: func(v any) { /* handled by factory after effects */ }},
+        "effects":         {Default: nil,                      Hint: HintEffectSlice,  Get: func() any { return a.effects.All() },  Set: func(v any) { /* handled by factory */ }},
+        "inventory":       {Default: nil,                      Hint: HintInventory,    Get: func() any { return a.inventory },      Set: func(v any) { /* handled by factory */ }},
+        "equipment":       {Default: types.ActorEquipment{},   Hint: HintEquipment,    Get: func() any { return a.equipment },      Set: func(v any) { a.equipment = v.(types.ActorEquipment) }},
     }
 }
 ```
+`features`, `effects`, and `inventory` have no-op `Set` — the factory handles their reconstruction explicitly (effects → effect-spawned features → inventory items) since they require registry lookups.
 `saveableParams` is a package-private helper that iterates `a.features.All()`, type-asserts each to `feature.Saveable`, and collects `{type, id, params}` entries.
 `classMap` is a helper that converts `a.classes` to `map[types.ClassKey]int`.
 
 **`state/actor_factory.go`**
 - Replace `ActorConfig` with `NewActor(id types.ActorID, params map[string]any, ctx ActorCtx)`.
-- Factory creates a zero-value `Actor`, calls `a.ToParams()` to get the schema, then for each key reads from `params` using the hint (cast to correct type) with fallback to `param.Default`.
+- Factory creates a zero-value `Actor`, calls `a.ToParams()` to get the schema, then for each key: look up value in `params` (fall back to `p.Default`), apply hint-based conversion, call `p.Set(v)`. A shared `applyParams(obj Saveable, params map[string]any)` helper in the adapter handles this loop for all types.
 - Effect-spawned features are reconstructed after effects: for each loaded effect, call `effect.FeatureTypeKeyForEffect` — if a key is returned, call `featureReg.NewWithParams`; if not (e.g. Incapacitated), the effect is already restored and no feature needs spawning.
 - Existing callers in `main.go` switch to passing `map[string]any{"name": "Bobert", "hp": 30, ...}`. Tests use `testutil` actor and are unaffected.
 
