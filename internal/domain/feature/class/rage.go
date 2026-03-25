@@ -53,6 +53,37 @@ func (f *Rage) ClassKey() types.ClassKey {
 	return f.classKey
 }
 
+func (f *Rage) ToParams() types.Params {
+	params := types.Params{
+		"id": {
+			Default: types.InvalidActorID,
+			Hint:    types.HintInt,
+			Get:     func() any { return f.id },
+			Set:     func(v any) { f.id = v.(types.FeatureInstanceID) },
+		},
+		"class": {
+			Default: "class.barbarian",
+			Hint:    types.HintString,
+			Get:     func() any { return f.classKey },
+			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
+		},
+		"used": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return f.used },
+			Set:     func(v any) { f.used = v.(int) },
+		},
+		"uses": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return f.uses },
+			Set:     func(v any) { f.uses = v.(int) },
+		},
+	}
+
+	return params
+}
+
 func (f *Rage) ActivationSpec(a types.ActorIdentity) hooks.ActivationSpec {
 	desc := "Enter a rage to increase damage dealt and decrease damage take"
 
@@ -114,5 +145,5 @@ func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 
 // Use decrements remaining rage uses after activation.
 func (f *Rage) Use() {
-	f.uses -= 1
+	f.used += 1
 }
