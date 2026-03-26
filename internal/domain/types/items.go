@@ -3,7 +3,6 @@ package types
 import "github.com/dbd/ShellQuest/internal/domain/dice"
 
 type Rarity int
-type ItemKey string
 
 type Item interface {
 	Name() string
@@ -11,6 +10,7 @@ type Item interface {
 	Rarity() Rarity
 	Type() ItemCategory
 	Weight() int
+	ToParams() Params
 }
 
 type Inventory []*Item
