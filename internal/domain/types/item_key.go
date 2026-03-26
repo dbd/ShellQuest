@@ -1,0 +1,44 @@
+package types
+
+// Feature identifies a feature
+type ItemKey string
+
+const (
+	// GENERIC
+	ItemKeyInvalid ItemKey = "item.invalid"
+
+	ItemKeyWeaponClub          ItemKey = "item.weapon.club"
+	ItemKeyWeaponDagger        ItemKey = "item.weapon.dagger"
+	ItemKeyWeaponGreatclub     ItemKey = "item.weapon.greatclub"
+	ItemKeyWeaponHandaxe       ItemKey = "item.weapon.handaxe"
+	ItemKeyWeaponJavelin       ItemKey = "item.weapon.javelin"
+	ItemKeyWeaponLightHammer   ItemKey = "item.weapon.lighthammer"
+	ItemKeyWeaponMace          ItemKey = "item.weapon.mace"
+	ItemKeyWeaponQuarterstaff  ItemKey = "item.weapon.quarterstaff"
+	ItemKeyWeaponSickle        ItemKey = "item.weapon.sickle"
+	ItemKeyWeaponSpear         ItemKey = "item.weapon.spear"
+	ItemKeyWeaponDart          ItemKey = "item.weapon.dart"
+	ItemKeyWeaponLightCrossbow ItemKey = "item.weapon.lightcrossbow"
+	ItemKeyWeaponShortbow      ItemKey = "item.weapon.shortbow"
+	ItemKeyWeaponSling         ItemKey = "item.weapon.sling"
+	ItemKeyWeaponBattleaxe     ItemKey = "item.weapon.battleaxe"
+	ItemKeyWeaponFlail         ItemKey = "item.weapon.flail"
+	ItemKeyWeaponGlaive        ItemKey = "item.weapon.glaive"
+	ItemKeyWeaponGreataxe      ItemKey = "item.weapon.greataxe"
+	ItemKeyWeaponGreatsword    ItemKey = "item.weapon.greatsword"
+	ItemKeyWeaponHalberd       ItemKey = "item.weapon.halberd"
+	ItemKeyWeaponLance         ItemKey = "item.weapon.lance"
+	ItemKeyWeaponLongsword     ItemKey = "item.weapon.longsword"
+	ItemKeyWeaponMaul          ItemKey = "item.weapon.maul"
+	ItemKeyWeaponMorningstar   ItemKey = "item.weapon.morningstar"
+	ItemKeyWeaponPike          ItemKey = "item.weapon.pike"
+	ItemKeyWeaponRapier        ItemKey = "item.weapon.rapier"
+	ItemKeyWeaponScimitar      ItemKey = "item.weapon.scimitar"
+	ItemKeyWeaponShortsword    ItemKey = "item.weapon.shortsword"
+	ItemKeyWeaponTrident       ItemKey = "item.weapon.trident"
+	ItemKeyWeaponWarhammer     ItemKey = "item.weapon.warhammer"
+	ItemKeyWeaponWarPick       ItemKey = "item.weapon.warpick"
+	ItemKeyWeaponWhip          ItemKey = "item.weapon.whip"
+	ItemKeyWeaponBlowgun       ItemKey = "item.weapon.blowgun"
+	ItemKeyWeaponHandCrossbow  ItemKey = "item.weapon.handcrossbow"
+)
