@@ -7,6 +7,7 @@ import (
 type Item struct {
 	id   types.ItemInstanceID
 	name string
+	key  types.ItemKey
 	spec types.ItemTemplate
 }
 
@@ -16,14 +17,67 @@ func NewItem(spec types.ItemTemplate) (*Item, error) {
 }
 
 // Item methods
-func (i Item) Name() string             { return i.name }
-func (i Item) ID() types.ItemInstanceID { return i.id }
-func (i Item) Type() types.ItemCategory { return types.ItemItem }
+func (i *Item) Name() string             { return i.name }
+func (i *Item) ID() types.ItemInstanceID { return i.id }
+func (i *Item) Type() types.ItemCategory { return types.ItemItem }
 
-func (i Item) Rarity() types.Rarity {
+func (i *Item) Rarity() types.Rarity {
 	return i.spec.Rarity
 }
 
-func (i Item) Weight() int {
+func (i *Item) Weight() int {
 	return i.spec.Weight
+}
+
+func (i *Item) ToParams() types.Params {
+	getTags := func() any {
+		if i.spec.Armor != nil {
+			return i.spec.Armor.Tags
+		}
+		if i.spec.Weapon != nil {
+			return i.spec.Weapon.Tags
+		}
+		return nil
+	}
+	setTags := func(v any) {
+		if i.spec.Armor != nil {
+			tags := v.(types.Tags)
+			for tag := range tags {
+				i.spec.Armor.Tags.Add(tag)
+			}
+		}
+		if i.spec.Weapon != nil {
+			tags := v.(types.Tags)
+			for tag := range tags {
+				i.spec.Weapon.Tags.Add(tag)
+			}
+		}
+	}
+	params := types.Params{
+		"id": {
+			Default: uint64(0),
+			Hint:    types.HintInt,
+			Get:     func() any { return i.id },
+			Set:     func(v any) { i.id = types.ItemInstanceID(v.(uint64)) },
+		},
+		"name": {
+			Default: "",
+			Hint:    types.HintString,
+			Get:     func() any { return i.name },
+			Set:     func(v any) { i.name = v.(string) },
+		},
+		"key": {
+			Default: types.ItemKeyInvalid,
+			Hint:    types.HintString,
+			Get:     func() any { return i.key },
+			Set:     func(v any) { i.key = v.(types.ItemKey) },
+		},
+		"tags": {
+			Default: types.Tags{},
+			Hint:    types.HintTags,
+			Get:     getTags,
+			Set:     setTags,
+		},
+	}
+	return params
 }

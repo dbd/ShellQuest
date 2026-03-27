@@ -244,19 +244,19 @@ func TestTags_HasAddRemove(t *testing.T) {
 }
 
 func TestDamageType_String(t *testing.T) {
-	if got := DamageSlashing.String(); got != "slashing" {
+	if got := DamageSlashing.String(); got != "tag.damage.slashing" {
 		t.Errorf("expected %q, got %q", "slashing", got)
 	}
 }
 
 func TestWeaponSkill_String(t *testing.T) {
-	if got := WeaponFinesse.String(); got != "finesse" {
+	if got := WeaponFinesse.String(); got != "tag.weapon.finesse" {
 		t.Errorf("expected %q, got %q", "finesse", got)
 	}
 }
 
 func TestAttackType_String(t *testing.T) {
-	if got := AttackMelee.String(); got != "melee" {
+	if got := AttackMelee.String(); got != "tag.attack.melee" {
 		t.Errorf("expected %q, got %q", "melee", got)
 	}
 }
@@ -472,6 +472,7 @@ func (s *stubItem) Name() string       { return s.name }
 func (s *stubItem) Type() ItemCategory { return s.category }
 func (s *stubItem) Rarity() Rarity     { return RarityCommon }
 func (s *stubItem) Weight() int        { return 1 }
+func (s *stubItem) ToParams() Params   { return nil }
 
 func TestInventory_GetItem(t *testing.T) {
 	a := &stubItem{id: 10, name: "sword"}

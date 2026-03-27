@@ -82,3 +82,41 @@ func (f *Raging) ModifyAttackDamage(ctx *hooks.DamageCtx) error {
 	ctx.Damage += damage
 	return nil
 }
+
+func (f *Raging) ToParams() types.Params {
+	idSet := func(v any) {
+		id := types.FeatureInstanceID(v.(uint64))
+		if id == types.InvalidFeatureInstanceID || v == 0 {
+			id = types.NewFeatureInstanceID()
+		}
+		f.id = id
+	}
+	params := types.Params{
+		"id": {
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return f.id },
+			Set:     idSet,
+		},
+		"class": {
+			Default: "class.barbarian",
+			Hint:    types.HintString,
+			Get:     func() any { return f.classKey },
+			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
+		},
+		"targeted": {
+			Default: false,
+			Hint:    types.HintBool,
+			Get:     func() any { return f.targeted },
+			Set:     func(v any) { f.targeted = v.(bool) },
+		},
+		"attacked": {
+			Default: false,
+			Hint:    types.HintBool,
+			Get:     func() any { return f.attacked },
+			Set:     func(v any) { f.attacked = v.(bool) },
+		},
+	}
+
+	return params
+}

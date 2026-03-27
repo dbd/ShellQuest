@@ -21,6 +21,25 @@ func Int(params map[string]any, key string, def int) (int, error) {
 	}
 }
 
+// Int extracts an int parameter with default fallback
+// Returns error if key exists but is wrong type
+func UInt64(params map[string]any, key string, def uint64) (uint64, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	switch x := v.(type) {
+	case int:
+		return uint64(x), nil
+	case uint64:
+		return x, nil
+	case float64:
+		return uint64(x), nil
+	default:
+		return 0, fmt.Errorf("param %q: expected int, got %T", key, v)
+	}
+}
+
 // Bool extracts a bool parameter with default fallback
 // Returns error if key exists but is wrong type
 func Bool(params map[string]any, key string, def bool) (bool, error) {
@@ -45,6 +64,20 @@ func String(params map[string]any, key string, def string) (string, error) {
 	s, ok := v.(string)
 	if !ok {
 		return "", fmt.Errorf("param %q: expected string, got %T", key, v)
+	}
+	return s, nil
+}
+
+// String extracts a string parameter with default fallback
+// Returns error if key exists but is wrong type
+func StringSlice(params map[string]any, key string, def []string) ([]string, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	s, ok := v.([]string)
+	if !ok {
+		return nil, fmt.Errorf("param %q: expected slice of string, got %T", key, v)
 	}
 	return s, nil
 }

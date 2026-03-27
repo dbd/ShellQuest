@@ -26,7 +26,7 @@ type Ctx struct {
 }
 
 // Factory creates a feature instance from parameters and context
-type Factory func(id types.FeatureInstanceID, params map[string]any, ctx Ctx) (Feature, error)
+type Factory func(params map[string]any, ctx Ctx) (Feature, error)
 
 // NewRegistry creates a new feature registry
 func NewRegistry() *Registry {
@@ -50,11 +50,11 @@ func (r *Registry) RegisterFactory(t types.FeatureKey, f Factory) error {
 }
 
 // NewWithParams creates a feature instance using parameterized factory
-func (r *Registry) NewWithParams(t types.FeatureKey, id types.FeatureInstanceID, params map[string]any, ctx Ctx) (Feature, error) {
+func (r *Registry) NewWithParams(t types.FeatureKey, params map[string]any, ctx Ctx) (Feature, error) {
 	factory, ok := r.byFactory[t]
 	if !ok {
 		return nil, fmt.Errorf("unknown feature type: %v", t)
 	}
 
-	return factory(id, params, ctx)
+	return factory(params, ctx)
 }

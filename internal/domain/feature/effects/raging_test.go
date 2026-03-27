@@ -56,10 +56,9 @@ func TestRaging_Dispel_WhenActive(t *testing.T) {
 	// Create Raging via RegisterAll with target=true params to set attacked/targeted flags.
 	reg := feature.NewRegistry()
 	_ = RegisterAll(reg)
-	id := types.NewFeatureInstanceID()
 	// passing "target":true sets both c.attacked and c.targeted via the factory
-	params := map[string]any{"target": true}
-	f, err := reg.NewWithParams(types.FeatureRaging, id, params, feature.Ctx{})
+	params := map[string]any{"targeted": true}
+	f, err := reg.NewWithParams(types.FeatureRaging, params, feature.Ctx{})
 	if err != nil {
 		t.Fatalf("NewWithParams: %v", err)
 	}
@@ -137,8 +136,7 @@ func TestRaging_RegisterAll(t *testing.T) {
 	if err := RegisterAll(reg); err != nil {
 		t.Fatalf("RegisterAll: %v", err)
 	}
-	id := types.NewFeatureInstanceID()
-	f, err := reg.NewWithParams(types.FeatureRaging, id, nil, feature.Ctx{})
+	f, err := reg.NewWithParams(types.FeatureRaging, nil, feature.Ctx{})
 	if err != nil {
 		t.Fatalf("NewWithParams: %v", err)
 	}

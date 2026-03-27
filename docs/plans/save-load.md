@@ -16,13 +16,13 @@ caches are rebuilt on load via `Add()`. This plan implements that.
 | Format | JSON (`encoding/json`) |
 | Save location | `saves/` relative to binary |
 | Versioning | `Version int` at top level; error on mismatch |
-| Param type | `types.Param{Value, Default, Hint}` + `types.Saveable` interface — both defined in `types`; shared by Actor, features, and game |
-| Actor serialization | `Actor.ToParams() map[string]types.Param` inside state package; `NewActor(id, params map[string]any, ctx)` replaces `ActorConfig` |
-| Feature serialization | `types.Saveable` — only non-effect features (e.g. Rage) implement it; effect-spawned features reconstructed from effects on load |
-| Effect serialization | `types.Effect` is all exported simple types — JSON directly, no special handling |
-| Item serialization | `items.Item` implements `types.Saveable`; factory takes `map[string]any` params — same pattern as Actor and features |
-| Game-level state | `game.Game.ToParams() map[string]Param` — mode, combat order/index/round, exploration order/index; `NewGame` takes `map[string]any` |
-| ID counters | Scan all IDs in save, find max per type, `types.RestoreIDCounters(...)` before reconstruction |
+| Param type | `types.Param{Default, Hint, Get, Set}` + `types.Saveable` — defined in `types`; shared by Actor, features, items, and game |
+| Actor serialization | `Actor.ToParams()` inside state package; `NewActor(id, params, ctx)` replaces `ActorConfig` |
+| Feature serialization | All features implementing `types.Saveable` are saved — including effect-spawned features (e.g. Raging has `attacked`/`targeted` state that must persist; reconstructing from the effect would reset it, enabling save-scumming). Link to parent effect preserved via `FeatureSourceID`. |
+| Effect serialization | All effects saved directly; some (e.g. Incapacitated) are not feature-spawned so must be saved regardless |
+| Item serialization | `items.Item` implements `types.Saveable`; `items.Registry` mirrors `feature.Registry` — factory closures keyed by `ItemKey`; params carry base key + per-instance modifications (name, tags, etc.); no full template saved inline |
+| Game-level state | `game.Game.ToParams()` — mode, combat order/index/round, exploration order/index; `NewGame` takes `map[string]any` |
+| ID counters | `types.RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstance, area)` before reconstruction |
 | Save trigger | New `CommandSave` in server command channel; TODO: add auto-save at round start later |
 
 ---
@@ -33,7 +33,7 @@ caches are rebuilt on load via `Add()`. This plan implements that.
 {
   "version": 1,
   "game": { "mode": 1, "combat_order": [1,2], "combat_index": 0, "combat_round": 2, "exploration_order": [1,2], "exploration_index": 0 },
-  "id_counters": { "actor": 2, "feature_instance": 5, "item_instance": 3, "area": 1 },
+  "id_counters": { "actor": 2, "feature_instance": 5, "class_instance": 0, "spell": 0, "item_instance": 3, "area": 1 },
   "actors": [
     {
       "id": 1,
@@ -46,7 +46,7 @@ caches are rebuilt on load via `Add()`. This plan implements that.
         "action_economy": { "ActionsUsed": 0, "AttacksUsed": 0, "BonusActionUsed": false, "ReactionUsed": false, "MovementUsed": 0 },
         "features": [ { "type": "rage", "id": 5, "params": { "class": "barbarian", "used": 2, "uses": 3 } } ],
         "effects": [ { "Type": "raging", "FeatureSourceID": 5, "ActorSourceID": 1, "Concentration": false, "Duration": 3, "Ticks": 2 } ],
-        "inventory": [ { "id": 10, "name": "Dagger", "spec": { "Key": "dagger", ... } } ],
+        "inventory": [ { "key": "item.weapon.dagger", "name": "Dagger of Fire", "tags": ["fire"] } ],
         "equipment": { "Weapon": 10, "Armor": null }
       }
     }
@@ -68,93 +68,64 @@ Each step leaves `make build` green.
 
 ---
 
-### Step 1 — `internal/domain/types/`
+### ~~Step 1~~ — `internal/domain/types/` ✓ DONE
 
-**New file `types/param.go`**
-```go
-type ParamHint int
+`types/param.go` — `ParamHint` constants, `Param{Default, Hint, Get, Set}`, `Params` alias, `Saveable` interface, `ApplyParams` — fully implemented.
 
-const (
-    HintString ParamHint = iota
-    HintInt
-    HintBool
-    HintStats           // types.Stats
-    HintAllegiance      // types.Allegiance
-    HintClassMap        // map[types.ClassKey]int
-    HintSpellSlotState  // types.SpellSlotState
-    HintTurnBudget      // types.TurnBudget
-    HintFeatureSlice    // []map[string]any (serialized Saveable features)
-    HintEffectSlice     // []*types.Effect
-    HintInventory       // []map[string]any — each item serialized via Item.ToParams()
-    HintEquipment       // types.ActorEquipment
-    HintItemTemplate    // types.ItemTemplate — full spec stored inline on item params
-)
-
-// Param describes a single saveable field. Get reads the current value for
-// serialization; Set restores it on load. Hint tells the adapter how to
-// convert the raw JSON value before calling Set (e.g. float64 → int).
-// Default is used when the key is absent from the loaded params map.
-type Param struct {
-    Default any
-    Hint    ParamHint
-    Get     func() any
-    Set     func(any)
-}
-
-// Saveable is implemented by any object that can produce its own save params.
-// Both feature.Feature implementations, state.Actor, and items.Item implement this.
-type Saveable interface {
-    ToParams() map[string]Param
-}
-```
-
-`types` is stdlib-only — function types `func() any` and `func(any)` are stdlib. Build passes.
-
-**Save flow:** adapter calls `obj.ToParams()`, iterates params, calls `p.Get()` per key → builds `map[string]any` → JSON.
-
-**Load flow:** JSON → `map[string]any` → construct zero-value object → call `obj.ToParams()` to get schema → for each key, look up loaded value (fall back to `p.Default`), apply hint conversion, call `p.Set(v)`.
-
-**`types/id.go`**
-Add `RestoreIDCounters(actor, featureInstance, itemInstance, area uint64)` that calls `Store()` on each atomic.
+`types/id.go` — `RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstance, area uint64)` — fully implemented (6 params, more complete than originally planned).
 
 ---
 
-### Step 2 — `internal/domain/feature/`
+### ~~Step 2~~ — `internal/domain/feature/` ✓ DONE
 
-`Feature` interface is unchanged. All changes are additive.
+`feature/feature.go` — `Feature` interface unchanged. `Saveable` correctly lives in `types`, not here.
 
-**`feature/feature.go`**
-No changes — `Saveable` is not defined here. Features that have save state implement `types.Saveable` independently alongside `Feature`.
+`feature/class/rage.go` — implements `types.Saveable.ToParams()` with `Get`/`Set` closures for `id`, `class`, `used`, `uses`. Pointer receiver — only `*Rage` satisfies `types.Saveable`; `NewRage` already returns `*Rage`.
+
+`feature/class/register.go` — factory iterates `ToParams()` schema, applies params via `Set`. Keys match `ToParams()`.
+
+`feature/effects/raging.go` — implements `types.Saveable.ToParams()` with `Get`/`Set` closures for `id`, `class`, `attacked`, `targeted`; saved alongside all other features.
+
+---
+
+### Step 3 — `internal/domain/types/` fixes + `internal/domain/feature/` guard + `internal/domain/items/`
+
+**`types/tags.go`**
+- Add `TagLookup map[string]Tag` — maps every known tag string to its concrete constant (e.g. `"fire"` → `DamageFire`, `"finesse"` → `WeaponFinesse`). All tag string values are unique across `DamageType`, `WeaponSkill`, `AttackType` so a flat map works.
+
+**`types/param.go`** — fix `HintTags` case in `ApplyParams`:
+- Use `[]string{}` as the `utils.StringSlice` fallback (not `param.Default.([]string)` — default is `Tags{}`, not `[]string`)
+- Build `Tags` via `TagLookup` (not `Tag(t)` — `Tag` is an interface, cannot cast)
+- Pass `Tags` to `param.Set` (not the `[]string`)
 
 **`feature/class/rage.go`**
-- Implement `types.Saveable.ToParams()` returning:
-  ```go
-  {
-    "class": {Default: "barbarian", Hint: HintString, Get: func() any { return string(r.classKey) }, Set: func(v any) { r.classKey = ClassKey(v.(string)) }},
-    "used":  {Default: 0,           Hint: HintInt,    Get: func() any { return r.used },             Set: func(v any) { r.used = v.(int) }},
-    "uses":  {Default: 2,           Hint: HintInt,    Get: func() any { return r.uses },             Set: func(v any) { r.uses = v.(int) }},
-  }
-  ```
+- Add `var _ types.Saveable = (*Rage)(nil)` compile-time guard.
 
-**`feature/class/register.go`**
-- Fix bug: line 28 sets `c.used = uses` — should be `c.uses = uses`.
-- Factory keys match what `ToParams()` produces — factory is the inverse of `ToParams()`.
+**`items/item.go`** — fix four bugs:
+- Change `ToParams()` to pointer receiver `(i *Item)` — value receiver means all `Set` closures mutate a copy. Add `var _ types.Saveable = (*Item)(nil)`.
+- `"key"` `Get` must return `i.key` (currently returns `i.name`).
+- `"key"` `Set` must cast via `types.ItemKey(v.(string))` (JSON delivers `string`, not `types.ItemKey`).
+- `"tags"` `Default` must be `types.Tags{}` (currently `""`).
 
-**`feature/effects/raging.go` / `register.go`**
-- No changes — Raging is not `Saveable`.
+Apply the same registry pattern as `feature/`.
 
-Build passes — `Feature` interface unchanged.
+**`items/registry.go`** (new, mirrors `feature/registry.go`)
+- `ItemFactory func(id types.ItemInstanceID, params map[string]any) (Item, error)`
+- `Registry` with `Register(key ItemKey, factory ItemFactory)` and `NewWithParams(key, id, params)`
+- No `ItemCtx` needed initially — items have no owner actor
 
----
+**`items/item.go`**
+- `Item.ToParams() map[string]types.Param` — base key + per-instance state:
+  - `"key"` (`HintString`) — scoped template key (e.g. `"item.weapon.dagger"`); drives factory lookup on load
+  - `"name"` (`HintString`) — instance name (may differ from template, e.g. `"Flaming Dagger"`)
+  - `"tags"` (`HintTags`) — extra `types.Tags` applied at creation; serialized as `[]string` via `Tag.String()`, reconstructed by the factory via the known typed tag constants (e.g. `DamageFire`, `WeaponFinesse`); merged with template tags during construction
+- No full spec saved inline.
+- Pointer receiver required on `ToParams()` — `Set` closures must capture `*Item` or mutations are lost. Add `var _ types.Saveable = (*Item)(nil)`.
+- `"key"` Get must return `i.key` (not `i.name`); Set must cast via `types.ItemKey(v.(string))`.
+- `"tags"` Default must be `types.Tags{}` (not `""`).
 
-### Step 3 — `internal/domain/items/item.go`
-
-Apply the same pattern as Actor and features.
-
-- `Item.ToParams() map[string]types.Param` — returns `id`, `name`, and the full `spec` (as `HintItemTemplate`) since items are variants that carry their own data.
-- Refactor `NewItem` to accept `(params map[string]any)` — reads from params with defaults, same factory pattern. Bypasses `NewItemInstanceID()` when `id` is present in params.
-
-`HintItemTemplate` added to `types/param.go` alongside the other hints.
+**`items/register.go`** (new, mirrors `feature/class/register.go`)
+- Registers factory closures per `ItemKey`. Each factory loads the base template, applies param overrides (name, extra `types.Tags`) during construction. A fire dagger is `NewWithParams("item.weapon.dagger", id, {"name": "Dagger of Fire", "tags": ["fire"]})` — not a separate template. The factory reconstructs `types.Tags` from the `[]string` via the known tag constants.
 
 Build passes.
 
@@ -163,35 +134,40 @@ Build passes.
 ### Step 4 — `internal/domain/state/`
 
 **`state/actor.go`**
-Add `ToParams() map[string]types.Param` using Option B (nested structs as Value):
+
+Add `ToParams() map[string]types.Param`:
 ```go
 func (a *Actor) ToParams() map[string]types.Param {
     return map[string]types.Param{
-        "name":            {Default: "",                       Hint: HintString,       Get: func() any { return a.name },           Set: func(v any) { a.name = v.(string) }},
-        "hp":              {Default: 0,                        Hint: HintInt,          Get: func() any { return a.hp },             Set: func(v any) { a.hp = v.(int) }},
-        "max_hp":          {Default: 0,                        Hint: HintInt,          Get: func() any { return a.maxHp },          Set: func(v any) { a.maxHp = v.(int) }},
-        "base_move_speed": {Default: types.DistanceFeet(30),   Hint: HintInt,          Get: func() any { return a.baseMoveSpeed },  Set: func(v any) { a.baseMoveSpeed = v.(types.DistanceFeet) }},
-        "stats":           {Default: types.Stats{},            Hint: HintStats,        Get: func() any { return a.baseStats },      Set: func(v any) { a.baseStats = v.(types.Stats) }},
-        "allegiance":      {Default: types.Allegiance{},       Hint: HintAllegiance,   Get: func() any { return a.allegiance },     Set: func(v any) { a.allegiance = v.(types.Allegiance) }},
-        "classes":         {Default: map[types.ClassKey]int{}, Hint: HintClassMap,     Get: func() any { return classMap(a) },      Set: func(v any) { applyClassMap(a, v) }},
-        "spell_slot_state":{Default: types.SpellSlotState{},   Hint: HintSpellSlotState,Get: func() any { return a.spellSlotState },Set: func(v any) { a.spellSlotState = v.(types.SpellSlotState) }},
-        "action_economy":  {Default: types.TurnBudget{},       Hint: HintTurnBudget,   Get: func() any { return a.actionEconomy },  Set: func(v any) { a.actionEconomy = v.(types.TurnBudget) }},
-        "features":        {Default: nil,                      Hint: HintFeatureSlice, Get: func() any { return saveableParams(a.features) }, Set: func(v any) { /* handled by factory after effects */ }},
-        "effects":         {Default: nil,                      Hint: HintEffectSlice,  Get: func() any { return a.effects.All() },  Set: func(v any) { /* handled by factory */ }},
-        "inventory":       {Default: nil,                      Hint: HintInventory,    Get: func() any { return a.inventory },      Set: func(v any) { /* handled by factory */ }},
-        "equipment":       {Default: types.ActorEquipment{},   Hint: HintEquipment,    Get: func() any { return a.equipment },      Set: func(v any) { a.equipment = v.(types.ActorEquipment) }},
+        "name":            {Default: "",                        Hint: HintString,        Get: func() any { return a.name },            Set: func(v any) { a.name = v.(string) }},
+        "hp":              {Default: 0,                         Hint: HintInt,           Get: func() any { return a.hp },              Set: func(v any) { a.hp = v.(int) }},
+        "max_hp":          {Default: 0,                         Hint: HintInt,           Get: func() any { return a.maxHp },           Set: func(v any) { a.maxHp = v.(int) }},
+        "base_move_speed": {Default: types.DistanceFeet(30),    Hint: HintInt,           Get: func() any { return a.baseMoveSpeed },   Set: func(v any) { a.baseMoveSpeed = v.(types.DistanceFeet) }},
+        "stats":           {Default: types.Stats{},             Hint: HintStats,         Get: func() any { return a.baseStats },       Set: func(v any) { a.baseStats = v.(types.Stats) }},
+        "allegiance":      {Default: types.Allegiance{},        Hint: HintAllegiance,    Get: func() any { return a.allegiance },      Set: func(v any) { a.allegiance = v.(types.Allegiance) }},
+        "classes":         {Default: map[types.ClassKey]int{},  Hint: HintClassMap,      Get: func() any { return classMap(a) },       Set: func(v any) { applyClassMap(a, v) }},
+        "spell_slot_state":{Default: types.SpellSlotState{},    Hint: HintSpellSlotState,Get: func() any { return a.spellSlotState },  Set: func(v any) { a.spellSlotState = v.(types.SpellSlotState) }},
+        "action_economy":  {Default: types.TurnBudget{},        Hint: HintTurnBudget,    Get: func() any { return a.actionEconomy },   Set: func(v any) { a.actionEconomy = v.(types.TurnBudget) }},
+        "features":        {Default: nil,                       Hint: HintFeatureSlice,  Get: func() any { return saveableParams(a.features) }, Set: func(v any) { /* handled by factory */ }},
+        "effects":         {Default: nil,                       Hint: HintEffectSlice,   Get: func() any { return a.effects.All() },   Set: func(v any) { /* handled by factory */ }},
+        "inventory":       {Default: nil,                       Hint: HintInventory,     Get: func() any { return a.inventory },       Set: func(v any) { /* handled by factory */ }},
+        "equipment":       {Default: types.ActorEquipment{},    Hint: HintEquipment,     Get: func() any { return a.equipment },       Set: func(v any) { a.equipment = v.(types.ActorEquipment) }},
     }
 }
 ```
-`features`, `effects`, and `inventory` have no-op `Set` — the factory handles their reconstruction explicitly (effects → effect-spawned features → inventory items) since they require registry lookups.
-`saveableParams` is a package-private helper that iterates `a.features.All()`, type-asserts each to `feature.Saveable`, and collects `{type, id, params}` entries.
-`classMap` is a helper that converts `a.classes` to `map[types.ClassKey]int`.
+- `features`, `effects`, `inventory` have no-op `Set` — the factory handles reconstruction since they require registry lookups.
+- `saveableParams` — package-private helper: iterates `a.features.All()`, type-asserts each to `types.Saveable`, collects `{type, id, params}`.
+- `classMap` / `applyClassMap` — package-private helpers converting between `map[ClassKey]ClassProgress` and `map[ClassKey]int`.
 
 **`state/actor_factory.go`**
+
 - Replace `ActorConfig` with `NewActor(id types.ActorID, params map[string]any, ctx ActorCtx)`.
-- Factory creates a zero-value `Actor`, calls `a.ToParams()` to get the schema, then for each key: look up value in `params` (fall back to `p.Default`), apply hint-based conversion, call `p.Set(v)`. A shared `applyParams(obj Saveable, params map[string]any)` helper in the adapter handles this loop for all types.
-- Effect-spawned features are reconstructed after effects: for each loaded effect, call `effect.FeatureTypeKeyForEffect` — if a key is returned, call `featureReg.NewWithParams`; if not (e.g. Incapacitated), the effect is already restored and no feature needs spawning.
-- Existing callers in `main.go` switch to passing `map[string]any{"name": "Bobert", "hp": 30, ...}`. Tests use `testutil` actor and are unaffected.
+- Creates a zero-value `Actor`, calls `a.ToParams()` for schema, applies each param via hint conversion + `p.Set(v)`, falling back to `p.Default`.
+- After scalar params are applied, reconstructs in order:
+  1. Effects — deserialize `[]*types.Effect` from `params["effects"]`
+  2. Features — reconstruct all from `params["features"]` via `featureReg.NewWithParams`; includes effect-spawned features (e.g. Raging) with their full saved state
+  4. Inventory items — reconstruct from `params["inventory"]` via `items.NewItem(itemParams)`
+- Callers in `main.go` switch to `map[string]any{"name": "Bobert", "hp": 30, ...}`. Tests use `testutil` actor and are unaffected.
 
 Build passes.
 
@@ -199,18 +175,16 @@ Build passes.
 
 ### Step 5 — `internal/game/`
 
-Apply the same pattern at the game level.
-
 **`game/game.go`**
-- Add `ToParams() map[string]types.Param` returning mode, combat order/index/round, exploration order/index.
-- Refactor `Config` / `NewGame` to accept `map[string]any` and use ToParams schema + defaults — same factory pattern.
+- Add `ToParams() map[string]types.Param` — mode, combat order/index/round, exploration order/index, all with `Get`/`Set`.
+- Refactor `Config` / `NewGame` to accept `map[string]any`, iterate `ToParams()` schema, apply with defaults.
 
 **`game/command.go`**
 - Add `CommandSave struct { Path string }` implementing `Command`.
 
 **`game/server.go`**
-- Handle `CommandSave`: collect `actor.ToParams()` for each actor, call `game.ToParams()`, assemble `SaveFile`, pass to `save.Adapter.Save(path, data)`.
-- Add TODO: auto-save at top of each round.
+- Handle `CommandSave`: for each actor call `actor.ToParams()` + `p.Get()`, call `game.ToParams()` + `p.Get()`, assemble `SaveFile`, call `save.Adapter.Save(path, sf)`.
+- TODO: auto-save at top of each round.
 
 Build passes.
 
@@ -219,8 +193,7 @@ Build passes.
 ### Step 6 — `internal/adapters/save/` (new package)
 
 **`adapters/save/dto.go`**
-`SaveFile` struct (top-level JSON shape): `Version`, `Game map[string]any`, `IDCounters`, `Actors []ActorEntry{ID, Params}`, `World`.
-`World` serializes `world.World` directly (all exported fields).
+`SaveFile`: `Version int`, `Game map[string]any`, `IDCounters`, `Actors []ActorEntry{ID uint64, Params map[string]any}`, `World` (serializes `world.World` directly — all exported fields).
 
 **`adapters/save/save.go`**
 ```go
@@ -236,15 +209,17 @@ func (a *Adapter) Load(path string) (SaveFile, error)
 
 // Reconstruct builds *state.State + game params from a loaded SaveFile.
 // Order:
-//   1. types.RestoreIDCounters
-//   2. Per actor: NewActor(id, params, ctx) — factory handles Saveable features,
-//      effects, and effect-spawned feature reconstruction internally
-//   3. Reconstruct world
+//   1. types.RestoreIDCounters(sf.IDCounters...)
+//   2. Per actor: state.NewActor(id, params, ctx) — factory handles all reconstruction
+//   3. Reconstruct world from sf.World
 //   4. state.Factory.NewState with actors + world
+//   Returns state + raw game params map for caller to pass into game.NewGame.
 func (a *Adapter) Reconstruct(sf SaveFile, stateFac *state.Factory, sink trace.Sink) (*state.State, map[string]any, error)
 ```
 
-No changes to `feature.Ctx`. Dependency: `adapters/save` → `game`, `domain/*`, `trace` only.
+`applyParams(schema map[string]types.Param, loaded map[string]any)` — shared helper used by all factories; handles hint-based JSON type conversion (e.g. `float64` → `int`) before calling `p.Set`.
+
+Dependency: `adapters/save` → `game`, `domain/*`, `trace` only. Domain never imports the adapter.
 
 Build passes.
 
