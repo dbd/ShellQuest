@@ -44,7 +44,7 @@ caches are rebuilt on load via `Add()`. This plan implements that.
         "classes": { "barbarian": 3 },
         "spell_slot_state": { "EffectiveCasterLevel": 0, "SlotsMax": [...], "SlotsCurrent": [...] },
         "action_economy": { "ActionsUsed": 0, "AttacksUsed": 0, "BonusActionUsed": false, "ReactionUsed": false, "MovementUsed": 0 },
-        "features": [ { "type": "rage", "id": 5, "params": { "class": "barbarian", "used": 2, "uses": 3 } } ],
+        "features": [ { "type": "rage", "params": { "id": 5, "class": "barbarian", "used": 2, "uses": 3 } } ],
         "effects": [ { "Type": "raging", "FeatureSourceID": 5, "ActorSourceID": 1, "Concentration": false, "Duration": 3, "Ticks": 2 } ],
         "inventory": [ { "key": "item.weapon.dagger", "name": "Dagger of Fire", "tags": ["fire"] } ],
         "equipment": { "Weapon": 10, "Armor": null }
@@ -70,62 +70,46 @@ Each step leaves `make build` green.
 
 ### ~~Step 1~~ — `internal/domain/types/` ✓ DONE
 
-`types/param.go` — `ParamHint` constants, `Param{Default, Hint, Get, Set}`, `Params` alias, `Saveable` interface, `ApplyParams` — fully implemented.
+`types/param.go` — `ParamHint` constants (`HintString`, `HintID`, `HintBool`, `HintInt`, `HintTags` + future hints), `Param{Default, Hint, Get, Set}`, `Params` alias, `Saveable` interface, `ApplyParams` — fully implemented. `HintTags` non-nil path has two remaining bugs (moved to Step 3): `param.Default.([]string)` panics (default is `Tags{}`), and `param.Set(v)` passes `[]string` instead of the built `Tags`.
 
-`types/id.go` — `RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstance, area uint64)` — fully implemented (6 params, more complete than originally planned).
+`types/tags.go` — `TagFromString(s string) Tag` implemented (switch on scoped strings e.g. `"tag.damage.fire"`); serves the same purpose as the originally planned `TagLookup` map.
+
+`types/id.go` — `RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstance, area uint64)` — fully implemented.
 
 ---
 
 ### ~~Step 2~~ — `internal/domain/feature/` ✓ DONE
 
-`feature/feature.go` — `Feature` interface unchanged. `Saveable` correctly lives in `types`, not here.
+`feature/registry.go` — `Factory` signature is `func(params map[string]any, ctx Ctx) (Feature, error)`; `id` removed — factories own ID generation via `ToParams`/`ApplyParams`. `NewWithParams` no longer takes `id`.
 
-`feature/class/rage.go` — implements `types.Saveable.ToParams()` with `Get`/`Set` closures for `id`, `class`, `used`, `uses`. Pointer receiver — only `*Rage` satisfies `types.Saveable`; `NewRage` already returns `*Rage`.
+`feature/class/rage.go` — implements `types.Saveable.ToParams()` with `Get`/`Set` closures for `id`, `class`, `used`, `uses`. ID `Set` generates via `types.NewFeatureInstanceID()` when value is 0.
 
-`feature/class/register.go` — factory iterates `ToParams()` schema, applies params via `Set`. Keys match `ToParams()`.
+`feature/class/register.go` — factory calls `ApplyParams(c.ToParams(), params)`.
 
 `feature/effects/raging.go` — implements `types.Saveable.ToParams()` with `Get`/`Set` closures for `id`, `class`, `attacked`, `targeted`; saved alongside all other features.
 
 ---
 
-### Step 3 — `internal/domain/types/` fixes + `internal/domain/feature/` guard + `internal/domain/items/`
+### Step 3 — `internal/domain/items/` (in progress)
 
-**`types/tags.go`**
-- Add `TagLookup map[string]Tag` — maps every known tag string to its concrete constant (e.g. `"fire"` → `DamageFire`, `"finesse"` → `WeaponFinesse`). All tag string values are unique across `DamageType`, `WeaponSkill`, `AttackType` so a flat map works.
+**Done:**
+- `items/registry.go` — mirrors `feature/registry.go`; `Factory func(id types.ItemInstanceID, params map[string]any, ctx Ctx) (types.Item, error)`; `RegisterFactory` / `NewWithParams`.
+- `items/item.go` — `ToParams()` with pointer receiver; `"id"`, `"name"`, `"key"`, `"tags"` params; `setTags` merges into `spec.Weapon.Tags` / `spec.Armor.Tags` via pointer fields.
+- `items/weapon/register.go` — `RegisterWeapons` factory for dagger exists.
 
-**`types/param.go`** — fix `HintTags` case in `ApplyParams`:
-- Use `[]string{}` as the `utils.StringSlice` fallback (not `param.Default.([]string)` — default is `Tags{}`, not `[]string`)
-- Build `Tags` via `TagLookup` (not `Tag(t)` — `Tag` is an interface, cannot cast)
-- Pass `Tags` to `param.Set` (not the `[]string`)
+**Remaining:**
 
-**`feature/class/rage.go`**
-- Add `var _ types.Saveable = (*Rage)(nil)` compile-time guard.
+`types/param.go` — fix `HintTags` non-nil path:
+- Use `[]string{}` as the `utils.StringSlice` fallback (not `param.Default.([]string)` — default is `Tags{}`).
+- Pass built `tags` (`Tags`) to `param.Set`, not `v` (`[]string`).
 
-**`items/item.go`** — fix four bugs:
-- Change `ToParams()` to pointer receiver `(i *Item)` — value receiver means all `Set` closures mutate a copy. Add `var _ types.Saveable = (*Item)(nil)`.
-- `"key"` `Get` must return `i.key` (currently returns `i.name`).
-- `"key"` `Set` must cast via `types.ItemKey(v.(string))` (JSON delivers `string`, not `types.ItemKey`).
-- `"tags"` `Default` must be `types.Tags{}` (currently `""`).
+`items/item.go` — two remaining bugs:
+- `"id"` uses `HintInt` — must be `HintID` (default is `uint64(0)`, and the non-nil path calls `param.Default.(int)` which panics).
+- `"key"` `Set` does `v.(types.ItemKey)` — JSON delivers `string`; must be `types.ItemKey(v.(string))`.
 
-Apply the same registry pattern as `feature/`.
+`items/registry.go` — remove `id` from `Factory` and `NewWithParams` to match `feature/registry.go`; ID generation is handled in the `"id"` param `Set` closure (generate when 0, restore when non-zero).
 
-**`items/registry.go`** (new, mirrors `feature/registry.go`)
-- `ItemFactory func(id types.ItemInstanceID, params map[string]any) (Item, error)`
-- `Registry` with `Register(key ItemKey, factory ItemFactory)` and `NewWithParams(key, id, params)`
-- No `ItemCtx` needed initially — items have no owner actor
-
-**`items/item.go`**
-- `Item.ToParams() map[string]types.Param` — base key + per-instance state:
-  - `"key"` (`HintString`) — scoped template key (e.g. `"item.weapon.dagger"`); drives factory lookup on load
-  - `"name"` (`HintString`) — instance name (may differ from template, e.g. `"Flaming Dagger"`)
-  - `"tags"` (`HintTags`) — extra `types.Tags` applied at creation; serialized as `[]string` via `Tag.String()`, reconstructed by the factory via the known typed tag constants (e.g. `DamageFire`, `WeaponFinesse`); merged with template tags during construction
-- No full spec saved inline.
-- Pointer receiver required on `ToParams()` — `Set` closures must capture `*Item` or mutations are lost. Add `var _ types.Saveable = (*Item)(nil)`.
-- `"key"` Get must return `i.key` (not `i.name`); Set must cast via `types.ItemKey(v.(string))`.
-- `"tags"` Default must be `types.Tags{}` (not `""`).
-
-**`items/register.go`** (new, mirrors `feature/class/register.go`)
-- Registers factory closures per `ItemKey`. Each factory loads the base template, applies param overrides (name, extra `types.Tags`) during construction. A fire dagger is `NewWithParams("item.weapon.dagger", id, {"name": "Dagger of Fire", "tags": ["fire"]})` — not a separate template. The factory reconstructs `types.Tags` from the `[]string` via the known tag constants.
+`items/weapon/register.go` — replace inline param-apply loop with `types.ApplyParams(i.ToParams(), params)`; remove `id` parameter handling (factory no longer receives `id`).
 
 Build passes.
 
@@ -165,8 +149,8 @@ func (a *Actor) ToParams() map[string]types.Param {
 - Creates a zero-value `Actor`, calls `a.ToParams()` for schema, applies each param via hint conversion + `p.Set(v)`, falling back to `p.Default`.
 - After scalar params are applied, reconstructs in order:
   1. Effects — deserialize `[]*types.Effect` from `params["effects"]`
-  2. Features — reconstruct all from `params["features"]` via `featureReg.NewWithParams`; includes effect-spawned features (e.g. Raging) with their full saved state
-  4. Inventory items — reconstruct from `params["inventory"]` via `items.NewItem(itemParams)`
+  2. Features — reconstruct all from `params["features"]` via `featureReg.NewWithParams(type, featureParams, ctx)`; includes effect-spawned features (e.g. Raging) with full saved state; `id` is inside `featureParams` and restored via the `Set` closure
+  3. Inventory items — reconstruct from `params["inventory"]` via `itemReg.NewWithParams(key, itemParams, ctx)`
 - Callers in `main.go` switch to `map[string]any{"name": "Bobert", "hp": 30, ...}`. Tests use `testutil` actor and are unaffected.
 
 Build passes.
