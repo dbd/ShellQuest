@@ -1,12 +1,15 @@
 package types
 
-// Feature identifies a feature
+// ItemKey identifies a base item template
 type ItemKey string
 
 const (
 	// GENERIC
+	// invalid instead of unknown because I might add unknown items
+	// that have to be Identified
 	ItemKeyInvalid ItemKey = "item.invalid"
 
+	// WEAPONS
 	ItemKeyWeaponClub          ItemKey = "item.weapon.club"
 	ItemKeyWeaponDagger        ItemKey = "item.weapon.dagger"
 	ItemKeyWeaponGreatclub     ItemKey = "item.weapon.greatclub"

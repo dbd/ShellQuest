@@ -64,3 +64,33 @@ func (i *ArmorItem) SetGrantedFeature(id types.FeatureInstanceID) {
 func (i *ArmorItem) ClearGrantedFeature() {
 	i.feature = nil
 }
+
+func (i *ArmorItem) ToParams() types.Params {
+	params := types.Params{
+		"id": {
+			Default: types.InvalidItemInstanceID,
+			Hint:    types.HintInt,
+			Get:     func() any { return i.id },
+			Set:     func(v any) { i.id = v.(types.ItemInstanceID) },
+		},
+		"name": {
+			Default: "",
+			Hint:    types.HintString,
+			Get:     func() any { return i.name },
+			Set:     func(v any) { i.name = v.(string) },
+		},
+		"spec": {
+			Default: "",
+			Hint:    types.HintItemTemplate,
+			Get:     func() any { return i.spec },
+			Set:     func(v any) { i.spec = v.(types.ItemTemplate) },
+		},
+	}
+	return params
+}
+
+// Fictional stub for later when armor can modify
+// AC in a non flat bonus way
+// func (f *Armor) ModifyAC(actx *hooks.??) error {
+// 	return nil
+// }

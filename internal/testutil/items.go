@@ -21,6 +21,7 @@ func (s *StubArmorItem) AC() int                       { return s.ItemAC }
 func (s *StubArmorItem) Strength() int                 { return 0 }
 func (s *StubArmorItem) Stealth() bool                 { return false }
 func (s *StubArmorItem) Tags() types.Tags              { return nil }
+func (s *StubArmorItem) ToParams() types.Params        { return nil }
 
 // StubWeaponItem is a minimal items.Weapon implementation for tests.
 type StubWeaponItem struct {
@@ -41,3 +42,4 @@ func (s *StubWeaponItem) ToHit() int                                      { retu
 func (s *StubWeaponItem) BaseDamage() int                                 { return s.ItemDamage }
 func (s *StubWeaponItem) RollDamage() dice.Dice                           { return s.ItemDice }
 func (s *StubWeaponItem) Tags() types.Tags                                { return nil }
+func (s *StubWeaponItem) ToParams() types.Params                          { return nil }

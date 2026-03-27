@@ -19,7 +19,7 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 	}
 	featureKey, ok := effect.FeatureTypeKeyForEffect(ev.EffectType)
 	if ok {
-		feature, err := s.Features.NewWithParams(featureKey, types.NewFeatureInstanceID(), nil, feature.Ctx{OwnerID: ev.TargetID})
+		feature, err := s.Features.NewWithParams(featureKey, nil, feature.Ctx{OwnerID: ev.TargetID})
 		if err != nil {
 			//trace log the error eventually
 			return

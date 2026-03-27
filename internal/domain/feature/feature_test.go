@@ -66,8 +66,8 @@ func (f *fullFeature) AfterRoll(hooks.RollResult) {}
 
 func TestRegistry_RegisterFactory_Success(t *testing.T) {
 	reg := NewRegistry()
-	err := reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
-		return &minFeature{id: id}, nil
+	err := reg.RegisterFactory(types.FeatureRaging, func(_ map[string]any, ctx Ctx) (Feature, error) {
+		return &minFeature{}, nil
 	})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -76,8 +76,8 @@ func TestRegistry_RegisterFactory_Success(t *testing.T) {
 
 func TestRegistry_RegisterFactory_CannotRegisterUnknown(t *testing.T) {
 	reg := NewRegistry()
-	err := reg.RegisterFactory(types.FeatureUnknown, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
-		return &minFeature{id: id}, nil
+	err := reg.RegisterFactory(types.FeatureUnknown, func(_ map[string]any, ctx Ctx) (Feature, error) {
+		return &minFeature{}, nil
 	})
 	if err == nil {
 		t.Error("expected error for FeatureUnknown")
@@ -86,8 +86,8 @@ func TestRegistry_RegisterFactory_CannotRegisterUnknown(t *testing.T) {
 
 func TestRegistry_RegisterFactory_Duplicate(t *testing.T) {
 	reg := NewRegistry()
-	factory := func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
-		return &minFeature{id: id}, nil
+	factory := func(_ map[string]any, ctx Ctx) (Feature, error) {
+		return &minFeature{}, nil
 	}
 	_ = reg.RegisterFactory(types.FeatureRaging, factory)
 	if err := reg.RegisterFactory(types.FeatureRaging, factory); err == nil {
@@ -97,22 +97,18 @@ func TestRegistry_RegisterFactory_Duplicate(t *testing.T) {
 
 func TestRegistry_NewWithParams_Success(t *testing.T) {
 	reg := NewRegistry()
-	_ = reg.RegisterFactory(types.FeatureRaging, func(id types.FeatureInstanceID, _ map[string]any, ctx Ctx) (Feature, error) {
-		return &minFeature{id: id}, nil
+	_ = reg.RegisterFactory(types.FeatureRaging, func(_ map[string]any, ctx Ctx) (Feature, error) {
+		return &minFeature{}, nil
 	})
-	id := types.NewFeatureInstanceID()
-	f, err := reg.NewWithParams(types.FeatureRaging, id, nil, Ctx{})
+	_, err := reg.NewWithParams(types.FeatureRaging, nil, Ctx{})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
-	}
-	if f.ID() != id {
-		t.Errorf("expected ID %d, got %d", id, f.ID())
 	}
 }
 
 func TestRegistry_NewWithParams_UnknownType(t *testing.T) {
 	reg := NewRegistry()
-	_, err := reg.NewWithParams(types.FeatureRaging, 1, nil, Ctx{})
+	_, err := reg.NewWithParams(types.FeatureRaging, nil, Ctx{})
 	if err == nil {
 		t.Error("expected error for unregistered type")
 	}

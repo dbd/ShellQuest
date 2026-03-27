@@ -54,12 +54,19 @@ func (f *Rage) ClassKey() types.ClassKey {
 }
 
 func (f *Rage) ToParams() types.Params {
+	idSet := func(v any) {
+		id := types.FeatureInstanceID(v.(uint64))
+		if id == types.InvalidFeatureInstanceID || v == 0 {
+			id = types.NewFeatureInstanceID()
+		}
+		f.id = id
+	}
 	params := types.Params{
 		"id": {
-			Default: types.InvalidActorID,
-			Hint:    types.HintInt,
+			Default: uint64(0),
+			Hint:    types.HintID,
 			Get:     func() any { return f.id },
-			Set:     func(v any) { f.id = v.(types.FeatureInstanceID) },
+			Set:     idSet,
 		},
 		"class": {
 			Default: "class.barbarian",

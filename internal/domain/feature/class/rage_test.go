@@ -136,16 +136,15 @@ func TestRage_RegisterAll(t *testing.T) {
 	if err := RegisterAll(reg); err != nil {
 		t.Fatalf("RegisterAll: %v", err)
 	}
-	id := types.NewFeatureInstanceID()
-	f, err := reg.NewWithParams(types.FeatureRage, id, nil, feature.Ctx{})
+	f, err := reg.NewWithParams(types.FeatureRage, map[string]any{"id": 10}, feature.Ctx{})
 	if err != nil {
 		t.Fatalf("NewWithParams: %v", err)
 	}
 	if f.Type() != types.FeatureRage {
 		t.Errorf("expected FeatureRage, got %v", f.Type())
 	}
-	if f.ID() != id {
-		t.Errorf("expected %d, got %d", id, f.ID())
+	if f.ID() != 10 {
+		t.Errorf("expected %d, got %d", 10, f.ID())
 	}
 }
 
