@@ -104,12 +104,12 @@ Each step leaves `make build` green.
 - Pass built `tags` (`Tags`) to `param.Set`, not `v` (`[]string`).
 
 `items/item.go` — two remaining bugs:
-- `"id"` uses `HintInt` — must be `HintID` (default is `uint64(0)`, and the non-nil path calls `param.Default.(int)` which panics).
-- `"key"` `Set` does `v.(types.ItemKey)` — JSON delivers `string`; must be `types.ItemKey(v.(string))`.
+--- `"id"` uses `HintInt` — must be `HintID` (default is `uint64(0)`, and the non-nil path calls `param.Default.(int)` which panics).
+--- `"key"` `Set` does `v.(types.ItemKey)` — JSON delivers `string`; must be `types.ItemKey(v.(string))`.
 
-`items/registry.go` — remove `id` from `Factory` and `NewWithParams` to match `feature/registry.go`; ID generation is handled in the `"id"` param `Set` closure (generate when 0, restore when non-zero).
+--- `items/registry.go` — remove `id` from `Factory` and `NewWithParams` to match `feature/registry.go`; ID generation is handled in the `"id"` param `Set` closure (generate when 0, restore when non-zero).
 
-`items/weapon/register.go` — replace inline param-apply loop with `types.ApplyParams(i.ToParams(), params)`; remove `id` parameter handling (factory no longer receives `id`).
+--- `items/weapon/register.go` — replace inline param-apply loop with `types.ApplyParams(i.ToParams(), params)`; remove `id` parameter handling (factory no longer receives `id`).
 
 Build passes.
 
