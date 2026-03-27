@@ -15,7 +15,7 @@ type Ctx struct {
 	OwnerID types.ActorID
 }
 
-type Factory func(id types.ItemInstanceID, params map[string]any, ctx Ctx) (types.Item, error)
+type Factory func(params map[string]any, ctx Ctx) (types.Item, error)
 
 // NewRegistry creates a new item registry
 func NewRegistry() *Registry {
@@ -43,5 +43,5 @@ func (r *Registry) NewWithParams(t types.ItemKey, id types.ItemInstanceID, param
 	if !ok {
 		return nil, fmt.Errorf("unknown item type: %v", t)
 	}
-	return factory(id, params, ctx)
+	return factory(params, ctx)
 }

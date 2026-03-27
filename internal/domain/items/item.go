@@ -53,12 +53,19 @@ func (i *Item) ToParams() types.Params {
 			}
 		}
 	}
+	idSet := func(v any) {
+		id := types.ItemInstanceID(v.(uint64))
+		if id == types.InvalidItemInstanceID || v == 0 {
+			id = types.NewItemInstanceID()
+		}
+		i.id = id
+	}
 	params := types.Params{
 		"id": {
 			Default: uint64(0),
-			Hint:    types.HintInt,
+			Hint:    types.HintID,
 			Get:     func() any { return i.id },
-			Set:     func(v any) { i.id = types.ItemInstanceID(v.(uint64)) },
+			Set:     idSet,
 		},
 		"name": {
 			Default: "",
