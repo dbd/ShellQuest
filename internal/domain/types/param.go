@@ -82,7 +82,7 @@ func ApplyParams(schema Params, params map[string]any) {
 						tags.Add(t)
 					}
 				}
-				param.Set(v)
+				param.Set(tags)
 			}
 		}
 	}

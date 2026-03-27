@@ -80,7 +80,7 @@ func (i *Item) ToParams() types.Params {
 			Set:     func(v any) { i.key = types.ItemKey(v.(types.ItemKey)) },
 		},
 		"tags": {
-			Default: types.Tags{},
+			Default: []string{},
 			Hint:    types.HintTags,
 			Get:     getTags,
 			Set:     setTags,
