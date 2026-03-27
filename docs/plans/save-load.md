@@ -90,26 +90,13 @@ Each step leaves `make build` green.
 
 ---
 
-### Step 3 — `internal/domain/items/` (in progress)
+### ~~Step 3~~ — `internal/domain/items/` ✓ DONE
 
 **Done:**
 - `items/registry.go` — mirrors `feature/registry.go`; `Factory func(id types.ItemInstanceID, params map[string]any, ctx Ctx) (types.Item, error)`; `RegisterFactory` / `NewWithParams`.
 - `items/item.go` — `ToParams()` with pointer receiver; `"id"`, `"name"`, `"key"`, `"tags"` params; `setTags` merges into `spec.Weapon.Tags` / `spec.Armor.Tags` via pointer fields.
 - `items/weapon/register.go` — `RegisterWeapons` factory for dagger exists.
 
-**Remaining:**
-
-`types/param.go` — fix `HintTags` non-nil path:
-- Use `[]string{}` as the `utils.StringSlice` fallback (not `param.Default.([]string)` — default is `Tags{}`).
-- Pass built `tags` (`Tags`) to `param.Set`, not `v` (`[]string`).
-
-`items/item.go` — two remaining bugs:
---- `"id"` uses `HintInt` — must be `HintID` (default is `uint64(0)`, and the non-nil path calls `param.Default.(int)` which panics).
---- `"key"` `Set` does `v.(types.ItemKey)` — JSON delivers `string`; must be `types.ItemKey(v.(string))`.
-
---- `items/registry.go` — remove `id` from `Factory` and `NewWithParams` to match `feature/registry.go`; ID generation is handled in the `"id"` param `Set` closure (generate when 0, restore when non-zero).
-
---- `items/weapon/register.go` — replace inline param-apply loop with `types.ApplyParams(i.ToParams(), params)`; remove `id` parameter handling (factory no longer receives `id`).
 
 Build passes.
 

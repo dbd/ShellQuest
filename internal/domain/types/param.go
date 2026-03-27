@@ -75,7 +75,7 @@ func ApplyParams(schema Params, params map[string]any) {
 				param.Set(param.Default.(Tags))
 				continue
 			}
-			if v, err := utils.StringSlice(params, key, param.Default.([]string)); err == nil {
+			if v, err := utils.StringSlice(params, key, []string{}); err == nil {
 				tags := Tags{}
 				for _, ts := range v {
 					if t := TagFromString(ts); t != nil {
