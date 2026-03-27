@@ -38,7 +38,7 @@ func (r *Registry) RegisterFactory(t types.ItemKey, f Factory) error {
 	return nil
 }
 
-func (r *Registry) NewWithParams(t types.ItemKey, id types.ItemInstanceID, params map[string]any, ctx Ctx) (types.Item, error) {
+func (r *Registry) NewWithParams(t types.ItemKey, params map[string]any, ctx Ctx) (types.Item, error) {
 	factory, ok := r.byFactory[t]
 	if !ok {
 		return nil, fmt.Errorf("unknown item type: %v", t)
