@@ -1,9 +1,37 @@
 package state
 
-import "github.com/dbd/ShellQuest/internal/domain/feature"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/utils"
+)
 
 // Factory creates actors from templates
 type Factory struct {
 	//speciesRegistry *species.Registry
 	FeatureRegistry *feature.Registry
+	ItemRegistry    *items.Registry
+}
+
+func NewFactory(fr *feature.Registry, ir *items.Registry) (*Factory, error) {
+	f := Factory{}
+	var err error
+	if fr == nil {
+		f.FeatureRegistry = feature.NewRegistry()
+		er := class.RegisterAll(f.FeatureRegistry)
+		if er != nil {
+			err = utils.WrapError(err, er)
+		}
+
+	}
+	if ir == nil {
+		f.ItemRegistry = items.NewRegistry()
+		er := weapon.RegisterWeapons(f.ItemRegistry)
+		if er != nil {
+			err = utils.WrapError(err, er)
+		}
+	}
+	return &f, err
 }

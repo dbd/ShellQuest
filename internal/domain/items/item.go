@@ -20,6 +20,7 @@ func NewItem(spec types.ItemTemplate) (*Item, error) {
 func (i *Item) Name() string             { return i.name }
 func (i *Item) ID() types.ItemInstanceID { return i.id }
 func (i *Item) Type() types.ItemCategory { return types.ItemItem }
+func (i *Item) Key() types.ItemKey       { return i.key }
 
 func (i *Item) Rarity() types.Rarity {
 	return i.spec.Rarity
@@ -64,7 +65,7 @@ func (i *Item) ToParams() types.Params {
 		"id": {
 			Default: uint64(0),
 			Hint:    types.HintID,
-			Get:     func() any { return i.id },
+			Get:     func() any { return uint64(i.id) },
 			Set:     idSet,
 		},
 		"name": {
@@ -74,7 +75,7 @@ func (i *Item) ToParams() types.Params {
 			Set:     func(v any) { i.name = v.(string) },
 		},
 		"key": {
-			Default: types.ItemKeyInvalid,
+			Default: string(types.ItemKeyInvalid),
 			Hint:    types.HintString,
 			Get:     func() any { return i.key },
 			Set:     func(v any) { i.key = types.ItemKey(v.(string)) },

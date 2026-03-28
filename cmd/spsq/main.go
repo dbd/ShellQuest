@@ -33,12 +33,11 @@ func main() {
 		panic("failed to create state")
 	}
 	g := game.NewGame(game.Config{RNG: rng, Sink: ssink, Registry: reg}, s)
-	ac := state.ActorConfig{
-		ActorID:       types.NewActorID(),
-		Name:          "Bobert",
-		Hp:            30,
-		Maxhp:         30,
-		BaseMoveSpeed: types.DistanceFeet(30),
+	ac := map[string]any{
+		"name":          "Bobert",
+		"hp":            30,
+		"maxHp":         30,
+		"baseMoveSpeed": types.DistanceFeet(30),
 	}
 	ba, err := f.NewActor(ac)
 	if err != nil {
@@ -52,13 +51,12 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	g.AddController(ba.ID(), controller.NewPlayer(ac.ActorID))
-	ac = state.ActorConfig{
-		ActorID:       types.NewActorID(),
-		Name:          "Gorwin",
-		Hp:            30,
-		Maxhp:         30,
-		BaseMoveSpeed: types.DistanceFeet(30),
+	g.AddController(ba.ID(), controller.NewPlayer(ba.ID()))
+	ac = map[string]any{
+		"name":          "Gorwin",
+		"hp":            30,
+		"maxHp":         30,
+		"baseMoveSpeed": types.DistanceFeet(30),
 	}
 	ga, err := f.NewActor(ac)
 	if err != nil {
@@ -72,7 +70,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	g.AddController(ga.ID(), controller.NewAI(ac.ActorID))
+	g.AddController(ga.ID(), controller.NewAI(ga.ID()))
 	g.StartCombat([]types.ActorID{ga.ID(), ba.ID()})
 
 	cmds := make(chan game.Command)

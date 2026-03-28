@@ -2,7 +2,18 @@ package utils
 
 import (
 	"fmt"
+	"reflect"
 )
+
+func WrapError(err error, er error) error {
+	if err != nil {
+		err = fmt.Errorf("%w: %w", err, er)
+	} else {
+		err = er
+	}
+	return err
+
+}
 
 // Int extracts an int parameter with default fallback
 // Returns error if key exists but is wrong type
@@ -36,7 +47,11 @@ func UInt64(params map[string]any, key string, def uint64) (uint64, error) {
 	case float64:
 		return uint64(x), nil
 	default:
-		return 0, fmt.Errorf("param %q: expected int, got %T", key, v)
+		rv := reflect.ValueOf(v)
+		if rv.Kind() == reflect.Uint64 {
+			return rv.Uint(), nil
+		}
+		return 0, fmt.Errorf("param %q: expected uint, got %T", key, v)
 	}
 }
 

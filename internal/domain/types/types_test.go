@@ -473,6 +473,7 @@ func (s *stubItem) Type() ItemCategory { return s.category }
 func (s *stubItem) Rarity() Rarity     { return RarityCommon }
 func (s *stubItem) Weight() int        { return 1 }
 func (s *stubItem) ToParams() Params   { return nil }
+func (s *stubItem) Key() ItemKey       { return "" }
 
 func TestInventory_GetItem(t *testing.T) {
 	a := &stubItem{id: 10, name: "sword"}

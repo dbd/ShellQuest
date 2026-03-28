@@ -12,7 +12,7 @@ func RegisterWeapons(r *items.Registry) error {
 	// CunningDisengage
 	if err := r.RegisterFactory(types.ItemKeyWeaponDagger, func(params map[string]any, ctx items.Ctx) (types.Item, error) {
 		t := TemplateDagger()
-		i, err := items.NewItem(*t)
+		i, err := items.NewWeapon(*t)
 		if err != nil {
 			return nil, err
 		}

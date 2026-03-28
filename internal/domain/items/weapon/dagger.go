@@ -7,7 +7,7 @@ import (
 
 func TemplateDagger() *types.ItemTemplate {
 	return &types.ItemTemplate{
-		Key:      "weapon.dagger",
+		Key:      types.ItemKeyWeaponDagger,
 		BaseName: "Dagger",
 		Weapon: &types.WeaponSpec{
 			DamageDice:  dice.Dice{dice.D4},

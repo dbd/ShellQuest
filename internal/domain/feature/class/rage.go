@@ -56,7 +56,7 @@ func (f *Rage) ClassKey() types.ClassKey {
 func (f *Rage) ToParams() types.Params {
 	idSet := func(v any) {
 		id := types.FeatureInstanceID(v.(uint64))
-		if id == types.InvalidFeatureInstanceID || v == 0 {
+		if id == types.InvalidFeatureInstanceID {
 			id = types.NewFeatureInstanceID()
 		}
 		f.id = id
@@ -65,7 +65,7 @@ func (f *Rage) ToParams() types.Params {
 		"id": {
 			Default: uint64(0),
 			Hint:    types.HintID,
-			Get:     func() any { return f.id },
+			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {

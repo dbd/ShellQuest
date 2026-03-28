@@ -7,12 +7,17 @@ type Rarity int
 type Item interface {
 	Name() string
 	ID() ItemInstanceID
+	Key() ItemKey
 	Rarity() Rarity
 	Type() ItemCategory
 	Weight() int
 	ToParams() Params
 }
 
+type ItemSpec struct {
+	Key    ItemKey
+	Params Params
+}
 type Inventory []*Item
 
 func (inv Inventory) GetItem(key ItemInstanceID) Item {
@@ -29,6 +34,10 @@ func (inv Inventory) GetItem(key ItemInstanceID) Item {
 type ActorEquipment struct {
 	Weapon *ItemInstanceID
 	Armor  *ItemInstanceID
+}
+type ActorEquipmentSpec struct {
+	Weapon ItemInstanceID
+	Armor  ItemInstanceID
 }
 
 const (

@@ -1,53 +1,99 @@
 package state
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/effect"
+	"fmt"
+
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/utils"
 )
 
-// ActorConfig holds configuration for creating an actor
-type ActorConfig struct {
-	ActorID       types.ActorID
-	Name          string
-	Hp            int
-	Maxhp         int
-	BaseMoveSpeed types.DistanceFeet
-	Inventory     types.Inventory
-}
-
 // NewActor creates a new actor from configuration
-func (f *Factory) NewActor(cfg ActorConfig) (*Actor, error) {
-	var stats types.Stats
-	var allegiance types.Allegiance
-	// Determine HP values (use provided or use species defaults)
-	hp := cfg.Hp
-	maxHP := cfg.Maxhp
-	baseMoveSpeed := cfg.BaseMoveSpeed
-
-	fm := feature.NewManager()
-	fm.Add(feature.NewOpportunityAttack())
-	em := effect.NewManager()
-
-	// Determine ActorID (use provided or generate new)
-	actorID := cfg.ActorID
-	if actorID == 0 {
-		actorID = types.NewActorID()
+func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
+	a := &Actor{}
+	bp := a.ToParams()
+	types.ApplyParams(bp, params)
+	var err error
+	for _, key := range []string{"effects", "features", "inventory", "equipment"} {
+		v, ok := params[key]
+		if !ok {
+			p, ok := bp[key]
+			if !ok {
+				continue
+			}
+			v = p.Get()
+		}
+		switch key {
+		case "effects":
+			effs, ok := v.([]types.Effect)
+			if !ok {
+				continue
+			}
+			for _, eff := range effs {
+				a.addEffect(eff)
+			}
+		case "features":
+			feats, ok := v.([]feature.FeatureSpec)
+			if !ok {
+				continue
+			}
+			if len(feats) == 0 {
+				continue
+			}
+			if f.FeatureRegistry == nil {
+				err = utils.WrapError(err, fmt.Errorf("factory missing feature registry"))
+				continue
+			}
+			for _, fs := range feats {
+				p := make(map[string]any)
+				for k, v := range fs.Params {
+					p[k] = v.Get()
+				}
+				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, p, feature.Ctx{OwnerID: a.ID()})
+				if er != nil {
+					err = utils.WrapError(err, er)
+				} else {
+					a.addFeature(feat)
+				}
+			}
+		case "inventory":
+			itms, ok := v.([]types.ItemSpec)
+			if !ok {
+				continue
+			}
+			if len(itms) == 0 {
+				continue
+			}
+			if f.ItemRegistry == nil {
+				err = utils.WrapError(err, fmt.Errorf("factory missing item registry"))
+				continue
+			}
+			for _, fs := range itms {
+				p := make(map[string]any)
+				for k, v := range fs.Params {
+					p[k] = v.Get()
+				}
+				i, er := f.ItemRegistry.NewWithParams(fs.Key, p, items.Ctx{OwnerID: a.ID()})
+				if er != nil {
+					err = utils.WrapError(err, er)
+				} else {
+					a.inventory = append(a.inventory, &i)
+				}
+			}
+		case "equipment":
+			e, ok := v.(types.ActorEquipmentSpec)
+			if !ok {
+				continue
+			}
+			if e.Armor != types.InvalidItemInstanceID {
+				a.equipment.Armor = &e.Armor
+			}
+			if e.Weapon != types.InvalidItemInstanceID {
+				a.equipment.Weapon = &e.Weapon
+			}
+		}
 	}
-
-	// Create base actor instance
-	a := &Actor{
-		id:            actorID,
-		name:          cfg.Name,
-		baseStats:     stats,
-		hp:            hp,
-		maxHp:         maxHP,
-		features:      fm,
-		effects:       em,
-		allegiance:    allegiance,
-		baseMoveSpeed: baseMoveSpeed,
-		inventory:     cfg.Inventory,
-	}
-
-	return a, nil
+	a.addFeature(feature.NewOpportunityAttack())
+	return a, err
 }
