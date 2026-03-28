@@ -196,3 +196,125 @@ func (a *Actor) useReaction() {
 func (a *Actor) useMovement(distance types.DistanceTiles) {
 	a.actionEconomy.MovementUsed += distance
 }
+
+// Saveable interface
+func (a *Actor) ToParams() types.Params {
+	classGet := func() (v any) {
+		m := make(map[types.ClassKey]int)
+		for _, c := range a.classes {
+			m[c.Class] = c.Level
+		}
+		return m
+	}
+	classSet := func(v any) {
+		for k, l := range v.(map[types.ClassKey]int) {
+			c := ClassProgress{Class: k, Level: l}
+			a.classes[k] = c
+		}
+	}
+
+	idSet := func(v any) {
+		id := types.ActorID(v.(uint64))
+		if id == types.InvalidActorID {
+			id = types.NewActorID()
+		}
+		a.id = id
+	}
+
+	featuresGet := func() (v any) {
+		fs := []feature.FeatureSpec{}
+		for _, s := range a.features.Saveables() {
+			f := s.(feature.Feature)
+			fs = append(fs, feature.FeatureSpec{Type: f.Type(), Params: s.ToParams()})
+		}
+		return fs
+	}
+
+	params := types.Params{
+		"id": {
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return a.id },
+			Set:     idSet,
+		},
+		"name": {
+			Default: "",
+			Hint:    types.HintString,
+			Get:     func() any { return a.name },
+			Set:     func(v any) { a.name = v.(string) },
+		},
+		"hp": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return a.hp },
+			Set:     func(v any) { a.hp = v.(int) },
+		},
+		"maxHp": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return a.maxHp },
+			Set:     func(v any) { a.maxHp = v.(int) },
+		},
+		"baseMoveSpeed": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return a.baseMoveSpeed },
+			Set:     func(v any) { a.baseMoveSpeed = types.DistanceFeet(v.(int)) },
+		},
+		"stats": {
+			Default: types.Stats{},
+			Hint:    types.HintStats,
+			Get:     func() any { return a.baseStats },
+			Set:     func(v any) { a.baseStats = v.(types.Stats) },
+		},
+		"allegiance": {
+			Default: types.Allegiance{},
+			Hint:    types.HintAllegiance,
+			Get:     func() any { return a.allegiance },
+			Set:     func(v any) { a.allegiance = v.(types.Allegiance) },
+		},
+		"classes": {
+			Default: map[types.ClassKey]int{},
+			Hint:    types.HintClassMap,
+			Get:     classGet,
+			Set:     classSet,
+		},
+		"spell_slot_state": {
+			Default: types.SpellSlotState{},
+			Hint:    types.HintSpellSlotState,
+			Get:     func() any { return a.spellSlotState },
+			Set:     func(v any) { a.spellSlotState = v.(types.SpellSlotState) },
+		},
+		"action_economy": {
+			Default: types.TurnBudget{},
+			Hint:    types.HintTurnBudget,
+			Get:     func() any { return a.actionEconomy },
+			Set:     func(v any) { a.actionEconomy = v.(types.TurnBudget) },
+		},
+		"features": {
+			Default: nil,
+			Hint:    types.HintFeatureSlice,
+			Get:     featuresGet,
+			Set:     func(v any) {},
+		},
+		"effects": {
+			Default: nil,
+			Hint:    types.HintEffectSlice,
+			Get:     func() any { return a.effects.All() },
+			Set:     func(v any) {},
+		},
+		"inventory": {
+			Default: nil,
+			Hint:    types.HintInventory,
+			Get:     func() any { return a.inventory },
+			Set:     func(v any) {},
+		},
+		"equipment": {
+			Default: types.ActorEquipment{},
+			Hint:    types.HintEquipment,
+			Get:     func() any { return a.equipment },
+			Set:     func(v any) {},
+		},
+	}
+	return params
+}

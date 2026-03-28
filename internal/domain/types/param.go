@@ -46,6 +46,14 @@ func ApplyParams(schema Params, params map[string]any) {
 			if v, err := utils.String(params, key, param.Default.(string)); err == nil {
 				param.Set(v)
 			}
+		case HintInt:
+			if params == nil {
+				param.Set(param.Default)
+				continue
+			}
+			if v, err := utils.Int(params, key, param.Default.(int)); err == nil {
+				param.Set(v)
+			}
 		case HintID:
 			if params == nil {
 				param.Set(param.Default.(uint64))
@@ -62,14 +70,81 @@ func ApplyParams(schema Params, params map[string]any) {
 			if v, err := utils.Bool(params, key, param.Default.(bool)); err == nil {
 				param.Set(v)
 			}
-		case HintInt:
+		case HintStats:
+			def := param.Default.(Stats)
 			if params == nil {
-				param.Set(param.Default)
+				param.Set(def)
 				continue
 			}
-			if v, err := utils.Int(params, key, param.Default.(int)); err == nil {
-				param.Set(v)
+			v, ok := params[key]
+			if !ok || v == nil {
+				param.Set(def)
 			}
+			s, ok := v.(Stats)
+			if !ok {
+				param.Set(def)
+			}
+			param.Set(s)
+		case HintAllegiance:
+			def := param.Default.(Allegiance)
+			if params == nil {
+				param.Set(def)
+				continue
+			}
+			v, ok := params[key]
+			if !ok || v == nil {
+				param.Set(def)
+			}
+			s, ok := v.(Allegiance)
+			if !ok {
+				param.Set(def)
+			}
+			param.Set(s)
+		case HintClassMap:
+			def := param.Default.(map[ClassKey]int)
+			if params == nil {
+				param.Set(def)
+				continue
+			}
+			v, ok := params[key]
+			if !ok || v == nil {
+				param.Set(def)
+			}
+			s, ok := v.(map[ClassKey]int)
+			if !ok {
+				param.Set(def)
+			}
+			param.Set(s)
+		case HintSpellSlotState:
+			def := param.Default.(SpellSlotState)
+			if params == nil {
+				param.Set(def)
+				continue
+			}
+			v, ok := params[key]
+			if !ok || v == nil {
+				param.Set(def)
+			}
+			s, ok := v.(SpellSlotState)
+			if !ok {
+				param.Set(def)
+			}
+			param.Set(s)
+		case HintTurnBudget:
+			def := param.Default.(TurnBudget)
+			if params == nil {
+				param.Set(def)
+				continue
+			}
+			v, ok := params[key]
+			if !ok || v == nil {
+				param.Set(def)
+			}
+			s, ok := v.(TurnBudget)
+			if !ok {
+				param.Set(def)
+			}
+			param.Set(s)
 		case HintTags:
 			if params == nil {
 				param.Set(param.Default.(Tags))

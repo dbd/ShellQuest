@@ -40,6 +40,8 @@ type Manager interface {
 	BeforeRollHooks() []hooks.BeforeRoll
 	ModifyRollHooks() []hooks.ModifyRoll
 	AfterRollHooks() []hooks.AfterRoll
+
+	Saveables() []types.Saveable
 }
 
 type manager struct {
@@ -76,6 +78,8 @@ type manager struct {
 	BeforeRoll []hooks.BeforeRoll
 	ModifyRoll []hooks.ModifyRoll
 	AfterRoll  []hooks.AfterRoll
+
+	Saveable []types.Saveable
 }
 
 // Add adds a feature to the set
@@ -116,6 +120,7 @@ func (m *manager) Rebuild() {
 	m.BeforeRoll = m.BeforeRoll[:0]
 	m.ModifyRoll = m.ModifyRoll[:0]
 	m.AfterRoll = m.AfterRoll[:0]
+	m.Saveable = m.Saveable[:0]
 
 	// Rebuild all indices via type assertions
 	for _, f := range m.all {
@@ -182,6 +187,10 @@ func (m *manager) Rebuild() {
 		if h, ok := f.(hooks.AfterRoll); ok {
 			m.AfterRoll = append(m.AfterRoll, h)
 		}
+
+		if h, ok := f.(types.Saveable); ok {
+			m.Saveable = append(m.Saveable, h)
+		}
 	}
 }
 
@@ -234,3 +243,4 @@ func (m *manager) ReactionHooks() []hooks.Reaction        { return m.Reactions }
 func (m *manager) BeforeRollHooks() []hooks.BeforeRoll { return m.BeforeRoll }
 func (m *manager) ModifyRollHooks() []hooks.ModifyRoll { return m.ModifyRoll }
 func (m *manager) AfterRollHooks() []hooks.AfterRoll   { return m.AfterRoll }
+func (m *manager) Saveables() []types.Saveable         { return m.Saveable }
