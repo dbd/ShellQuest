@@ -34,7 +34,7 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 		"inventory": []types.ItemSpec{
 			{
 				Key:    dagger.Key(),
-				Params: dagger.ToParams()},
+				Params: types.FlattenParams(dagger.ToParams())},
 		},
 	})
 	s.Actors[actorID] = actor
@@ -124,8 +124,8 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 		"hp":    10,
 		"maxHp": 10,
 		"inventory": []types.ItemSpec{
-			{Key: firstItem.Key(), Params: firstItem.ToParams()},
-			{Key: secondItem.Key(), Params: secondItem.ToParams()},
+			{Key: firstItem.Key(), Params: types.FlattenParams(firstItem.ToParams())},
+			{Key: secondItem.Key(), Params: types.FlattenParams(secondItem.ToParams())},
 		},
 	})
 	if err != nil {
@@ -250,7 +250,7 @@ func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
 		"hp":    10,
 		"maxHp": 10,
 		"inventory": []types.ItemSpec{
-			{Key: ropeItem.Key(), Params: rope.ToParams()},
+			{Key: ropeItem.Key(), Params: types.FlattenParams(rope.ToParams())},
 		},
 	})
 	s.Actors[actorID] = actor

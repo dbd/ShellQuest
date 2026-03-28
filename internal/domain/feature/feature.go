@@ -12,5 +12,5 @@ type Feature interface {
 type FeatureSpec struct {
 	Type   types.FeatureKey
 	ID     types.FeatureInstanceID
-	Params types.Params
+	Params map[string]any
 }

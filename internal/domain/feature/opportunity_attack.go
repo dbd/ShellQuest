@@ -47,6 +47,23 @@ func (f *OpportunityAttack) ReactionSpec() hooks.ReactionSpec {
 		Trigger:           types.TriggerAfterMove,
 	}
 }
+func (f *OpportunityAttack) ToParams() types.Params {
+	return types.Params{
+		"id": {
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(f.id) },
+			Set: func(v any) {
+				id := types.FeatureInstanceID(v.(uint64))
+				if id == types.InvalidFeatureInstanceID {
+					id = types.NewFeatureInstanceID()
+				}
+				f.id = id
+			},
+		},
+	}
+}
+
 func (f *OpportunityAttack) React(ctx *hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	if ctx.Trigger != types.TriggerAfterMove {
 		return hooks.ReactionResult{Cancel: true}, nil

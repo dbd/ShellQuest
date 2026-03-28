@@ -107,6 +107,10 @@ func (c *Client) EndTurn() error {
 	return c.sendIntent(intent.IntentEndTurn{TargetActorID: c.currentActor})
 }
 
+func (c *Client) Save() {
+	c.send(game.CommandSave{Path: "saves/save.json"})
+}
+
 func (c *Client) React(featureID types.FeatureInstanceID) error {
 	i := intent.IntentReact{
 		Trigger:           c.frame.ReactionTrigger,

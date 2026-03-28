@@ -36,6 +36,15 @@ type Saveable interface {
 	ToParams() Params
 }
 
+// FlattenParams calls Get() on each param and returns a plain map.
+func FlattenParams(p Params) map[string]any {
+	m := make(map[string]any, len(p))
+	for k, param := range p {
+		m[k] = param.Get()
+	}
+	return m
+}
+
 func ApplyParams(schema Params, params map[string]any) {
 	for key, param := range schema {
 		switch param.Hint {

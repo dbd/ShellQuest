@@ -24,7 +24,10 @@ func NewFactory(fr *feature.Registry, ir *items.Registry) (*Factory, error) {
 		if er != nil {
 			err = utils.WrapError(err, er)
 		}
-
+		er = feature.RegisterAll(f.FeatureRegistry)
+		if er != nil {
+			err = utils.WrapError(err, er)
+		}
 	}
 	if ir == nil {
 		f.ItemRegistry = items.NewRegistry()
