@@ -8,3 +8,9 @@ type Feature interface {
 	Name() string
 	Priority() int // higher runs first, default 0
 }
+
+type FeatureSpec struct {
+	Type   types.FeatureKey
+	ID     types.FeatureInstanceID
+	Params types.Params
+}
