@@ -53,6 +53,15 @@ func NewAreaID() AreaID {
 	return AreaID(nextAreaID.Add(1))
 }
 
+func CurrentIDCounters() (actor, featureInstance, classInstance, spell, itemInstance, area uint64) {
+	return uint64(nextActorID.Load()),
+		uint64(nextFeatureInstanceID.Load()),
+		uint64(nextClassInstanceID.Load()),
+		uint64(nextSpellID.Load()),
+		uint64(nextItemInstanceID.Load()),
+		uint64(nextAreaID.Load())
+}
+
 func RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstance, area uint64) {
 	nextActorID.Store(int64(actor))
 	nextFeatureInstanceID.Store(int64(featureInstance))

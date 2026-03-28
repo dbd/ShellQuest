@@ -126,47 +126,81 @@ Build passes.
 
 ---
 
-### Step 5 — `internal/game/`
+### ~~Step 5~~ — `internal/savedata/` (new package) ✓ DONE
+
+Thin DTO package — stdlib + `world` only. No domain knowledge.
+
+```go
+type IDCounters struct {
+    Actor           uint64
+    FeatureInstance uint64
+    ClassInstance   uint64
+    Spell           uint64
+    ItemInstance    uint64
+    Area            uint64
+}
+
+type ActorEntry struct {
+    ID     uint64
+    Params map[string]any
+}
+
+type SaveFile struct {
+    Version    int
+    Game       map[string]any
+    IDCounters IDCounters
+    Actors     []ActorEntry
+    World      world.World
+}
+```
+
+Dependency: `savedata` → `world` only.
+
+---
+
+### ~~Step 6~~ — `internal/game/` ✓ DONE
 
 **`game/game.go`**
 - Add `ToParams() types.Params` — mode, combat order/index/round, exploration order/index, all with `Get`/`Set`. ✓ DONE
-- Add `Factory *state.Factory` to `Config`.
-- Refactor `NewGame(cfg Config)` — no longer takes `*state.State` directly. If `cfg.Params` is non-nil (load path): call `cfg.Factory.NewActor` for each actor entry, reconstruct world, call `cfg.Factory.NewState`; then apply game params via `ApplyParams(g.ToParams(), cfg.Params)`. If `cfg.Params` is nil (new game path): call `cfg.Factory.NewState` with a fresh `StateConfig`.
+- `Config` already holds `Params map[string]any`. ✓ DONE
+- `NewGame` already calls `ApplyParams(g.ToParams(), cfg.Params)`. ✓ DONE
 
 **`game/command.go`**
 - Add `CommandSave struct { Path string }` implementing `Command`. ✓ DONE
 
 **`game/server.go`**
-- Handle `CommandSave`: call `save.Adapter.Save(g, path)` — adapter pulls everything it needs from the game directly.
+- Handle `CommandSave`: assemble `savedata.SaveFile` from `g.ToParams()`, `g.state.Actors`, `g.state.World`, and `types.CurrentIDCounters()`; call `save.Adapter.Save(sf, path)`.
 - TODO: auto-save at top of each round.
 
 Build passes.
 
 ---
 
-### Step 6 — `internal/adapters/save/` (new package)
+### ~~Step 7~~ — `internal/adapters/save/` (new package) ✓ DONE
 
 **`adapters/save/save.go`**
-
-No public DTO — the JSON shape is an internal implementation detail.
 
 ```go
 type Adapter struct{}
 
 func NewAdapter() *Adapter
 
-// Save serialises the full game to JSON at path (creates saves/ dir if needed).
-// Internally builds a versioned JSON struct from g.ToParams(), g.State().Actors, g.State().World,
-// and types.CurrentIDCounters().
-func (a *Adapter) Save(g *game.Game, path string) error
+// Save marshals SaveFile to JSON at path (creates saves/ dir if needed).
+func (a *Adapter) Save(sf savedata.SaveFile, path string) error
 
 // Load reads and unmarshals the file at path. Returns error on version mismatch.
-// Returns raw params maps — caller passes them into game.Config for reconstruction via NewGame.
-// Restores ID counters via types.RestoreIDCounters before returning.
-func (a *Adapter) Load(path string) (gameParams map[string]any, actorParams []map[string]any, err error)
+func (a *Adapter) Load(path string) (savedata.SaveFile, error)
+
+// Reconstruct builds *state.State from a loaded SaveFile.
+// Order:
+//   1. types.RestoreIDCounters from sf.IDCounters
+//   2. Per actor: fac.NewActor(entry.Params) for each sf.Actors entry
+//   3. fac.NewState with actors + sf.World
+// Returns state + sf.Game params map for caller to pass into game.Config.Params.
+func (a *Adapter) Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[string]any, error)
 ```
 
-Dependency: `adapters/save` → `game`, `types`. Domain never imports the adapter.
+Dependency: `adapters/save` → `savedata`, `state`, `types`. `game` → `adapters/save`. `main` → `game`, `adapters/save` (calls Load+Reconstruct, feeds results into NewGame). Domain never imports the adapter.
 
 Build passes.
 

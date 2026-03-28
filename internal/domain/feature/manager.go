@@ -14,6 +14,7 @@ type Manager interface {
 	Add(f Feature)
 	Remove(id types.FeatureInstanceID) bool
 	Has(id types.FeatureInstanceID) bool
+	HasType(key types.FeatureKey) bool
 	Get(id types.FeatureInstanceID) (Feature, bool)
 	Rebuild()
 	All() []Feature
@@ -198,6 +199,15 @@ func (m *manager) Rebuild() {
 func (m *manager) Has(id types.FeatureInstanceID) bool {
 	for _, f := range m.all {
 		if f.ID() == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *manager) HasType(key types.FeatureKey) bool {
+	for _, f := range m.all {
+		if f.Type() == key {
 			return true
 		}
 	}

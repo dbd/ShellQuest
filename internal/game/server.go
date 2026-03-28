@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/savedata"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -307,7 +308,19 @@ func (s *Server) eventLoop() {
 			})
 			s.events <- EventSnapshot{Snapshot: s.snap}
 		case CommandSave:
-			save.Save(c.Path, save.SaveFile{Version: 1})
+			s.game.sink.Emit(&trace.EventRaw{
+				Lvl:  trace.Debug,
+				Name: fmt.Sprintf("Saving to %s", c.Path),
+			})
+			a, fi, ci, sp, ii, ar := types.CurrentIDCounters()
+			gameParams := make(map[string]any)
+			for k, p := range s.game.ToParams() {
+				gameParams[k] = p.Get()
+			}
+			counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
+			if err := save.SaveState(s.game.state.Actors, s.game.state.World, gameParams, counters, c.Path); err != nil {
+				s.game.sink.Emit(trace.ErrorEvent("failed to save game", err))
+			}
 		}
 	}
 	s.game.sink.Emit(&trace.EventRaw{

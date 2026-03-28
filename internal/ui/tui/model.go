@@ -90,6 +90,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		switch msg.String() {
+		case "S":
+			m.cl.Save()
 		case "w":
 			err := m.cl.Move(client.Up)
 			if err != nil {

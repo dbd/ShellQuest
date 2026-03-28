@@ -1,9 +1,292 @@
 package save
 
-type SaveFile struct {
-	Version int
-}
-func Save(path string, sf SaveFile) error {
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
+	"github.com/dbd/ShellQuest/internal/savedata"
+)
+
+// Save marshals sf to JSON at path, creating the directory if needed.
+func Save(sf savedata.SaveFile, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return fmt.Errorf("failed to create save directory: %w", err)
+	}
+	data, err := json.MarshalIndent(sf, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal save file: %w", err)
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return fmt.Errorf("failed to write save file: %w", err)
+	}
 	return nil
 }
 
+// Load reads and unmarshals the save file at path. Returns an error on version mismatch.
+func Load(path string) (savedata.SaveFile, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return savedata.SaveFile{}, fmt.Errorf("failed to read save file: %w", err)
+	}
+	var sf savedata.SaveFile
+	if err := json.Unmarshal(data, &sf); err != nil {
+		return savedata.SaveFile{}, fmt.Errorf("failed to unmarshal save file: %w", err)
+	}
+	if sf.Version != savedata.CurrentVersion {
+		return savedata.SaveFile{}, fmt.Errorf("save version mismatch: got %d, want %d", sf.Version, savedata.CurrentVersion)
+	}
+	return sf, nil
+}
+
+// SaveState builds and writes a SaveFile from the live game state.
+// Callers pass actors, world, pre-flattened game params, and ID counters.
+// All ActorEntry construction is handled internally.
+func SaveState(
+	actors map[types.ActorID]*state.Actor,
+	w *world.World,
+	gameParams map[string]any,
+	counters savedata.IDCounters,
+	path string,
+) error {
+	entries := make([]savedata.ActorEntry, 0, len(actors))
+	for _, actor := range actors {
+		entries = append(entries, actorToEntry(actor))
+	}
+	sf := savedata.SaveFile{
+		Version:    savedata.CurrentVersion,
+		Game:       gameParams,
+		IDCounters: counters,
+		Actors:     entries,
+		World:      WorldToDTO(w),
+	}
+	return Save(sf, path)
+}
+
+// Reconstruct builds a *state.State from a loaded SaveFile.
+// Restores ID counters, reconstructs actors via fac, replaces the world.
+// Returns the state and the raw game params map for the caller to pass into game.Config.Params.
+func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[string]any, error) {
+	types.RestoreIDCounters(
+		sf.IDCounters.Actor,
+		sf.IDCounters.FeatureInstance,
+		sf.IDCounters.ClassInstance,
+		sf.IDCounters.Spell,
+		sf.IDCounters.ItemInstance,
+		sf.IDCounters.Area,
+	)
+
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to create state: %w", err)
+	}
+	s.World = dtoToWorld(sf.World)
+
+	for _, entry := range sf.Actors {
+		actor, err := fac.NewActor(entryToParams(entry))
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to reconstruct actor %d: %w", entry.ID, err)
+		}
+		s.Actors[actor.ID()] = actor
+	}
+
+	return s, sf.Game, nil
+}
+
+// actorToEntry serializes an actor to a SaveFile entry.
+// All values come from ToParams().Get() and are JSON-serializable directly.
+func actorToEntry(a *state.Actor) savedata.ActorEntry {
+	p := a.ToParams()
+	params := make(map[string]any, len(p))
+	for k, param := range p {
+		params[k] = param.Get()
+	}
+	id, _ := params["id"].(uint64)
+	return savedata.ActorEntry{ID: id, Params: params}
+}
+
+// entryToParams converts a loaded ActorEntry back to the map[string]any that
+// state.Factory.NewActor expects. JSON round-trip decodes structs as map[string]any
+// and numbers as float64; this function restores the proper Go types.
+func entryToParams(entry savedata.ActorEntry) map[string]any {
+	result := make(map[string]any, len(entry.Params))
+	for k, v := range entry.Params {
+		result[k] = v
+	}
+
+	// Re-marshal struct types that JSON decoded as map[string]any back to proper Go types.
+	remarshalStruct(result, "stats", new(types.Stats))
+	remarshalStruct(result, "allegiance", new(types.Allegiance))
+	remarshalStruct(result, "spell_slot_state", new(types.SpellSlotState))
+	remarshalStruct(result, "action_economy", new(types.TurnBudget))
+
+	// effects: []any → []types.Effect via JSON re-marshal
+	if v, ok := result["effects"]; ok {
+		if _, already := v.([]types.Effect); !already {
+			var effs []types.Effect
+			if data, err := json.Marshal(v); err == nil {
+				if err := json.Unmarshal(data, &effs); err == nil {
+					result["effects"] = effs
+				}
+			}
+		}
+	}
+
+	// classes: map[string]any{float64} → map[types.ClassKey]int
+	if v, ok := result["classes"]; ok {
+		if _, already := v.(map[types.ClassKey]int); !already {
+			if clsRaw, ok := v.(map[string]any); ok {
+				cls := make(map[types.ClassKey]int, len(clsRaw))
+				for k, lv := range clsRaw {
+					switch n := lv.(type) {
+					case float64:
+						cls[types.ClassKey(k)] = int(n)
+					case int:
+						cls[types.ClassKey(k)] = n
+					}
+				}
+				result["classes"] = cls
+			}
+		}
+	}
+
+	// features: []any{map{type,params}} → []feature.FeatureSpec
+	if v, ok := result["features"]; ok {
+		if _, already := v.([]feature.FeatureSpec); !already {
+			if featsRaw, ok := v.([]any); ok {
+				feats := make([]feature.FeatureSpec, 0, len(featsRaw))
+				for _, fr := range featsRaw {
+					fm, ok := fr.(map[string]any)
+					if !ok {
+						continue
+					}
+					typeStr, _ := fm["type"].(string)
+					paramsRaw, _ := fm["params"].(map[string]any)
+					feats = append(feats, feature.FeatureSpec{
+						Type:   types.FeatureKey(typeStr),
+						Params: paramsRaw,
+					})
+				}
+				result["features"] = feats
+			}
+		}
+	}
+
+	// inventory: []any{map{key,params}} → []types.ItemSpec
+	if v, ok := result["inventory"]; ok {
+		if _, already := v.([]types.ItemSpec); !already {
+			if invRaw, ok := v.([]any); ok {
+				inv := make([]types.ItemSpec, 0, len(invRaw))
+				for _, ir := range invRaw {
+					im, ok := ir.(map[string]any)
+					if !ok {
+						continue
+					}
+					keyStr, _ := im["key"].(string)
+					paramsRaw, _ := im["params"].(map[string]any)
+					inv = append(inv, types.ItemSpec{
+						Key:    types.ItemKey(keyStr),
+						Params: paramsRaw,
+					})
+				}
+				result["inventory"] = inv
+			}
+		}
+	}
+
+	// equipment: map[string]any → types.ActorEquipmentSpec
+	if v, ok := result["equipment"]; ok {
+		if _, already := v.(types.ActorEquipmentSpec); !already {
+			if eqRaw, ok := v.(map[string]any); ok {
+				eq := types.ActorEquipmentSpec{}
+				if w, ok := eqRaw["weapon"].(float64); ok {
+					eq.Weapon = types.ItemInstanceID(uint64(w))
+				}
+				if a, ok := eqRaw["armor"].(float64); ok {
+					eq.Armor = types.ItemInstanceID(uint64(a))
+				}
+				result["equipment"] = eq
+			}
+		}
+	}
+
+	return result
+}
+
+// remarshalStruct re-marshals a JSON-decoded map[string]any value to the concrete
+// type pointed to by dst, then stores the dereferenced value back in m[key].
+// If v is already the correct type or conversion fails, m[key] is left unchanged.
+func remarshalStruct[T any](m map[string]any, key string, dst *T) {
+	v, ok := m[key]
+	if !ok {
+		return
+	}
+	if _, already := v.(T); already {
+		return
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return
+	}
+	if err := json.Unmarshal(data, dst); err == nil {
+		m[key] = *dst
+	}
+}
+
+// WorldToDTO converts a *world.World to a serializable WorldDTO.
+func WorldToDTO(w *world.World) savedata.WorldDTO {
+	dto := savedata.WorldDTO{
+		ID:     uint64(w.ID),
+		Width:  w.Width,
+		Height: w.Height,
+	}
+	for pos := range w.Opaque {
+		dto.Opaque = append(dto.Opaque, savedata.PosEntry{X: pos.X, Y: pos.Y})
+	}
+	for pos := range w.Blocked {
+		dto.Blocked = append(dto.Blocked, savedata.PosEntry{X: pos.X, Y: pos.Y})
+	}
+	for actorID, pos := range w.ActorPos {
+		dto.ActorPos = append(dto.ActorPos, savedata.ActorPosEntry{
+			ActorID: uint64(actorID),
+			Pos:     savedata.PosEntry{X: pos.X, Y: pos.Y},
+		})
+	}
+	for pos, actorID := range w.Occupant {
+		dto.Occupant = append(dto.Occupant, savedata.OccupantEntry{
+			Pos:     savedata.PosEntry{X: pos.X, Y: pos.Y},
+			ActorID: uint64(actorID),
+		})
+	}
+	return dto
+}
+
+func dtoToWorld(dto savedata.WorldDTO) *world.World {
+	w := &world.World{
+		ID:       types.AreaID(dto.ID),
+		Width:    dto.Width,
+		Height:   dto.Height,
+		Opaque:   make(map[types.Pos]struct{}, len(dto.Opaque)),
+		Blocked:  make(map[types.Pos]struct{}, len(dto.Blocked)),
+		ActorPos: make(map[types.ActorID]types.Pos, len(dto.ActorPos)),
+		Occupant: make(map[types.Pos]types.ActorID, len(dto.Occupant)),
+	}
+	for _, pe := range dto.Opaque {
+		w.Opaque[types.Pos{X: pe.X, Y: pe.Y}] = struct{}{}
+	}
+	for _, pe := range dto.Blocked {
+		w.Blocked[types.Pos{X: pe.X, Y: pe.Y}] = struct{}{}
+	}
+	for _, ae := range dto.ActorPos {
+		w.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
+	}
+	for _, oe := range dto.Occupant {
+		w.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
+	}
+	return w
+}

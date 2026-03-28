@@ -231,7 +231,7 @@ func (a *Actor) ToParams() types.Params {
 		}
 		for _, s := range a.features.Saveables() {
 			f := s.(feature.Feature)
-			fs = append(fs, feature.FeatureSpec{Type: f.Type(), Params: s.ToParams()})
+			fs = append(fs, feature.FeatureSpec{Type: f.Type(), Params: types.FlattenParams(s.ToParams())})
 		}
 		return fs
 	}
@@ -249,7 +249,7 @@ func (a *Actor) ToParams() types.Params {
 		inv := []types.ItemSpec{}
 		for _, ip := range a.inventory {
 			i := *ip
-			inv = append(inv, types.ItemSpec{Key: i.Key(), Params: i.ToParams()})
+			inv = append(inv, types.ItemSpec{Key: i.Key(), Params: types.FlattenParams(i.ToParams())})
 		}
 		return inv
 	}

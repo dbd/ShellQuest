@@ -46,11 +46,7 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 				continue
 			}
 			for _, fs := range feats {
-				p := make(map[string]any)
-				for k, v := range fs.Params {
-					p[k] = v.Get()
-				}
-				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, p, feature.Ctx{OwnerID: a.ID()})
+				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID()})
 				if er != nil {
 					err = utils.WrapError(err, er)
 				} else {
@@ -70,11 +66,7 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 				continue
 			}
 			for _, fs := range itms {
-				p := make(map[string]any)
-				for k, v := range fs.Params {
-					p[k] = v.Get()
-				}
-				i, er := f.ItemRegistry.NewWithParams(fs.Key, p, items.Ctx{OwnerID: a.ID()})
+				i, er := f.ItemRegistry.NewWithParams(fs.Key, fs.Params, items.Ctx{OwnerID: a.ID()})
 				if er != nil {
 					err = utils.WrapError(err, er)
 				} else {
@@ -94,6 +86,8 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 			}
 		}
 	}
-	a.addFeature(feature.NewOpportunityAttack())
+	if !a.features.HasType(types.FeatureOpportunityAttack) {
+		a.addFeature(feature.NewOpportunityAttack())
+	}
 	return a, err
 }

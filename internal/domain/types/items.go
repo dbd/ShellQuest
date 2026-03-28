@@ -16,7 +16,7 @@ type Item interface {
 
 type ItemSpec struct {
 	Key    ItemKey
-	Params Params
+	Params map[string]any
 }
 type Inventory []*Item
 

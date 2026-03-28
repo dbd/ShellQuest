@@ -4,3 +4,4 @@ logtail
 !cmd/spsq
 !cmd/logtail
 coverage/
+saves/
