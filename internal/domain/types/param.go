@@ -8,6 +8,7 @@ const (
 	HintString ParamHint = iota
 	HintInt
 	HintID
+	HintIDs
 	HintBool
 	HintStats
 	HintAllegiance
@@ -60,6 +61,14 @@ func ApplyParams(schema Params, params map[string]any) {
 				continue
 			}
 			if v, err := utils.UInt64(params, key, param.Default.(uint64)); err == nil {
+				param.Set(v)
+			}
+		case HintIDs:
+			if params == nil {
+				param.Set(param.Default.([]uint64))
+				continue
+			}
+			if v, err := utils.Uint64Slice(params, key, param.Default.([]uint64)); err == nil {
 				param.Set(v)
 			}
 		case HintBool:
