@@ -14,6 +14,7 @@ type Config struct {
 	RNG      rand.RNG
 	Sink     trace.Sink
 	Registry *registry.Registry
+	Params   map[string]any
 }
 
 type Game struct {
@@ -32,12 +33,14 @@ func NewGame(cfg Config, s *state.State) *Game {
 	c := trace.NewCaptureSink()
 	sink := trace.NewMultiSink(cfg.Sink, c)
 	s.Sink = sink
-	return &Game{state: s,
+	g := &Game{state: s,
 		rng:         cfg.RNG,
 		sink:        sink,
 		capture:     c,
 		reg:         cfg.Registry,
 		controllers: make(map[types.ActorID]controller.Controller)}
+	types.ApplyParams(g.ToParams(), cfg.Params)
+	return g
 }
 
 func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
@@ -86,4 +89,105 @@ func (g *Game) HoarderLookup(id types.ActorID) (resolve.Hoarder, bool) {
 func (g *Game) ReactorLookup(id types.ActorID) (resolve.Reactor, bool) {
 	a, ok := g.state.Actors[id]
 	return a, ok
+}
+
+func (g *Game) ToParams() types.Params {
+	modeSet := func(v any) {
+		if Mode(v.(int)) == CombatMode {
+			g.mode = CombatMode
+			g.combat = &CombatState{}
+		} else {
+			g.mode = ExplorationMode
+			g.exploration = &ExplorationState{}
+		}
+	}
+	orderGet := func() any {
+		order := []uint64{}
+		var o []types.ActorID
+		if g.mode == ExplorationMode {
+			o = g.exploration.order
+		} else {
+			o = g.combat.order
+		}
+		for _, aid := range o {
+			order = append(order, uint64(aid))
+		}
+		return order
+	}
+	orderSet := func(v any) {
+		o := v.([]uint64)
+		if g.mode == ExplorationMode {
+			if g.exploration == nil {
+				g.exploration = &ExplorationState{}
+			}
+			for _, id := range o {
+				g.exploration.order = append(g.exploration.order, types.ActorID(id))
+			}
+		} else {
+			if g.combat == nil {
+				g.combat = &CombatState{}
+			}
+			for _, id := range o {
+				g.combat.order = append(g.combat.order, types.ActorID(id))
+			}
+		}
+	}
+	indexSet := func(v any) {
+		if g.mode == ExplorationMode {
+			if g.exploration == nil {
+				g.exploration = &ExplorationState{}
+			}
+			g.exploration.index = v.(int)
+		} else {
+			if g.combat == nil {
+				g.combat = &CombatState{}
+			}
+			g.combat.index = v.(int)
+		}
+	}
+	indexGet := func() any {
+		if g.mode == ExplorationMode {
+			return g.exploration.index
+		} else {
+			return g.combat.index
+		}
+	}
+	params := types.Params{
+		"mode": {
+			Default: 1,
+			Hint:    types.HintInt,
+			Get:     func() any { return int(g.mode) },
+			Set:     modeSet,
+		},
+		"order": {
+			Default: []uint64{},
+			Hint:    types.HintIDs,
+			Get:     orderGet,
+			Set:     orderSet,
+		},
+		"index": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     indexGet,
+			Set:     indexSet,
+		},
+		"round": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get: func() any {
+				if g.combat != nil {
+					return g.combat.round
+				}
+				return 0
+			},
+			Set: func(v any) {
+				if g.combat == nil {
+					g.combat = &CombatState{}
+				}
+				g.combat.round = v.(int)
+			},
+		},
+	}
+
+	return params
 }

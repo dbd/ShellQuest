@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/dbd/ShellQuest/internal/adapaters/save"
 	"github.com/dbd/ShellQuest/internal/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
@@ -305,6 +306,8 @@ func (s *Server) eventLoop() {
 				Name: "Received join",
 			})
 			s.events <- EventSnapshot{Snapshot: s.snap}
+		case CommandSave:
+			save.Save(c.Path, save.SaveFile{Version: 1})
 		}
 	}
 	s.game.sink.Emit(&trace.EventRaw{

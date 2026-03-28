@@ -96,3 +96,17 @@ func StringSlice(params map[string]any, key string, def []string) ([]string, err
 	}
 	return s, nil
 }
+
+// String extracts a string parameter with default fallback
+// Returns error if key exists but is wrong type
+func Uint64Slice(params map[string]any, key string, def []uint64) ([]uint64, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	s, ok := v.([]uint64)
+	if !ok {
+		return nil, fmt.Errorf("param %q: expected slice of uint64, got %T", key, v)
+	}
+	return s, nil
+}

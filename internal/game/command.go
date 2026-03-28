@@ -10,6 +10,7 @@ type command int
 const (
 	CommandTypeJoin command = iota
 	CommandTypeIntent
+	CommandTypeSave
 )
 
 type event int
@@ -22,6 +23,12 @@ const (
 type Command interface {
 	Type() command
 }
+
+type CommandSave struct {
+	Path string
+}
+
+func (c CommandSave) Type() command { return CommandTypeSave }
 
 type CommandIntent struct {
 	ActorID types.ActorID
