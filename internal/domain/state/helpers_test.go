@@ -64,7 +64,7 @@ func newActorInState(t *testing.T, actorID types.ActorID, hp int) (*State, *Acto
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actor, err := f.NewActor(ActorConfig{ActorID: actorID, Hp: hp, Maxhp: hp})
+	actor, err := f.NewActor(map[string]any{"id": uint64(actorID), "hp": hp, "maxHp": hp})
 	if err != nil {
 		t.Fatalf("NewActor: %v", err)
 	}

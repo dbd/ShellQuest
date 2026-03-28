@@ -102,43 +102,25 @@ Build passes.
 
 ---
 
-### Step 4 — `internal/domain/state/`
+### ~~Step 4~~ — `internal/domain/state/` ✓ DONE
 
-**`state/actor.go`**
+**~~`state/actor.go`~~ ✓ DONE**
 
-Add `ToParams() map[string]types.Param`:
-```go
-func (a *Actor) ToParams() map[string]types.Param {
-    return map[string]types.Param{
-        "name":            {Default: "",                        Hint: HintString,        Get: func() any { return a.name },            Set: func(v any) { a.name = v.(string) }},
-        "hp":              {Default: 0,                         Hint: HintInt,           Get: func() any { return a.hp },              Set: func(v any) { a.hp = v.(int) }},
-        "max_hp":          {Default: 0,                         Hint: HintInt,           Get: func() any { return a.maxHp },           Set: func(v any) { a.maxHp = v.(int) }},
-        "base_move_speed": {Default: types.DistanceFeet(30),    Hint: HintInt,           Get: func() any { return a.baseMoveSpeed },   Set: func(v any) { a.baseMoveSpeed = v.(types.DistanceFeet) }},
-        "stats":           {Default: types.Stats{},             Hint: HintStats,         Get: func() any { return a.baseStats },       Set: func(v any) { a.baseStats = v.(types.Stats) }},
-        "allegiance":      {Default: types.Allegiance{},        Hint: HintAllegiance,    Get: func() any { return a.allegiance },      Set: func(v any) { a.allegiance = v.(types.Allegiance) }},
-        "classes":         {Default: map[types.ClassKey]int{},  Hint: HintClassMap,      Get: func() any { return classMap(a) },       Set: func(v any) { applyClassMap(a, v) }},
-        "spell_slot_state":{Default: types.SpellSlotState{},    Hint: HintSpellSlotState,Get: func() any { return a.spellSlotState },  Set: func(v any) { a.spellSlotState = v.(types.SpellSlotState) }},
-        "action_economy":  {Default: types.TurnBudget{},        Hint: HintTurnBudget,    Get: func() any { return a.actionEconomy },   Set: func(v any) { a.actionEconomy = v.(types.TurnBudget) }},
-        "features":        {Default: nil,                       Hint: HintFeatureSlice,  Get: func() any { return saveableParams(a.features) }, Set: func(v any) { /* handled by factory */ }},
-        "effects":         {Default: nil,                       Hint: HintEffectSlice,   Get: func() any { return a.effects.All() },   Set: func(v any) { /* handled by factory */ }},
-        "inventory":       {Default: nil,                       Hint: HintInventory,     Get: func() any { return a.inventory },       Set: func(v any) { /* handled by factory */ }},
-        "equipment":       {Default: types.ActorEquipment{},    Hint: HintEquipment,     Get: func() any { return a.equipment },       Set: func(v any) { a.equipment = v.(types.ActorEquipment) }},
-    }
-}
-```
-- `features`, `effects`, `inventory` have no-op `Set` — the factory handles reconstruction since they require registry lookups.
-- `saveableParams` — package-private helper: iterates `a.features.All()`, type-asserts each to `types.Saveable`, collects `{type, id, params}`.
-- `classMap` / `applyClassMap` — package-private helpers converting between `map[ClassKey]ClassProgress` and `map[ClassKey]int`.
+`ToParams()` implemented — scalar fields (`id`, `name`, `hp`, `maxHp`, `baseMoveSpeed`, `stats`, `allegiance`, `classes`, `spell_slot_state`, `action_economy`) with appropriate hints and Get/Set closures. `id` uses `idSet` (generates via `NewActorID` when 0). `classes` Get builds `map[ClassKey]int` via `make`; Set converts back to `ClassProgress`. `features`, `effects`, `inventory`, `equipment` all have no-op Set — factory handles reconstruction. `features` Get uses `a.features.Saveables()` → `[]feature.FeatureSpec{Type, Params}`.
+
+**`state/factory.go`**
+
+- Add `ItemRegistry *items.Registry` to `Factory` — already holds `FeatureRegistry`.
 
 **`state/actor_factory.go`**
 
-- Replace `ActorConfig` with `NewActor(id types.ActorID, params map[string]any, ctx ActorCtx)`.
-- Creates a zero-value `Actor`, calls `a.ToParams()` for schema, applies each param via hint conversion + `p.Set(v)`, falling back to `p.Default`.
-- After scalar params are applied, reconstructs in order:
-  1. Effects — deserialize `[]*types.Effect` from `params["effects"]`
-  2. Features — reconstruct all from `params["features"]` via `featureReg.NewWithParams(type, featureParams, ctx)`; includes effect-spawned features (e.g. Raging) with full saved state; `id` is inside `featureParams` and restored via the `Set` closure
-  3. Inventory items — reconstruct from `params["inventory"]` via `itemReg.NewWithParams(key, itemParams, ctx)`
-- Callers in `main.go` switch to `map[string]any{"name": "Bobert", "hp": 30, ...}`. Tests use `testutil` actor and are unaffected.
+- `(f *Factory) NewActor(params map[string]any) (*Actor, error)` — scalars via `ApplyParams`, then explicit reconstruction using factory registries:
+  1. Effects — deserialize from `params["effects"]`; call `a.addEffect` for each
+  2. Features — deserialize from `params["features"]` (`[]feature.FeatureSpec`); call `f.FeatureRegistry.NewWithParams` then `a.addFeature` for each
+  3. Inventory — deserialize from `params["inventory"]`; call `f.ItemRegistry.NewWithParams` then append to `a.inventory` for each
+  4. Equipment — `ActorEquipment.Weapon` and `Armor` are `*ItemInstanceID` (nullable); read from `params["equipment"]`, convert JSON `float64` to `ItemInstanceID`, allocate pointer, set on `a.equipment`
+- Adapter calls `factory.NewActor(actorParams)` and receives a fully reconstructed actor — no reconstruction logic in the adapter.
+- Tests construct `Factory{FeatureRegistry: reg}` as before; `ItemRegistry` nil means no item reconstruction (safe for existing tests).
 
 Build passes.
 

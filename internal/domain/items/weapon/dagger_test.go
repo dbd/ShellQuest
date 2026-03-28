@@ -11,7 +11,7 @@ func TestTemplateDagger(t *testing.T) {
 	if tmpl == nil {
 		t.Fatal("expected non-nil template")
 	}
-	if tmpl.Key != "weapon.dagger" {
+	if tmpl.Key != types.ItemKeyWeaponDagger {
 		t.Errorf("key: expected weapon.dagger, got %q", tmpl.Key)
 	}
 	if tmpl.BaseName != "Dagger" {

@@ -26,6 +26,7 @@ func NewWeapon(spec types.ItemTemplate) (*WeaponItem, error) {
 func (i *WeaponItem) ID() types.ItemInstanceID { return i.id }
 func (i *WeaponItem) Name() string             { return i.name }
 func (i *WeaponItem) Type() types.ItemCategory { return types.ItemWeapon }
+func (i *WeaponItem) Key() types.ItemKey       { return i.spec.Key }
 
 func (i *WeaponItem) Rarity() types.Rarity {
 	return i.spec.Rarity
@@ -71,12 +72,19 @@ func (i *WeaponItem) ClearGrantedFeature() {
 }
 
 func (i *WeaponItem) ToParams() types.Params {
+	idSet := func(v any) {
+		id := types.ItemInstanceID(v.(uint64))
+		if id == types.InvalidItemInstanceID {
+			id = types.NewItemInstanceID()
+		}
+		i.id = id
+	}
 	params := types.Params{
 		"id": {
-			Default: types.InvalidItemInstanceID,
-			Hint:    types.HintInt,
-			Get:     func() any { return i.id },
-			Set:     func(v any) { i.id = v.(types.ItemInstanceID) },
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(i.id) },
+			Set:     idSet,
 		},
 		"name": {
 			Default: "",

@@ -201,6 +201,9 @@ func (a *Actor) useMovement(distance types.DistanceTiles) {
 func (a *Actor) ToParams() types.Params {
 	classGet := func() (v any) {
 		m := make(map[types.ClassKey]int)
+		if a.classes == nil {
+			a.classes = make(map[types.ClassKey]ClassProgress)
+		}
 		for _, c := range a.classes {
 			m[c.Class] = c.Level
 		}
@@ -223,18 +226,50 @@ func (a *Actor) ToParams() types.Params {
 
 	featuresGet := func() (v any) {
 		fs := []feature.FeatureSpec{}
+		if a.features == nil {
+			a.features = feature.NewManager()
+		}
 		for _, s := range a.features.Saveables() {
 			f := s.(feature.Feature)
 			fs = append(fs, feature.FeatureSpec{Type: f.Type(), Params: s.ToParams()})
 		}
 		return fs
 	}
+	effectsGet := func() (v any) {
+		effs := []types.Effect{}
+		if a.effects == nil {
+			a.effects = effect.NewManager()
+		}
+		for _, eff := range a.effects.All() {
+			effs = append(effs, *eff)
+		}
+		return effs
+	}
+	invGet := func() (v any) {
+		inv := []types.ItemSpec{}
+		for _, ip := range a.inventory {
+			i := *ip
+			inv = append(inv, types.ItemSpec{Key: i.Key(), Params: i.ToParams()})
+		}
+		return inv
+	}
+	equipmentGet := func() (v any) {
+		var as types.ItemInstanceID
+		var ws types.ItemInstanceID
+		if a.equipment.Armor != nil {
+			as = *a.equipment.Armor
+		}
+		if a.equipment.Weapon != nil {
+			ws = *a.equipment.Weapon
+		}
+		return types.ActorEquipmentSpec{Weapon: ws, Armor: as}
+	}
 
 	params := types.Params{
 		"id": {
 			Default: uint64(0),
 			Hint:    types.HintID,
-			Get:     func() any { return a.id },
+			Get:     func() any { return uint64(a.id) },
 			Set:     idSet,
 		},
 		"name": {
@@ -300,19 +335,19 @@ func (a *Actor) ToParams() types.Params {
 		"effects": {
 			Default: nil,
 			Hint:    types.HintEffectSlice,
-			Get:     func() any { return a.effects.All() },
+			Get:     effectsGet,
 			Set:     func(v any) {},
 		},
 		"inventory": {
 			Default: nil,
 			Hint:    types.HintInventory,
-			Get:     func() any { return a.inventory },
+			Get:     invGet,
 			Set:     func(v any) {},
 		},
 		"equipment": {
-			Default: types.ActorEquipment{},
+			Default: nil,
 			Hint:    types.HintEquipment,
-			Get:     func() any { return a.equipment },
+			Get:     equipmentGet,
 			Set:     func(v any) {},
 		},
 	}

@@ -22,36 +22,37 @@ func NewArmor(spec types.ItemTemplate) (*ArmorItem, error) {
 }
 
 // Item methods
-func (i ArmorItem) Name() string             { return i.name }
-func (i ArmorItem) ID() types.ItemInstanceID { return i.id }
-func (i ArmorItem) Type() types.ItemCategory { return types.ItemArmor }
+func (i *ArmorItem) Name() string             { return i.name }
+func (i *ArmorItem) ID() types.ItemInstanceID { return i.id }
+func (i *ArmorItem) Type() types.ItemCategory { return types.ItemArmor }
+func (i *ArmorItem) Key() types.ItemKey       { return i.spec.Key }
 
-func (i ArmorItem) Rarity() types.Rarity {
+func (i *ArmorItem) Rarity() types.Rarity {
 	return i.spec.Rarity
 }
 
-func (i ArmorItem) Weight() int {
+func (i *ArmorItem) Weight() int {
 	return i.spec.Weight
 }
 
 // Armor specific
-func (i ArmorItem) Category() types.ArmorCategory {
+func (i *ArmorItem) Category() types.ArmorCategory {
 	return i.spec.Armor.Category
 }
 
-func (i ArmorItem) AC() int {
+func (i *ArmorItem) AC() int {
 	return i.spec.Armor.AC
 }
 
-func (i ArmorItem) Strength() int {
+func (i *ArmorItem) Strength() int {
 	return i.spec.Armor.Strenth
 }
 
-func (i ArmorItem) Stealth() bool {
+func (i *ArmorItem) Stealth() bool {
 	return i.spec.Armor.Stealth
 }
 
-func (i ArmorItem) Tags() types.Tags {
+func (i *ArmorItem) Tags() types.Tags {
 	return i.spec.Armor.Tags
 }
 
@@ -66,12 +67,19 @@ func (i *ArmorItem) ClearGrantedFeature() {
 }
 
 func (i *ArmorItem) ToParams() types.Params {
+	idSet := func(v any) {
+		id := types.ItemInstanceID(v.(uint64))
+		if id == types.InvalidItemInstanceID || v == 0 {
+			id = types.NewItemInstanceID()
+		}
+		i.id = id
+	}
 	params := types.Params{
 		"id": {
-			Default: types.InvalidItemInstanceID,
-			Hint:    types.HintInt,
+			Default: uint64(0),
+			Hint:    types.HintID,
 			Get:     func() any { return i.id },
-			Set:     func(v any) { i.id = v.(types.ItemInstanceID) },
+			Set:     idSet,
 		},
 		"name": {
 			Default: "",

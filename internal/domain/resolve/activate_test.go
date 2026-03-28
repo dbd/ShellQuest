@@ -124,7 +124,7 @@ func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 	}
 	sf := state.Factory{FeatureRegistry: reg}
 	s, _ := sf.NewState(state.StateConfig{})
-	stateActor, _ := sf.NewActor(state.ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
+	stateActor, _ := sf.NewActor(map[string]any{"id": actorID, "hp": 20, "maxHp": 20})
 	s.Actors[actorID] = stateActor
 
 	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{

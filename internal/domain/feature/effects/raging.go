@@ -95,7 +95,7 @@ func (f *Raging) ToParams() types.Params {
 		"id": {
 			Default: uint64(0),
 			Hint:    types.HintID,
-			Get:     func() any { return f.id },
+			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {

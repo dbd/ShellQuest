@@ -110,8 +110,8 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 
 	f := state.Factory{}
 	s, _ := f.NewState(state.StateConfig{})
-	attacker, _ := f.NewActor(state.ActorConfig{ActorID: attackerID, Hp: 20, Maxhp: 20})
-	defender, _ := f.NewActor(state.ActorConfig{ActorID: defenderID, Hp: 20, Maxhp: 20})
+	attacker, _ := f.NewActor(map[string]any{"id": attackerID, "hp": 20, "maxHp": 20})
+	defender, _ := f.NewActor(map[string]any{"id": defenderID, "hp": 20, "maxHp": 20})
 	s.Actors[attackerID] = attacker
 	s.Actors[defenderID] = defender
 

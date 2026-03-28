@@ -14,7 +14,7 @@ func newTurnState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceF
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actor, err := f.NewActor(ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20, BaseMoveSpeed: moveSpeed})
+	actor, err := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 20, "maxHp": 20, "baseMoveSpeed": int(moveSpeed)})
 	if err != nil {
 		t.Fatalf("NewActor: %v", err)
 	}

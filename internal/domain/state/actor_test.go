@@ -8,14 +8,13 @@ import (
 
 func TestActor_Accessors(t *testing.T) {
 	f := &Factory{}
-	cfg := ActorConfig{
-		ActorID:       types.ActorID(42),
-		Name:          "Hero",
-		Hp:            25,
-		Maxhp:         30,
-		BaseMoveSpeed: 30,
-	}
-	actor, _ := f.NewActor(cfg)
+	actor, _ := f.NewActor(map[string]any{
+		"id":            uint64(42),
+		"name":          "Hero",
+		"hp":            25,
+		"maxHp":         30,
+		"baseMoveSpeed": 30,
+	})
 
 	if actor.ID() != 42 {
 		t.Errorf("ID: expected 42, got %d", actor.ID())
@@ -57,7 +56,7 @@ func TestActor_Accessors(t *testing.T) {
 
 func TestActor_IsDead_WhenHPZero(t *testing.T) {
 	f := &Factory{}
-	actor, _ := f.NewActor(ActorConfig{ActorID: 1, Hp: 0, Maxhp: 10})
+	actor, _ := f.NewActor(map[string]any{"id": uint64(1), "hp": 0, "maxHp": 10})
 	if !actor.IsDead() {
 		t.Error("expected dead when HP=0")
 	}
@@ -65,7 +64,7 @@ func TestActor_IsDead_WhenHPZero(t *testing.T) {
 
 func TestActor_Stats(t *testing.T) {
 	f := &Factory{}
-	actor, _ := f.NewActor(ActorConfig{ActorID: 1, Hp: 10, Maxhp: 10})
+	actor, _ := f.NewActor(map[string]any{"id": uint64(1), "hp": 10, "maxHp": 10})
 	stats := actor.Stats()
 	if stats.Str != 0 {
 		t.Errorf("expected Str=0, got %d", stats.Str)
@@ -76,7 +75,7 @@ func TestActor_Stats(t *testing.T) {
 // equipment slot points to an item ID not present in the inventory.
 func TestActor_BadEquipment(t *testing.T) {
 	f := &Factory{}
-	actor, _ := f.NewActor(ActorConfig{ActorID: 1, Hp: 10, Maxhp: 10})
+	actor, _ := f.NewActor(map[string]any{"id": uint64(1), "hp": 10, "maxHp": 10})
 	itemID := types.NewItemInstanceID()
 	actor.equipment.Weapon = &itemID
 	actor.equipment.Armor = &itemID

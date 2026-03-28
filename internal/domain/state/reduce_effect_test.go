@@ -21,7 +21,7 @@ func newStateWithRaging(t *testing.T, actorID types.ActorID) *State {
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actor, _ := f.NewActor(ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
+	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 20, "maxHp": 20})
 	s.Actors[actorID] = actor
 	Reduce(s, events.ApplyEffect{
 		TargetID:   actorID,
@@ -68,7 +68,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actor, _ := f.NewActor(ActorConfig{ActorID: actorID, Hp: 20, Maxhp: 20})
+	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 20, "maxHp": 20})
 	s.Actors[actorID] = actor
 
 	Reduce(s, events.ApplyEffect{
