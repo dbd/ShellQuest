@@ -15,7 +15,7 @@ import (
 
 func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	t.Helper()
-	fac, err := state.NewFactory(nil, nil)
+	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 
-	fac2, err := state.NewFactory(nil, nil)
+	fac2, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFactory2: %v", err)
 	}
