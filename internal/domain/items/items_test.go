@@ -92,8 +92,8 @@ func TestNewWeapon_Success(t *testing.T) {
 	if norm != 5 || long != 10 {
 		t.Errorf("expected range (5,10), got (%d,%d)", norm, long)
 	}
-	if w.Tags() != nil {
-		t.Error("expected nil Tags when not set")
+	if w.Tags() == nil {
+		t.Error("expected initialized Tags when not set")
 	}
 	if w.RollDamage() != nil {
 		t.Error("expected nil RollDamage when DamageDice not set")

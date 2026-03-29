@@ -85,13 +85,13 @@ func TestRaging_ModifyIncomingDamage_Physical(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRaging()
 			ctx := &hooks.DamageCtx{
-				DamageType: tc.dmgType,
-				Damage:     tc.initial,
+				DamageType:   tc.dmgType,
+				ActualDamage: tc.initial,
 			}
 			if err := r.ModifyIncomingDamage(ctx); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if ctx.Damage != tc.wantDamage {
+			if ctx.ActualDamage != tc.wantDamage {
 				t.Errorf("damage: expected %d, got %d", tc.wantDamage, ctx.Damage)
 			}
 		})
