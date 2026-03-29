@@ -12,6 +12,7 @@ import (
 
 type Config struct {
 	RNG      rand.RNG
+	Seed     uint64
 	Sink     trace.Sink
 	Registry *registry.Registry
 	Params   map[string]any
@@ -20,10 +21,12 @@ type Config struct {
 type Game struct {
 	state       *state.State
 	rng         rand.RNG
+	seed        uint64
 	sink        trace.Sink
 	capture     *trace.CaptureSink
 	reg         *registry.Registry
 	controllers map[types.ActorID]controller.Controller
+	playerIDs   []types.ActorID
 	combat      *CombatState
 	exploration *ExplorationState
 	mode        Mode
@@ -35,6 +38,7 @@ func NewGame(cfg Config, s *state.State) *Game {
 	s.Sink = sink
 	g := &Game{state: s,
 		rng:         cfg.RNG,
+		seed:        cfg.Seed,
 		sink:        sink,
 		capture:     c,
 		reg:         cfg.Registry,
@@ -42,6 +46,10 @@ func NewGame(cfg Config, s *state.State) *Game {
 	types.ApplyParams(g.ToParams(), cfg.Params)
 	return g
 }
+
+func (g *Game) PlayerIDs() []types.ActorID { return g.playerIDs }
+
+func (g *Game) SetPlayerIDs(ids []types.ActorID) { g.playerIDs = ids }
 
 func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 	switch ctrl.(type) {
@@ -95,10 +103,14 @@ func (g *Game) ToParams() types.Params {
 	modeSet := func(v any) {
 		if Mode(v.(int)) == CombatMode {
 			g.mode = CombatMode
-			g.combat = &CombatState{}
+			if g.combat == nil {
+				g.combat = &CombatState{}
+			}
 		} else {
 			g.mode = ExplorationMode
-			g.exploration = &ExplorationState{}
+			if g.exploration == nil {
+				g.exploration = &ExplorationState{}
+			}
 		}
 	}
 	orderGet := func() any {
@@ -153,6 +165,30 @@ func (g *Game) ToParams() types.Params {
 		}
 	}
 	params := types.Params{
+		"rng_seed": {
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return g.seed },
+			Set:     func(v any) { g.seed = v.(uint64) },
+		},
+		"player_ids": {
+			Default: []uint64{},
+			Hint:    types.HintIDs,
+			Get: func() any {
+				ids := make([]uint64, len(g.playerIDs))
+				for i, id := range g.playerIDs {
+					ids[i] = uint64(id)
+				}
+				return ids
+			},
+			Set: func(v any) {
+				ids := v.([]uint64)
+				g.playerIDs = make([]types.ActorID, len(ids))
+				for i, id := range ids {
+					g.playerIDs[i] = types.ActorID(id)
+				}
+			},
+		},
 		"mode": {
 			Default: 1,
 			Hint:    types.HintInt,

@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -11,7 +12,10 @@ import (
 
 // NewActor creates a new actor from configuration
 func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
-	a := &Actor{}
+	a := &Actor{
+		features: feature.NewManager(),
+		effects:  effect.NewManager(),
+	}
 	bp := a.ToParams()
 	types.ApplyParams(bp, params)
 	var err error

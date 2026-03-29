@@ -104,9 +104,25 @@ func Uint64Slice(params map[string]any, key string, def []uint64) ([]uint64, err
 	if !ok || v == nil {
 		return def, nil
 	}
-	s, ok := v.([]uint64)
-	if !ok {
+	switch s := v.(type) {
+	case []uint64:
+		return s, nil
+	case []any:
+		out := make([]uint64, len(s))
+		for i, elem := range s {
+			switch n := elem.(type) {
+			case float64:
+				out[i] = uint64(n)
+			case uint64:
+				out[i] = n
+			case int:
+				out[i] = uint64(n)
+			default:
+				return nil, fmt.Errorf("param %q: element %d has unexpected type %T", key, i, elem)
+			}
+		}
+		return out, nil
+	default:
 		return nil, fmt.Errorf("param %q: expected slice of uint64, got %T", key, v)
 	}
-	return s, nil
 }

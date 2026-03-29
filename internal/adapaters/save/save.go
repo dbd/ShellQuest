@@ -155,7 +155,8 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	// features: []any{map{type,params}} → []feature.FeatureSpec
+	// features: []any{map{Type,Params}} → []feature.FeatureSpec
+	// FeatureSpec has no JSON tags so Go marshals field names as-is (capitalized).
 	if v, ok := result["features"]; ok {
 		if _, already := v.([]feature.FeatureSpec); !already {
 			if featsRaw, ok := v.([]any); ok {
@@ -165,8 +166,8 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 					if !ok {
 						continue
 					}
-					typeStr, _ := fm["type"].(string)
-					paramsRaw, _ := fm["params"].(map[string]any)
+					typeStr, _ := fm["Type"].(string)
+					paramsRaw, _ := fm["Params"].(map[string]any)
 					feats = append(feats, feature.FeatureSpec{
 						Type:   types.FeatureKey(typeStr),
 						Params: paramsRaw,
@@ -177,7 +178,8 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	// inventory: []any{map{key,params}} → []types.ItemSpec
+	// inventory: []any{map{Key,Params}} → []types.ItemSpec
+	// ItemSpec has no JSON tags so Go marshals field names as-is (capitalized).
 	if v, ok := result["inventory"]; ok {
 		if _, already := v.([]types.ItemSpec); !already {
 			if invRaw, ok := v.([]any); ok {
@@ -187,8 +189,8 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 					if !ok {
 						continue
 					}
-					keyStr, _ := im["key"].(string)
-					paramsRaw, _ := im["params"].(map[string]any)
+					keyStr, _ := im["Key"].(string)
+					paramsRaw, _ := im["Params"].(map[string]any)
 					inv = append(inv, types.ItemSpec{
 						Key:    types.ItemKey(keyStr),
 						Params: paramsRaw,

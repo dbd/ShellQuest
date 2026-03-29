@@ -1,10 +1,12 @@
 package main
 
 import (
+	"flag"
+
 	tea "charm.land/bubbletea/v2"
+	"github.com/dbd/ShellQuest/internal/adapaters/save"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/controller"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -15,7 +17,9 @@ import (
 )
 
 func main() {
-	rng := rand.New()
+	loadPath := flag.String("load", "", "path to save file to load")
+	flag.Parse()
+
 	ssink, err := trace.NewFileSink("spsq_server.log")
 	if err != nil {
 		panic("failed to create server log trace")
@@ -25,53 +29,105 @@ func main() {
 		panic("failed to create server log trace")
 	}
 
-	feat_reg := feature.NewRegistry()
 	reg := registry.New()
-	f := state.Factory{FeatureRegistry: feat_reg}
-	s, err := f.NewState(state.StateConfig{Sink: ssink})
-	if err != nil {
-		panic("failed to create state")
+
+	var g *game.Game
+	var playerIDs []types.ActorID
+
+	if *loadPath != "" {
+		sf, err := save.Load(*loadPath)
+		if err != nil {
+			panic("failed to load save: " + err.Error())
+		}
+		fac, err := state.NewFactory(nil, nil)
+		if err != nil {
+			panic("failed to create factory: " + err.Error())
+		}
+		s, gameParams, err := save.Reconstruct(sf, fac)
+		if err != nil {
+			panic("failed to reconstruct state: " + err.Error())
+		}
+
+		var seed uint64
+		switch v := gameParams["rng_seed"].(type) {
+		case uint64:
+			seed = v
+		case float64:
+			seed = uint64(v)
+		}
+		rng := rand.NewSeeded(seed)
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Params: gameParams, Sink: ssink, Registry: reg}, s)
+
+		playerIDs = g.PlayerIDs()
+		playerSet := make(map[types.ActorID]bool, len(playerIDs))
+		for _, id := range playerIDs {
+			playerSet[id] = true
+		}
+		for id := range s.Actors {
+			if playerSet[id] {
+				g.AddController(id, controller.NewPlayer(id))
+			} else {
+				g.AddController(id, controller.NewAI(id))
+			}
+		}
+	} else {
+		fac, err := state.NewFactory(nil, nil)
+		if err != nil {
+			panic("failed to create factory: " + err.Error())
+		}
+		s, err := fac.NewState(state.StateConfig{Sink: ssink})
+		if err != nil {
+			panic("failed to create state")
+		}
+
+		seed := rand.NewUInt64()
+		rng := rand.NewSeeded(seed)
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
+
+		ac := map[string]any{
+			"name":          "Bobert",
+			"hp":            30,
+			"maxHp":         30,
+			"baseMoveSpeed": types.DistanceFeet(30),
+		}
+		ba, err := fac.NewActor(ac)
+		if err != nil {
+			panic("failed to create Bobert")
+		}
+		err = s.AddActor(ba)
+		if err != nil {
+			panic(err)
+		}
+		err = s.World.PlaceActor(ba.ID(), types.Pos{X: 2, Y: 2})
+		if err != nil {
+			panic(err)
+		}
+		g.AddController(ba.ID(), controller.NewPlayer(ba.ID()))
+
+		ac = map[string]any{
+			"name":          "Gorwin",
+			"hp":            30,
+			"maxHp":         30,
+			"baseMoveSpeed": types.DistanceFeet(30),
+		}
+		ga, err := fac.NewActor(ac)
+		if err != nil {
+			panic("failed to create Gorwin")
+		}
+		err = s.World.PlaceActor(ga.ID(), types.Pos{X: 4, Y: 4})
+		if err != nil {
+			panic(err)
+		}
+		err = s.AddActor(ga)
+		if err != nil {
+			panic(err)
+		}
+		g.AddController(ga.ID(), controller.NewAI(ga.ID()))
+		g.StartCombat([]types.ActorID{ga.ID(), ba.ID()})
+
+		playerIDs = []types.ActorID{ba.ID()}
+		g.SetPlayerIDs(playerIDs)
 	}
-	g := game.NewGame(game.Config{RNG: rng, Sink: ssink, Registry: reg}, s)
-	ac := map[string]any{
-		"name":          "Bobert",
-		"hp":            30,
-		"maxHp":         30,
-		"baseMoveSpeed": types.DistanceFeet(30),
-	}
-	ba, err := f.NewActor(ac)
-	if err != nil {
-		panic("failed to create Bobert")
-	}
-	err = s.AddActor(ba)
-	if err != nil {
-		panic(err)
-	}
-	err = s.World.PlaceActor(ba.ID(), types.Pos{X: 2, Y: 2})
-	if err != nil {
-		panic(err)
-	}
-	g.AddController(ba.ID(), controller.NewPlayer(ba.ID()))
-	ac = map[string]any{
-		"name":          "Gorwin",
-		"hp":            30,
-		"maxHp":         30,
-		"baseMoveSpeed": types.DistanceFeet(30),
-	}
-	ga, err := f.NewActor(ac)
-	if err != nil {
-		panic("failed to create Gorwin")
-	}
-	err = s.World.PlaceActor(ga.ID(), types.Pos{X: 4, Y: 4})
-	if err != nil {
-		panic(err)
-	}
-	err = s.AddActor(ga)
-	if err != nil {
-		panic(err)
-	}
-	g.AddController(ga.ID(), controller.NewAI(ga.ID()))
-	g.StartCombat([]types.ActorID{ga.ID(), ba.ID()})
 
 	cmds := make(chan game.Command)
 	evts := make(chan game.ServerEvent, 1)
@@ -83,8 +139,7 @@ func main() {
 		}
 	}()
 
-	// Drain server events; the TUI renderer will replace this.
-	cl := client.New([]types.ActorID{ba.ID()}, cmds, evts, csink)
+	cl := client.New(playerIDs, cmds, evts, csink)
 	m := ui.NewModel(cl)
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		panic(err)
