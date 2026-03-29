@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/utils"
 )
@@ -93,5 +94,22 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
 	}
+	var w items.Weapon
+	if i := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike); i == nil {
+		t := weapon.TemplateUnarmedStrike()
+		w, err = items.NewWeapon(*t)
+		if err == nil {
+			var itm types.Item = w
+			a.inventory = append(a.inventory, &itm)
+		}
+	} else {
+		w = i.(items.Weapon)
+	}
+	if a.equipment.Weapon == nil && w != nil {
+		id := w.ID()
+		a.equipment.Weapon = &id
+		a.addFeature(feature.NewWeapon(w.ID(), w))
+	}
+
 	return a, err
 }
