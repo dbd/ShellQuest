@@ -5,3 +5,4 @@ logtail
 !cmd/logtail
 coverage/
 saves/
+srd.pdf
