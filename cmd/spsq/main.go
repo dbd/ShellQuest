@@ -33,15 +33,16 @@ func main() {
 
 	var g *game.Game
 	var playerIDs []types.ActorID
+	fac, err := state.NewFactory(nil, nil, ssink)
+
+	if err != nil {
+		panic("failed to create factory: " + err.Error())
+	}
 
 	if *loadPath != "" {
 		sf, err := save.Load(*loadPath)
 		if err != nil {
 			panic("failed to load save: " + err.Error())
-		}
-		fac, err := state.NewFactory(nil, nil)
-		if err != nil {
-			panic("failed to create factory: " + err.Error())
 		}
 		s, gameParams, err := save.Reconstruct(sf, fac)
 		if err != nil {
@@ -71,10 +72,6 @@ func main() {
 			}
 		}
 	} else {
-		fac, err := state.NewFactory(nil, nil)
-		if err != nil {
-			panic("failed to create factory: " + err.Error())
-		}
 		s, err := fac.NewState(state.StateConfig{Sink: ssink})
 		if err != nil {
 			panic("failed to create state")
