@@ -67,7 +67,7 @@ func (f *Raging) Dispel() hooks.DispelResult {
 // ModifyIncomingDamage halves bludgeoning, piercing, and slashing damage while raging.
 func (f *Raging) ModifyIncomingDamage(ctx *hooks.DamageCtx) error {
 	if slices.Contains([]types.DamageType{types.DamageBludgeoning, types.DamagePiercing, types.DamageSlashing}, ctx.DamageType) {
-		ctx.Damage = ctx.Damage / 2
+		ctx.ActualDamage = ctx.ActualDamage / 2
 	}
 	return nil
 }
