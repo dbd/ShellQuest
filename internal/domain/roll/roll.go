@@ -25,38 +25,10 @@ type Rng interface {
 	Roll(sides int) int
 }
 
-// Type categorizes the type of roll being made
-type Type int
-
-const (
-	TypeAbilityCheck Type = iota
-	TypeAttack
-	TypeSavingThrow
-	TypeSkillCheck
-	TypeInitiative
-)
-
-func (t Type) String() string {
-	switch t {
-	case TypeAbilityCheck:
-		return "Ability Check"
-	case TypeAttack:
-		return "Attack"
-	case TypeSavingThrow:
-		return "Saving Throw"
-	case TypeSkillCheck:
-		return "Skill Check"
-	case TypeInitiative:
-		return "Initiative"
-	default:
-		return "Unknown"
-	}
-}
-
 // Result holds the outcome of a d20 roll
 type Result struct {
 	Actor Roller
-	Type  Type
+	Type  types.RollType
 	Tags  types.Tags
 
 	// Roll details
@@ -100,7 +72,7 @@ func (AutoDecider) ShouldReroll(reason string) bool {
 // Context holds state during roll execution
 type Context struct {
 	Actor Roller
-	Type  Type
+	Type  types.RollType
 	Tags  types.Tags
 	Rng   Rng
 
@@ -135,7 +107,7 @@ func (c *Context) GetRawRoll() int        { return c.RawRoll }
 func (c *Context) IsCancelled()           { c.Cancel = true }
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
-func NewContext(a Roller, rollType Type, rng Rng) *Context {
+func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
 	return &Context{
 		Actor:     a,
 		Type:      rollType,
@@ -147,7 +119,7 @@ func NewContext(a Roller, rollType Type, rng Rng) *Context {
 }
 
 // NewContextWithDecider creates a new roll context with a custom decider
-func NewContextWithDecider(a Roller, rollType Type, rng Rng, decider Decider) *Context {
+func NewContextWithDecider(a Roller, rollType types.RollType, rng Rng, decider Decider) *Context {
 	ctx := NewContext(a, rollType, rng)
 	ctx.Decider = decider
 	return ctx
@@ -218,7 +190,7 @@ func ExecuteD20(ctx *Context) *Result {
 }
 
 func Initiative(a InitiativeRoller, rng Rng) int {
-	ctx := NewContext(a, TypeInitiative, rng)
+	ctx := NewContext(a, types.RollTypeInitiative, rng)
 	roll := ctx.Rng.Roll(20)
 	roll += a.Stats().Modifier(types.Dexterity)
 	return roll
