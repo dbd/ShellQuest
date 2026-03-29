@@ -3,6 +3,7 @@ package feature
 import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -13,7 +14,7 @@ type Weapon struct {
 	weapon items.Weapon
 }
 
-// NewRage creates a new Rage feature instance
+// NewWeapon creates a new weapon feature instance
 func NewWeapon(itemID types.ItemInstanceID, weapon items.Weapon) *Weapon {
 	return &Weapon{
 		id:     types.NewFeatureInstanceID(),
@@ -49,6 +50,7 @@ func (f *Weapon) BeforeAttack(actx *hooks.AttackCtx) error {
 
 func (f *Weapon) BeforeDamage(dctx *hooks.DamageCtx) error {
 	dctx.BaseDamage += f.weapon.BaseDamage()
+	dctx.BaseDamage += rules.AttackBonus(dctx.Attacker, dctx.Tags, false)
 	for _, die := range f.weapon.RollDamage() {
 		dctx.Damage += die.Roll(dctx.Rng)
 	}
