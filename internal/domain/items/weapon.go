@@ -95,12 +95,6 @@ func (i *WeaponItem) ToParams() types.Params {
 			Get:     func() any { return i.name },
 			Set:     func(v any) { i.name = v.(string) },
 		},
-		"spec": {
-			Default: "",
-			Hint:    types.HintItemTemplate,
-			Get:     func() any { return i.spec },
-			Set:     func(v any) { i.spec = v.(types.ItemTemplate) },
-		},
 	}
 	return params
 }

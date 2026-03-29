@@ -81,8 +81,8 @@ func (a *Actor) WithProfBonus(s int) *Actor {
 	return a
 }
 
-func (a *Actor) WithWeapon(s items.Armor) *Actor {
-	a.Armor = s
+func (a *Actor) WithWeapon(s items.Weapon) *Actor {
+	a.Weapon = s
 	return a
 }
 

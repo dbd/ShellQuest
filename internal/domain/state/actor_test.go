@@ -40,17 +40,17 @@ func TestActor_Accessors(t *testing.T) {
 	if slots := actor.SpellSlotsRemaining(); slots[1] != 0 {
 		t.Error("SpellSlotsRemaining: expected 0")
 	}
-	if eq := actor.Equipment(); eq.Weapon != nil || eq.Armor != nil {
-		t.Error("Equipment: expected nil weapon and armor")
+	if eq := actor.Equipment(); eq.Weapon == nil || eq.Armor != nil {
+		t.Error("Equipment: expected weapon set to unarmed strike, armor nil")
 	}
-	if inv := actor.Inventory(); len(inv) != 0 {
-		t.Error("Inventory: expected empty")
+	if inv := actor.Inventory(); len(inv) != 1 {
+		t.Errorf("Inventory: expected 1 item (unarmed strike), got %d", len(inv))
 	}
 	if actor.EquippedArmor() != nil {
 		t.Error("EquippedArmor: expected nil")
 	}
-	if actor.EquippedWeapon() != nil {
-		t.Error("EquippedWeapon: expected nil")
+	if actor.EquippedWeapon() == nil {
+		t.Error("EquippedWeapon: expected unarmed strike")
 	}
 }
 
@@ -66,8 +66,8 @@ func TestActor_Stats(t *testing.T) {
 	f := &Factory{}
 	actor, _ := f.NewActor(map[string]any{"id": uint64(1), "hp": 10, "maxHp": 10})
 	stats := actor.Stats()
-	if stats.Str != 0 {
-		t.Errorf("expected Str=0, got %d", stats.Str)
+	if stats.Str != 10 {
+		t.Errorf("expected Str=10, got %d", stats.Str)
 	}
 }
 

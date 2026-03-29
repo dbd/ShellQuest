@@ -46,10 +46,13 @@ func TestReduceEquipItem_UnknownActor_IsNoop(t *testing.T) {
 func TestReduceEquipItem_ItemNotInInventory_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
-	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: 999})
 	a, _ := s.Actor(actorID)
-	if a.EquippedWeapon() != nil || a.EquippedArmor() != nil {
-		t.Error("expected no equipment when item not in inventory")
+	before := a.Equipment()
+	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: 999})
+	a, _ = s.Actor(actorID)
+	after := a.Equipment()
+	if after.Weapon != before.Weapon || after.Armor != before.Armor {
+		t.Error("expected equipment unchanged when item not in inventory")
 	}
 }
 
