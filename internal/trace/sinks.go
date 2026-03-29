@@ -112,6 +112,22 @@ func NewCaptureSink() *CaptureSink {
 	}
 }
 
+func callerOutsideTrace() (runtime.Frame, bool) {
+	var pcs [16]uintptr
+	n := runtime.Callers(2, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		f, more := frames.Next()
+		if !strings.Contains(f.Function, "/trace.") {
+			return f, true
+		}
+		if !more {
+			break
+		}
+	}
+	return runtime.Frame{}, false
+}
+
 func (c *CaptureSink) Emit(e Event) {
 	// Auto-populate timestamp for EventRaw
 	if raw, ok := e.(*EventRaw); ok {
@@ -119,24 +135,13 @@ func (c *CaptureSink) Emit(e Event) {
 			raw.Timestamp = time.Now()
 		}
 		if raw.Scope() == "" {
-			pc, _, _, ok := runtime.Caller(2)
-			if !ok {
-				raw.Scp = "unknown"
+			if f, ok := callerOutsideTrace(); ok {
+				lastSlash := strings.LastIndex(f.File, "/")
+				lastDot := strings.LastIndex(f.Function, ".")
+				if lastSlash >= 0 && lastDot >= 0 {
+					raw.Scp = fmt.Sprintf("%s:%s:%d", f.File[lastSlash+1:], f.Function[lastDot+1:], f.Line)
+				}
 			}
-
-			details := runtime.FuncForPC(pc)
-			if details == nil {
-				raw.Scp = "unknown"
-			}
-
-			// The full name includes the package path (e.g., "main.bar").
-			// To get just "bar", we can do some string manipulation.
-			fullName := details.Name()
-			lastDotIndex := strings.LastIndex(fullName, ".")
-			if lastDotIndex == -1 {
-				raw.Scp = fullName
-			}
-			raw.Scp = fullName[lastDotIndex+1:]
 		}
 		e = raw
 	}
@@ -200,26 +205,13 @@ func (f *FileSink) Emit(e Event) {
 	defer f.mu.Unlock()
 	var scp string
 	if e.Scope() == "" {
-		pc, _, _, ok := runtime.Caller(2)
-		if ok {
-			details := runtime.FuncForPC(pc)
-			if details != nil {
-				// The full name includes the package path (e.g., "main.bar").
-				// To get just "bar", we can do some string manipulation.
-				pathName, line := details.FileLine(pc)
-				fullName := details.Name()
-				lastSlashIndex := strings.LastIndex(pathName, "/")
-				lastDotIndex := strings.LastIndex(fullName, ".")
-				if lastSlashIndex == -1 || lastDotIndex == -1 {
-					scp = fmt.Sprintf("%s:%s:%d", pathName, fullName, line)
-				} else {
-					scp = fmt.Sprintf("%s:%s:%d", pathName[lastSlashIndex+1:], fullName[lastDotIndex+1:], line)
-				}
-			} else {
-				scp = "unknown"
+		if f, ok := callerOutsideTrace(); ok {
+			lastSlash := strings.LastIndex(f.File, "/")
+			lastDot := strings.LastIndex(f.Function, ".")
+			if lastSlash >= 0 && lastDot >= 0 {
+				scp = fmt.Sprintf("%s:%s:%d", f.File[lastSlash+1:], f.Function[lastDot+1:], f.Line)
 			}
 		}
-
 	}
 
 	// Convert to JSON-friendly format
@@ -233,9 +225,9 @@ func (f *FileSink) Emit(e Event) {
 		"type":         e.Type(),
 	}
 
-	// If it's an EventRaw, include fields map
+	// If it's an EventRaw, include fields map (omit un-encodable values)
 	if raw, ok := e.(*EventRaw); ok {
-		record["fields"] = raw.Fields
+		record["fields"] = sanitizeFields(raw.Fields)
 	} else {
 		// For typed events, use reflection to extract struct fields
 		record["data"] = extractEventData(e)
@@ -250,6 +242,20 @@ func (f *FileSink) Emit(e Event) {
 
 	// Flush after each event to ensure we don't lose data on crash
 	_ = f.writer.Flush()
+}
+
+// sanitizeFields returns a copy of fields with un-JSON-encodable values omitted.
+func sanitizeFields(fields map[string]any) map[string]any {
+	if fields == nil {
+		return nil
+	}
+	out := make(map[string]any, len(fields))
+	for k, v := range fields {
+		if _, err := json.Marshal(v); err == nil {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // extractEventData uses reflection to convert a typed event to a map
