@@ -5,6 +5,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/trace"
 	"github.com/dbd/ShellQuest/internal/utils"
 )
 
@@ -13,10 +14,11 @@ type Factory struct {
 	//speciesRegistry *species.Registry
 	FeatureRegistry *feature.Registry
 	ItemRegistry    *items.Registry
+	Sink            trace.Sink
 }
 
-func NewFactory(fr *feature.Registry, ir *items.Registry) (*Factory, error) {
-	f := Factory{}
+func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Factory, error) {
+	f := Factory{Sink: sink}
 	var err error
 	if fr == nil {
 		f.FeatureRegistry = feature.NewRegistry()

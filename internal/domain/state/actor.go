@@ -311,7 +311,7 @@ func (a *Actor) ToParams() types.Params {
 			Set:     func(v any) { a.baseMoveSpeed = types.DistanceFeet(v.(int)) },
 		},
 		"stats": {
-			Default: types.Stats{},
+			Default: types.DefaultStats(),
 			Hint:    types.HintStats,
 			Get:     func() any { return a.baseStats },
 			Set:     func(v any) { a.baseStats = v.(types.Stats) },
