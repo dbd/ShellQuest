@@ -9,6 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
@@ -35,6 +36,9 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
+	span, end := ctx.Sink.BeginSpan(NewAttackEvent(attacker.ID(), defender.ID()))
+	ctx.Sink = span
+	defer end(nil)
 	actx := hooks.NewAttackCtx(attacker, defender, ctx.RNG)
 
 	if err := executeBeforeAttack(ctx, actx, attacker); err != nil {
@@ -42,6 +46,12 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	}
 
 	if actx.Cancel {
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "attack cancelled",
+			Fields: map[string]any{
+				"cancelled": actx.CancelReason,
+			},
+		})
 		return nil, fmt.Errorf("cancelled")
 	}
 
@@ -49,11 +59,36 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	defenderAC := rules.AC(defender)
 
 	rollCtx := roll.NewContext(attacker, roll.TypeAttack, ctx.RNG)
-	rollCtx.StatModifier = rules.Modifier(attacker, types.Strength)
+	w := attacker.EquippedWeapon()
+	if w == nil {
+		return nil, fmt.Errorf("attacker has no weapon")
+	}
+	ctx.Sink.Emit(&trace.EventRaw{
+		Name: "attacker weapon",
+		Fields: map[string]any{
+			"w.Name":       w.Name(),
+			"w.BaseDamage": w.BaseDamage(),
+		},
+	})
+	rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), true)
 	rollCtx.FlatBonus = actx.HitBonus
 	rollCtx.DC = defenderAC
 
 	rollResult := roll.ExecuteD20(rollCtx)
+	ctx.Sink.Emit(NewAttackRollEvent(
+		attacker.ID(),
+		defender.ID(),
+		rollResult.RawRoll,
+		rollResult.StatModifier,
+		rollResult.DC,
+		rollResult.Success,
+	))
+	ctx.Sink.Emit(&trace.EventRaw{
+		Name: "attacker",
+		Fields: map[string]any{
+			"len(beforedamage)": len(attacker.BeforeDamageHooks()),
+		},
+	})
 
 	// Transfer roll results to attack context
 	actx.RollTotal = rollResult.Total
@@ -72,6 +107,8 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 			return nil, err
 		}
 		if !dctx.Cancel {
+			d := dctx.BaseDamage + dctx.Damage
+			dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
 			if err := executeModifyDamage(ctx, dctx, attacker, defender); err != nil {
 				return nil, err
 			}
@@ -82,10 +119,12 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 			if dctx.ConvertTo != "" {
 				finalType = dctx.ConvertTo
 			}
+			ctx.Sink.Emit(NewDamageEvent(intent.DefenderID, d, dctx.ActualDamage))
+			dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
 			evts = append(evts, events.DealDamage{
 				AttackerID: intent.AttackerID,
 				DefenderID: intent.DefenderID,
-				Amount:     dctx.Damage,
+				Amount:     dctx.ActualDamage,
 				DamageType: finalType,
 			})
 		}
@@ -103,6 +142,14 @@ func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) err
 		if actx.Cancel {
 			break
 		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved BeforeAttack",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"actx":     actx,
+				"f.id":     h.ID(),
+			},
+		})
 	}
 	return nil
 }
@@ -113,6 +160,14 @@ func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
 		if err := h.OnHit(actx); err != nil {
 			return err
 		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved OnHit",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"actx":     actx,
+				"f.id":     h.ID(),
+			},
+		})
 	}
 	return nil
 }
@@ -123,6 +178,13 @@ func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) err
 		if err := h.BeforeDamage(dctx); err != nil {
 			return err
 		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved BeforeDamage",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"f.id":     h.ID(),
+			},
+		})
 	}
 	return nil
 }
@@ -133,11 +195,27 @@ func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Comb
 		if err := h.ModifyAttackingDamage(dctx); err != nil {
 			return err
 		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved ModifyDamage",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"dctx":     dctx,
+				"f.id":     h.ID(),
+			},
+		})
 	}
 	for _, h := range defender.ModifyIncomingDamageHooks() {
 		if err := h.ModifyIncomingDamage(dctx); err != nil {
 			return err
 		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved ModifyIncomingDamage",
+			Fields: map[string]any{
+				"damage": attacker,
+				"dctx":   dctx,
+				"f.id":   h.ID(),
+			},
+		})
 	}
 	return nil
 }

@@ -80,6 +80,20 @@ func (a *Actor) Stats() types.Stats {
 	return a.baseStats
 }
 
+func (a *Actor) ProficiencyBonus() int {
+	tl := 0
+	for _, c := range a.classes {
+		tl += c.Level
+	}
+	pb := tl / 4
+	if tl%4 > 0 {
+		pb += 2
+	} else {
+		pb += 1
+	}
+	return pb
+}
+
 func (a *Actor) ClassLevel(class types.ClassKey) int {
 	return a.classes[class].Level
 }

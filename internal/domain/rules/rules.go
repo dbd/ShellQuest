@@ -27,6 +27,7 @@ type Equipper interface {
 
 type Stater interface {
 	Stats() types.Stats
+	ProficiencyBonus() int
 }
 
 type Factioner interface {
@@ -74,6 +75,22 @@ func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
 		}
 	}
 	return false
+}
+
+func AttackBonus(actor Stater, tags types.Tags, proficient bool) int {
+	str := actor.Stats().Modifier(types.Strength)
+	dex := actor.Stats().Modifier(types.Dexterity)
+	res := str
+	if tags.Has(types.WeaponFinesse) && dex > str {
+		res = dex
+	}
+	if tags.Has(types.AttackRanged) {
+		res = dex
+	}
+	if proficient {
+		res += actor.ProficiencyBonus()
+	}
+	return res
 }
 
 func Modifier(actor Stater, stat types.Stat) int {

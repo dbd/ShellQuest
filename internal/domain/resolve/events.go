@@ -45,3 +45,124 @@ func NewReactedEvent(initiator, reactor types.ActorID, trigger types.ReactionTri
 		Trigger:   trigger,
 	}
 }
+
+type AttackEvent struct {
+	trace.EventRaw
+	Attacker types.ActorID
+	Defender types.ActorID
+}
+
+// Implement Event interface for EventRaw
+func (e *AttackEvent) Scope() string      { return "" }
+func (e *AttackEvent) Level() trace.Level { return trace.Info }
+func (e *AttackEvent) Kind() string       { return "Attack Event" }
+func (e *AttackEvent) String() string {
+	return fmt.Sprintf("%d attacked %d ", e.Attacker, e.Defender)
+}
+func (e *AttackEvent) SpanID() uint64             { return e.SpanId }
+func (e *AttackEvent) ParentSpanID() uint64       { return e.ParentSpanId }
+func (e *AttackEvent) Type() trace.EventType      { return e.EventType }
+func (e *AttackEvent) SetSpanID(id uint64)        { e.SpanId = id }
+func (e *AttackEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
+func (e *AttackEvent) SetType(et trace.EventType) { e.EventType = et }
+func (e *AttackEvent) SendToBridge() bool         { return true }
+
+func NewAttackEvent(attacker, defender types.ActorID) *AttackEvent {
+	return &AttackEvent{
+		EventRaw: trace.EventRaw{
+			Fields: map[string]any{
+				"attacker": attacker,
+				"defender": defender,
+			},
+		},
+		Attacker: attacker,
+		Defender: defender,
+	}
+}
+
+type AttackRollEvent struct {
+	trace.EventRaw
+	Attacker types.ActorID
+	Defender types.ActorID
+	RawRoll  int
+	Bonus    int
+	DC       int
+	Success  bool
+}
+
+// Implement Event interface for EventRaw
+func (e *AttackRollEvent) Scope() string      { return "" }
+func (e *AttackRollEvent) Level() trace.Level { return trace.Info }
+func (e *AttackRollEvent) Kind() string       { return "Attack Event" }
+func (e *AttackRollEvent) String() string {
+	s := "Failed"
+	if e.Success {
+		s = "Success"
+	}
+	return fmt.Sprintf("%s!: %d + %d vs %d ", s, e.RawRoll, e.Bonus, e.DC)
+}
+func (e *AttackRollEvent) SpanID() uint64             { return e.SpanId }
+func (e *AttackRollEvent) ParentSpanID() uint64       { return e.ParentSpanId }
+func (e *AttackRollEvent) Type() trace.EventType      { return e.EventType }
+func (e *AttackRollEvent) SetSpanID(id uint64)        { e.SpanId = id }
+func (e *AttackRollEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
+func (e *AttackRollEvent) SetType(et trace.EventType) { e.EventType = et }
+func (e *AttackRollEvent) SendToBridge() bool         { return true }
+
+func NewAttackRollEvent(attacker, defender types.ActorID, rr, b, dc int, success bool) *AttackRollEvent {
+	return &AttackRollEvent{
+		EventRaw: trace.EventRaw{
+			Fields: map[string]any{
+				"attacker": attacker,
+				"defender": defender,
+				"rawRoll":  rr,
+				"bonus":    b,
+				"dc":       dc,
+				"success":  success,
+			},
+		},
+		Attacker: attacker,
+		Defender: defender,
+		RawRoll:  rr,
+		Bonus:    b,
+		DC:       dc,
+		Success:  success,
+	}
+}
+
+type DamageEvent struct {
+	trace.EventRaw
+	Target types.ActorID
+	Damage int
+	Taken  int
+}
+
+// Implement Event interface for EventRaw
+func (e *DamageEvent) Scope() string      { return "" }
+func (e *DamageEvent) Level() trace.Level { return trace.Info }
+func (e *DamageEvent) Kind() string       { return "Damage Event" }
+func (e *DamageEvent) String() string {
+	return fmt.Sprintf("%d: took damage %d ", e.Target, e.Taken)
+}
+func (e *DamageEvent) SpanID() uint64             { return e.SpanId }
+func (e *DamageEvent) ParentSpanID() uint64       { return e.ParentSpanId }
+func (e *DamageEvent) Type() trace.EventType      { return e.EventType }
+func (e *DamageEvent) SetSpanID(id uint64)        { e.SpanId = id }
+func (e *DamageEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
+func (e *DamageEvent) SetType(et trace.EventType) { e.EventType = et }
+func (e *DamageEvent) SendToBridge() bool         { return true }
+
+func NewDamageEvent(target types.ActorID, dmg, taken int) *DamageEvent {
+	return &DamageEvent{
+		EventRaw: trace.EventRaw{
+			Fields: map[string]any{
+				"target": target,
+				"damage": dmg,
+				"taken":  taken,
+			},
+		},
+		Target: target,
+		Damage: dmg,
+		Taken:  taken,
+	}
+}
