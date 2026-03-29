@@ -31,6 +31,17 @@ func (inv Inventory) GetItem(key ItemInstanceID) Item {
 	return nil
 }
 
+func (inv Inventory) GetKey(key ItemKey) Item {
+	var i Item
+	for _, ip := range inv {
+		i = *ip
+		if i.Key() == key {
+			return i
+		}
+	}
+	return nil
+}
+
 type ActorEquipment struct {
 	Weapon *ItemInstanceID
 	Armor  *ItemInstanceID

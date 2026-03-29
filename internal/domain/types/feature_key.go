@@ -19,6 +19,7 @@ const (
 	FeatureFightingStyle           FeatureKey = "feature.generic.fighting_style"
 
 	FeatureOpportunityAttack FeatureKey = "feature.generic.opportunity_attack"
+	FeatureUnarmedStrike     FeatureKey = "feature.generic.unarmed_strike"
 
 	// Barbarian
 	FeatureRage                 FeatureKey = "feature.barbarian.rage"

@@ -66,6 +66,17 @@ type Stats struct {
 	Cha int // Charisma
 }
 
+func DefaultStats() Stats {
+	return Stats{
+		Str: 10,
+		Dex: 10,
+		Con: 10,
+		Int: 10,
+		Wis: 10,
+		Cha: 10,
+	}
+}
+
 // Get retrieves an ability score by stat type (for saving throws, spell DCs, etc.)
 func (s Stats) Get(stat Stat) int {
 	switch stat {
