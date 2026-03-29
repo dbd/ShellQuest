@@ -45,7 +45,7 @@ func (i *ArmorItem) AC() int {
 }
 
 func (i *ArmorItem) Strength() int {
-	return i.spec.Armor.Strenth
+	return i.spec.Armor.Strength
 }
 
 func (i *ArmorItem) Stealth() bool {

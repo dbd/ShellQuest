@@ -113,7 +113,7 @@ type WeaponSpec struct {
 type ArmorSpec struct {
 	AC       int
 	ACBonus  int
-	Strenth  int
+	Strength int
 	Stealth  bool
 	Category ArmorCategory
 	Tags     Tags
