@@ -50,6 +50,9 @@ func (i *WeaponItem) RollDamage() dice.Dice {
 }
 
 func (i *WeaponItem) Tags() types.Tags {
+	if i.spec.Weapon == nil || i.spec.Weapon.Tags == nil {
+		return types.Tags{}
+	}
 	return i.spec.Weapon.Tags
 }
 
