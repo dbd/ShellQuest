@@ -10,6 +10,7 @@ const (
 	ItemKeyInvalid ItemKey = "item.invalid"
 
 	// WEAPONS
+	ItemKeyWeaponUnarmedStrike ItemKey = "item.weapon.unarmed_strike"
 	ItemKeyWeaponClub          ItemKey = "item.weapon.club"
 	ItemKeyWeaponDagger        ItemKey = "item.weapon.dagger"
 	ItemKeyWeaponGreatclub     ItemKey = "item.weapon.greatclub"

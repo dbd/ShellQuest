@@ -97,10 +97,12 @@ func ApplyParams(schema Params, params map[string]any) {
 			v, ok := params[key]
 			if !ok || v == nil {
 				param.Set(def)
+				continue
 			}
 			s, ok := v.(Stats)
 			if !ok {
 				param.Set(def)
+				continue
 			}
 			param.Set(s)
 		case HintAllegiance:
@@ -112,10 +114,12 @@ func ApplyParams(schema Params, params map[string]any) {
 			v, ok := params[key]
 			if !ok || v == nil {
 				param.Set(def)
+				continue
 			}
 			s, ok := v.(Allegiance)
 			if !ok {
 				param.Set(def)
+				continue
 			}
 			param.Set(s)
 		case HintClassMap:
@@ -127,10 +131,12 @@ func ApplyParams(schema Params, params map[string]any) {
 			v, ok := params[key]
 			if !ok || v == nil {
 				param.Set(def)
+				continue
 			}
 			s, ok := v.(map[ClassKey]int)
 			if !ok {
 				param.Set(def)
+				continue
 			}
 			param.Set(s)
 		case HintSpellSlotState:
@@ -142,10 +148,12 @@ func ApplyParams(schema Params, params map[string]any) {
 			v, ok := params[key]
 			if !ok || v == nil {
 				param.Set(def)
+				continue
 			}
 			s, ok := v.(SpellSlotState)
 			if !ok {
 				param.Set(def)
+				continue
 			}
 			param.Set(s)
 		case HintTurnBudget:
@@ -157,10 +165,12 @@ func ApplyParams(schema Params, params map[string]any) {
 			v, ok := params[key]
 			if !ok || v == nil {
 				param.Set(def)
+				continue
 			}
 			s, ok := v.(TurnBudget)
 			if !ok {
 				param.Set(def)
+				continue
 			}
 			param.Set(s)
 		case HintTags:
