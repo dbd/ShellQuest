@@ -47,8 +47,8 @@ func TestNewDamageCtx(t *testing.T) {
 	if ctx.BaseDamage != 10 {
 		t.Errorf("base damage: expected 10, got %d", ctx.BaseDamage)
 	}
-	if ctx.Damage != 10 {
-		t.Errorf("damage: expected 10, got %d", ctx.Damage)
+	if ctx.Damage != 0 {
+		t.Errorf("damage: expected 0 (dice rolls accumulate here), got %d", ctx.Damage)
 	}
 	if ctx.Tags == nil {
 		t.Error("tags: expected non-nil map")

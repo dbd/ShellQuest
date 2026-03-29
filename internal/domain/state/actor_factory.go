@@ -106,9 +106,13 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 		w = i.(items.Weapon)
 	}
 	if a.equipment.Weapon == nil && w != nil {
+		feat := feature.NewWeapon(w.ID(), w)
 		id := w.ID()
 		a.equipment.Weapon = &id
-		a.addFeature(feature.NewWeapon(w.ID(), w))
+		a.addFeature(feat)
+		if eq, ok := w.(items.Equipable); ok {
+			eq.SetGrantedFeature(feat.ID())
+		}
 	}
 
 	return a, err

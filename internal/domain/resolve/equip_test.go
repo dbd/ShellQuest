@@ -56,12 +56,15 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// No existing weapon — expect a single EquipItem event.
-	if len(evts) != 1 {
-		t.Fatalf("want 1 event, got %d: %v", len(evts), evts)
+	// Actor starts with unarmed strike equipped — expect UnequipItem(unarmed) + EquipItem(dagger).
+	if len(evts) != 2 {
+		t.Fatalf("want 2 events, got %d: %v", len(evts), evts)
 	}
-	if _, ok := evts[0].(events.EquipItem); !ok {
-		t.Fatalf("evts[0]: want EquipItem, got %T", evts[0])
+	if _, ok := evts[0].(events.UnequipItem); !ok {
+		t.Fatalf("evts[0]: want UnequipItem, got %T", evts[0])
+	}
+	if _, ok := evts[1].(events.EquipItem); !ok {
+		t.Fatalf("evts[1]: want EquipItem, got %T", evts[1])
 	}
 
 	for _, e := range evts {

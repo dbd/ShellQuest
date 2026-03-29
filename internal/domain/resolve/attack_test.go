@@ -9,11 +9,13 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func makeCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
 	return Ctx{
-		RNG: rng,
+		RNG:  rng,
+		Sink: trace.NopSink{},
 		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			a, ok := actors[id]
 			return a, ok
@@ -22,7 +24,8 @@ func makeCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
 }
 
 func newActor(id types.ActorID, stats types.Stats) *testutil.Actor {
-	return testutil.NewMockActor(id).WithStats(stats)
+	w := &testutil.StubWeaponItem{ItemName: "Unarmed Strike", ItemDamage: 1}
+	return testutil.NewMockActor(id).WithStats(stats).WithWeapon(w)
 }
 
 // TestResolveAttackIntent_Hit verifies that a hit produces Attack + TurnBudgetSpent events + DealDamage.

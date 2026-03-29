@@ -31,7 +31,6 @@ func NewDamageCtx(attacker types.AttackerProgressor, defender types.Combatant, b
 		Tags:       make(types.Tags),
 		Rng:        rng,
 		BaseDamage: baseDamage,
-		Damage:     baseDamage,
 		Data:       make(map[string]interface{}),
 	}
 }
