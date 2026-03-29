@@ -33,6 +33,15 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 		case *state.TurnStartedEvent:
 			b.WriteString(l.String())
 			b.WriteRune('\n')
+		case *resolve.AttackEvent:
+			b.WriteString(l.String())
+			b.WriteRune('\n')
+		case *resolve.AttackRollEvent:
+			b.WriteString(l.String())
+			b.WriteRune('\n')
+		case *resolve.DamageEvent:
+			b.WriteString(l.String())
+			b.WriteRune('\n')
 		}
 	}
 	ctx.logsView.SetContent(b.String())
