@@ -23,6 +23,7 @@ type Actor struct {
 	BaseStats   types.Stats
 	HP          int
 	MaxHP       int
+	Prof        int
 	Classes     map[types.ClassKey]int
 	Feats       *MockFeatureManager
 	Effs        *MockEffectManager
@@ -40,6 +41,7 @@ func (a *Actor) Stats() types.Stats           { return a.BaseStats }
 func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) BaseMove() types.DistanceFeet { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
+func (a *Actor) ProficiencyBonus() int        { return a.Prof }
 
 func (a *Actor) Equipment() types.ActorEquipment         { return a.Equip }
 func (a *Actor) Inventory() types.Inventory              { return a.Inv }
@@ -70,6 +72,12 @@ func (a *Actor) Modifier(score int) int { return (score - 10) / 2 }
 // With* builders mutate and return the receiver for chaining.
 func (a *Actor) WithArmor(s items.Armor) *Actor {
 	a.Armor = s
+	return a
+}
+
+// With* builders mutate and return the receiver for chaining.
+func (a *Actor) WithProfBonus(s int) *Actor {
+	a.Prof = s
 	return a
 }
 

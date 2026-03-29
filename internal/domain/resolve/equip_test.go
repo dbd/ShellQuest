@@ -22,7 +22,7 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 		t.Fatalf("failed to create dagger: %v", err)
 	}
 
-	f, err := state.NewFactory(nil, nil)
+	f, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error creating the factory: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 
 	var firstItem types.Item = first
 	var secondItem types.Item = second
-	f, err := state.NewFactory(nil, nil)
+	f, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error creating the factory: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
 	rope, _ := items.NewItem(types.ItemTemplate{Key: "item.rope", BaseName: "Rope", Weight: 2})
 	var ropeItem types.Item = rope
 
-	f, err := state.NewFactory(nil, nil)
+	f, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error creating the factory: %v", err)
 	}
