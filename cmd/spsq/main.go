@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/dbd/ShellQuest/internal/adapaters/save"
 	"github.com/dbd/ShellQuest/internal/client"
-	"github.com/dbd/ShellQuest/internal/controller"
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"

@@ -936,7 +936,7 @@ If something does not fit this model, fix the model.
 - **EffectManager** — actor's active effects with lifecycle caches
 - **Hook** — interface implemented by features for pipeline dispatch
 - **Game** — `internal/game.Game`; owns global state, turn order, and orchestrates the game loop
-- **Controller** — `internal/controller.Controller`; per-actor decision-maker; AI or player
+- **Controller** — `internal/domain/controller.Controller`; per-actor decision-maker; AI or player
 - **TurnCtx** — read-only view of state passed to a Controller each turn (`ActorID`, `*state.State`, `*registry.Registry`)
 - **ControllerCtx** — per-call context passed alongside TurnCtx; carries `trace.Sink`
 - **RNG** — randomness interface; only `internal/rand` implements it; injected by `game` into `resolve.Ctx`

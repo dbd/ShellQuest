@@ -1,7 +1,7 @@
 package game
 
 import (
-	"github.com/dbd/ShellQuest/internal/controller"
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
