@@ -66,7 +66,7 @@ func main() {
 		}
 		for id := range s.Actors {
 			if playerSet[id] {
-				g.AddController(id, controller.NewPlayer(id))
+				g.AddController(id, controller.NewPlayer(id, nil))
 			} else {
 				g.AddController(id, controller.NewAI(id))
 			}
@@ -99,7 +99,7 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		g.AddController(ba.ID(), controller.NewPlayer(ba.ID()))
+		g.AddController(ba.ID(), controller.NewPlayer(ba.ID(), nil))
 
 		ac = map[string]any{
 			"name":          "Gorwin",

@@ -155,16 +155,9 @@ Each step must leave `make build` and `make test` passing.
 
 ---
 
-### Step 2 — Move `controller` to `domain/controller`
+### ~~Step 2 — Move `controller` to `domain/controller`~~ ✓ DONE
 
-**Files:** `internal/domain/controller/` (new location), all importers of `internal/controller`
-
-- Move all files from `internal/controller/` to `internal/domain/controller/`
-- Update import paths in `internal/game/` and any other importers
-- Update `docs/README.md` package tree and dependency rules
-- No behavior change
-
-`make test` passes.
+`internal/domain/controller/` exists with all files moved. Import paths updated in `game/`, `cmd/`, and test files. Commit `774b5e5`.
 
 ---
 

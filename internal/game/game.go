@@ -56,7 +56,7 @@ func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 	case *controller.AIController:
 		g.controllers[id] = controller.NewAI(id)
 	case *controller.PlayerController:
-		g.controllers[id] = controller.NewPlayer(id)
+		g.controllers[id] = controller.NewPlayer(id, nil)
 	}
 }
 
