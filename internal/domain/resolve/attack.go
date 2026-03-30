@@ -74,14 +74,14 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	rollCtx.FlatBonus = actx.HitBonus
 	rollCtx.DC = defenderAC
 
-	rollResult := roll.ExecuteD20(rollCtx)
+	rollCtx.RollD20()
 	ctx.Sink.Emit(NewAttackRollEvent(
 		attacker.ID(),
 		defender.ID(),
-		rollResult.RawRoll,
-		rollResult.StatModifier,
-		rollResult.DC,
-		rollResult.Success,
+		rollCtx.RawRoll,
+		rollCtx.StatModifier,
+		rollCtx.DC,
+		rollCtx.Success,
 	))
 	ctx.Sink.Emit(&trace.EventRaw{
 		Name: "attacker",
@@ -91,10 +91,10 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	})
 
 	// Transfer roll results to attack context
-	actx.RollTotal = rollResult.Total
-	actx.Hit = rollResult.Success || rollResult.Natural20 // Natural 20 always hits
-	actx.RawRoll = rollResult.RawRoll
-	actx.Natural20 = rollResult.Natural20
+	actx.RollTotal = rollCtx.Total
+	actx.Hit = rollCtx.Success || rollCtx.Natural20 // Natural 20 always hits
+	actx.RawRoll = rollCtx.RawRoll
+	actx.Natural20 = rollCtx.Natural20
 
 	// Phase 3: OnHit (if hit)
 	if actx.Hit {

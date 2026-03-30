@@ -1,12 +1,15 @@
 package hooks
 
+import "github.com/dbd/ShellQuest/internal/domain/types"
+
 type RollCtx interface {
 	SetAdvantage()
 	SetDisadvantage()
 	AddFlatBonus(bonus int)
-	SetForceReroll()
 	GetRawRoll() int
 	IsCancelled()
+	RollType() types.RollType
+	Reroll(reason string) bool
 }
 
 type RollResult interface {

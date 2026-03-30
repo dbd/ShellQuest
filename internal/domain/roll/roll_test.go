@@ -64,21 +64,6 @@ func TestNewContext_Defaults(t *testing.T) {
 	}
 }
 
-// --- Result methods ---
-
-func TestResult_Methods(t *testing.T) {
-	r := &Result{Total: 17, Natural1: false, Natural20: true}
-	if r.TotalRoll() != 17 {
-		t.Errorf("TotalRoll: expected 17, got %d", r.TotalRoll())
-	}
-	if r.IsNatural1() {
-		t.Error("IsNatural1: expected false")
-	}
-	if !r.IsNatural20() {
-		t.Error("IsNatural20: expected true")
-	}
-}
-
 // --- ExecuteD20 ---
 
 func TestExecuteD20_Cancelled(t *testing.T) {
@@ -86,12 +71,12 @@ func TestExecuteD20_Cancelled(t *testing.T) {
 	rng := testutil.FixedRNGVal{Val: 10}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.Cancel = true
-	r := ExecuteD20(ctx)
-	if r.Success {
+	ctx.RollD20()
+	if ctx.Success {
 		t.Error("expected no success on cancelled roll")
 	}
-	if r.RawRoll != 0 {
-		t.Errorf("expected RawRoll=0 on cancelled roll, got %d", r.RawRoll)
+	if ctx.RawRoll != 0 {
+		t.Errorf("expected RawRoll=0 on cancelled roll, got %d", ctx.RawRoll)
 	}
 }
 
@@ -101,14 +86,14 @@ func TestExecuteD20_Normal(t *testing.T) {
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.StatModifier = 3
 	ctx.DC = 14
-	r := ExecuteD20(ctx)
-	if r.RawRoll != 12 {
-		t.Errorf("expected RawRoll=12, got %d", r.RawRoll)
+	ctx.RollD20()
+	if ctx.RawRoll != 12 {
+		t.Errorf("expected RawRoll=12, got %d", ctx.RawRoll)
 	}
-	if r.Total != 15 { // 12+3
-		t.Errorf("expected Total=15, got %d", r.Total)
+	if ctx.Total != 15 { // 12+3
+		t.Errorf("expected Total=15, got %d", ctx.Total)
 	}
-	if !r.Success {
+	if !ctx.Success {
 		t.Error("expected success (15 >= 14)")
 	}
 }
@@ -119,13 +104,13 @@ func TestExecuteD20_Normal_WithBonusDice(t *testing.T) {
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	// Manually add bonus dice results to cover sumSlice loop body
 	ctx.BonusDice = []int{3, 2}
-	r := ExecuteD20(ctx)
+	ctx.RollD20()
 	// Total = 10 + 0 (StatMod) + 0 (FlatBonus) + 3 + 2 = 15; BonusDice result = 5
-	if r.BonusDice != 5 {
-		t.Errorf("bonus dice: expected 5, got %d", r.BonusDice)
+	if ctx.BonusRolled != 5 {
+		t.Errorf("bonus dice: expected 5, got %d", ctx.BonusDice)
 	}
-	if r.Total != 15 {
-		t.Errorf("total: expected 15, got %d", r.Total)
+	if ctx.Total != 15 {
+		t.Errorf("total: expected 15, got %d", ctx.Total)
 	}
 }
 
@@ -133,8 +118,8 @@ func TestExecuteD20_Natural20(t *testing.T) {
 	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 20}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
-	r := ExecuteD20(ctx)
-	if !r.Natural20 {
+	ctx.RollD20()
+	if !ctx.Natural20 {
 		t.Error("expected Natural20")
 	}
 }
@@ -143,8 +128,8 @@ func TestExecuteD20_Natural1(t *testing.T) {
 	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 1}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
-	r := ExecuteD20(ctx)
-	if !r.Natural1 {
+	ctx.RollD20()
+	if !ctx.Natural1 {
 		t.Error("expected Natural1")
 	}
 }
@@ -154,8 +139,8 @@ func TestExecuteD20_ForceReroll(t *testing.T) {
 	rng := testutil.FixedRNGVal{Val: 10}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.ForceReroll = true
-	r := ExecuteD20(ctx)
-	if !r.Rerolled {
+	ctx.RollD20()
+	if !ctx.Rerolled {
 		t.Error("expected Rerolled=true")
 	}
 }
@@ -166,9 +151,9 @@ func TestExecuteD20_Advantage_PicksHigher(t *testing.T) {
 	rng := &testutil.SeqRNG{Vals: []int{10, 15}}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
-	r := ExecuteD20(ctx)
-	if r.RawRoll != 15 {
-		t.Errorf("advantage: expected RawRoll=15, got %d", r.RawRoll)
+	ctx.RollD20()
+	if ctx.RawRoll != 15 {
+		t.Errorf("advantage: expected RawRoll=15, got %d", ctx.RawRoll)
 	}
 }
 
@@ -178,9 +163,9 @@ func TestExecuteD20_Advantage_KeepsFirst(t *testing.T) {
 	rng := &testutil.SeqRNG{Vals: []int{15, 10}}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
-	r := ExecuteD20(ctx)
-	if r.RawRoll != 15 {
-		t.Errorf("advantage (keep first): expected RawRoll=15, got %d", r.RawRoll)
+	ctx.RollD20()
+	if ctx.RawRoll != 15 {
+		t.Errorf("advantage (keep first): expected RawRoll=15, got %d", ctx.RawRoll)
 	}
 }
 
@@ -190,9 +175,9 @@ func TestExecuteD20_Disadvantage_PicksLower(t *testing.T) {
 	rng := &testutil.SeqRNG{Vals: []int{15, 10}}
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.SetDisadvantage()
-	r := ExecuteD20(ctx)
-	if r.RawRoll != 10 {
-		t.Errorf("disadvantage: expected RawRoll=10, got %d", r.RawRoll)
+	ctx.RollD20()
+	if ctx.RawRoll != 10 {
+		t.Errorf("disadvantage: expected RawRoll=10, got %d", ctx.RawRoll)
 	}
 }
 
@@ -203,9 +188,9 @@ func TestExecuteD20_BothAdvantageCancelOut(t *testing.T) {
 	ctx := NewContext(actor, types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
 	ctx.SetDisadvantage()
-	r := ExecuteD20(ctx)
-	if r.RawRoll != 10 {
-		t.Errorf("expected RawRoll=10, got %d", r.RawRoll)
+	ctx.RollD20()
+	if ctx.RawRoll != 10 {
+		t.Errorf("expected RawRoll=10, got %d", ctx.RawRoll)
 	}
 }
 
