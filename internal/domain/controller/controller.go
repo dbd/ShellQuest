@@ -11,6 +11,7 @@ import (
 type Controller interface {
 	ID() types.ActorID
 	NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error)
+	Reroll(reason string) bool
 }
 
 type ControllerCtx struct {
