@@ -25,37 +25,6 @@ type Rng interface {
 	Roll(sides int) int
 }
 
-// Result holds the outcome of a d20 roll
-type Result struct {
-	Actor Roller
-	Type  types.RollType
-	Tags  types.Tags
-
-	// Roll details
-	RawRoll   int  // The unmodified d20 result
-	Rerolled  bool // Was the die rerolled (e.g., Luck)
-	Natural1  bool // Rolled a natural 1
-	Natural20 bool // Rolled a natural 20
-
-	// Modifiers
-	StatModifier int // Ability score modifier
-	BonusDice    int // Additional dice rolls (e.g., Bless 1d4)
-	FlatBonus    int // Flat bonuses
-	Advantage    bool
-	Disadvantage bool
-
-	// Final result
-	Total int // Final total after all modifiers
-
-	// Target
-	DC      int  // Difficulty class (if applicable)
-	Success bool // Did the roll meet/exceed DC?
-}
-
-func (r *Result) TotalRoll() int    { return r.Total }
-func (r *Result) IsNatural1() bool  { return r.Natural1 }
-func (r *Result) IsNatural20() bool { return r.Natural20 }
-
 // Context holds state during roll execution
 type Context struct {
 	Actor Roller
@@ -73,22 +42,34 @@ type Context struct {
 	Disadvantage bool
 
 	// Roll state (modified during execution)
-	RawRoll   int
-	Rerolled  bool
-	BonusDice []int // Results of bonus dice (e.g., Bless)
+	RawRoll     int
+	Rerolled    bool
+	BonusDice   []int // Results of bonus dice (e.g., Bless)
+	BonusRolled int
+	Total       int
+	Rolled      int
+
+	// Results
+	Natural1  bool
+	Natural20 bool
+	Success   bool
 
 	// Control
 	ForceReroll  bool // Set by hooks to request a reroll
 	Cancel       bool // Cancel the roll entirely
 	CancelReason string
+	rerollFn     func(string) bool
+	wantsReroll  bool
 }
 
-func (c *Context) SetAdvantage()          { c.Advantage = true }
-func (c *Context) SetDisadvantage()       { c.Disadvantage = true }
-func (c *Context) AddFlatBonus(bonus int) { c.FlatBonus += bonus }
-func (c *Context) SetForceReroll()        { c.ForceReroll = true }
-func (c *Context) GetRawRoll() int        { return c.RawRoll }
-func (c *Context) IsCancelled()           { c.Cancel = true }
+func (c *Context) SetAdvantage()            { c.Advantage = true }
+func (c *Context) SetDisadvantage()         { c.Disadvantage = true }
+func (c *Context) AddFlatBonus(bonus int)   { c.FlatBonus += bonus }
+func (c *Context) SetForceReroll()          { c.ForceReroll = true }
+func (c *Context) GetRawRoll() int          { return c.RawRoll }
+func (c *Context) IsCancelled()             { c.Cancel = true }
+func (c *Context) RollType() types.RollType { return c.Type }
+func (c *Context) Reroll()                  { c.RollD20() }
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
 func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
@@ -103,15 +84,10 @@ func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
 
 // ExecuteD20 performs a complete d20 roll with hooks
 // It is up to the caller to resolve the roll hooks
-func ExecuteD20(ctx *Context) *Result {
+func (ctx *Context) RollD20() {
 	if ctx.Cancel {
-		return &Result{
-			Actor:   ctx.Actor,
-			Type:    ctx.Type,
-			Tags:    ctx.Tags,
-			DC:      ctx.DC,
-			Success: false,
-		}
+		ctx.Success = false
+		return
 	}
 
 	// Roll the d20
@@ -145,24 +121,11 @@ func ExecuteD20(ctx *Context) *Result {
 		total += bonusDie
 	}
 
-	// Build result
-	return &Result{
-		Actor:        ctx.Actor,
-		Type:         ctx.Type,
-		Tags:         ctx.Tags,
-		RawRoll:      ctx.RawRoll,
-		Rerolled:     ctx.Rerolled,
-		Natural1:     ctx.RawRoll == 1,
-		Natural20:    ctx.RawRoll == 20,
-		StatModifier: ctx.StatModifier,
-		BonusDice:    sumSlice(ctx.BonusDice),
-		FlatBonus:    ctx.FlatBonus,
-		Advantage:    ctx.Advantage,
-		Disadvantage: ctx.Disadvantage,
-		Total:        total,
-		DC:           ctx.DC,
-		Success:      total >= ctx.DC,
-	}
+	ctx.Natural1 = ctx.RawRoll == 1
+	ctx.Natural20 = ctx.RawRoll == 20
+	ctx.BonusRolled = sumSlice(ctx.BonusDice)
+	ctx.Total = total
+	ctx.Success = total >= ctx.DC
 }
 
 func Initiative(a InitiativeRoller, rng Rng) int {
