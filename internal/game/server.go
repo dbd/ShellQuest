@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/dbd/ShellQuest/internal/adapaters/save"
-	"github.com/dbd/ShellQuest/internal/controller"
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
