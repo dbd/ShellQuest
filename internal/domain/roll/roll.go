@@ -56,28 +56,12 @@ func (r *Result) TotalRoll() int    { return r.Total }
 func (r *Result) IsNatural1() bool  { return r.Natural1 }
 func (r *Result) IsNatural20() bool { return r.Natural20 }
 
-// Decider makes choices during roll execution (e.g., whether to use optional rerolls)
-// Implementation lives in game layer to handle AI vs player differently
-type Decider interface {
-	ShouldReroll(reason string) bool
-}
-
-// AutoDecider always accepts beneficial rerolls (for AI/NPCs)
-type AutoDecider struct{}
-
-func (AutoDecider) ShouldReroll(reason string) bool {
-	return true // AI always uses beneficial abilities
-}
-
 // Context holds state during roll execution
 type Context struct {
 	Actor Roller
 	Type  types.RollType
 	Tags  types.Tags
 	Rng   Rng
-
-	// Decision maker (optional, defaults to auto-accept)
-	Decider Decider
 
 	// Target
 	DC int
@@ -113,16 +97,8 @@ func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
 		Type:      rollType,
 		Tags:      make(types.Tags),
 		Rng:       rng,
-		Decider:   AutoDecider{}, // Default to auto-accept for NPCs
 		BonusDice: make([]int, 0),
 	}
-}
-
-// NewContextWithDecider creates a new roll context with a custom decider
-func NewContextWithDecider(a Roller, rollType types.RollType, rng Rng, decider Decider) *Context {
-	ctx := NewContext(a, rollType, rng)
-	ctx.Decider = decider
-	return ctx
 }
 
 // ExecuteD20 performs a complete d20 roll with hooks

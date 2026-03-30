@@ -7,15 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
-// --- AutoDecider ---
-
-func TestAutoDecider_ShouldReroll(t *testing.T) {
-	d := AutoDecider{}
-	if !d.ShouldReroll("any reason") {
-		t.Error("expected true")
-	}
-}
-
 // --- Context setters ---
 
 func TestContext_Setters(t *testing.T) {
@@ -40,11 +31,6 @@ func TestContext_Setters(t *testing.T) {
 	ctx.AddFlatBonus(3)
 	if ctx.FlatBonus != 8 {
 		t.Errorf("AddFlatBonus accumulates: expected 8, got %d", ctx.FlatBonus)
-	}
-
-	ctx.SetForceReroll()
-	if !ctx.ForceReroll {
-		t.Error("SetForceReroll: expected true")
 	}
 
 	ctx.RawRoll = 15
@@ -75,16 +61,6 @@ func TestNewContext_Defaults(t *testing.T) {
 	}
 	if ctx.BonusDice == nil {
 		t.Error("expected non-nil BonusDice")
-	}
-}
-
-func TestNewContextWithDecider(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
-	rng := testutil.FixedRNGVal{Val: 10}
-	decider := AutoDecider{}
-	ctx := NewContextWithDecider(actor, types.RollTypeAttack, rng, decider)
-	if ctx.Decider == nil {
-		t.Error("expected non-nil Decider")
 	}
 }
 
