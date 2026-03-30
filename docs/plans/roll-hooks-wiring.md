@@ -7,8 +7,10 @@ exposed on Actor but never invoked. Resolvers call `roll.ExecuteD20()` without r
 hooks. This blocks features like Bless (ModifyRoll), Bardic Inspiration (ModifyRoll), and
 Halfling Lucky (AfterRoll + optional reroll decision).
 
-This plan also moves `controller` into `domain/` so that `resolve` can reference it directly,
-eliminating the need for a separate Decider abstraction.
+This plan also moves `controller` into `domain/` because `CanReroll` is a functional dependency
+— it directly affects game outcomes. Functional dependencies must be explicit in the import
+graph; hiding them behind a local interface (like `Combatant`) is appropriate only for
+observational or structural concerns, not load-bearing decisions.
 
 ---
 
@@ -20,10 +22,10 @@ eliminating the need for a separate Decider abstraction.
 | AfterRoll signature | `AfterRoll(ctx RollCtx, result RollResult)` |
 | Optional reroll signal | `RollCtx.CanReroll(reason string) bool` — calls controller; sets reroll flag iff approved |
 | Roll type filter | `RollCtx.RollType() types.RollType` — hooks imports types, not roll |
-| Decision maker | `controller.Controller` gains `CanReroll(reason string) bool`; resolve.Ctx gets ControllerLookup |
+| Decision maker | `controller.Controller` gains `CanReroll(reason string) bool`; `resolve.Ctx` gets `ControllerLookup` |
 | AI reroll | `AIController.CanReroll` returns true (Halfling Lucky has no resource cost) |
 | Player reroll | `PlayerController` holds an injected `func(string) bool`; server provides closure over `s.events`/`s.intents` at construction |
-| controller location | Moved to `domain/controller/` so resolve can import it |
+| controller location | Moved to `domain/controller/` — functional dependency must be explicit in the import graph |
 
 ---
 
@@ -31,9 +33,16 @@ eliminating the need for a separate Decider abstraction.
 
 ### Package change: controller → domain/controller
 
-`controller` currently lives at `internal/controller`. It imports only `types`, `state`,
-`registry`, `intent`, `trace`. Moving it to `internal/domain/controller` lets `resolve` import
-it without a cycle.
+`controller` moves from `internal/controller` to `internal/domain/controller`.
+
+`controller` has a *functional* dependency from the domain: `CanReroll` directly affects roll
+outcomes. This is categorically different from `trace`, where every `sink.Emit` call could be
+removed with no change to game state. Functional dependencies must be represented explicitly in
+the import graph — hiding them behind a local interface in `resolve` would be technically
+correct but architecturally dishonest.
+
+Placing `controller` in `domain/` makes the dependency explicit: `resolve` imports
+`domain/controller` the same way it imports `domain/hooks` or `domain/rules`.
 
 ### controller.Controller interface addition
 
@@ -140,15 +149,9 @@ func (l *Lucky) AfterRoll(ctx hooks.RollCtx, result hooks.RollResult) {
 
 Each step must leave `make build` and `make test` passing.
 
-### Step 1 — Move `roll.Type` to `types`
+### ~~Step 1 — Move `roll.Type` to `types`~~ ✓ DONE
 
-**Files:** `internal/domain/types/roll.go` (new), `internal/domain/roll/roll.go`, all files referencing `roll.TypeX`
-
-- Add `types.RollType` with constants: `RollTypeAttack`, `RollTypeSavingThrow`, `RollTypeAbilityCheck`, `RollTypeSkillCheck`, `RollTypeInitiative`
-- Replace `roll.Type` with `types.RollType` in `roll.go`; remove the local type definition
-- Update any references to `roll.TypeX` constants across the codebase
-
-Pure rename/move — no logic change. `make test` passes.
+`types.RollType` already exists in `internal/domain/types/roll.go` with all constants and `String()`. `roll.go` already uses `types.RollType` throughout. No local type remains in the roll package.
 
 ---
 
