@@ -58,6 +58,9 @@ func (a *Actor) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
 	return a.Feats.ModifyIncomingDamageHooks()
 }
 func (a *Actor) AfterDamageHooks() []hooks.AfterDamage { return a.Feats.AfterDamageHooks() }
+func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll   { return a.Feats.BeforeRollHooks() }
+func (a *Actor) AfterRollHooks() []hooks.AfterRoll     { return a.Feats.AfterRollHooks() }
+func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll   { return a.Feats.ModifyRollHooks() }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

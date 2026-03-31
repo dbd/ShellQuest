@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"time"
 )
@@ -164,6 +165,9 @@ const (
 )
 
 func ErrorEvent(name string, err error) *EventRaw {
+	if err == nil {
+		err = fmt.Errorf("nil")
+	}
 	return &EventRaw{
 		Name: name,
 		Lvl:  Error,

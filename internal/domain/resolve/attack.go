@@ -74,6 +74,22 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	rollCtx.FlatBonus = actx.HitBonus
 	rollCtx.DC = defenderAC
 
+	ctrl, ok := ctx.ControllerLookup(attacker.ID())
+	var hrctx hooks.RollCtx
+	if !ok {
+		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup controller", nil))
+	} else {
+		hrctx = hooks.RollCtx{RollCtx: rollCtx, ShouldReroll: ctrl.Reroll}
+	}
+
+	if ctrl != nil {
+		for _, h := range attacker.BeforeRollHooks() {
+			h.BeforeRoll(&hrctx)
+		}
+		for _, h := range attacker.ModifyRollHooks() {
+			h.ModifyRoll(&hrctx)
+		}
+	}
 	rollCtx.RollD20()
 	ctx.Sink.Emit(NewAttackRollEvent(
 		attacker.ID(),
@@ -83,12 +99,12 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		rollCtx.DC,
 		rollCtx.Success,
 	))
-	ctx.Sink.Emit(&trace.EventRaw{
-		Name: "attacker",
-		Fields: map[string]any{
-			"len(beforedamage)": len(attacker.BeforeDamageHooks()),
-		},
-	})
+
+	if ctrl != nil {
+		for _, h := range attacker.AfterRollHooks() {
+			h.AfterRoll(&hrctx)
+		}
+	}
 
 	// Transfer roll results to attack context
 	actx.RollTotal = rollCtx.Total

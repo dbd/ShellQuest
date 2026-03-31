@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -19,6 +20,10 @@ func makeCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
 		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			a, ok := actors[id]
 			return a, ok
+		},
+		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
+			a := controller.NewAI(id)
+			return a, false
 		},
 	}
 }

@@ -122,3 +122,9 @@ type IntentEndTurn struct {
 }
 
 func (IntentEndTurn) Name() string { return "IntentEndTurn" }
+
+type IntentReroll struct {
+	Accepted bool
+}
+
+func (IntentReroll) Name() string { return "IntentReroll" }
