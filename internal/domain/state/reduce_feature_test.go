@@ -58,7 +58,8 @@ func TestReduceActivateFeature_UsesFeature(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 20)
 
 	rageID := types.NewFeatureInstanceID()
-	rage := class.NewRage(rageID, types.ClassBarbarian)
+	f := class.NewRage(types.ClassBarbarian)
+	rage := (*f).(*class.Rage)
 	// OnRest grants uses so the feature is in an activated state.
 	_ = rage.OnRest(&hooks.RestCtx{Actor: &testutil.Actor{
 		ActorID: actorID,

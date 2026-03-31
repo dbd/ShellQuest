@@ -157,13 +157,13 @@ const (
 	FeatureEldritchMaster      FeatureKey = "feature.warlock.eldritch_master"
 
 	// Wizard
-	FeatureRitualAdept     FeatureKey = "feature.wizar.ritual_adept"
-	FeatureArcaneRecovery  FeatureKey = "feature.wizar.arcane_recovery"
-	FeatureScholar         FeatureKey = "feature.wizar.scholar"
-	FeatureWizardSubclass  FeatureKey = "feature.wizar.wizard_subclass"
-	FeatureMemorizeSpell   FeatureKey = "feature.wizar.memorize_spell"
-	FeatureSpellMastery    FeatureKey = "feature.wizar.spell_mastery"
-	FeatureSignatureSpells FeatureKey = "feature.wizar.signature_spells"
+	FeatureRitualAdept     FeatureKey = "feature.wizard.ritual_adept"
+	FeatureArcaneRecovery  FeatureKey = "feature.wizard.arcane_recovery"
+	FeatureScholar         FeatureKey = "feature.wizard.scholar"
+	FeatureWizardSubclass  FeatureKey = "feature.wizard.wizard_subclass"
+	FeatureMemorizeSpell   FeatureKey = "feature.wizard.memorize_spell"
+	FeatureSpellMastery    FeatureKey = "feature.wizard.spell_mastery"
+	FeatureSignatureSpells FeatureKey = "feature.wizard.signature_spells"
 
 	// Effect applied Features
 	FeatureRaging FeatureKey = "feature.effect.raging"
@@ -171,4 +171,6 @@ const (
 	// Features for the equipment on an actor
 	FeatureWeapon FeatureKey = "feature.item.weapon"
 	FeatureArmor  FeatureKey = "feature.item.armor"
+
+	FeatureLucky FeatureKey = "feature.halfling.lucky"
 )
