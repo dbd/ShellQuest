@@ -114,19 +114,19 @@ type RollCtx struct {
 
 `RollResult` interface is **removed**.
 
-Hook interfaces all take `hooks.RollCtx` by value (small struct — two pointer-sized fields):
+Hook interfaces all take `*hooks.RollCtx` (pointer):
 
 ```go
-type BeforeRoll interface{ BeforeRoll(ctx RollCtx) }
-type ModifyRoll interface{ ModifyRoll(ctx RollCtx) }
-type AfterRoll  interface{ AfterRoll(ctx RollCtx) }
+type BeforeRoll interface{ BeforeRoll(ctx *RollCtx) }
+type ModifyRoll interface{ ModifyRoll(ctx *RollCtx) }
+type AfterRoll  interface{ AfterRoll(ctx *RollCtx) }
 ```
 
 Hooks access roll state via `ctx.RollCtx.*` and check the reroll decision via `ctx.ShouldReroll`:
 
 ```go
 // Lucky AfterRoll
-func (l *Lucky) AfterRoll(ctx hooks.RollCtx) {
+func (l *Lucky) AfterRoll(ctx *hooks.RollCtx) {
     if ctx.RollCtx.RawRoll == 1 && ctx.ShouldReroll("Lucky") {
         ctx.RollCtx.Reroll()
     }
@@ -150,7 +150,7 @@ type Ctx struct {
 1. Build rollCtx := roll.NewContext(attacker, types.RollTypeAttack, ctx.RNG)
    Set StatModifier, FlatBonus, DC
 2. Lookup controller via ctx.ControllerLookup(attacker.ID())
-3. d20ctx := hooks.RollCtx{RollCtx: rollCtx, ShouldReroll: ctrl.Reroll}
+3. d20ctx := &hooks.RollCtx{RollCtx: rollCtx, ShouldReroll: ctrl.Reroll}
 4. for _, h := range attacker.BeforeRollHooks()  { h.BeforeRoll(d20ctx) }
 5. for _, h := range attacker.ModifyRollHooks()  { h.ModifyRoll(d20ctx) }
 6. rollCtx.RollD20()
@@ -196,45 +196,15 @@ Each step must leave `make build` and `make test` passing.
 
 ---
 
-### Step 4 — Refactor `roll.Context`; remove `roll.Result` and `ExecuteD20`
+### ~~Step 4 — Refactor `roll.Context`; remove `roll.Result` and `ExecuteD20`~~ ✓ DONE
 
-**Files:** `internal/domain/roll/roll.go`, `internal/domain/roll/roll_test.go`, `internal/domain/hooks/roll.go`, `internal/domain/resolve/attack.go`
-
-**roll.go:**
-- Move result fields from `roll.Result` onto `roll.Context`: `Natural1 bool`, `Natural20 bool`, `Rerolled bool`, `Success bool`. `RawRoll` and computed total fields are already on Context.
-- Add `RollD20()` void method — current `ExecuteD20` logic, writes result fields to Context fields
-- Add `Reroll()` void method — calls `RollD20()`, sets `Rerolled = true`
-- Remove `roll.Result` struct and `ExecuteD20` function
-- Remove `ForceReroll bool`, `SetForceReroll()`, and any ForceReroll block
-
-**hooks/roll.go:**
-- Add `import "github.com/dbd/ShellQuest/internal/domain/roll"`
-- Replace `RollCtx` interface with `RollCtx` struct: `{ RollCtx *roll.Context; ShouldReroll func(string) bool }`
-- Remove `RollResult` interface
-- Update `BeforeRoll`, `ModifyRoll`, `AfterRoll` interfaces to take `hooks.RollCtx` (by value)
-
-**attack.go:**
-- Replace `rollResult := roll.ExecuteD20(rollCtx)` with `rollCtx.RollD20()`
-- Read result fields from `rollCtx` directly: `rollCtx.RawRoll`, `rollCtx.Total`, `rollCtx.Success`, `rollCtx.Natural20`
-
-**roll_test.go:**
-- Remove `TestExecuteD20_ForceReroll` and `SetForceReroll` assertion
-- Add tests for `RollD20()` and `Reroll()` methods
-
-`make test` passes.
+`roll.Result` removed; result fields (`Natural1`, `Natural20`, `Rerolled`, `Success`) live on `roll.Context`. `RollD20()` and `Reroll()` void methods added. `ExecuteD20` function removed. `hooks.RollCtx` is now a plain struct `{ RollCtx *roll.Context; ShouldReroll func(string) bool }`. `hooks.RollResult` interface removed. Hook interfaces take `*hooks.RollCtx`. Commits `098a8c5`, `2851364`, `b68c64b`, `ddc235c`.
 
 ---
 
-### Step 5 — Add roll hooks to `Combatant`; add `ControllerLookup` to `resolve.Ctx`
+### ~~Step 5 — Add roll hooks to `Combatant`; add `ControllerLookup` to `resolve.Ctx`~~ ✓ DONE
 
-**Files:** `internal/domain/resolve/resolve.go`, `internal/game/game.go`, test mocks in `internal/domain/resolve/`
-
-- `resolve.Combatant`: add `BeforeRollHooks() []hooks.BeforeRoll`, `ModifyRollHooks() []hooks.ModifyRoll`, `AfterRollHooks() []hooks.AfterRoll`
-- `resolve.Ctx`: add `ControllerLookup func(id types.ActorID) (controller.Controller, bool)`
-- `game.resolveCtx()`: wire `ControllerLookup` from `g.controllers`
-- Update test mock Combatants in resolve/ to add stub hook methods returning nil
-
-`make test` passes. attack.go not yet wired — this step only extends interfaces.
+`resolve.Roller` interface extracted with `BeforeRollHooks`, `ModifyRollHooks`, `AfterRollHooks`. `resolve.Combatant` embeds `Roller`. `resolve.Ctx` gains `ControllerLookup func(id types.ActorID) (controller.Controller, bool)`. Tests updated. Commit `48a3804`.
 
 ---
 

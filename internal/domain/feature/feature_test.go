@@ -58,9 +58,9 @@ func (f *fullFeature) Activate(*hooks.ActivationCtx) (hooks.ActivationResult, er
 func (f *fullFeature) Use() {}
 
 // Roll hooks (no Feature embedding)
-func (f *fullFeature) BeforeRoll(hooks.RollCtx)   {}
-func (f *fullFeature) ModifyRoll(hooks.RollCtx)   {}
-func (f *fullFeature) AfterRoll(hooks.RollResult) {}
+func (f *fullFeature) BeforeRoll(*hooks.RollCtx) {}
+func (f *fullFeature) ModifyRoll(*hooks.RollCtx) {}
+func (f *fullFeature) AfterRoll(*hooks.RollCtx)  {}
 
 // --- Registry ---
 

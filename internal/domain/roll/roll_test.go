@@ -1,8 +1,9 @@
-package roll
+package roll_test
 
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -10,9 +11,8 @@ import (
 // --- Context setters ---
 
 func TestContext_Setters(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 
 	ctx.SetAdvantage()
 	if !ctx.Advantage {
@@ -44,15 +44,11 @@ func TestContext_Setters(t *testing.T) {
 	}
 }
 
-// --- NewContext ---
+// --- roll.NewContext ---
 
 func TestNewContext_Defaults(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
-	if ctx.Actor.ID() != 1 {
-		t.Errorf("expected actor ID 1, got %d", ctx.Actor.ID())
-	}
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	if ctx.Type != types.RollTypeAttack {
 		t.Errorf("expected TypeAttack, got %d", ctx.Type)
 	}
@@ -67,9 +63,8 @@ func TestNewContext_Defaults(t *testing.T) {
 // --- ExecuteD20 ---
 
 func TestExecuteD20_Cancelled(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.Cancel = true
 	ctx.RollD20()
 	if ctx.Success {
@@ -81,9 +76,8 @@ func TestExecuteD20_Cancelled(t *testing.T) {
 }
 
 func TestExecuteD20_Normal(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 12}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.StatModifier = 3
 	ctx.DC = 14
 	ctx.RollD20()
@@ -99,9 +93,8 @@ func TestExecuteD20_Normal(t *testing.T) {
 }
 
 func TestExecuteD20_Normal_WithBonusDice(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	// Manually add bonus dice results to cover sumSlice loop body
 	ctx.BonusDice = []int{3, 2}
 	ctx.RollD20()
@@ -115,9 +108,8 @@ func TestExecuteD20_Normal_WithBonusDice(t *testing.T) {
 }
 
 func TestExecuteD20_Natural20(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 20}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.RollD20()
 	if !ctx.Natural20 {
 		t.Error("expected Natural20")
@@ -125,31 +117,18 @@ func TestExecuteD20_Natural20(t *testing.T) {
 }
 
 func TestExecuteD20_Natural1(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 1}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.RollD20()
 	if !ctx.Natural1 {
 		t.Error("expected Natural1")
 	}
 }
 
-func TestExecuteD20_ForceReroll(t *testing.T) {
-	actor := &testutil.Actor{ActorID: 1}
-	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
-	ctx.ForceReroll = true
-	ctx.RollD20()
-	if !ctx.Rerolled {
-		t.Error("expected Rerolled=true")
-	}
-}
-
 func TestExecuteD20_Advantage_PicksHigher(t *testing.T) {
 	// First roll=10, second roll=15 → should pick 15
-	actor := &testutil.Actor{ActorID: 1}
 	rng := &testutil.SeqRNG{Vals: []int{10, 15}}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
 	ctx.RollD20()
 	if ctx.RawRoll != 15 {
@@ -159,9 +138,8 @@ func TestExecuteD20_Advantage_PicksHigher(t *testing.T) {
 
 func TestExecuteD20_Advantage_KeepsFirst(t *testing.T) {
 	// First roll=15, second roll=10 → keeps first (15)
-	actor := &testutil.Actor{ActorID: 1}
 	rng := &testutil.SeqRNG{Vals: []int{15, 10}}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
 	ctx.RollD20()
 	if ctx.RawRoll != 15 {
@@ -171,9 +149,8 @@ func TestExecuteD20_Advantage_KeepsFirst(t *testing.T) {
 
 func TestExecuteD20_Disadvantage_PicksLower(t *testing.T) {
 	// First roll=15, second roll=10 → should pick 10
-	actor := &testutil.Actor{ActorID: 1}
 	rng := &testutil.SeqRNG{Vals: []int{15, 10}}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.SetDisadvantage()
 	ctx.RollD20()
 	if ctx.RawRoll != 10 {
@@ -183,9 +160,8 @@ func TestExecuteD20_Disadvantage_PicksLower(t *testing.T) {
 
 func TestExecuteD20_BothAdvantageCancelOut(t *testing.T) {
 	// advantage and disadvantage together: neither branch runs
-	actor := &testutil.Actor{ActorID: 1}
 	rng := testutil.FixedRNGVal{Val: 10}
-	ctx := NewContext(actor, types.RollTypeAttack, rng)
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
 	ctx.SetAdvantage()
 	ctx.SetDisadvantage()
 	ctx.RollD20()
@@ -199,7 +175,7 @@ func TestExecuteD20_BothAdvantageCancelOut(t *testing.T) {
 func TestInitiative(t *testing.T) {
 	actor := &testutil.Actor{ActorID: 1, BaseStats: types.Stats{Dex: 14}} // +2 modifier
 	rng := testutil.FixedRNGVal{Val: 10}
-	got := Initiative(actor, rng)
+	got := roll.Initiative(actor, rng)
 	if got != 12 { // 10 + 2
 		t.Errorf("expected 12, got %d", got)
 	}
@@ -213,7 +189,7 @@ func TestSortedInititiave_Order(t *testing.T) {
 	a := &testutil.Actor{ActorID: 1, BaseStats: types.Stats{Dex: 20}}
 	b := &testutil.Actor{ActorID: 2, BaseStats: types.Stats{Dex: 10}}
 	rng := testutil.FixedRNGVal{Val: 10}
-	order := SortedInititiave([]InitiativeRoller{b, a}, rng)
+	order := roll.SortedInititiave([]roll.InitiativeRoller{b, a}, rng)
 	if len(order) != 2 {
 		t.Fatalf("expected 2, got %d", len(order))
 	}
