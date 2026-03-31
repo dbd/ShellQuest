@@ -55,21 +55,20 @@ type Context struct {
 	Success   bool
 
 	// Control
-	ForceReroll  bool // Set by hooks to request a reroll
 	Cancel       bool // Cancel the roll entirely
 	CancelReason string
-	rerollFn     func(string) bool
-	wantsReroll  bool
 }
 
 func (c *Context) SetAdvantage()            { c.Advantage = true }
 func (c *Context) SetDisadvantage()         { c.Disadvantage = true }
 func (c *Context) AddFlatBonus(bonus int)   { c.FlatBonus += bonus }
-func (c *Context) SetForceReroll()          { c.ForceReroll = true }
 func (c *Context) GetRawRoll() int          { return c.RawRoll }
 func (c *Context) IsCancelled()             { c.Cancel = true }
 func (c *Context) RollType() types.RollType { return c.Type }
-func (c *Context) Reroll()                  { c.RollD20() }
+func (c *Context) Reroll() {
+	c.Rerolled = true
+	c.RollD20()
+}
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
 func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
@@ -93,14 +92,6 @@ func (ctx *Context) RollD20() {
 	// Roll the d20
 	roll := ctx.Rng.Roll(20)
 	ctx.RawRoll = roll
-
-	// Check for forced reroll (e.g., Luck on 1)
-	if ctx.ForceReroll {
-		roll = ctx.Rng.Roll(20)
-		ctx.RawRoll = roll
-		ctx.Rerolled = true
-		ctx.ForceReroll = false // Reset flag
-	}
 
 	// Handle advantage/disadvantage
 	if ctx.Advantage && !ctx.Disadvantage {
