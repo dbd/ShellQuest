@@ -218,6 +218,34 @@ Done. Hook ordering fixed (BeforeRoll → ModifyRoll → `RollD20()` → AfterRo
 
 ---
 
+### ~~Step 7 — Implement Lucky feature~~ ✓ DONE
+
+`lucky.go` with `AfterRoll` hook. `FeatureLucky = "feature.halfling.lucky"`. `species.RegisterAll` wired in `factory.go`.
+
+---
+
+### Step 8 — Update UI for EventReroll
+
+**Files:** `internal/client/client.go`, `internal/ui/tui/model.go`, `internal/ui/tui/reactions.go` (or new `reroll.go`)
+
+Follows the same pattern as `EventReaction`.
+
+**`client/client.go`:**
+- Add `RerollPending bool` and `RerollReason string` to `Frame`
+- Handle `game.EventReroll` in `Next()`: set `frame.RerollPending = true`, `frame.RerollReason = e.Trigger`
+- Add `Reroll(accept bool)`: sends `game.CommandIntent{Intent: intent.IntentReroll{Accepted: accept}}`; clears `RerollPending`
+
+**`tui/model.go`:**
+- In `Update()`: when `frame.RerollPending`, handle `y`/`enter` → `cl.Reroll(true)` and `n`/`q` → `cl.Reroll(false)`; check `RerollPending` before `ReactionPending` since reroll interrupts mid-resolution
+
+**`tui/` render:**
+- Add `renderRerollPrompt(ctx RenderCtx, width, height int)` — simple yes/no popup showing the trigger reason (e.g. "Use Lucky? [y/n]")
+- In `View()`: show reroll overlay when `frame.RerollPending`, same `PlaceOverlayCentered` pattern as reaction picker
+
+`make test` passes.
+
+---
+
 ## Verification
 
 - `make test` passes after every step

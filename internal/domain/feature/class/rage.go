@@ -3,6 +3,7 @@ package class
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -20,12 +21,13 @@ type Rage struct {
 }
 
 // NewRage creates a new Rage feature instance
-func NewRage(id types.FeatureInstanceID, ck types.ClassKey) *Rage {
-	return &Rage{
-		id:       id,
+func NewRage(ck types.ClassKey) *feature.Feature {
+	var f feature.Feature = &Rage{
+		id:       types.NewFeatureInstanceID(),
 		classKey: ck,
 		used:     0,
 	}
+	return &f
 }
 
 // Type returns the feature type

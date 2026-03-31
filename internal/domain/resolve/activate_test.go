@@ -19,11 +19,11 @@ func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.
 	actor := testutil.NewMockActor(actorID).
 		WithClasses(map[types.ClassKey]int{types.ClassBarbarian: barbLevel})
 
-	rageID := types.NewFeatureInstanceID()
-	rage := class.NewRage(rageID, types.ClassBarbarian)
+	f := class.NewRage(types.ClassBarbarian)
+	rage := (*f).(*class.Rage)
 	_ = rage.OnRest(&hooks.RestCtx{Actor: actor})
 
-	return actor.WithFeature(rage), rageID
+	return actor.WithFeature(rage), rage.ID()
 }
 
 func rageCtx(actor *testutil.Actor) Ctx {
@@ -100,7 +100,8 @@ func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
 	actorID := types.ActorID(10)
 	// Skip OnRest: uses=0 — CanActivate returns error immediately.
 	rageID := types.NewFeatureInstanceID()
-	rage := class.NewRage(rageID, types.ClassBarbarian)
+	f := class.NewRage(types.ClassBarbarian)
+	rage := (*f).(*class.Rage)
 	actor := testutil.NewMockActor(actorID).WithFeature(rage)
 
 	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
