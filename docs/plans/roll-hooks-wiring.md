@@ -208,16 +208,13 @@ Each step must leave `make build` and `make test` passing.
 
 ---
 
-### Step 6 — Wire hooks in attack.go; inject ShouldReroll; add events
+### Step 6 — Fix hook ordering; wire rerollFn; fix PlayerController.Reroll
 
-**Files:** `internal/domain/resolve/attack.go`, `internal/game/command.go`, `internal/game/server.go`, `internal/domain/controller/player.go`
+**Files:** `internal/domain/resolve/attack.go`, `internal/domain/controller/player.go`, `internal/game/command.go`, `internal/game/server.go`
 
-- `attack.go`: lookup controller, build `hooks.RollCtx{RollCtx: rollCtx, ShouldReroll: ctrl.Reroll}`; call BeforeRoll, ModifyRoll hooks before `RollD20()`; call AfterRoll hooks after
-- `command.go`: add `EventOptionalReroll{Reason string}` and `CommandOptionalReroll{Accept bool}`
-- `server.go`: construct `PlayerController` with `rerollFn` closure over `s.events`/`s.intents`
-- `player.go`: fix gap from Step 3 — `PlayerController.Reroll` delegates to `rerollFn` instead of returning true unconditionally
+Done. Hook ordering fixed (BeforeRoll → ModifyRoll → `RollD20()` → AfterRoll). `player.go` nil guard + `RerollFunc` exported. `NewServer` wires `pc.RerollFunc = s.sendReroll` for existing controllers; `Run` re-wires any nil `RerollFunc` each turn to catch controllers added after construction. `sendReroll` sends `EventReroll`, blocks on `<-s.intents` for `intent.IntentReroll{Accepted bool}`. `trace.go` nil check fixed.
 
-`make test` passes. End-to-end Lucky reroll prompt now works.
+`make test` passes.
 
 ---
 

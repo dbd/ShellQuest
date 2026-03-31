@@ -18,6 +18,8 @@ type event int
 const (
 	EventTypeSnapshot event = iota
 	EventTypeReaction
+	EventTypeReroll
+	EventTypeModifyRoll
 )
 
 type Command interface {
@@ -71,3 +73,17 @@ type EventReaction struct {
 }
 
 func (e EventReaction) Type() event { return EventTypeReaction }
+
+type EventReroll struct {
+	EventSnapshot
+	Trigger string
+}
+
+func (e EventReroll) Type() event { return EventTypeReroll }
+
+type EventModifyRoll struct {
+	EventSnapshot
+	Trigger string
+}
+
+func (e EventModifyRoll) Type() event { return EventTypeModifyRoll }

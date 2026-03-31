@@ -30,9 +30,27 @@ type ServerCtx struct {
 	CancelReason string
 }
 
+func (s *Server) sendReroll(reason string) bool {
+	s.events <- EventReroll{Trigger: reason, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
+	cmd := <-s.intents
+	i := cmd.Intent
+	if rr, ok := i.(intent.IntentReroll); ok {
+		return rr.Accepted
+	} else {
+		s.game.sink.Emit(trace.ErrorEvent("pull the wrong event off the intent channel!", nil))
+	}
+	return false
+}
+
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 	intents := make(chan CommandIntent)
-	return &Server{game: g, cmds: cmds, events: evs, intents: intents}
+	s := &Server{game: g, cmds: cmds, events: evs, intents: intents}
+	for _, ctrl := range g.controllers {
+		if pc, ok := ctrl.(*controller.PlayerController); ok {
+			pc.RerollFunc = s.sendReroll
+		}
+	}
+	return s
 }
 
 func (s *Server) Run(ctx ServerCtx) error {
@@ -53,6 +71,11 @@ func (s *Server) Run(ctx ServerCtx) error {
 		case ExplorationMode:
 			if err := s.runExplorationTurn(ctx); err != nil {
 				return err
+			}
+		}
+		for _, ctrl := range s.game.controllers {
+			if pc, ok := ctrl.(*controller.PlayerController); ok && pc.RerollFunc == nil {
+				pc.RerollFunc = s.sendReroll
 			}
 		}
 		s.game.checkTransition()
