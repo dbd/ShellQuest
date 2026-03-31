@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -14,6 +15,7 @@ type RNG interface {
 type Combatant interface {
 	types.Combatant
 	rules.Equipper
+	Roller
 	Equipment() types.ActorEquipment
 	Inventory() types.Inventory
 	BeforeAttackHooks() []hooks.BeforeAttack
@@ -42,12 +44,19 @@ type Reactor interface {
 	TurnBudget() types.TurnBudget
 }
 
+type Roller interface {
+	BeforeRollHooks() []hooks.BeforeRoll
+	ModifyRollHooks() []hooks.ModifyRoll
+	AfterRollHooks() []hooks.AfterRoll
+}
+
 type Ctx struct {
-	RNG             RNG
-	Sink            trace.Sink
-	CombatantLookup func(id types.ActorID) (Combatant, bool)
-	ActivatorLookup func(id types.ActorID) (Activator, bool)
-	HoarderLookup   func(id types.ActorID) (Hoarder, bool)
-	ActorPosLookup  func(id types.ActorID) (types.Pos, bool)
-	ReactorLookup   func(id types.ActorID) (Reactor, bool)
+	RNG              RNG
+	Sink             trace.Sink
+	CombatantLookup  func(id types.ActorID) (Combatant, bool)
+	ActivatorLookup  func(id types.ActorID) (Activator, bool)
+	HoarderLookup    func(id types.ActorID) (Hoarder, bool)
+	ActorPosLookup   func(id types.ActorID) (types.Pos, bool)
+	ReactorLookup    func(id types.ActorID) (Reactor, bool)
+	ControllerLookup func(id types.ActorID) (controller.Controller, bool)
 }

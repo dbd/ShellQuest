@@ -6,16 +6,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// Roller represents an actor for d20 roll resolution with feature hooks.
-// Used by: ExecuteD20 for executing roll hooks (BeforeRoll, ModifyRoll, AfterRoll).
-//
-// Methods:
-// - ID() - Event correlation, logging
-// - AllFeatures() - Execute feature hooks
-type Roller interface {
-	types.ActorIdentity // Composes base ID() method
-}
-
 type InitiativeRoller interface {
 	types.ActorIdentity // Composes base ID() method
 	Stats() types.Stats
@@ -27,10 +17,9 @@ type Rng interface {
 
 // Context holds state during roll execution
 type Context struct {
-	Actor Roller
-	Type  types.RollType
-	Tags  types.Tags
-	Rng   Rng
+	Type types.RollType
+	Tags types.Tags
+	Rng  Rng
 
 	// Target
 	DC int
@@ -71,9 +60,8 @@ func (c *Context) Reroll() {
 }
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
-func NewContext(a Roller, rollType types.RollType, rng Rng) *Context {
+func NewContext(rollType types.RollType, rng Rng) *Context {
 	return &Context{
-		Actor:     a,
 		Type:      rollType,
 		Tags:      make(types.Tags),
 		Rng:       rng,
@@ -120,7 +108,7 @@ func (ctx *Context) RollD20() {
 }
 
 func Initiative(a InitiativeRoller, rng Rng) int {
-	ctx := NewContext(a, types.RollTypeInitiative, rng)
+	ctx := NewContext(types.RollTypeInitiative, rng)
 	roll := ctx.Rng.Roll(20)
 	roll += a.Stats().Modifier(types.Dexterity)
 	return roll

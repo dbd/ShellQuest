@@ -58,7 +58,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	// Phase 2: Resolve Attack using roll system
 	defenderAC := rules.AC(defender)
 
-	rollCtx := roll.NewContext(attacker, types.RollTypeAttack, ctx.RNG)
+	rollCtx := roll.NewContext(types.RollTypeAttack, ctx.RNG)
 	w := attacker.EquippedWeapon()
 	if w == nil {
 		return nil, fmt.Errorf("attacker has no weapon")
