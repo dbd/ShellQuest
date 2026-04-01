@@ -4,7 +4,7 @@ import (
 	"flag"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/dbd/ShellQuest/internal/adapaters/save"
+	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
