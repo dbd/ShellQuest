@@ -31,12 +31,13 @@ type Context struct {
 	Disadvantage bool
 
 	// Roll state (modified during execution)
-	RawRoll     int
-	Rerolled    bool
-	BonusDice   []int // Results of bonus dice (e.g., Bless)
-	BonusRolled int
-	Total       int
-	Rolled      int
+	RawRoll         int
+	Rerolled        bool
+	RerolledTrigger string
+	BonusDice       []int // Results of bonus dice (e.g., Bless)
+	BonusRolled     int
+	Total           int
+	Rolled          int
 
 	// Results
 	Natural1  bool
