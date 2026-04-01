@@ -11,7 +11,7 @@ func NewMockActor(id types.ActorID) *Actor {
 	return &Actor{
 		ActorID: id,
 		Feats:   &MockFeatureManager{},
-		Effs:    &MockEffectManager{},
+		Effs:    &MockEffectManager{effects: []*types.Effect{}},
 	}
 }
 
@@ -35,13 +35,14 @@ type Actor struct {
 	Weapon      items.Weapon
 }
 
-func (a *Actor) ID() types.ActorID            { return a.ActorID }
-func (a *Actor) IsDead() bool                 { return a.HP <= 0 }
-func (a *Actor) Stats() types.Stats           { return a.BaseStats }
-func (a *Actor) Movement() types.DistanceFeet { return a.BaseMoveSpd }
-func (a *Actor) BaseMove() types.DistanceFeet { return a.BaseMoveSpd }
-func (a *Actor) TurnBudget() types.TurnBudget { return a.Budget }
-func (a *Actor) ProficiencyBonus() int        { return a.Prof }
+func (a *Actor) ID() types.ActorID                      { return a.ActorID }
+func (a *Actor) IsDead() bool                           { return a.HP <= 0 }
+func (a *Actor) Stats() types.Stats                     { return a.BaseStats }
+func (a *Actor) Movement() types.DistanceFeet           { return a.BaseMoveSpd }
+func (a *Actor) BaseMove() types.DistanceFeet           { return a.BaseMoveSpd }
+func (a *Actor) TurnBudget() types.TurnBudget           { return a.Budget }
+func (a *Actor) ProficiencyBonus() int                  { return a.Prof }
+func (a *Actor) HasAnyEffect(e []types.EffectType) bool { return a.Effs.HasAny(e) }
 
 func (a *Actor) Equipment() types.ActorEquipment         { return a.Equip }
 func (a *Actor) Inventory() types.Inventory              { return a.Inv }

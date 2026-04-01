@@ -60,6 +60,10 @@ func (a *Actor) HasEffect(e types.EffectType) bool {
 	return a.effects.Has(e)
 }
 
+func (a *Actor) HasAnyEffect(e []types.EffectType) bool {
+	return a.effects.HasAny(e)
+}
+
 func (a *Actor) Features() []feature.Feature {
 	return a.features.All()
 }
