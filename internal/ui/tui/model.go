@@ -54,6 +54,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.frame = *m.frame
 		return m, waitForFrame(m.cl)
 	case tea.KeyMsg:
+		if m.frame.RerollPending {
+			switch msg.String() {
+			case "y":
+				err := m.cl.Reroll(true)
+				if err != nil {
+					m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to reroll", err))
+				}
+				return m, nil
+			case "n":
+				err := m.cl.Reroll(true)
+				if err != nil {
+					m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to reroll", err))
+				}
+				return m, nil
+			default:
+				return m, cmd
+			}
+		}
 		if m.frame.ReactionPending {
 			switch msg.String() {
 			case "enter":
@@ -149,6 +167,10 @@ func (m Model) View() tea.View {
 		}
 		m.rctx.reactionsList.SetItems(items)
 		modal := renderReactionsPicker(m.rctx, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.frame != nil && m.frame.RerollPending {
+		modal := renderRerollPrompt(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	m.v.Content = body

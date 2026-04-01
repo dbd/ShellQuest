@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/feature/species"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -93,6 +94,7 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	}
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
+		a.addFeature(*species.NewLucky())
 	}
 	var w items.Weapon
 	if i := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike); i == nil {
