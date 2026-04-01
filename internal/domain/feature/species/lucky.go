@@ -38,6 +38,8 @@ func (f *Lucky) Priority() int {
 
 func (f *Lucky) AfterRoll(ctx *hooks.RollCtx) {
 	if ctx.RollCtx.RawRoll == 1 && ctx.ShouldReroll("Lucky") {
+		ctx.RollCtx.Rerolled = true
+		ctx.RollCtx.RerolledTrigger = "Lucky"
 		ctx.RollCtx.Reroll()
 	}
 }

@@ -82,12 +82,14 @@ func NewAttackEvent(attacker, defender types.ActorID) *AttackEvent {
 
 type AttackRollEvent struct {
 	trace.EventRaw
-	Attacker types.ActorID
-	Defender types.ActorID
-	RawRoll  int
-	Bonus    int
-	DC       int
-	Success  bool
+	Attacker      types.ActorID
+	Defender      types.ActorID
+	RawRoll       int
+	Bonus         int
+	DC            int
+	Success       bool
+	Rerolled      bool
+	RerollTrigger string
 }
 
 // Implement Event interface for EventRaw
@@ -109,24 +111,28 @@ func (e *AttackRollEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
 func (e *AttackRollEvent) SetType(et trace.EventType) { e.EventType = et }
 func (e *AttackRollEvent) SendToBridge() bool         { return true }
 
-func NewAttackRollEvent(attacker, defender types.ActorID, rr, b, dc int, success bool) *AttackRollEvent {
+func NewAttackRollEvent(attacker, defender types.ActorID, rr, b, dc int, success bool, rrd bool, rt string) *AttackRollEvent {
 	return &AttackRollEvent{
 		EventRaw: trace.EventRaw{
 			Fields: map[string]any{
-				"attacker": attacker,
-				"defender": defender,
-				"rawRoll":  rr,
-				"bonus":    b,
-				"dc":       dc,
-				"success":  success,
+				"attacker":      attacker,
+				"defender":      defender,
+				"rawRoll":       rr,
+				"bonus":         b,
+				"dc":            dc,
+				"success":       success,
+				"rerolled":      rrd,
+				"rerolltrigger": rt,
 			},
 		},
-		Attacker: attacker,
-		Defender: defender,
-		RawRoll:  rr,
-		Bonus:    b,
-		DC:       dc,
-		Success:  success,
+		Attacker:      attacker,
+		Defender:      defender,
+		RawRoll:       rr,
+		Bonus:         b,
+		DC:            dc,
+		Success:       success,
+		Rerolled:      rrd,
+		RerollTrigger: rt,
 	}
 }
 

@@ -98,12 +98,26 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		rollCtx.StatModifier,
 		rollCtx.DC,
 		rollCtx.Success,
+		false,
+		"",
 	))
 
 	if ctrl != nil {
 		for _, h := range attacker.AfterRollHooks() {
 			h.AfterRoll(&hrctx)
 		}
+	}
+	if rollCtx.Rerolled {
+		ctx.Sink.Emit(NewAttackRollEvent(
+			attacker.ID(),
+			defender.ID(),
+			rollCtx.RawRoll,
+			rollCtx.StatModifier,
+			rollCtx.DC,
+			rollCtx.Success,
+			rollCtx.Rerolled,
+			rollCtx.RerolledTrigger,
+		))
 	}
 
 	// Transfer roll results to attack context
