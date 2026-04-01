@@ -47,12 +47,12 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 		return nil, fmt.Errorf("ai actor %v is not placed in the world", c.actorID)
 	}
 	distance := turn.State.World.Distance(aPos, tPos)
-	if distance == 1 {
-		return intent.IntentMove{
-			TargetActorID: actor.ID(),
-			TargetPos:     aPos.AddXY(1, 0),
-		}, nil
-	}
+	// if distance == 1 {
+	// 	return intent.IntentMove{
+	// 		TargetActorID: actor.ID(),
+	// 		TargetPos:     aPos.AddXY(1, 0),
+	// 	}, nil
+	// }
 	if distance <= 1 {
 		return intent.IntentAttack{
 			AttackerID: c.actorID,

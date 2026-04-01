@@ -43,6 +43,8 @@ type Frame struct {
 	ReactionPending bool
 	ReactionOptions []game.ReactionOption
 	ReactionTrigger types.ReactionTrigger
+	RerollTrigger   string
+	RerollPending   bool
 }
 
 type Client struct {
@@ -72,6 +74,10 @@ func (c *Client) Next() *Frame {
 	switch e := evt.(type) {
 	case game.EventSnapshot:
 		c.applySnapshot(e.Snapshot)
+	case game.EventReroll:
+		c.applySnapshot(e.Snapshot)
+		c.frame.RerollPending = true
+		c.frame.RerollTrigger = e.Trigger
 	case game.EventReaction:
 		c.applySnapshot(e.Snapshot)
 		c.frame.ReactionPending = true
@@ -105,6 +111,12 @@ func (c *Client) Attack(target types.ActorID) error {
 
 func (c *Client) EndTurn() error {
 	return c.sendIntent(intent.IntentEndTurn{TargetActorID: c.currentActor})
+}
+
+func (c *Client) Reroll(accept bool) error {
+	c.frame.RerollPending = false
+	c.frame.ReactionTrigger = ""
+	return c.sendIntent(intent.IntentReroll{Accepted: accept})
 }
 
 func (c *Client) Save() {
