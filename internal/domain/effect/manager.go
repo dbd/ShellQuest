@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"slices"
+
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 // manager manages temporary effects on an actor
 type Manager interface {
@@ -11,6 +15,7 @@ type Manager interface {
 	RemoveByActorSource(source types.ActorID) int
 	RemoveConcentration() int
 	Has(effectType types.EffectType) bool
+	HasAny(effectType []types.EffectType) bool
 	Get(effectType types.EffectType) *types.Effect
 	GetAll(effectType types.EffectType) []*types.Effect
 	All() []*types.Effect
@@ -102,6 +107,13 @@ func (m *manager) Has(effectType types.EffectType) bool {
 		}
 	}
 	return false
+}
+
+// Has checks if the actor has an effect of the given type
+func (m *manager) HasAny(effs []types.EffectType) bool {
+	return slices.ContainsFunc(effs, func(e types.EffectType) bool {
+		return m.Has(e)
+	})
 }
 
 // Get returns the first effect of the given type (nil if not found)

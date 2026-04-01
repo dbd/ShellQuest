@@ -1,6 +1,8 @@
 package testutil
 
 import (
+	"slices"
+
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -127,6 +129,12 @@ func (m *MockEffectManager) Has(t types.EffectType) bool {
 		}
 	}
 	return false
+}
+
+func (m *MockEffectManager) HasAny(t []types.EffectType) bool {
+	return slices.ContainsFunc(t, func(e types.EffectType) bool {
+		return m.Has(e)
+	})
 }
 
 func (m *MockEffectManager) All() []*types.Effect { return m.effects }

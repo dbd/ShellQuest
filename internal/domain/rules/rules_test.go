@@ -8,7 +8,7 @@ import (
 )
 
 func actor(stats types.Stats, move types.DistanceFeet, budget types.TurnBudget) *testutil.Actor {
-	a := &testutil.Actor{}
+	a := testutil.NewMockActor(0)
 	a.WithStats(stats).WithMovement(move).WithTurnBudget(budget)
 	return a
 }

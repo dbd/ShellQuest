@@ -24,6 +24,7 @@ type Combatant interface {
 	ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage
 	ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage
 	AfterDamageHooks() []hooks.AfterDamage
+	HasAnyEffect(e []types.EffectType) bool
 }
 
 type Activator interface {
@@ -41,6 +42,7 @@ type Reactor interface {
 	types.ActorIdentity
 	ReactionHooks() []hooks.Reaction
 	HasEffect(e types.EffectType) bool
+	HasAnyEffect(e []types.EffectType) bool
 	TurnBudget() types.TurnBudget
 }
 

@@ -6,12 +6,26 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+var (
+	ActionBlockingEffects = []types.EffectType{
+		types.EffectIncapacitated,
+		types.EffectParalyzed,
+		types.EffectStunned,
+		types.EffectUnconscious,
+	}
+	MovementBlockingEffects = []types.EffectType{
+		types.EffectGrappled,
+		types.EffectRestrained,
+	}
+)
+
 type Actor interface {
 	Stats() types.Stats
 }
 
 type TurnActor interface {
 	TurnBudget() types.TurnBudget
+	HasAnyEffect(e []types.EffectType) bool
 }
 
 type Mover interface {
@@ -36,6 +50,7 @@ type Factioner interface {
 type Reactor interface {
 	TurnBudget() types.TurnBudget
 	HasEffect(e types.EffectType) bool
+	HasAnyEffect(e []types.EffectType) bool
 }
 
 type ReactionCtx struct {
@@ -110,23 +125,23 @@ func MaxAttacks(actor TurnActor) int {
 }
 
 func HasAction(actor TurnActor) bool {
-	return MaxActions(actor) >= actor.TurnBudget().ActionsUsed+1
+	return !actor.HasAnyEffect(ActionBlockingEffects) && MaxActions(actor) >= actor.TurnBudget().ActionsUsed+1
 }
 
 func HasAttack(actor TurnActor) bool {
-	return MaxAttacks(actor) >= actor.TurnBudget().AttacksUsed+1
+	return !actor.HasAnyEffect(ActionBlockingEffects) && MaxAttacks(actor) >= actor.TurnBudget().AttacksUsed+1
 }
 
 func HasBonusAct(actor TurnActor) bool {
-	return !actor.TurnBudget().BonusActionUsed
+	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.TurnBudget().BonusActionUsed
 }
 
 func HasReaction(actor TurnActor) bool {
-	return !actor.TurnBudget().ReactionUsed
+	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.TurnBudget().ReactionUsed
 }
 
 func HasMovement(actor Mover) bool {
-	return MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
+	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.HasAnyEffect(MovementBlockingEffects) && MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
 }
 
 func IsHostile(source, target Factioner) bool {
