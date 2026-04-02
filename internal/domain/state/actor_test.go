@@ -3,8 +3,20 @@ package state
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
+
+// hookFeature is a minimal feature that implements hooks.BeforeAttack for testing hook accessors.
+type hookFeature struct {
+	id types.FeatureInstanceID
+}
+
+func (f *hookFeature) ID() types.FeatureInstanceID            { return f.id }
+func (f *hookFeature) Type() types.FeatureKey                 { return "test.hook" }
+func (f *hookFeature) Name() string                           { return "TestHook" }
+func (f *hookFeature) Priority() int                          { return 0 }
+func (f *hookFeature) BeforeAttack(_ *hooks.AttackCtx) error  { return nil }
 
 func TestActor_Accessors(t *testing.T) {
 	f := &Factory{}
@@ -69,6 +81,82 @@ func TestActor_Stats(t *testing.T) {
 	if stats.Str != 10 {
 		t.Errorf("expected Str=10, got %d", stats.Str)
 	}
+}
+
+func TestActor_ProficiencyBonus(t *testing.T) {
+	data := []struct {
+		classes map[types.ClassKey]ClassProgress
+		out     int
+	}{
+		{nil, 1},                                                                                                  // tl=0: 0/4+1=1
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 1}}, 2},                                  // tl=1: 0+2=2
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 4}}, 2},                                  // tl=4: 1+1=2
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 5}}, 3},                                  // tl=5: 1+2=3
+	}
+	for _, d := range data {
+		f := &Factory{}
+		actor, _ := f.NewActor(map[string]any{"id": uint64(1), "hp": 10, "maxHp": 10})
+		actor.classes = d.classes
+		if got := actor.ProficiencyBonus(); got != d.out {
+			t.Errorf("classes=%v: expected ProficiencyBonus=%d, got %d", d.classes, d.out, got)
+		}
+	}
+}
+
+func TestActor_HasAnyEffect(t *testing.T) {
+	actorID := types.ActorID(1)
+	_, actor := newActorInState(t, actorID, 10)
+	actor.addEffect(types.Effect{Type: types.EffectCharmed})
+
+	if !actor.HasAnyEffect([]types.EffectType{types.EffectCharmed}) {
+		t.Error("expected HasAnyEffect=true for present effect")
+	}
+	if actor.HasAnyEffect([]types.EffectType{types.EffectRaging}) {
+		t.Error("expected HasAnyEffect=false for absent effect")
+	}
+}
+
+func TestActor_Effects(t *testing.T) {
+	actorID := types.ActorID(1)
+	_, actor := newActorInState(t, actorID, 10)
+	actor.addEffect(types.Effect{Type: types.EffectCharmed})
+
+	effs := actor.Effects()
+	if len(effs) != 1 {
+		t.Fatalf("expected 1 effect, got %d", len(effs))
+	}
+	if effs[0].Type != types.EffectCharmed {
+		t.Errorf("expected EffectCharmed, got %v", effs[0].Type)
+	}
+}
+
+func TestActor_HookAccessors(t *testing.T) {
+	actorID := types.ActorID(1)
+	_, actor := newActorInState(t, actorID, 10)
+
+	stub := &hookFeature{id: types.NewFeatureInstanceID()}
+	actor.addFeature(stub)
+
+	if len(actor.BeforeAttackHooks()) == 0 {
+		t.Error("expected BeforeAttackHooks to return stub")
+	}
+
+	// Smoke-test remaining hook accessors return without panic.
+	_ = actor.BeforeActionHooks()
+	_ = actor.AfterActionHooks()
+	_ = actor.OnHitHooks()
+	_ = actor.ModifyAttackingDamageHooks()
+	_ = actor.ModifyIncomingDamageHooks()
+	_ = actor.BeforeDamageHooks()
+	_ = actor.AfterDamageHooks()
+	_ = actor.OnTurnStartHooks()
+	_ = actor.OnTurnEndHooks()
+	_ = actor.ModifyTurnBudgetHooks()
+	_ = actor.BeforeTargetHooks()
+	_ = actor.ReactionHooks()
+	_ = actor.BeforeRollHooks()
+	_ = actor.ModifyRollHooks()
+	_ = actor.AfterRollHooks()
 }
 
 // TestActor_BadEquipment verifies that EquippedArmor/Weapon return nil when the

@@ -26,6 +26,8 @@ func TestEvents(t *testing.T) {
 		{TurnStarted{}, TypeTurnStarted},
 		{TurnEnded{}, TypeTurnEnded},
 		{TurnBudgetSpent{}, TypeTurnBudgetSpent},
+		{Move{}, TypeMove},
+		{Negate{}, TypeNegate},
 	}
 	for _, d := range data {
 		out := d.e.EventKind()

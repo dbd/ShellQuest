@@ -14,7 +14,7 @@ func TestManagerAdd(t *testing.T) {
 		outErr error
 		outLen int
 	}{
-		{manager{}, types.Effect{}, nil, 1},
+		{*NewManager(), types.Effect{}, nil, 1},
 		{manager{effects: []*types.Effect{&con}}, types.Effect{}, nil, 2},
 		{manager{effects: []*types.Effect{&con}}, con, nil, 1},
 	}
@@ -168,6 +168,25 @@ func TestManagerHas(t *testing.T) {
 	for _, d := range data {
 		m := manager{effects: d.effects}
 		if m.Has(d.effectType) != d.out {
+			t.Errorf("has(%s): expected %t, got %t", d.effectType, d.out, m.Has(d.effectType))
+		}
+	}
+}
+
+func TestManagerHasAny(t *testing.T) {
+	a := types.Effect{Type: types.EffectBlinded}
+	data := []struct {
+		effects    []*types.Effect
+		effectType types.EffectType
+		out        bool
+	}{
+		{[]*types.Effect{&a}, types.EffectBlinded, true},
+		{[]*types.Effect{&a}, types.EffectCharmed, false},
+		{[]*types.Effect{}, types.EffectBlinded, false},
+	}
+	for _, d := range data {
+		m := manager{effects: d.effects}
+		if m.HasAny([]types.EffectType{d.effectType}) != d.out {
 			t.Errorf("has(%s): expected %t, got %t", d.effectType, d.out, m.Has(d.effectType))
 		}
 	}

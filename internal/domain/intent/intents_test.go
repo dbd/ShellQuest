@@ -19,6 +19,10 @@ func TestIntentNames(t *testing.T) {
 		{IntentUnequip{}, "IntentUnequip"},
 		{IntentDisposeItem{}, "IntentDisposeItem"},
 		{IntentGrantItem{}, "IntentGrantItem"},
+		{IntentMove{}, "IntentMove"},
+		{IntentReact{}, "IntentReact"},
+		{IntentEndTurn{}, "IntentEndTurn"},
+		{IntentReroll{}, "IntentReroll"},
 	}
 	for _, d := range data {
 		if got := d.i.Name(); got != d.out {

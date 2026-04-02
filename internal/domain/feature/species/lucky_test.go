@@ -1,0 +1,82 @@
+package species
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+type fixedRNG struct{ val int }
+
+func (r fixedRNG) Roll(sides int) int { return r.val }
+
+func TestLucky_Identity(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+
+	if lucky.Type() != types.FeatureLucky {
+		t.Errorf("Type: expected FeatureLucky, got %v", lucky.Type())
+	}
+	if lucky.Name() != "Lucky" {
+		t.Errorf("Name: expected Lucky, got %q", lucky.Name())
+	}
+	if lucky.Priority() != 0 {
+		t.Errorf("Priority: expected 0, got %d", lucky.Priority())
+	}
+	if lucky.ID() == 0 {
+		t.Error("ID: expected non-zero instance ID")
+	}
+}
+
+func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	ctx := &hooks.RollCtx{
+		RollCtx:      rctx,
+		ShouldReroll: func(string) bool { return true },
+	}
+	lucky.AfterRoll(ctx)
+
+	if !rctx.Rerolled {
+		t.Error("expected Rerolled=true after nat 1 with accepted reroll")
+	}
+	if rctx.RerolledTrigger != "Lucky" {
+		t.Errorf("RerolledTrigger: expected Lucky, got %q", rctx.RerolledTrigger)
+	}
+}
+
+func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	ctx := &hooks.RollCtx{
+		RollCtx:      rctx,
+		ShouldReroll: func(string) bool { return false },
+	}
+	lucky.AfterRoll(ctx)
+
+	if rctx.Rerolled {
+		t.Error("expected Rerolled=false when reroll declined")
+	}
+}
+
+func TestLucky_AfterRoll_NotNat1(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+
+	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}}
+	ctx := &hooks.RollCtx{
+		RollCtx:      rctx,
+		ShouldReroll: func(string) bool { return true },
+	}
+	lucky.AfterRoll(ctx)
+
+	if rctx.Rerolled {
+		t.Error("expected no reroll on non-nat-1 roll")
+	}
+}

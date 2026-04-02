@@ -104,6 +104,7 @@ func (m *MockFeatureManager) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget {
 func (m *MockFeatureManager) BeforeTargetHooks() []hooks.BeforeTarget { return m.beforeTarget }
 
 func (m *MockFeatureManager) ActivatablesHooks() []hooks.Activatable { return m.activatables }
+func (m *MockFeatureManager) ReactionHooks() []hooks.Reaction        { return nil }
 
 func (m *MockFeatureManager) BeforeRollHooks() []hooks.BeforeRoll { return m.beforeRoll }
 func (m *MockFeatureManager) ModifyRollHooks() []hooks.ModifyRoll { return m.modifyRoll }

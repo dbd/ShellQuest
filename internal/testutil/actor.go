@@ -42,7 +42,9 @@ func (a *Actor) Movement() types.DistanceFeet           { return a.BaseMoveSpd }
 func (a *Actor) BaseMove() types.DistanceFeet           { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget           { return a.Budget }
 func (a *Actor) ProficiencyBonus() int                  { return a.Prof }
+func (a *Actor) HasEffect(e types.EffectType) bool      { return a.Effs.Has(e) }
 func (a *Actor) HasAnyEffect(e []types.EffectType) bool { return a.Effs.HasAny(e) }
+func (a *Actor) ReactionHooks() []hooks.Reaction        { return a.Feats.ReactionHooks() }
 
 func (a *Actor) Equipment() types.ActorEquipment         { return a.Equip }
 func (a *Actor) Inventory() types.Inventory              { return a.Inv }
