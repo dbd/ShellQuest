@@ -24,6 +24,7 @@ type MockFeatureManager struct {
 	modifyTurnBudget      []hooks.ModifyTurnBudget
 	beforeTarget          []hooks.BeforeTarget
 	activatables          []hooks.Activatable
+	reactions             []hooks.Reaction
 	beforeRoll            []hooks.BeforeRoll
 	modifyRoll            []hooks.ModifyRoll
 	afterRoll             []hooks.AfterRoll
@@ -79,6 +80,9 @@ func (m *MockFeatureManager) Add(v any) {
 	if h, ok := v.(hooks.AfterRoll); ok {
 		m.afterRoll = append(m.afterRoll, h)
 	}
+	if h, ok := v.(hooks.Reaction); ok {
+		m.reactions = append(m.reactions, h)
+	}
 }
 
 func (m *MockFeatureManager) BeforeActionHooks() []hooks.BeforeAction { return m.beforeAction }
@@ -104,7 +108,7 @@ func (m *MockFeatureManager) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget {
 func (m *MockFeatureManager) BeforeTargetHooks() []hooks.BeforeTarget { return m.beforeTarget }
 
 func (m *MockFeatureManager) ActivatablesHooks() []hooks.Activatable { return m.activatables }
-func (m *MockFeatureManager) ReactionHooks() []hooks.Reaction        { return nil }
+func (m *MockFeatureManager) ReactionHooks() []hooks.Reaction        { return m.reactions }
 
 func (m *MockFeatureManager) BeforeRollHooks() []hooks.BeforeRoll { return m.beforeRoll }
 func (m *MockFeatureManager) ModifyRollHooks() []hooks.ModifyRoll { return m.modifyRoll }

@@ -97,8 +97,11 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	var w items.Weapon
 	if i := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike); i == nil {
 		t := weapon.TemplateUnarmedStrike()
-		w, err = items.NewWeapon(*t)
-		if err == nil {
+		var er error
+		w, er = items.NewWeapon(*t)
+		if er != nil {
+			err = utils.WrapError(err, er)
+		} else {
 			var itm types.Item = w
 			a.inventory = append(a.inventory, &itm)
 		}

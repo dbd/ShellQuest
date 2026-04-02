@@ -1,0 +1,67 @@
+package game_test
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/game"
+)
+
+func TestRoute_Attack(t *testing.T) {
+	g, playerID, aiID := newCombatGame(t)
+	evts, err := g.Route(intent.IntentAttack{
+		AttackerID: playerID,
+		DefenderID: aiID,
+	})
+	if err != nil {
+		t.Fatalf("Route(IntentAttack): %v", err)
+	}
+	if len(evts) == 0 {
+		t.Error("expected events from attack")
+	}
+}
+
+func TestRoute_EndTurn(t *testing.T) {
+	g, playerID, _ := newCombatGame(t)
+	evts, err := g.Route(intent.IntentEndTurn{TargetActorID: playerID})
+	if err != nil {
+		t.Fatalf("Route(IntentEndTurn): %v", err)
+	}
+	hasEndTurn := false
+	for _, ev := range evts {
+		if _, ok := ev.(events.TurnEnded); ok {
+			hasEndTurn = true
+		}
+	}
+	if !hasEndTurn {
+		t.Error("expected TurnEnded event from IntentEndTurn")
+	}
+}
+
+func TestRoute_Move(t *testing.T) {
+	g, playerID, _ := newCombatGame(t)
+	// Alice is at (1,1) — move to (2,1).
+	evts, err := g.Route(intent.IntentMove{
+		TargetActorID: playerID,
+		TargetPos:     types.Pos{X: 2, Y: 1},
+	})
+	if err != nil {
+		t.Fatalf("Route(IntentMove): %v", err)
+	}
+	if len(evts) == 0 {
+		t.Error("expected events from move")
+	}
+}
+
+func TestRoute_UnknownIntent(t *testing.T) {
+	g, _, _ := newCombatGame(t)
+	_, err := g.Route(intent.IntentEffect{})
+	if err == nil {
+		t.Error("expected error for unknown intent")
+	}
+	if err != game.ErrUnknownIntent {
+		t.Errorf("expected ErrUnknownIntent, got %v", err)
+	}
+}
