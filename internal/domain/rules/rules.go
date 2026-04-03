@@ -36,6 +36,7 @@ type Mover interface {
 type Equipper interface {
 	EquippedArmor() items.Armor
 	EquippedWeapon() items.Weapon
+	EquippedShield() items.Shield
 	Stats() types.Stats
 }
 
@@ -63,11 +64,29 @@ type ReactionCtx struct {
 	Sink             trace.Sink
 }
 
-func AC(actor Equipper) int {
-	base := 10
+type ArmorClassCtx struct {
+	HasArmor  bool
+	HasShield bool
+	Stats     types.Stats
+	Base      int
+	AC        int
+	Bonus     int
+}
+
+func AC(actor Equipper, actx ArmorClassCtx) int {
+	if actx.AC > 0 {
+		return actx.AC
+	}
+	var base int
+	if actx.Base > 0 {
+		base = actx.Base
+	} else {
+		base = 10
+	}
 	if actor.EquippedArmor() != nil {
 		base = actor.EquippedArmor().AC()
 	}
+	base += actx.Bonus
 	ac := base
 	ac += actor.Stats().Modifier(types.Dexterity)
 	return ac

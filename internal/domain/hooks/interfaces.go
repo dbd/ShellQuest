@@ -100,3 +100,8 @@ type Reaction interface {
 	ReactionSpec() ReactionSpec
 	React(ctx *ReactionCtx) (ReactionResult, error)
 }
+
+type ModifyAC interface {
+	Feature
+	ModifyAC(actx *ArmorClassCtx) error
+}

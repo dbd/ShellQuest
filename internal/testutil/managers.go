@@ -28,6 +28,7 @@ type MockFeatureManager struct {
 	beforeRoll            []hooks.BeforeRoll
 	modifyRoll            []hooks.ModifyRoll
 	afterRoll             []hooks.AfterRoll
+	modifyAC              []hooks.ModifyAC
 }
 
 // Add type-asserts v against every hook interface and appends to matching slices.
@@ -80,6 +81,9 @@ func (m *MockFeatureManager) Add(v any) {
 	if h, ok := v.(hooks.AfterRoll); ok {
 		m.afterRoll = append(m.afterRoll, h)
 	}
+	if h, ok := v.(hooks.ModifyAC); ok {
+		m.modifyAC = append(m.modifyAC, h)
+	}
 	if h, ok := v.(hooks.Reaction); ok {
 		m.reactions = append(m.reactions, h)
 	}
@@ -113,6 +117,7 @@ func (m *MockFeatureManager) ReactionHooks() []hooks.Reaction        { return m.
 func (m *MockFeatureManager) BeforeRollHooks() []hooks.BeforeRoll { return m.beforeRoll }
 func (m *MockFeatureManager) ModifyRollHooks() []hooks.ModifyRoll { return m.modifyRoll }
 func (m *MockFeatureManager) AfterRollHooks() []hooks.AfterRoll   { return m.afterRoll }
+func (m *MockFeatureManager) ModifyACHooks() []hooks.ModifyAC     { return m.modifyAC }
 
 // MockEffectManager satisfies the subset of effect.Manager used in tests
 // without importing the effect package.

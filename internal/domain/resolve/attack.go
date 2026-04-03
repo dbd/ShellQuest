@@ -56,7 +56,17 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	}
 
 	// Phase 2: Resolve Attack using roll system
-	defenderAC := rules.AC(defender)
+	hactx := hooks.ArmorClassCtx{
+		HasArmor:  defender.EquippedArmor() != nil,
+		HasShield: defender.EquippedShield() != nil,
+		Stats:     defender.Stats(),
+	}
+	for _, h := range defender.ModifyACHooks() {
+		if err := h.ModifyAC(&hactx); err != nil {
+			return []events.Event{}, err
+		}
+	}
+	defenderAC := rules.AC(defender, rules.ArmorClassCtx(hactx))
 
 	rollCtx := roll.NewContext(types.RollTypeAttack, ctx.RNG)
 	w := attacker.EquippedWeapon()
@@ -72,6 +82,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	})
 	rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), true)
 	rollCtx.FlatBonus = actx.HitBonus
+
 	rollCtx.DC = defenderAC
 
 	ctrl, ok := ctx.ControllerLookup(attacker.ID())

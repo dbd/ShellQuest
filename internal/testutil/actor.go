@@ -33,6 +33,7 @@ type Actor struct {
 	Inv         types.Inventory
 	Armor       items.Armor
 	Weapon      items.Weapon
+	Shield      items.Shield
 }
 
 func (a *Actor) ID() types.ActorID                      { return a.ActorID }
@@ -45,11 +46,13 @@ func (a *Actor) ProficiencyBonus() int                  { return a.Prof }
 func (a *Actor) HasEffect(e types.EffectType) bool      { return a.Effs.Has(e) }
 func (a *Actor) HasAnyEffect(e []types.EffectType) bool { return a.Effs.HasAny(e) }
 func (a *Actor) ReactionHooks() []hooks.Reaction        { return a.Feats.ReactionHooks() }
+func (a *Actor) ModifyACHooks() []hooks.ModifyAC        { return a.Feats.ModifyACHooks() }
 
 func (a *Actor) Equipment() types.ActorEquipment         { return a.Equip }
 func (a *Actor) Inventory() types.Inventory              { return a.Inv }
 func (a *Actor) EquippedArmor() items.Armor              { return a.Armor }
 func (a *Actor) EquippedWeapon() items.Weapon            { return a.Weapon }
+func (a *Actor) EquippedShield() items.Shield            { return a.Shield }
 func (a *Actor) BeforeAttackHooks() []hooks.BeforeAttack { return a.Feats.BeforeAttackHooks() }
 func (a *Actor) OnHitHooks() []hooks.OnHit               { return a.Feats.OnHitHooks() }
 func (a *Actor) BeforeDamageHooks() []hooks.BeforeDamage { return a.Feats.BeforeDamageHooks() }

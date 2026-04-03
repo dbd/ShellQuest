@@ -24,7 +24,7 @@ func TestAC(t *testing.T) {
 	}
 	for _, d := range data {
 		a := actor(types.Stats{Dex: d.dex}, 30, types.TurnBudget{})
-		if got := AC(a); got != d.out {
+		if got := AC(a, ArmorClassCtx{}); got != d.out {
 			t.Errorf("AC(dex=%d): expected %d, got %d", d.dex, d.out, got)
 		}
 	}

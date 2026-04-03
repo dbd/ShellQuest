@@ -25,6 +25,7 @@ type Combatant interface {
 	ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage
 	AfterDamageHooks() []hooks.AfterDamage
 	HasAnyEffect(e []types.EffectType) bool
+	ModifyACHooks() []hooks.ModifyAC
 }
 
 type Activator interface {

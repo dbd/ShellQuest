@@ -198,6 +198,15 @@ type ReactionSpec struct {
 	Tags              types.Tags
 }
 
+type ArmorClassCtx struct {
+	HasArmor  bool
+	HasShield bool
+	Stats     types.Stats
+	Base      int
+	AC        int
+	Bonus     int
+}
+
 type ReactionResult struct {
 	// Effect intents to apply
 	ApplyEffects []intent.IntentEffect

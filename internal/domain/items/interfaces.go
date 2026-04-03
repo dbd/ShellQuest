@@ -28,6 +28,14 @@ type Armor interface {
 	Tags() types.Tags
 }
 
+type Shield interface {
+	types.Item
+	AC() int
+	Strength() int
+	Stealth() bool
+	Tags() types.Tags
+}
+
 type Tool interface {
 	types.Item
 	Ability() types.Stat

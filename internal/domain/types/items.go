@@ -45,10 +45,13 @@ func (inv Inventory) GetKey(key ItemKey) Item {
 type ActorEquipment struct {
 	Weapon *ItemInstanceID
 	Armor  *ItemInstanceID
+	Shield *ItemInstanceID
 }
+
 type ActorEquipmentSpec struct {
 	Weapon ItemInstanceID
 	Armor  ItemInstanceID
+	Shield ItemInstanceID
 }
 
 const (

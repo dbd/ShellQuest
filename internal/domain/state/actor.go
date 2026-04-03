@@ -140,6 +140,17 @@ func (a *Actor) EquippedWeapon() items.Weapon {
 	return nil
 }
 
+func (a *Actor) EquippedShield() items.Shield {
+	if a.equipment.Shield == nil {
+		return nil
+	}
+	itm := a.inventory.GetItem(*a.equipment.Shield)
+	if shield, ok := itm.(items.Shield); ok {
+		return shield
+	}
+	return nil
+}
+
 func (a *Actor) BeforeActionHooks() []hooks.BeforeAction { return a.features.BeforeActionHooks() }
 func (a *Actor) AfterActionHooks() []hooks.AfterAction   { return a.features.AfterActionHooks() }
 
@@ -168,6 +179,8 @@ func (a *Actor) ReactionHooks() []hooks.Reaction        { return a.features.Reac
 func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll { return a.features.BeforeRollHooks() }
 func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll { return a.features.ModifyRollHooks() }
 func (a *Actor) AfterRollHooks() []hooks.AfterRoll   { return a.features.AfterRollHooks() }
+
+func (a *Actor) ModifyACHooks() []hooks.ModifyAC { return a.features.ModifyACHooks() }
 
 // Modifiers
 
