@@ -134,8 +134,8 @@ type stubReaction struct {
 	err    error
 }
 
-func (s *stubReaction) ID() types.FeatureInstanceID                           { return s.id }
-func (s *stubReaction) ReactionSpec() hooks.ReactionSpec                      { return s.spec }
+func (s *stubReaction) ID() types.FeatureInstanceID      { return s.id }
+func (s *stubReaction) ReactionSpec() hooks.ReactionSpec { return s.spec }
 func (s *stubReaction) React(_ *hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	return s.result, s.err
 }

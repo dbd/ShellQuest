@@ -3,9 +3,9 @@ package state
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	featurespecies "github.com/dbd/ShellQuest/internal/domain/feature/species"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"

@@ -12,11 +12,11 @@ type hookFeature struct {
 	id types.FeatureInstanceID
 }
 
-func (f *hookFeature) ID() types.FeatureInstanceID            { return f.id }
-func (f *hookFeature) Type() types.FeatureKey                 { return "test.hook" }
-func (f *hookFeature) Name() string                           { return "TestHook" }
-func (f *hookFeature) Priority() int                          { return 0 }
-func (f *hookFeature) BeforeAttack(_ *hooks.AttackCtx) error  { return nil }
+func (f *hookFeature) ID() types.FeatureInstanceID           { return f.id }
+func (f *hookFeature) Type() types.FeatureKey                { return "test.hook" }
+func (f *hookFeature) Name() string                          { return "TestHook" }
+func (f *hookFeature) Priority() int                         { return 0 }
+func (f *hookFeature) BeforeAttack(_ *hooks.AttackCtx) error { return nil }
 
 func TestActor_Accessors(t *testing.T) {
 	f := &Factory{}
@@ -88,10 +88,10 @@ func TestActor_ProficiencyBonus(t *testing.T) {
 		classes map[types.ClassKey]ClassProgress
 		out     int
 	}{
-		{nil, 1},                                                                                                  // tl=0: 0/4+1=1
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 1}}, 2},                                  // tl=1: 0+2=2
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 4}}, 2},                                  // tl=4: 1+1=2
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 5}}, 3},                                  // tl=5: 1+2=3
+		{nil, 1}, // tl=0: 0/4+1=1
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 1}}, 2}, // tl=1: 0+2=2
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 4}}, 2}, // tl=4: 1+1=2
+		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 5}}, 3}, // tl=5: 1+2=3
 	}
 	for _, d := range data {
 		f := &Factory{}
