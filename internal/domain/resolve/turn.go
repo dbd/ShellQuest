@@ -1,14 +1,45 @@
 package resolve
 
 import (
+	"fmt"
+
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/utils"
 )
 
 func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, error) {
+	var err error
+	actor, ok := ctx.TurnEnderLookup(i.TargetActorID)
+	if !ok {
+		return nil, fmt.Errorf("failed to lookup turn ender: %d", i.TargetActorID)
+	}
+	tctx := hooks.TurnCtx{
+		Actor:        actor,
+		UsedAttack:   i.Attacked,
+		WasTargeted:  i.Targeted,
+		UsedMovement: i.Moved,
+	}
 	evts := []events.Event{
 		events.TurnEnded{ActorID: i.TargetActorID},
 		events.TickEffects{ActorID: i.TargetActorID},
 	}
-	return evts, nil
+	for _, h := range actor.OnTurnEndHooks() {
+		if er := h.OnTurnEnd(&tctx); er != nil {
+			err = utils.WrapError(err, er)
+		}
+	}
+	for _, h := range actor.DispelHooks() {
+		res := h.Dispel(&tctx)
+		if res.FeatureInstanceID != types.InvalidFeatureInstanceID {
+			evts = append(evts, events.ExpireEffect{
+				TargetID:         i.TargetActorID,
+				SpawnedFeatureID: res.FeatureInstanceID,
+				Reason:           res.Reason,
+			})
+		}
+	}
+	return evts, err
 }

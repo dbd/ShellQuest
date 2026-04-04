@@ -44,6 +44,8 @@ type Manager interface {
 
 	ModifyACHooks() []hooks.ModifyAC
 
+	DispelHooks() []hooks.Dispel
+
 	Saveables() []types.Saveable
 }
 
@@ -81,7 +83,10 @@ type manager struct {
 	BeforeRoll []hooks.BeforeRoll
 	ModifyRoll []hooks.ModifyRoll
 	AfterRoll  []hooks.AfterRoll
-	ModifyAC   []hooks.ModifyAC
+
+	ModifyAC []hooks.ModifyAC
+
+	Dispel []hooks.Dispel
 
 	Saveable []types.Saveable
 }
@@ -125,6 +130,7 @@ func (m *manager) Rebuild() {
 	m.ModifyRoll = m.ModifyRoll[:0]
 	m.AfterRoll = m.AfterRoll[:0]
 	m.ModifyAC = m.ModifyAC[:0]
+	m.Dispel = m.Dispel[:0]
 	m.Saveable = m.Saveable[:0]
 
 	// Rebuild all indices via type assertions
@@ -197,6 +203,10 @@ func (m *manager) Rebuild() {
 			m.ModifyAC = append(m.ModifyAC, h)
 		}
 
+		if h, ok := f.(hooks.Dispel); ok {
+			m.Dispel = append(m.Dispel, h)
+		}
+
 		if h, ok := f.(types.Saveable); ok {
 			m.Saveable = append(m.Saveable, h)
 		}
@@ -263,5 +273,7 @@ func (m *manager) ModifyRollHooks() []hooks.ModifyRoll { return m.ModifyRoll }
 func (m *manager) AfterRollHooks() []hooks.AfterRoll   { return m.AfterRoll }
 
 func (m *manager) ModifyACHooks() []hooks.ModifyAC { return m.ModifyAC }
+
+func (m *manager) DispelHooks() []hooks.Dispel { return m.Dispel }
 
 func (m *manager) Saveables() []types.Saveable { return m.Saveable }

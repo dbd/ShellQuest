@@ -119,6 +119,9 @@ func (IntentReact) Name() string { return "IntentReact" }
 
 type IntentEndTurn struct {
 	TargetActorID types.ActorID
+	Attacked      bool
+	Targeted      bool
+	Moved         bool
 }
 
 func (IntentEndTurn) Name() string { return "IntentEndTurn" }

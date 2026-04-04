@@ -181,6 +181,7 @@ func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll { return a.features.ModifyR
 func (a *Actor) AfterRollHooks() []hooks.AfterRoll   { return a.features.AfterRollHooks() }
 
 func (a *Actor) ModifyACHooks() []hooks.ModifyAC { return a.features.ModifyACHooks() }
+func (a *Actor) DispelHooks() []hooks.Dispel     { return a.features.DispelHooks() }
 
 // Modifiers
 

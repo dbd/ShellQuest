@@ -53,6 +53,13 @@ type Roller interface {
 	AfterRollHooks() []hooks.AfterRoll
 }
 
+type TurnEnder interface {
+	types.ActorIdentity
+	hooks.TurnActor
+	OnTurnEndHooks() []hooks.OnTurnEnd
+	DispelHooks() []hooks.Dispel
+}
+
 type Ctx struct {
 	RNG              RNG
 	Sink             trace.Sink
@@ -62,4 +69,5 @@ type Ctx struct {
 	ActorPosLookup   func(id types.ActorID) (types.Pos, bool)
 	ReactorLookup    func(id types.ActorID) (Reactor, bool)
 	ControllerLookup func(id types.ActorID) (controller.Controller, bool)
+	TurnEnderLookup  func(id types.ActorID) (TurnEnder, bool)
 }

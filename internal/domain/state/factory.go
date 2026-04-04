@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/feature/species"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
@@ -32,6 +33,10 @@ func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Fac
 			err = utils.WrapError(err, er)
 		}
 		er = feature.RegisterAll(f.FeatureRegistry)
+		if er != nil {
+			err = utils.WrapError(err, er)
+		}
+		er = effects.RegisterAll(f.FeatureRegistry)
 		if er != nil {
 			err = utils.WrapError(err, er)
 		}

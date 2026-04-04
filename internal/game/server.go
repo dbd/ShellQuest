@@ -112,6 +112,7 @@ func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
 	}
 	return nil
 }
+
 func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, error) {
 	var result []events.Event
 	order := s.game.combat.order
