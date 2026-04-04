@@ -4,7 +4,7 @@ import "github.com/dbd/ShellQuest/internal/domain/types"
 
 type TurnActor interface {
 	ID() types.ActorID
-	BaseMove() types.DistanceFeet
+	Movement() types.DistanceFeet
 }
 
 type Feature interface {
@@ -92,7 +92,7 @@ type Activatable interface {
 
 type Dispel interface {
 	Feature
-	Dispel() DispelResult
+	Dispel(ctx *TurnCtx) DispelResult
 }
 
 type Reaction interface {

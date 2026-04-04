@@ -35,17 +35,19 @@ func TestRaging_BasicAccessors(t *testing.T) {
 func TestRaging_Dispel_WhenInactive(t *testing.T) {
 	r := newRaging()
 	// neither attacked nor targeted → should dispel
-	result := r.Dispel()
-	if result.InstanceID == 0 {
-		t.Error("dispel: expected non-zero InstanceID when inactive")
+	ctx := hooks.TurnCtx{}
+	result := r.Dispel(&ctx)
+	if result.FeatureInstanceID == 0 {
+		t.Error("dispel: expected non-zero FeatureInstanceID when inactive")
 	}
 }
 
 func TestRaging_Dispel_WhenInactive_Fields(t *testing.T) {
 	r := newRaging()
-	result := r.Dispel()
-	if result.InstanceID != r.ID() {
-		t.Errorf("dispel: InstanceID expected %v, got %v", r.ID(), result.InstanceID)
+	ctx := hooks.TurnCtx{}
+	result := r.Dispel(&ctx)
+	if result.FeatureInstanceID != r.ID() {
+		t.Errorf("dispel: FeatureInstanceID expected %v, got %v", r.ID(), result.FeatureInstanceID)
 	}
 	if result.Reason == "" {
 		t.Error("dispel: expected non-empty Reason")
@@ -63,9 +65,10 @@ func TestRaging_Dispel_WhenActive(t *testing.T) {
 		t.Fatalf("NewWithParams: %v", err)
 	}
 	r := f.(*Raging)
-	result := r.Dispel()
-	if result.InstanceID != 0 {
-		t.Errorf("dispel: expected empty result when active, got InstanceID=%v", result.InstanceID)
+	ctx := hooks.TurnCtx{UsedAttack: true}
+	result := r.Dispel(&ctx)
+	if result.FeatureInstanceID != 0 {
+		t.Errorf("dispel: expected empty result when active, got FeatureInstanceID=%v", result.FeatureInstanceID)
 	}
 }
 

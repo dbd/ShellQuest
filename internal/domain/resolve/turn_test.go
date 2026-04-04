@@ -6,12 +6,15 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/trace"
+	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
 func TestResolveEndTurnIntent(t *testing.T) {
 	actorID := types.ActorID(1)
-	ctx := Ctx{Sink: trace.NopSink{}}
+
+	ctx := makeCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		actorID: newActor(actorID, types.Stats{Str: 10}),
+	})
 
 	evts, err := ResolveEndTurnIntent(ctx, intent.IntentEndTurn{TargetActorID: actorID})
 	if err != nil {

@@ -16,6 +16,7 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) {
 		Type:            ev.EffectType,
 		ActorSourceID:   ev.SourceActorID,
 		FeatureSourceID: ev.SourceFeatureID,
+		Duration:        ev.Duration,
 	}
 	featureKey, ok := effect.FeatureTypeKeyForEffect(ev.EffectType)
 	if ok {
@@ -34,6 +35,13 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
 		return
+	}
+	if ev.SpawnedFeatureID != types.InvalidFeatureInstanceID {
+		for _, eff := range a.effects.All() {
+			if eff.FeatureInstanceID == ev.SpawnedFeatureID {
+				a.removeFeature(ev.SpawnedFeatureID)
+			}
+		}
 	}
 	a.removeEffect(ev.EffectType)
 }

@@ -105,6 +105,9 @@ type TurnCtx struct {
 	CanAct             bool
 	CanReact           bool
 	CanMove            bool
+	UsedAttack         bool
+	WasTargeted        bool
+	UsedMovement       bool
 }
 
 // RestCtx holds context for rest events.
@@ -116,8 +119,8 @@ type RestCtx struct {
 
 // DispelResult carries the outcome of a feature dispel attempt.
 type DispelResult struct {
-	InstanceID types.FeatureInstanceID
-	Reason     string
+	FeatureInstanceID types.FeatureInstanceID
+	Reason            string
 }
 
 // KillCtx holds context for kill events.

@@ -53,7 +53,7 @@ func NewTurnCtx(a TurnActor, turn int) *TurnCtx {
 	return &TurnCtx{
 		Actor:              a,
 		Turn:               turn,
-		MovePoints:         types.ToTiles(a.BaseMove()), // Movement distance in tiles
+		MovePoints:         types.ToTiles(a.Movement()), // Movement distance in tiles
 		ActionPoints:       1,
 		AttackActionPoints: 0,
 		BonusActionPoints:  1,

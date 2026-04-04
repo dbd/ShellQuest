@@ -21,6 +21,10 @@ func makeCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
 			a, ok := actors[id]
 			return a, ok
 		},
+		TurnEnderLookup: func(id types.ActorID) (TurnEnder, bool) {
+			a, ok := actors[id]
+			return a, ok
+		},
 		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
 			a := controller.NewAI(id)
 			return a, false

@@ -40,7 +40,6 @@ func (a *Actor) ID() types.ActorID                      { return a.ActorID }
 func (a *Actor) IsDead() bool                           { return a.HP <= 0 }
 func (a *Actor) Stats() types.Stats                     { return a.BaseStats }
 func (a *Actor) Movement() types.DistanceFeet           { return a.BaseMoveSpd }
-func (a *Actor) BaseMove() types.DistanceFeet           { return a.BaseMoveSpd }
 func (a *Actor) TurnBudget() types.TurnBudget           { return a.Budget }
 func (a *Actor) ProficiencyBonus() int                  { return a.Prof }
 func (a *Actor) HasEffect(e types.EffectType) bool      { return a.Effs.Has(e) }
@@ -67,6 +66,8 @@ func (a *Actor) AfterDamageHooks() []hooks.AfterDamage { return a.Feats.AfterDam
 func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll   { return a.Feats.BeforeRollHooks() }
 func (a *Actor) AfterRollHooks() []hooks.AfterRoll     { return a.Feats.AfterRollHooks() }
 func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll   { return a.Feats.ModifyRollHooks() }
+func (a *Actor) DispelHooks() []hooks.Dispel           { return a.Feats.DispelHooks() }
+func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd     { return a.Feats.OnTurnEndHooks() }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

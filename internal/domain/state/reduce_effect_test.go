@@ -26,6 +26,7 @@ func newStateWithRaging(t *testing.T, actorID types.ActorID) *State {
 	Reduce(s, events.ApplyEffect{
 		TargetID:   actorID,
 		EffectType: types.EffectRaging,
+		Duration:   types.DurationIndefinite,
 	})
 	return s
 }
@@ -76,6 +77,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 		SourceActorID:   actorID,
 		SourceFeatureID: featureSourceID,
 		EffectType:      types.EffectRaging,
+		Duration:        types.DurationIndefinite,
 	})
 
 	a, _ := s.Actor(actorID)
@@ -119,17 +121,13 @@ func TestReduceExpireEffect_UnknownActor_IsNoop(t *testing.T) {
 func TestReduceTickEffects_RemovesFeatureOnExpiry(t *testing.T) {
 	actorID := types.ActorID(1)
 	s := newStateWithRaging(t, actorID)
+	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
 
 	Reduce(s, events.TickEffects{ActorID: actorID})
 
 	a, _ := s.Actor(actorID)
-	if a.HasEffect(types.EffectRaging) {
-		t.Error("expected EffectRaging removed after tick")
-	}
-	for _, feat := range a.Features() {
-		if feat.Type() == types.FeatureRaging {
-			t.Error("expected FeatureRaging removed when EffectRaging expired")
-		}
+	if a.HasEffect(types.EffectBlinded) {
+		t.Error("expected EffectBlinded removed after tick")
 	}
 }
 

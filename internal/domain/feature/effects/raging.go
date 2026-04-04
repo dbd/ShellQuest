@@ -54,11 +54,11 @@ func (f *Raging) ClassKey() types.ClassKey {
 
 // Dispel returns a non-zero result if raging should end because the actor
 // neither attacked nor was attacked this turn.
-func (f *Raging) Dispel() hooks.DispelResult {
-	if !f.targeted && !f.attacked {
+func (f *Raging) Dispel(ctx *hooks.TurnCtx) hooks.DispelResult {
+	if !ctx.WasTargeted && !ctx.UsedAttack {
 		return hooks.DispelResult{
-			InstanceID: f.id,
-			Reason:     "did not attack or be attacked",
+			FeatureInstanceID: f.id,
+			Reason:            "did not attack or be attacked",
 		}
 	}
 	return hooks.DispelResult{}

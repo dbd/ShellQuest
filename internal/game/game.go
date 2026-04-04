@@ -70,6 +70,7 @@ func (g *Game) resolveCtx() resolve.Ctx {
 		ReactorLookup:    g.ReactorLookup,
 		ActorPosLookup:   g.state.World.PosOf,
 		ControllerLookup: g.ControllerLookup,
+		TurnEnderLookup:  g.TurnEnderLookup,
 	}
 }
 func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
@@ -102,6 +103,11 @@ func (g *Game) ReactorLookup(id types.ActorID) (resolve.Reactor, bool) {
 
 func (g *Game) ControllerLookup(id types.ActorID) (controller.Controller, bool) {
 	a, ok := g.controllers[id]
+	return a, ok
+}
+
+func (g *Game) TurnEnderLookup(id types.ActorID) (resolve.TurnEnder, bool) {
+	a, ok := g.state.Actors[id]
 	return a, ok
 }
 

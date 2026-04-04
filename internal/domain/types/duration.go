@@ -4,7 +4,8 @@ type Duration int
 type Tick int
 
 const (
-	DurationInstaneous Duration = iota
+	DurationInvalid Duration = iota
+	DurationInstaneous
 	DurationOneMinute
 	DurationTenMinute
 	DurationOneHour

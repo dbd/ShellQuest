@@ -12,6 +12,7 @@ type ApplyEffect struct {
 	SourceActorID   types.ActorID
 	SourceFeatureID types.FeatureInstanceID
 	EffectType      types.EffectType
+	Duration        types.Duration
 }
 
 func (ApplyEffect) EventKind() string {
@@ -24,10 +25,12 @@ const TypeExpireEffect = "TypeExpireEffect"
 // pipeline when TickEffects causes an effect's duration to reach zero, or when
 // concentration is broken.
 type ExpireEffect struct {
-	TargetID        types.ActorID
-	SourceActorID   types.ActorID
-	SourceFeatureID types.FeatureInstanceID
-	EffectType      types.EffectType
+	TargetID         types.ActorID
+	SourceActorID    types.ActorID
+	SourceFeatureID  types.FeatureInstanceID
+	SpawnedFeatureID types.FeatureInstanceID
+	EffectType       types.EffectType
+	Reason           string
 }
 
 func (ExpireEffect) EventKind() string {
