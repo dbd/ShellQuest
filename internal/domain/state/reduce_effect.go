@@ -40,10 +40,13 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) {
 		for _, eff := range a.effects.All() {
 			if eff.FeatureInstanceID == ev.SpawnedFeatureID {
 				a.removeFeature(ev.SpawnedFeatureID)
+				a.removeEffect(eff.Type)
 			}
 		}
 	}
-	a.removeEffect(ev.EffectType)
+	if ev.EffectType != "" {
+		a.removeEffect(ev.EffectType)
+	}
 }
 
 func reduceTickEffects(s *State, ev events.TickEffects) {

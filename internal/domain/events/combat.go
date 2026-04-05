@@ -56,3 +56,16 @@ type HitPointsChanged struct {
 func (HitPointsChanged) EventKind() string {
 	return TypeHitPointsChanged
 }
+
+const TypeTargeted = "TypeTargeted"
+
+// HitPointsChanged records the net HP delta and the resulting HP total after
+// healing or damage is applied.
+type Targeted struct {
+	SourceActorID types.ActorID
+	TargetActorID types.ActorID
+}
+
+func (Targeted) EventKind() string {
+	return TypeTargeted
+}

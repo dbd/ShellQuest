@@ -58,18 +58,23 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Expect: Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack), DealDamage
-	if len(evts) != 4 {
-		t.Fatalf("want 4 events, got %d: %v", len(evts), evts)
+	// Expect: Targeted, Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack), DealDamage
+	if len(evts) != 5 {
+		t.Fatalf("want 5 events, got %d: %v", len(evts), evts)
 	}
 
-	if _, ok := evts[0].(events.Attack); !ok {
-		t.Fatalf("evts[0]: want Attack, got %T", evts[0])
+	if tgt, ok := evts[0].(events.Targeted); !ok {
+		t.Fatalf("evts[0]: want Targeted, got %T", evts[0])
+	} else if tgt.SourceActorID != attackerID || tgt.TargetActorID != defenderID {
+		t.Errorf("Targeted: want source=%d target=%d, got source=%d target=%d", attackerID, defenderID, tgt.SourceActorID, tgt.TargetActorID)
+	}
+	if _, ok := evts[1].(events.Attack); !ok {
+		t.Fatalf("evts[1]: want Attack, got %T", evts[1])
 	}
 
-	dmg, ok := evts[3].(events.DealDamage)
+	dmg, ok := evts[4].(events.DealDamage)
 	if !ok {
-		t.Fatalf("evts[3]: want DealDamage, got %T", evts[3])
+		t.Fatalf("evts[4]: want DealDamage, got %T", evts[4])
 	}
 	if dmg.Amount != 5 {
 		t.Errorf("DealDamage.Amount: want 5, got %d", dmg.Amount)
@@ -100,14 +105,17 @@ func TestResolveAttackIntent_Miss(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Expect: Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack)
-	if len(evts) != 3 {
-		t.Fatalf("want 3 events, got %d: %v", len(evts), evts)
+	// Expect: Targeted, Attack, TurnBudgetSpent(action), TurnBudgetSpent(attack)
+	if len(evts) != 4 {
+		t.Fatalf("want 4 events, got %d: %v", len(evts), evts)
 	}
-	if _, ok := evts[0].(events.Attack); !ok {
-		t.Fatalf("evts[0]: want Attack, got %T", evts[0])
+	if _, ok := evts[0].(events.Targeted); !ok {
+		t.Fatalf("evts[0]: want Targeted, got %T", evts[0])
 	}
-	for _, e := range evts[1:] {
+	if _, ok := evts[1].(events.Attack); !ok {
+		t.Fatalf("evts[1]: want Attack, got %T", evts[1])
+	}
+	for _, e := range evts[2:] {
 		if _, ok := e.(events.TurnBudgetSpent); !ok {
 			t.Errorf("expected TurnBudgetSpent, got %T", e)
 		}

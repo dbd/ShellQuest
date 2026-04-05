@@ -112,6 +112,35 @@ func TestReduceExpireEffect(t *testing.T) {
 	}
 }
 
+func TestReduceExpireEffect_BySpawnedFeatureID(t *testing.T) {
+	actorID := types.ActorID(1)
+	s := newStateWithRaging(t, actorID)
+
+	a, _ := s.Actor(actorID)
+	var ragingID types.FeatureInstanceID
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureRaging {
+			ragingID = feat.ID()
+			break
+		}
+	}
+	if ragingID == types.InvalidFeatureInstanceID {
+		t.Fatal("expected FeatureRaging before expire")
+	}
+
+	Reduce(s, events.ExpireEffect{TargetID: actorID, SpawnedFeatureID: ragingID})
+
+	a, _ = s.Actor(actorID)
+	if a.HasEffect(types.EffectRaging) {
+		t.Error("expected EffectRaging removed")
+	}
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureRaging {
+			t.Error("expected FeatureRaging removed")
+		}
+	}
+}
+
 func TestReduceExpireEffect_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
