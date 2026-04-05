@@ -123,6 +123,25 @@ func TestReactorLookup(t *testing.T) {
 	}
 }
 
+func TestTurnEnderLookup_Found(t *testing.T) {
+	g, playerID, _ := newCombatGame(t)
+	te, ok := g.TurnEnderLookup(playerID)
+	if !ok {
+		t.Fatal("expected TurnEnder found")
+	}
+	if te.ID() != playerID {
+		t.Errorf("TurnEnder ID: expected %d, got %d", playerID, te.ID())
+	}
+}
+
+func TestTurnEnderLookup_NotFound(t *testing.T) {
+	g, _, _ := newCombatGame(t)
+	_, ok := g.TurnEnderLookup(types.ActorID(999))
+	if ok {
+		t.Error("expected not found for unknown actor ID")
+	}
+}
+
 func TestAddController_Unknown(t *testing.T) {
 	fac, _ := state.NewFactory(nil, nil, nil)
 	s, _ := fac.NewState(state.StateConfig{})

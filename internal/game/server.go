@@ -229,7 +229,8 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 			i = cmd.Intent
 		case *controller.AIController:
 			var err error
-			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
+			tctx := s.game.turnCtxs[actor]
+			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, tctx)
 			if err != nil {
 				return err
 			}
@@ -239,7 +240,7 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 				Fields: map[string]any{"i": i},
 			})
 			if i == nil {
-				i = intent.IntentEndTurn{TargetActorID: actor}
+				i = s.newEndTurnIntent(actor)
 			}
 		default:
 			return fmt.Errorf("no controller for actor %+v", actor)
@@ -254,8 +255,13 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 			return err
 		}
 		for _, e := range evts {
-			if e.EventKind() == events.TypeTurnEnded {
+			switch ev := e.(type) {
+			case events.TurnEnded:
 				return s.game.AdvanceTurn()
+			case events.Targeted:
+				tctx := s.game.turnCtxs[ev.TargetActorID]
+				tctx.LastTargeterID = ev.SourceActorID
+				s.game.turnCtxs[ev.TargetActorID] = tctx
 			}
 		}
 		s.snapshot()
@@ -275,7 +281,8 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 			i = cmd.Intent
 		case *controller.AIController:
 			var err error
-			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, s.game.turnCtx(actor))
+			tctx := s.game.turnCtxs[actor]
+			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, tctx)
 			if err != nil {
 				return err
 			}
@@ -285,7 +292,7 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 				Fields: map[string]any{"i": i},
 			})
 			if i == nil {
-				i = intent.IntentEndTurn{TargetActorID: actor}
+				i = s.newEndTurnIntent(actor)
 			}
 		default:
 			return fmt.Errorf("no controller for actor %+v", actor)
@@ -300,12 +307,16 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 			return err
 		}
 		for _, e := range evts {
-			if e.EventKind() == events.TypeAttack {
+			switch ev := e.(type) {
+			case events.TurnEnded:
+				return s.game.AdvanceTurn()
+			case events.Targeted:
+				tctx := s.game.turnCtxs[ev.TargetActorID]
+				tctx.LastTargeterID = ev.SourceActorID
+				s.game.turnCtxs[ev.TargetActorID] = tctx
+			case events.Attack:
 				s.game.EndExploration()
 				s.game.StartCombat(s.game.allCombatants())
-			}
-			if e.EventKind() == events.TypeTurnEnded {
-				return s.game.AdvanceTurn()
 			}
 		}
 		s.snapshot()
@@ -352,4 +363,16 @@ func (s *Server) eventLoop() {
 		Scp:  "Server.eventLoop",
 		Name: "done?",
 	})
+}
+
+func (s *Server) newEndTurnIntent(actorID types.ActorID) intent.IntentEndTurn {
+	i := intent.IntentEndTurn{TargetActorID: actorID}
+	actor, ok := s.game.state.Actors[actorID]
+	if !ok {
+		return i
+	}
+	i.Attacked = actor.TurnBudget().AttacksUsed > 0
+	i.Moved = actor.TurnBudget().MovementUsed > types.DistanceTiles(0)
+	i.Targeted = s.game.turnCtxs[actorID].LastTargeterID != types.InvalidActorID
+	return i
 }

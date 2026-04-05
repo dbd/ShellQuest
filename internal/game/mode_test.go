@@ -54,6 +54,50 @@ func newModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	return g, alice.ID(), bob.ID()
 }
 
+// newArmedModeGame builds a combat game where both Alice and Bob have a dagger equipped.
+func newArmedModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
+	t.Helper()
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	seed := rand.NewUInt64()
+	g := NewGame(Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
+
+	newArmedActor := func(name string, pos types.Pos) types.ActorID {
+		t.Helper()
+		actor, err := fac.NewActor(map[string]any{
+			"name": name, "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30),
+			"inventory": []types.ItemSpec{{Key: types.ItemKeyWeaponDagger}},
+		})
+		if err != nil {
+			t.Fatalf("NewActor %s: %v", name, err)
+		}
+		if err := s.AddActor(actor); err != nil {
+			t.Fatalf("AddActor %s: %v", name, err)
+		}
+		if err := s.World.PlaceActor(actor.ID(), pos); err != nil {
+			t.Fatalf("PlaceActor %s: %v", name, err)
+		}
+		dagger := actor.Inventory().GetKey(types.ItemKeyWeaponDagger)
+		g.Apply([]events.Event{events.EquipItem{TargetID: actor.ID(), ItemID: dagger.ID()}})
+		return actor.ID()
+	}
+
+	aliceID := newArmedActor("Alice", types.Pos{X: 1, Y: 1})
+	bobID := newArmedActor("Bob", types.Pos{X: 3, Y: 3})
+
+	g.AddController(aliceID, controller.NewPlayer(aliceID, nil))
+	g.AddController(bobID, controller.NewAI(bobID))
+	g.StartCombat([]types.ActorID{aliceID, bobID})
+	g.SetPlayerIDs([]types.ActorID{aliceID})
+	return g, aliceID, bobID
+}
+
 func TestAllEnemies_ReturnsNonPlayers(t *testing.T) {
 	g, playerID, bobID := newModeGame(t)
 	enemies := g.allEnemies()

@@ -28,6 +28,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		return evts, fmt.Errorf("out of actions/attacks")
 	}
 	evts = []events.Event{
+		events.Targeted{SourceActorID: intent.AttackerID, TargetActorID: intent.DefenderID},
 		events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},

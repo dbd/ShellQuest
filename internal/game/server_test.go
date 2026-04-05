@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -720,5 +722,203 @@ func TestRun_PostTurnCode(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not return within timeout")
+	}
+}
+
+// --- newEndTurnIntent ---
+
+func TestNewEndTurnIntent_Defaults(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+	i := s.newEndTurnIntent(aliceID)
+	if i.Attacked {
+		t.Error("expected Attacked=false for fresh actor")
+	}
+	if i.Moved {
+		t.Error("expected Moved=false for fresh actor")
+	}
+	if i.Targeted {
+		t.Error("expected Targeted=false for fresh actor")
+	}
+}
+
+func TestNewEndTurnIntent_Attacked(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostAttack})
+	i := s.newEndTurnIntent(aliceID)
+	if !i.Attacked {
+		t.Error("expected Attacked=true after spending attack budget")
+	}
+}
+
+func TestNewEndTurnIntent_Moved(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostMovement, Distance: 1})
+	i := s.newEndTurnIntent(aliceID)
+	if !i.Moved {
+		t.Error("expected Moved=true after spending movement budget")
+	}
+}
+
+func TestNewEndTurnIntent_Targeted(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	attackerID := types.ActorID(99)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+	tctx := g.turnCtxs[aliceID]
+	tctx.LastTargeterID = attackerID
+	g.turnCtxs[aliceID] = tctx
+	i := s.newEndTurnIntent(aliceID)
+	if !i.Targeted {
+		t.Error("expected Targeted=true when LastTargeterID is set")
+	}
+}
+
+func TestNewEndTurnIntent_UnknownActor(t *testing.T) {
+	g, _, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+	i := s.newEndTurnIntent(types.ActorID(999))
+	if i.TargetActorID != types.ActorID(999) {
+		t.Errorf("expected TargetActorID=999, got %d", i.TargetActorID)
+	}
+}
+
+// --- Targeted event tracking ---
+
+func TestRunCombatTurn_TargetedUpdatesCtx(t *testing.T) {
+	g, aliceID, bobID := newArmedModeGame(t)
+	g.combat.index = combatIdx(g, aliceID)
+	s, _, evts := newTestServer(g)
+	s.events = evts
+	s.intents = make(chan CommandIntent, 2)
+	// Attack generates Targeted event → then EndTurn.
+	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, BaseDamage: 1, DamageType: types.DamageSlashing}}
+	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+
+	if err := s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn: %v", err)
+	}
+	if g.turnCtxs[bobID].LastTargeterID != aliceID {
+		t.Errorf("expected Bob's LastTargeterID=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
+	}
+}
+
+// TestRunExplorationTurn_TargetedPreservedAcrossTurn verifies that a Targeted ctx
+// set during the exploration turn (e.g. from a reaction attack) is preserved after
+// EndTurn — the update happens in the evts loop and is not discarded.
+func TestRunExplorationTurn_TargetedPreservedAcrossTurn(t *testing.T) {
+	g, aliceID, bobID := newModeGame(t)
+	g.StartExploration([]types.ActorID{aliceID})
+	s, _, evts := newTestServer(g)
+	s.events = evts
+
+	// Manually set Bob's LastTargeterID (simulates a Targeted event having been processed).
+	tctx := g.turnCtxs[bobID]
+	tctx.LastTargeterID = aliceID
+	g.turnCtxs[bobID] = tctx
+
+	s.intents = make(chan CommandIntent, 1)
+	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+
+	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runExplorationTurn: %v", err)
+	}
+	// Alice ended her turn; AdvanceTurn resets Alice's ctx. Bob's ctx should be unchanged.
+	if g.turnCtxs[bobID].LastTargeterID != aliceID {
+		t.Errorf("expected Bob's LastTargeterID preserved=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
+	}
+}
+
+// --- AdvanceTurn turnCtx reset ---
+
+func TestAdvanceTurn_Combat_ResetsPreviousActorCtx(t *testing.T) {
+	g, aliceID, bobID := newModeGame(t)
+	// Alice is current. Set a LastTargeterID on both actors.
+	g.combat.index = combatIdx(g, aliceID)
+	attackerID := types.ActorID(99)
+	tctxA := g.turnCtxs[aliceID]
+	tctxA.LastTargeterID = attackerID
+	g.turnCtxs[aliceID] = tctxA
+	tctxB := g.turnCtxs[bobID]
+	tctxB.LastTargeterID = aliceID
+	g.turnCtxs[bobID] = tctxB
+
+	if err := g.AdvanceTurn(); err != nil {
+		t.Fatalf("AdvanceTurn: %v", err)
+	}
+	// Alice's ctx (previous actor) should be reset.
+	if g.turnCtxs[aliceID].LastTargeterID != types.InvalidActorID {
+		t.Errorf("expected Alice's LastTargeterID reset, got %d", g.turnCtxs[aliceID].LastTargeterID)
+	}
+	// Bob's ctx (new current actor) should NOT be reset — preserves Targeted info.
+	if g.turnCtxs[bobID].LastTargeterID != aliceID {
+		t.Errorf("expected Bob's LastTargeterID preserved=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
+	}
+}
+
+func TestAdvanceTurn_Exploration_ResetsPreviousActorCtx(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	g.StartExploration([]types.ActorID{aliceID})
+	attackerID := types.ActorID(99)
+	tctx := g.turnCtxs[aliceID]
+	tctx.LastTargeterID = attackerID
+	g.turnCtxs[aliceID] = tctx
+
+	if err := g.AdvanceTurn(); err != nil {
+		t.Fatalf("AdvanceTurn: %v", err)
+	}
+	// Single actor wraps to same — previous actor == current actor, so Alice is reset.
+	if g.turnCtxs[aliceID].LastTargeterID != types.InvalidActorID {
+		t.Errorf("expected Alice's LastTargeterID reset, got %d", g.turnCtxs[aliceID].LastTargeterID)
+	}
+}
+
+// TestAddController_InitializesTurnCtx verifies that AddController initializes
+// the turnCtxs entry for the new actor.
+func TestAddController_InitializesTurnCtx(t *testing.T) {
+	g, aliceID, bobID := newModeGame(t)
+	if _, ok := g.turnCtxs[aliceID]; !ok {
+		t.Errorf("expected turnCtx initialized for Alice (%d)", aliceID)
+	}
+	if _, ok := g.turnCtxs[bobID]; !ok {
+		t.Errorf("expected turnCtx initialized for Bob (%d)", bobID)
+	}
+}
+
+// TestNewEndTurnIntent_AttackedAndTargeted verifies combined fields.
+func TestNewEndTurnIntent_AttackedAndTargeted(t *testing.T) {
+	g, aliceID, bobID := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	defer close(cmds)
+
+	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostAttack})
+	tctx := g.turnCtxs[aliceID]
+	tctx.LastTargeterID = bobID
+	g.turnCtxs[aliceID] = tctx
+
+	i := s.newEndTurnIntent(aliceID)
+	if !i.Attacked {
+		t.Error("expected Attacked=true")
+	}
+	if !i.Targeted {
+		t.Error("expected Targeted=true")
+	}
+	if i.Moved {
+		t.Error("expected Moved=false")
+	}
+}
+
+func TestNewEndTurnIntent_AddController_UsesPlayerController(t *testing.T) {
+	g, _, _ := newModeGame(t)
+	newID := types.ActorID(50)
+	g.AddController(newID, controller.NewPlayer(newID, nil))
+	if _, ok := g.turnCtxs[newID]; !ok {
+		t.Error("expected turnCtx initialized for new player controller")
 	}
 }

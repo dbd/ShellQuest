@@ -26,6 +26,7 @@ type Game struct {
 	capture     *trace.CaptureSink
 	reg         *registry.Registry
 	controllers map[types.ActorID]controller.Controller
+	turnCtxs    map[types.ActorID]controller.TurnCtx
 	playerIDs   []types.ActorID
 	combat      *CombatState
 	exploration *ExplorationState
@@ -42,7 +43,8 @@ func NewGame(cfg Config, s *state.State) *Game {
 		sink:        sink,
 		capture:     c,
 		reg:         cfg.Registry,
-		controllers: make(map[types.ActorID]controller.Controller)}
+		controllers: make(map[types.ActorID]controller.Controller),
+		turnCtxs:    make(map[types.ActorID]controller.TurnCtx)}
 	types.ApplyParams(g.ToParams(), cfg.Params)
 	return g
 }
@@ -55,8 +57,10 @@ func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 	switch ctrl.(type) {
 	case *controller.AIController:
 		g.controllers[id] = ctrl
+		g.turnCtxs[id] = g.turnCtx(id)
 	case *controller.PlayerController:
 		g.controllers[id] = ctrl
+		g.turnCtxs[id] = g.turnCtx(id)
 	}
 }
 
