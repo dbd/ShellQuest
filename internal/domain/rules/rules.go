@@ -3,6 +3,7 @@ package rules
 import (
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -47,6 +48,7 @@ type Stater interface {
 }
 
 type Factioner interface {
+	ID() types.ActorID
 	Groups() []faction.Group
 }
 
@@ -165,11 +167,18 @@ func HasMovement(actor Mover) bool {
 	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.HasAnyEffect(MovementBlockingEffects) && MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
 }
 
-func IsHostile(source, target Factioner) bool {
+func RelationBetween(source, target Factioner) targeting.Relation {
+	if source.ID() == target.ID() {
+		return targeting.RelationSelf
+	}
 	for _, g := range source.Groups() {
 		if g.IsHostileTo(target.Groups()) {
-			return true
+			return targeting.RelationHostile
 		}
 	}
-	return false
+	return targeting.RelationNeutral
+}
+
+func IsHostile(source, target Factioner) bool {
+	return RelationBetween(source, target) == targeting.RelationHostile
 }
