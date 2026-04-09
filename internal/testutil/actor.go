@@ -20,21 +20,21 @@ func NewMockActor(id types.ActorID) *Actor {
 // required by resolve.Combatant and rules.TurnActor. Use With* methods to
 // configure fields; do not define local wrapper types in individual tests.
 type Actor struct {
-	ActorID     types.ActorID
-	BaseStats   types.Stats
-	HP          int
-	MaxHP       int
-	Prof        int
-	Classes     map[types.ClassKey]int
-	Feats       *MockFeatureManager
-	Effs        *MockEffectManager
-	BaseMoveSpd types.DistanceFeet
-	Budget      types.TurnBudget
-	Equip       types.ActorEquipment
-	Inv         types.Inventory
-	Armor       items.Armor
-	Weapon      items.Weapon
-	Shield      items.Shield
+	ActorID       types.ActorID
+	BaseStats     types.Stats
+	HP            int
+	MaxHP         int
+	Prof          int
+	Classes       map[types.ClassKey]int
+	Feats         *MockFeatureManager
+	Effs          *MockEffectManager
+	BaseMoveSpd   types.DistanceFeet
+	Budget        types.TurnBudget
+	Equip         types.ActorEquipment
+	Inv           types.Inventory
+	Armor         items.Armor
+	Weapon        items.Weapon
+	Shield        items.Shield
 	FactionGroups []faction.Group
 }
 
