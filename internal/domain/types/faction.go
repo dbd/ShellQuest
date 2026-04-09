@@ -1,16 +1,15 @@
 package types
 
-type FactionID string
+type GroupKey string
 
 const (
-	FactionAdventurers FactionID = "adventurers"
-	FactionGoblins     FactionID = "goblins"
-	FactionGuards      FactionID = "guards"
-	FactionBandit      FactionID = "bandit"
-	FactionNeutral     FactionID = "neutral"
+	GroupKeyGoblin     GroupKey = "group.goblin"
+	GroupKeyBandit     GroupKey = "group.bandit"
+	GroupKeyGuard      GroupKey = "group.guard"
+	GroupKeyAdventurer GroupKey = "group.adventurer"
+	GroupKeyTownsfolk  GroupKey = "group.townsfolk"
+	GroupKeyNeutral    GroupKey = "group.neutral"
+	GroupKeyUndead     GroupKey = "group.undead"
+	GroupKeyBeast      GroupKey = "group.beast"
+	GroupKeyCivilized  GroupKey = "group.civilized"
 )
-
-type Allegiance struct {
-	Primary FactionID
-	Tags    map[string]struct{} // optional: "undead", "beast", "civilian"
-}

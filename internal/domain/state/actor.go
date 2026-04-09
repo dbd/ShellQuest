@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
+	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
@@ -28,7 +29,7 @@ type Actor struct {
 	features feature.Manager
 	effects  effect.Manager
 
-	allegiance types.Allegiance
+	groups []faction.Group
 
 	inventory types.Inventory
 	equipment types.ActorEquipment
@@ -70,6 +71,10 @@ func (a *Actor) Features() []feature.Feature {
 
 func (a *Actor) Effects() []*types.Effect {
 	return a.effects.All()
+}
+
+func (a *Actor) Groups() []faction.Group {
+	return a.groups
 }
 
 func (a *Actor) IsDead() bool {
@@ -285,6 +290,24 @@ func (a *Actor) ToParams() types.Params {
 		}
 		return inv
 	}
+	groupsGet := func() any {
+		keys := make([]types.GroupKey, len(a.groups))
+		for i, g := range a.groups {
+			keys[i] = g.Key()
+		}
+		return keys
+	}
+	groupsSet := func(v any) {
+		keys := v.([]types.GroupKey)
+		groups := make([]faction.Group, 0, len(keys))
+		for _, k := range keys {
+			if g, ok := faction.Lookup(k); ok {
+				groups = append(groups, g)
+			}
+		}
+		a.groups = groups
+	}
+
 	equipmentGet := func() (v any) {
 		var as types.ItemInstanceID
 		var ws types.ItemInstanceID
@@ -334,11 +357,11 @@ func (a *Actor) ToParams() types.Params {
 			Get:     func() any { return a.baseStats },
 			Set:     func(v any) { a.baseStats = v.(types.Stats) },
 		},
-		"allegiance": {
-			Default: types.Allegiance{},
-			Hint:    types.HintAllegiance,
-			Get:     func() any { return a.allegiance },
-			Set:     func(v any) { a.allegiance = v.(types.Allegiance) },
+		"groups": {
+			Default: []types.GroupKey{},
+			Hint:    types.HintGroups,
+			Get:     groupsGet,
+			Set:     groupsSet,
 		},
 		"classes": {
 			Default: map[types.ClassKey]int{},

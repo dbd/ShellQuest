@@ -1,6 +1,12 @@
 package world
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 // View interface implementation
 
@@ -40,4 +46,34 @@ func (w *World) ActorsInArea() []types.ActorID {
 		actors = append(actors, id)
 	}
 	return actors
+}
+
+func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
+	actors := []types.ActorID{}
+	actorPos := []types.ActorPos{}
+	tPos, ok := w.PosOf(target)
+	if !ok {
+		return actors, fmt.Errorf("target does not exist in the world")
+	}
+	for _, a := range w.ActorsInArea() {
+		if a == target {
+			continue
+		}
+		p, ok := w.PosOf(a)
+		if !ok {
+			continue
+		}
+		actorPos = append(actorPos, types.ActorPos{ActorID: a, Pos: p})
+	}
+	slices.SortFunc(actorPos, func(a, b types.ActorPos) int {
+		if d := cmp.Compare(w.Distance(tPos, a.Pos), w.Distance(tPos, b.Pos)); d != 0 {
+			return d
+		}
+		return cmp.Compare(a.ActorID, b.ActorID)
+	})
+	for _, ap := range actorPos {
+		actors = append(actors, ap.ActorID)
+	}
+	return actors, nil
+
 }

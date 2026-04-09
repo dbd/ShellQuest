@@ -6,6 +6,11 @@ type Pos struct {
 	Y int
 }
 
+type ActorPos struct {
+	ActorID ActorID
+	Pos     Pos
+}
+
 // Add returns a new position offset by the given position
 func (p Pos) Add(offset Pos) Pos {
 	return Pos{X: p.X + offset.X, Y: p.Y + offset.Y}
