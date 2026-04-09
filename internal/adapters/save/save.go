@@ -121,7 +121,6 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 
 	// Re-marshal struct types that JSON decoded as map[string]any back to proper Go types.
 	remarshalStruct(result, "stats", new(types.Stats))
-	remarshalStruct(result, "allegiance", new(types.Allegiance))
 	remarshalStruct(result, "spell_slot_state", new(types.SpellSlotState))
 	remarshalStruct(result, "action_economy", new(types.TurnBudget))
 

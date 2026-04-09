@@ -142,17 +142,19 @@ func TestApplyParams_Tags_NilParams(t *testing.T) {
 	_ = got
 }
 
-func TestApplyParams_Allegiance(t *testing.T) {
-	var got Allegiance
-	p := Params{"allegiance": {Default: Allegiance{}, Hint: HintAllegiance, Get: func() any { return got }, Set: func(v any) { got = v.(Allegiance) }}}
-	ApplyParams(p, map[string]any{"allegiance": Allegiance{}})
-	_ = got
+func TestApplyParams_Groups(t *testing.T) {
+	var got []GroupKey
+	p := Params{"groups": {Default: []GroupKey{}, Hint: HintGroups, Get: func() any { return got }, Set: func(v any) { got = v.([]GroupKey) }}}
+	ApplyParams(p, map[string]any{"groups": []string{"group.goblin"}})
+	if len(got) != 1 || got[0] != "group.goblin" {
+		t.Errorf("expected [group.goblin], got %v", got)
+	}
 }
 
-func TestApplyParams_Allegiance_NilParams(t *testing.T) {
-	var got Allegiance
-	def := Allegiance{}
-	p := Params{"allegiance": {Default: def, Hint: HintAllegiance, Get: func() any { return got }, Set: func(v any) { got = v.(Allegiance) }}}
+func TestApplyParams_Groups_NilParams(t *testing.T) {
+	var got []GroupKey
+	def := []GroupKey{}
+	p := Params{"groups": {Default: def, Hint: HintGroups, Get: func() any { return got }, Set: func(v any) { got = v.([]GroupKey) }}}
 	ApplyParams(p, nil)
 	_ = got
 }

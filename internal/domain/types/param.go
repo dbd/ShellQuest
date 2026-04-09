@@ -11,7 +11,7 @@ const (
 	HintIDs
 	HintBool
 	HintStats
-	HintAllegiance
+	HintGroups
 	HintClassMap
 	HintSpellSlotState
 	HintTurnBudget
@@ -105,23 +105,6 @@ func ApplyParams(schema Params, params map[string]any) {
 				continue
 			}
 			param.Set(s)
-		case HintAllegiance:
-			def := param.Default.(Allegiance)
-			if params == nil {
-				param.Set(def)
-				continue
-			}
-			v, ok := params[key]
-			if !ok || v == nil {
-				param.Set(def)
-				continue
-			}
-			s, ok := v.(Allegiance)
-			if !ok {
-				param.Set(def)
-				continue
-			}
-			param.Set(s)
 		case HintClassMap:
 			def := param.Default.(map[ClassKey]int)
 			if params == nil {
@@ -186,6 +169,18 @@ func ApplyParams(schema Params, params map[string]any) {
 					}
 				}
 				param.Set(tags)
+			}
+		case HintGroups:
+			if params == nil {
+				param.Set(param.Default.([]GroupKey))
+				continue
+			}
+			if v, err := utils.StringSlice(params, key, []string{}); err == nil {
+				keys := make([]GroupKey, len(v))
+				for i, s := range v {
+					keys[i] = GroupKey(s)
+				}
+				param.Set(keys)
 			}
 		}
 	}

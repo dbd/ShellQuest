@@ -21,22 +21,21 @@ func (c AIController) ID() types.ActorID         { return c.actorID }
 func (c AIController) Reroll(reason string) bool { return true }
 func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
 	var target *state.Actor
-	var actor *state.Actor
+	actor := turn.State.Actors[c.actorID]
 	var tPos types.Pos
-	ok := false
-	for _, a := range turn.State.Actors {
-		if a.ID() == c.actorID {
-			actor = a
-		}
-		if a.ID() != c.actorID {
-			target = a
-			tPos, ok = turn.State.World.ActorPos[target.ID()]
-			if !ok {
-				continue
-			}
-		}
+	targets, err := turn.State.World.ClosestActors(c.actorID)
+	if err != nil {
+		return nil, err
 	}
-	if target == nil || actor == nil || !ok {
+	for _, targetID := range targets {
+		target = turn.State.Actors[targetID]
+		tPos = turn.State.World.ActorPos[targetID]
+		if rules.IsHostile(actor, target) {
+			break
+		}
+		target = nil
+	}
+	if target == nil || actor == nil {
 		return nil, nil
 	}
 	if !rules.HasAction(actor) || !rules.HasAttack(actor) {
@@ -47,12 +46,6 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 		return nil, fmt.Errorf("ai actor %v is not placed in the world", c.actorID)
 	}
 	distance := turn.State.World.Distance(aPos, tPos)
-	// if distance == 1 {
-	// 	return intent.IntentMove{
-	// 		TargetActorID: actor.ID(),
-	// 		TargetPos:     aPos.AddXY(1, 0),
-	// 	}, nil
-	// }
 	if distance <= 1 {
 		return intent.IntentAttack{
 			AttackerID: c.actorID,
