@@ -175,6 +175,12 @@ func ApplyParams(schema Params, params map[string]any) {
 				param.Set(param.Default.([]GroupKey))
 				continue
 			}
+			if v, ok := params[key]; ok {
+				if keys, ok := v.([]GroupKey); ok {
+					param.Set(keys)
+					continue
+				}
+			}
 			if v, err := utils.StringSlice(params, key, []string{}); err == nil {
 				keys := make([]GroupKey, len(v))
 				for i, s := range v {
