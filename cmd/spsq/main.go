@@ -86,6 +86,7 @@ func main() {
 			"hp":            30,
 			"maxHp":         30,
 			"baseMoveSpeed": types.DistanceFeet(30),
+			"groups":        []types.GroupKey{types.GroupKeyAdventurer},
 		}
 		ba, err := fac.NewActor(ac)
 		if err != nil {
@@ -106,6 +107,7 @@ func main() {
 			"hp":            30,
 			"maxHp":         30,
 			"baseMoveSpeed": types.DistanceFeet(30),
+			"groups":        []types.GroupKey{types.GroupKeyGoblin},
 		}
 		ga, err := fac.NewActor(ac)
 		if err != nil {

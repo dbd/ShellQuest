@@ -2,6 +2,7 @@
 package testutil
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -34,6 +35,7 @@ type Actor struct {
 	Armor       items.Armor
 	Weapon      items.Weapon
 	Shield      items.Shield
+	FactionGroups []faction.Group
 }
 
 func (a *Actor) ID() types.ActorID                      { return a.ActorID }
@@ -68,6 +70,7 @@ func (a *Actor) AfterRollHooks() []hooks.AfterRoll     { return a.Feats.AfterRol
 func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll   { return a.Feats.ModifyRollHooks() }
 func (a *Actor) DispelHooks() []hooks.Dispel           { return a.Feats.DispelHooks() }
 func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd     { return a.Feats.OnTurnEndHooks() }
+func (a *Actor) Groups() []faction.Group               { return a.FactionGroups }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

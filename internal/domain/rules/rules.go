@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -46,6 +47,7 @@ type Stater interface {
 }
 
 type Factioner interface {
+	Groups() []faction.Group
 }
 
 type Reactor interface {
@@ -164,6 +166,10 @@ func HasMovement(actor Mover) bool {
 }
 
 func IsHostile(source, target Factioner) bool {
-	// stub for now, will have to add faction system and check effects later
-	return true
+	for _, g := range source.Groups() {
+		if g.IsHostileTo(target.Groups()) {
+			return true
+		}
+	}
+	return false
 }
