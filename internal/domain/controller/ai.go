@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -28,12 +29,15 @@ func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent
 		return nil, err
 	}
 	for _, targetID := range targets {
-		target = turn.State.Actors[targetID]
-		tPos = turn.State.World.ActorPos[targetID]
-		if rules.IsHostile(actor, target) {
+		candidate := turn.State.Actors[targetID]
+		if candidate.IsDead() {
+			continue
+		}
+		if targeting.FilterEnemies.Allows(rules.RelationBetween(actor, candidate)) {
+			target = candidate
+			tPos = turn.State.World.ActorPos[targetID]
 			break
 		}
-		target = nil
 	}
 	if target == nil || actor == nil {
 		return nil, nil
