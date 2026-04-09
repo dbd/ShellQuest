@@ -3,6 +3,7 @@ package rules
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -144,9 +145,17 @@ func TestCanUseMovement(t *testing.T) {
 }
 
 func TestIsHostile(t *testing.T) {
-	a := actor(types.Stats{}, 30, types.TurnBudget{})
-	b := actor(types.Stats{}, 30, types.TurnBudget{})
+	a := testutil.NewMockActor(1).WithGroups(faction.Goblin)
+	b := testutil.NewMockActor(2).WithGroups(faction.Adventurer)
 	if !IsHostile(a, b) {
-		t.Error("expected true (stub always hostile)")
+		t.Error("expected goblin to be hostile to adventurer")
+	}
+}
+
+func TestIsHostile_NotHostile(t *testing.T) {
+	a := testutil.NewMockActor(1).WithGroups(faction.Adventurer)
+	b := testutil.NewMockActor(2).WithGroups(faction.Adventurer)
+	if IsHostile(a, b) {
+		t.Error("expected adventurer not to be hostile to adventurer")
 	}
 }

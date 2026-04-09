@@ -123,3 +123,8 @@ func (a *Actor) WithTurnBudget(b types.TurnBudget) *Actor {
 	a.Budget = b
 	return a
 }
+
+func (a *Actor) WithGroups(groups ...faction.Group) *Actor {
+	a.FactionGroups = groups
+	return a
+}

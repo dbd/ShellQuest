@@ -19,13 +19,13 @@ func newAIState(t *testing.T, aiID types.ActorID, targetIDs ...types.ActorID) (*
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	ai, err := f.NewActor(map[string]any{"id": uint64(aiID), "hp": 10, "maxHp": 10})
+	ai, err := f.NewActor(map[string]any{"id": uint64(aiID), "hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyGoblin}})
 	if err != nil {
 		t.Fatalf("NewActor(ai): %v", err)
 	}
 	s.Actors[aiID] = ai
 	for _, targetID := range targetIDs {
-		target, err := f.NewActor(map[string]any{"id": uint64(targetID), "hp": 10, "maxHp": 10})
+		target, err := f.NewActor(map[string]any{"id": uint64(targetID), "hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyAdventurer}})
 		if err != nil {
 			t.Fatalf("NewActor(target): %v", err)
 		}

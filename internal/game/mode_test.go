@@ -11,6 +11,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+var (
+	playerGroups = []types.GroupKey{types.GroupKeyAdventurer}
+	enemyGroups  = []types.GroupKey{types.GroupKeyGoblin}
+)
+
 // newModeGame builds a game with a player (Alice) and an AI enemy (Bob).
 func newModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	t.Helper()
@@ -25,7 +30,7 @@ func newModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	seed := rand.NewUInt64()
 	g := NewGame(Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
 
-	alice, err := fac.NewActor(map[string]any{"name": "Alice", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30)})
+	alice, err := fac.NewActor(map[string]any{"name": "Alice", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30), "groups": playerGroups})
 	if err != nil {
 		t.Fatalf("NewActor Alice: %v", err)
 	}
@@ -37,7 +42,7 @@ func newModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	}
 	g.AddController(alice.ID(), controller.NewPlayer(alice.ID(), nil))
 
-	bob, err := fac.NewActor(map[string]any{"name": "Bob", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30)})
+	bob, err := fac.NewActor(map[string]any{"name": "Bob", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30), "groups": enemyGroups})
 	if err != nil {
 		t.Fatalf("NewActor Bob: %v", err)
 	}
@@ -68,11 +73,12 @@ func newArmedModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	seed := rand.NewUInt64()
 	g := NewGame(Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
 
-	newArmedActor := func(name string, pos types.Pos) types.ActorID {
+	newArmedActor := func(name string, pos types.Pos, groups []types.GroupKey) types.ActorID {
 		t.Helper()
 		actor, err := fac.NewActor(map[string]any{
 			"name": name, "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30),
 			"inventory": []types.ItemSpec{{Key: types.ItemKeyWeaponDagger}},
+			"groups":    groups,
 		})
 		if err != nil {
 			t.Fatalf("NewActor %s: %v", name, err)
@@ -88,8 +94,8 @@ func newArmedModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 		return actor.ID()
 	}
 
-	aliceID := newArmedActor("Alice", types.Pos{X: 1, Y: 1})
-	bobID := newArmedActor("Bob", types.Pos{X: 3, Y: 3})
+	aliceID := newArmedActor("Alice", types.Pos{X: 1, Y: 1}, playerGroups)
+	bobID := newArmedActor("Bob", types.Pos{X: 3, Y: 3}, enemyGroups)
 
 	g.AddController(aliceID, controller.NewPlayer(aliceID, nil))
 	g.AddController(bobID, controller.NewAI(bobID))
