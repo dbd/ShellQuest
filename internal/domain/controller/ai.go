@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -21,6 +22,42 @@ func NewAI(id types.ActorID) *AIController {
 func (c AIController) ID() types.ActorID         { return c.actorID }
 func (c AIController) IsPlayer() bool            { return false }
 func (c AIController) Reroll(reason string) bool { return true }
+
+func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
+	i, err := c.NextIntent(ctx, turn)
+	if err != nil {
+		return err
+	}
+	if i == nil {
+		actor := turn.State.Actors[c.actorID]
+		et := intent.IntentEndTurn{TargetActorID: c.actorID}
+		if actor != nil {
+			et.Attacked = actor.TurnBudget().AttacksUsed > 0
+			et.Moved = actor.TurnBudget().MovementUsed > types.DistanceTiles(0)
+			et.Targeted = turn.LastTargeterID != types.InvalidActorID
+		}
+		i = et
+	}
+	ctx.Emit(i)
+	ctx.Done()
+	return nil
+}
+
+func (c AIController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error {
+	rpos := turn.State.World.ActorPos[c.actorID]
+	ipos := turn.State.World.ActorPos[rctx.InitiatorActorID]
+	ctx.Emit(intent.IntentReact{
+		ReactorActorID:   c.actorID,
+		InitiatorActorID: rctx.InitiatorActorID,
+		ReactorPos:       rpos,
+		InitiatorPos:     ipos,
+		InitiatorFromPos: rctx.InitiatorFromPos,
+		Trigger:          rctx.Trigger,
+	})
+	ctx.Done()
+	return nil
+}
+
 func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
 	var target *state.Actor
 	actor := turn.State.Actors[c.actorID]

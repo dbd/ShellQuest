@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -22,6 +23,21 @@ func (c PlayerController) Reroll(reason string) bool {
 	return c.RerollFunc(reason)
 }
 func (c PlayerController) IsPlayer() bool { return true }
+
+func (c PlayerController) Act(ctx ControllerCtx, turn TurnCtx) error {
+	i := ctx.NextIntent()
+	ctx.Emit(i)
+	ctx.Done()
+	return nil
+}
+
+func (c PlayerController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error {
+	i := ctx.NextIntent()
+	ctx.Emit(i)
+	ctx.Done()
+	return nil
+}
+
 func (c PlayerController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
 	return nil, nil
 }
