@@ -3,7 +3,6 @@ package game
 import (
 	"slices"
 
-	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -21,7 +20,7 @@ func (g *Game) checkTransition() {
 		if g.allEnemiesDead() {
 			var playerIDs []types.ActorID
 			for _, ctrl := range g.controllers {
-				if _, ok := ctrl.(*controller.PlayerController); ok {
+				if ctrl.IsPlayer() {
 					playerIDs = append(playerIDs, ctrl.ID())
 				}
 			}
@@ -45,7 +44,7 @@ func (g *Game) allEnemiesDead() bool {
 func (g *Game) allCombatants() []types.ActorID {
 	var combatants []types.ActorID
 	for _, ctrl := range g.controllers {
-		if _, ok := ctrl.(*controller.PlayerController); ok {
+		if ctrl.IsPlayer() {
 			combatants = append(combatants, ctrl.ID())
 		}
 	}
@@ -70,7 +69,7 @@ func (g *Game) allEnemies() []types.ActorID {
 	var enemies []types.ActorID
 	var playerIDs []types.ActorID
 	for _, ctrl := range g.controllers {
-		if _, ok := ctrl.(*controller.PlayerController); ok {
+		if ctrl.IsPlayer() {
 			playerIDs = append(playerIDs, ctrl.ID())
 		}
 	}
