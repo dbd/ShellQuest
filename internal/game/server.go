@@ -16,10 +16,10 @@ import (
 )
 
 type Server struct {
-	game    *Game
-	cmds    <-chan Command
-	events  chan<- ServerEvent
-	intents chan CommandIntent
+	game         *Game
+	cmds         <-chan Command
+	events       chan<- ServerEvent
+	playerInputs map[types.ActorID]chan intent.Intent
 
 	mu   sync.RWMutex
 	snap Snapshot
@@ -30,24 +30,24 @@ type ServerCtx struct {
 	CancelReason string
 }
 
-func (s *Server) sendReroll(reason string) bool {
+func (s *Server) sendReroll(actorID types.ActorID, reason string) bool {
 	s.events <- EventReroll{Trigger: reason, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
-	cmd := <-s.intents
-	i := cmd.Intent
+	i := <-s.playerInputs[actorID]
 	if rr, ok := i.(intent.IntentReroll); ok {
 		return rr.Accepted
-	} else {
-		s.game.sink.Emit(trace.ErrorEvent("pull the wrong event off the intent channel!", nil))
 	}
+	s.game.sink.Emit(trace.ErrorEvent("pulled the wrong event off the intent channel!", nil))
 	return false
 }
 
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
-	intents := make(chan CommandIntent)
-	s := &Server{game: g, cmds: cmds, events: evs, intents: intents}
-	for _, ctrl := range g.controllers {
+	s := &Server{game: g, cmds: cmds, events: evs, playerInputs: make(map[types.ActorID]chan intent.Intent)}
+	for actorID, ctrl := range g.controllers {
 		if pc, ok := ctrl.(*controller.PlayerController); ok {
-			pc.RerollFunc = s.sendReroll
+			ch := make(chan intent.Intent)
+			s.playerInputs[actorID] = ch
+			id := actorID
+			pc.RerollFunc = func(reason string) bool { return s.sendReroll(id, reason) }
 		}
 	}
 	return s
@@ -73,9 +73,13 @@ func (s *Server) Run(ctx ServerCtx) error {
 				return err
 			}
 		}
-		for _, ctrl := range s.game.controllers {
+		for actorID, ctrl := range s.game.controllers {
 			if pc, ok := ctrl.(*controller.PlayerController); ok && pc.RerollFunc == nil {
-				pc.RerollFunc = s.sendReroll
+				if _, exists := s.playerInputs[actorID]; !exists {
+					s.playerInputs[actorID] = make(chan intent.Intent)
+				}
+				id := actorID
+				pc.RerollFunc = func(reason string) bool { return s.sendReroll(id, reason) }
 			}
 		}
 		s.game.checkTransition()
@@ -163,9 +167,12 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			continue
 		}
 		ctrl := s.game.controllers[actorID]
-		var ri intent.Intent
-		switch ctrl.(type) {
-		case *controller.PlayerController:
+		if ctrl == nil {
+			continue
+		}
+		tctx := s.game.turnCtxs[actorID]
+
+		if ctrl.IsPlayer() {
 			s.snapshot()
 			s.game.sink.Emit(&trace.EventRaw{
 				Name: "sending event reaction",
@@ -176,28 +183,31 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 				},
 			})
 			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
-			cmd := <-s.intents
-			ri = cmd.Intent
+		}
+
+		var ri intent.Intent
+		cctx := controller.ControllerCtx{
+			Sink:       s.game.sink,
+			Emit:       func(i intent.Intent) { ri = i },
+			Done:       func() {},
+			NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
+		}
+		if err := ctrl.React(cctx, tctx, *rctx); err != nil {
+			continue
+		}
+		if ri != nil {
 			s.game.sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("%d reacted: %s", actorID, ri.Name())})
+		}
+
+		if ctrl.IsPlayer() {
 			i, ok := ri.(intent.IntentReact)
 			if !ok || i.FeatureInstanceID == types.InvalidFeatureInstanceID {
 				continue
 			}
-			if ok {
-				i.InitiatorActorID = rctx.InitiatorActorID
-				ri = i
-			}
-		case *controller.AIController:
-			ri = intent.IntentReact{
-				ReactorActorID:   actorID,
-				InitiatorActorID: rctx.InitiatorActorID,
-				ReactorPos:       rpos,
-				InitiatorPos:     ipos,
-				InitiatorFromPos: rctx.InitiatorFromPos,
-				Trigger:          rctx.Trigger,
-			}
-			s.game.sink.Emit(&trace.EventRaw{Name: "created intent react for AI"})
+			i.InitiatorActorID = rctx.InitiatorActorID
+			ri = i
 		}
+
 		if ri == nil {
 			continue
 		}
@@ -220,33 +230,28 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	actor := s.game.CurrentActor()
 	ctrl := s.game.controllers[actor]
+	if ctrl == nil {
+		return fmt.Errorf("no controller for actor %+v", actor)
+	}
 
 	for {
-		var i intent.Intent
-		switch c := ctrl.(type) {
-		case *controller.PlayerController:
-			cmd := <-s.intents
-			i = cmd.Intent
-		case *controller.AIController:
-			var err error
-			tctx := s.game.turnCtxs[actor]
-			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, tctx)
-			if err != nil {
-				return err
-			}
-			s.game.sink.Emit(&trace.EventRaw{
-				Lvl:    trace.Debug,
-				Name:   "controller intent",
-				Fields: map[string]any{"i": i},
-			})
-			if i == nil {
-				i = s.newEndTurnIntent(actor)
-			}
-		default:
-			return fmt.Errorf("no controller for actor %+v", actor)
+		tctx := s.game.turnCtxs[actor]
+		var emitted intent.Intent
+		cctx := controller.ControllerCtx{
+			Sink:       s.game.sink,
+			Emit:       func(i intent.Intent) { emitted = i },
+			Done:       func() {},
+			NextIntent: func() intent.Intent { return <-s.playerInputs[actor] },
 		}
-
-		evts, err := s.game.Route(i)
+		if err := ctrl.Act(cctx, tctx); err != nil {
+			return err
+		}
+		s.game.sink.Emit(&trace.EventRaw{
+			Lvl:    trace.Debug,
+			Name:   "controller intent",
+			Fields: map[string]any{"i": emitted},
+		})
+		evts, err := s.game.Route(emitted)
 		if err != nil {
 			s.game.sink.Emit(NewRouteError(err))
 		}
@@ -272,33 +277,28 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 	actor := s.game.CurrentActor()
 	ctrl := s.game.controllers[actor]
+	if ctrl == nil {
+		return fmt.Errorf("no controller for actor %+v", actor)
+	}
 
 	for {
-		var i intent.Intent
-		switch c := ctrl.(type) {
-		case *controller.PlayerController:
-			cmd := <-s.intents
-			i = cmd.Intent
-		case *controller.AIController:
-			var err error
-			tctx := s.game.turnCtxs[actor]
-			i, err = c.NextIntent(controller.ControllerCtx{Sink: s.game.sink}, tctx)
-			if err != nil {
-				return err
-			}
-			s.game.sink.Emit(&trace.EventRaw{
-				Lvl:    trace.Debug,
-				Name:   "controller intent",
-				Fields: map[string]any{"i": i},
-			})
-			if i == nil {
-				i = s.newEndTurnIntent(actor)
-			}
-		default:
-			return fmt.Errorf("no controller for actor %+v", actor)
+		tctx := s.game.turnCtxs[actor]
+		var emitted intent.Intent
+		cctx := controller.ControllerCtx{
+			Sink:       s.game.sink,
+			Emit:       func(i intent.Intent) { emitted = i },
+			Done:       func() {},
+			NextIntent: func() intent.Intent { return <-s.playerInputs[actor] },
 		}
-
-		evts, err := s.game.Route(i)
+		if err := ctrl.Act(cctx, tctx); err != nil {
+			return err
+		}
+		s.game.sink.Emit(&trace.EventRaw{
+			Lvl:    trace.Debug,
+			Name:   "controller intent",
+			Fields: map[string]any{"i": emitted},
+		})
+		evts, err := s.game.Route(emitted)
 		if err != nil {
 			s.game.sink.Emit(NewRouteError(err))
 		}
@@ -335,7 +335,11 @@ func (s *Server) eventLoop() {
 	for cmd := range s.cmds {
 		switch c := cmd.(type) {
 		case CommandIntent:
-			s.intents <- c
+			if ch, ok := s.playerInputs[c.ActorID]; ok {
+				ch <- c.Intent
+			} else {
+				s.game.sink.Emit(trace.ErrorEvent("no player input channel for actor", nil))
+			}
 		case CommandJoin:
 			s.game.sink.Emit(&trace.EventRaw{
 				Lvl:  trace.Debug,
