@@ -128,14 +128,14 @@ func TestSnapshot_Updates(t *testing.T) {
 // --- sendReroll ---
 
 func TestSendReroll_Accepted(t *testing.T) {
-	g, _, _ := newModeGame(t)
+	g, aliceID, _ := newModeGame(t)
 	s, cmds, evts := newTestServer(g)
 	defer close(cmds)
 	s.snapshot()
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{Intent: intent.IntentReroll{Accepted: true}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentReroll{Accepted: true}
 
-	got := s.sendReroll("need luck")
+	got := s.sendReroll(aliceID, "need luck")
 	if !got {
 		t.Error("expected sendReroll=true for accepted reroll")
 	}
@@ -143,14 +143,14 @@ func TestSendReroll_Accepted(t *testing.T) {
 }
 
 func TestSendReroll_Rejected(t *testing.T) {
-	g, _, _ := newModeGame(t)
+	g, aliceID, _ := newModeGame(t)
 	s, cmds, evts := newTestServer(g)
 	defer close(cmds)
 	s.snapshot()
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{Intent: intent.IntentReroll{Accepted: false}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentReroll{Accepted: false}
 
-	got := s.sendReroll("need luck")
+	got := s.sendReroll(aliceID, "need luck")
 	if got {
 		t.Error("expected sendReroll=false for rejected reroll")
 	}
@@ -158,14 +158,14 @@ func TestSendReroll_Rejected(t *testing.T) {
 }
 
 func TestSendReroll_WrongIntent(t *testing.T) {
-	g, _, _ := newModeGame(t)
+	g, aliceID, _ := newModeGame(t)
 	s, cmds, evts := newTestServer(g)
 	defer close(cmds)
 	s.snapshot()
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{Intent: intent.IntentEndTurn{}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{}
 
-	got := s.sendReroll("need luck")
+	got := s.sendReroll(aliceID, "need luck")
 	if got {
 		t.Error("expected sendReroll=false for wrong intent type")
 	}
@@ -194,18 +194,18 @@ func TestEventLoop_CommandJoin(t *testing.T) {
 func TestEventLoop_CommandIntent(t *testing.T) {
 	g, aliceID, _ := newModeGame(t)
 	s, cmds, _ := newTestServer(g)
-	s.intents = make(chan CommandIntent, 5)
+	s.playerInputs[aliceID] = make(chan intent.Intent, 5)
 
 	cmds <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
 	close(cmds)
 	s.eventLoop()
 
-	if len(s.intents) != 1 {
-		t.Fatalf("expected 1 intent forwarded to s.intents, got %d", len(s.intents))
+	if len(s.playerInputs[aliceID]) != 1 {
+		t.Fatalf("expected 1 intent forwarded to playerInputs, got %d", len(s.playerInputs[aliceID]))
 	}
-	got := <-s.intents
-	if got.Intent == nil || got.Intent.Name() != "IntentEndTurn" {
-		t.Errorf("expected IntentEndTurn, got %v", got.Intent)
+	got := <-s.playerInputs[aliceID]
+	if got == nil || got.Name() != "IntentEndTurn" {
+		t.Errorf("expected IntentEndTurn, got %v", got)
 	}
 }
 
@@ -287,8 +287,8 @@ func TestRunCombatTurn_PlayerEndsTurn(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn (player): %v", err)
@@ -329,10 +329,10 @@ func TestRunCombatTurn_SnapshotEmittedMidTurn(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 2)
+	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack (produces no TurnEnded) → then EndTurn
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}}
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn mid-turn snapshot: %v", err)
@@ -347,8 +347,8 @@ func TestRunExplorationTurn_PlayerEndsTurn(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn: %v", err)
@@ -362,9 +362,9 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 2)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}}
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn attack→combat: %v", err)
@@ -497,11 +497,11 @@ func TestCollectReactions_PlayerReacts(t *testing.T) {
 	s.events = evts
 	s.snapshot()
 	// Preload Alice's reaction intent: declining (zero FeatureInstanceID = invalid).
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{Intent: intent.IntentReact{
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentReact{
 		ReactorActorID:   aliceID,
 		InitiatorActorID: bobID,
-	}}
+	}
 	// Move event: Bob moves FROM (2,1) [adjacent to Alice] TO (2,3) [not adjacent].
 	// This triggers Alice's OA check (she's a PlayerController).
 	evts2 := []events.Event{events.Move{
@@ -619,12 +619,12 @@ func TestCollectReactions_PlayerAcceptsReaction(t *testing.T) {
 	}
 	oaID := oaHooks[0].ID()
 
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{Intent: intent.IntentReact{
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentReact{
 		ReactorActorID:    aliceID,
 		FeatureInstanceID: oaID,
 		Trigger:           types.TriggerAfterMove,
-	}}
+	}
 
 	// Bob moves FROM (2,1) [adjacent to Alice (1,1)] TO (2,3) [non-adjacent].
 	evtList := []events.Event{events.Move{
@@ -644,9 +644,9 @@ func TestRunCombatTurn_RouteError(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 2)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: bogusIntent{}}
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
+	s.playerInputs[aliceID] <- bogusIntent{}
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn: %v", err)
@@ -674,9 +674,9 @@ func TestRunExplorationTurn_RouteError(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 2)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: bogusIntent{}}
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
+	s.playerInputs[aliceID] <- bogusIntent{}
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn: %v", err)
@@ -708,8 +708,8 @@ func TestRun_PostTurnCode(t *testing.T) {
 
 	s, cmds, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 	close(cmds)
 
 	errCh := make(chan error, 1)
@@ -796,10 +796,10 @@ func TestRunCombatTurn_TargetedUpdatesCtx(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.intents = make(chan CommandIntent, 2)
+	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack generates Targeted event → then EndTurn.
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, BaseDamage: 1, DamageType: types.DamageSlashing}}
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, BaseDamage: 1, DamageType: types.DamageSlashing}
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn: %v", err)
@@ -823,8 +823,8 @@ func TestRunExplorationTurn_TargetedPreservedAcrossTurn(t *testing.T) {
 	tctx.LastTargeterID = aliceID
 	g.turnCtxs[bobID] = tctx
 
-	s.intents = make(chan CommandIntent, 1)
-	s.intents <- CommandIntent{ActorID: aliceID, Intent: intent.IntentEndTurn{TargetActorID: aliceID}}
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn: %v", err)
