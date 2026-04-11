@@ -10,7 +10,7 @@ import (
 
 func ResolveMoveIntent(ctx Ctx, intent intent.IntentMove) ([]events.Event, error) {
 	evts := []events.Event{
-		events.TurnBudgetSpent{ActorID: intent.TargetActorID, Cost: types.CostMovement},
+		events.TurnBudgetSpent{ActorID: intent.TargetActorID, Cost: types.CostMovement, Distance: types.DistanceTiles(1)},
 	}
 	pos, ok := ctx.ActorPosLookup(intent.TargetActorID)
 	if !ok {

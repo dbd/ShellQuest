@@ -29,14 +29,7 @@ func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 		return err
 	}
 	if i == nil {
-		actor := turn.State.Actors[c.actorID]
-		et := intent.IntentEndTurn{TargetActorID: c.actorID}
-		if actor != nil {
-			et.Attacked = actor.TurnBudget().AttacksUsed > 0
-			et.Moved = actor.TurnBudget().MovementUsed > types.DistanceTiles(0)
-			et.Targeted = turn.LastTargeterID != types.InvalidActorID
-		}
-		i = et
+		i = intent.IntentEndTurn{TargetActorID: c.actorID}
 	}
 	ctx.Emit(i)
 	ctx.Done()

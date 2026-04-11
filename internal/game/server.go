@@ -73,15 +73,6 @@ func (s *Server) Run(ctx ServerCtx) error {
 				return err
 			}
 		}
-		for actorID, ctrl := range s.game.controllers {
-			if pc, ok := ctrl.(*controller.PlayerController); ok && pc.RerollFunc == nil {
-				if _, exists := s.playerInputs[actorID]; !exists {
-					s.playerInputs[actorID] = make(chan intent.Intent)
-				}
-				id := actorID
-				pc.RerollFunc = func(reason string) bool { return s.sendReroll(id, reason) }
-			}
-		}
 		s.game.checkTransition()
 		s.snapshot()
 		s.events <- EventSnapshot{Snapshot: s.snap}
@@ -246,6 +237,9 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
 		}
+		if _, ok := emitted.(intent.IntentEndTurn); ok {
+			emitted = s.newEndTurnIntent(actor)
+		}
 		s.game.sink.Emit(&trace.EventRaw{
 			Lvl:    trace.Debug,
 			Name:   "controller intent",
@@ -292,6 +286,9 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 		}
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
+		}
+		if _, ok := emitted.(intent.IntentEndTurn); ok {
+			emitted = s.newEndTurnIntent(actor)
 		}
 		s.game.sink.Emit(&trace.EventRaw{
 			Lvl:    trace.Debug,
