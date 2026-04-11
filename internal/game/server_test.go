@@ -10,7 +10,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -725,70 +724,6 @@ func TestRun_PostTurnCode(t *testing.T) {
 	}
 }
 
-// --- newEndTurnIntent ---
-
-func TestNewEndTurnIntent_Defaults(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	i := s.newEndTurnIntent(aliceID)
-	if i.Attacked {
-		t.Error("expected Attacked=false for fresh actor")
-	}
-	if i.Moved {
-		t.Error("expected Moved=false for fresh actor")
-	}
-	if i.Targeted {
-		t.Error("expected Targeted=false for fresh actor")
-	}
-}
-
-func TestNewEndTurnIntent_Attacked(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostAttack})
-	i := s.newEndTurnIntent(aliceID)
-	if !i.Attacked {
-		t.Error("expected Attacked=true after spending attack budget")
-	}
-}
-
-func TestNewEndTurnIntent_Moved(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostMovement, Distance: 1})
-	i := s.newEndTurnIntent(aliceID)
-	if !i.Moved {
-		t.Error("expected Moved=true after spending movement budget")
-	}
-}
-
-func TestNewEndTurnIntent_Targeted(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	attackerID := types.ActorID(99)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	tctx := g.turnCtxs[aliceID]
-	tctx.LastTargeterID = attackerID
-	g.turnCtxs[aliceID] = tctx
-	i := s.newEndTurnIntent(aliceID)
-	if !i.Targeted {
-		t.Error("expected Targeted=true when LastTargeterID is set")
-	}
-}
-
-func TestNewEndTurnIntent_UnknownActor(t *testing.T) {
-	g, _, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	i := s.newEndTurnIntent(types.ActorID(999))
-	if i.TargetActorID != types.ActorID(999) {
-		t.Errorf("expected TargetActorID=999, got %d", i.TargetActorID)
-	}
-}
-
 // --- Targeted event tracking ---
 
 func TestRunCombatTurn_TargetedUpdatesCtx(t *testing.T) {
@@ -892,29 +827,7 @@ func TestAddController_InitializesTurnCtx(t *testing.T) {
 }
 
 // TestNewEndTurnIntent_AttackedAndTargeted verifies combined fields.
-func TestNewEndTurnIntent_AttackedAndTargeted(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-
-	state.Reduce(g.state, events.TurnBudgetSpent{ActorID: aliceID, Cost: types.CostAttack})
-	tctx := g.turnCtxs[aliceID]
-	tctx.LastTargeterID = bobID
-	g.turnCtxs[aliceID] = tctx
-
-	i := s.newEndTurnIntent(aliceID)
-	if !i.Attacked {
-		t.Error("expected Attacked=true")
-	}
-	if !i.Targeted {
-		t.Error("expected Targeted=true")
-	}
-	if i.Moved {
-		t.Error("expected Moved=false")
-	}
-}
-
-func TestNewEndTurnIntent_AddController_UsesPlayerController(t *testing.T) {
+func TestAddController_UsesPlayerController(t *testing.T) {
 	g, _, _ := newModeGame(t)
 	newID := types.ActorID(50)
 	g.AddController(newID, controller.NewPlayer(newID, nil))
