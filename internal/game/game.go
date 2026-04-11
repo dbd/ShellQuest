@@ -54,14 +54,8 @@ func (g *Game) PlayerIDs() []types.ActorID { return g.playerIDs }
 func (g *Game) SetPlayerIDs(ids []types.ActorID) { g.playerIDs = ids }
 
 func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
-	switch ctrl.(type) {
-	case *controller.AIController:
-		g.controllers[id] = ctrl
-		g.turnCtxs[id] = g.turnCtx(id)
-	case *controller.PlayerController:
-		g.controllers[id] = ctrl
-		g.turnCtxs[id] = g.turnCtx(id)
-	}
+	g.controllers[id] = ctrl
+	g.turnCtxs[id] = g.turnCtx(id)
 }
 
 func (g *Game) resolveCtx() resolve.Ctx {
