@@ -21,6 +21,7 @@ func (c PlayerController) Reroll(reason string) bool {
 	}
 	return c.RerollFunc(reason)
 }
+func (c PlayerController) IsPlayer() bool { return true }
 func (c PlayerController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
 	return nil, nil
 }

@@ -12,6 +12,7 @@ type Controller interface {
 	ID() types.ActorID
 	NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error)
 	Reroll(reason string) bool
+	IsPlayer() bool
 }
 
 type ControllerCtx struct {

@@ -33,6 +33,13 @@ func TestPlayerController_Reroll_NilCallback(t *testing.T) {
 	}
 }
 
+func TestPlayerController_IsPlayer(t *testing.T) {
+	c := NewPlayer(1, nil)
+	if !c.IsPlayer() {
+		t.Error("expected IsPlayer=true for PlayerController")
+	}
+}
+
 func TestPlayerController_NextIntent_ReturnsNil(t *testing.T) {
 	c := NewPlayer(1, nil)
 	ctx := ControllerCtx{Sink: trace.NopSink{}}

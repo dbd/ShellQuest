@@ -19,6 +19,7 @@ func NewAI(id types.ActorID) *AIController {
 }
 
 func (c AIController) ID() types.ActorID         { return c.actorID }
+func (c AIController) IsPlayer() bool            { return false }
 func (c AIController) Reroll(reason string) bool { return true }
 func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
 	var target *state.Actor

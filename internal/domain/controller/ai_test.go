@@ -34,6 +34,13 @@ func newAIState(t *testing.T, aiID types.ActorID, targetIDs ...types.ActorID) (*
 	return s, f
 }
 
+func TestAIController_IsPlayer(t *testing.T) {
+	c := NewAI(1)
+	if c.IsPlayer() {
+		t.Error("expected IsPlayer=false for AIController")
+	}
+}
+
 func TestAIController_ID(t *testing.T) {
 	c := NewAI(types.ActorID(3))
 	if c.ID() != 3 {
