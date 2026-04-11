@@ -91,15 +91,3 @@ func TestPlayerController_React_EmitsSingleIntent(t *testing.T) {
 		t.Error("expected Done to be called")
 	}
 }
-
-func TestPlayerController_NextIntent_ReturnsNil(t *testing.T) {
-	c := NewPlayer(1, nil)
-	ctx := ControllerCtx{Sink: trace.NopSink{}}
-	i, err := c.NextIntent(ctx, TurnCtx{})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if i != nil {
-		t.Errorf("expected nil intent, got %v", i)
-	}
-}

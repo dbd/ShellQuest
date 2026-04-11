@@ -2,7 +2,6 @@ package controller
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
-	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -36,8 +35,4 @@ func (c PlayerController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.Reac
 	ctx.Emit(i)
 	ctx.Done()
 	return nil
-}
-
-func (c PlayerController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
-	return nil, nil
 }

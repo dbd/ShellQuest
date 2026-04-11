@@ -13,7 +13,6 @@ type Controller interface {
 	ID() types.ActorID
 	Act(ctx ControllerCtx, turn TurnCtx) error
 	React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error
-	NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error)
 	Reroll(reason string) bool
 	IsPlayer() bool
 }

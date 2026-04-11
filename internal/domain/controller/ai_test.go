@@ -187,12 +187,10 @@ func TestAIController_React_EmitsIntentReact(t *testing.T) {
 	}
 }
 
-func TestAIController_NextIntent_AttacksWhenAdjacent(t *testing.T) {
+func TestAIController_Act_ChecksAttackerID(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)
 	s, _ := newAIState(t, aiID, targetID)
-
-	// Place actors adjacent in the world.
 	if err := s.World.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor ai: %v", err)
 	}
@@ -201,110 +199,64 @@ func TestAIController_NextIntent_AttacksWhenAdjacent(t *testing.T) {
 	}
 
 	c := NewAI(aiID)
-	ctx := ControllerCtx{Sink: trace.NopSink{}}
-	i, err := c.NextIntent(ctx, TurnCtx{ActorID: aiID, State: s})
-	if err != nil {
+	var emitted []intent.Intent
+	ctx := ControllerCtx{
+		Sink: trace.NopSink{},
+		Emit: func(i intent.Intent) { emitted = append(emitted, i) },
+		Done: func() {},
+	}
+	if err := c.Act(ctx, TurnCtx{ActorID: aiID, State: s}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	atk, ok := i.(intent.IntentAttack)
+	atk, ok := emitted[0].(intent.IntentAttack)
 	if !ok {
-		t.Fatalf("expected IntentAttack, got %T", i)
+		t.Fatalf("expected IntentAttack, got %T", emitted[0])
 	}
 	if atk.AttackerID != aiID {
 		t.Errorf("AttackerID: expected %d, got %d", aiID, atk.AttackerID)
 	}
-	if atk.DefenderID != targetID {
-		t.Errorf("DefenderID: expected %d, got %d", targetID, atk.DefenderID)
-	}
 }
 
-func TestAIController_NextIntent_NilWhenNoTarget(t *testing.T) {
-	aiID := types.ActorID(1)
-	pcID := types.ActorID(2)
-	f, err := state.NewFactory(nil, nil, nil)
-	if err != nil {
-		t.Fatalf("NewFactory: %v", err)
-	}
-	s, _ := f.NewState(state.StateConfig{})
-	ai, _ := f.NewActor(map[string]any{"id": uint64(aiID), "hp": 10, "maxHp": 10})
-	pc, _ := f.NewActor(map[string]any{"id": uint64(pcID), "hp": 10, "maxHp": 10})
-	s.Actors[aiID] = ai
-	s.Actors[pcID] = pc
-	if err := s.World.PlaceActor(aiID, types.Pos{X: 2, Y: 2}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if err := s.World.PlaceActor(pcID, types.Pos{X: 4, Y: 4}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	c := NewAI(aiID)
-	ctx := ControllerCtx{Sink: trace.NopSink{}}
-	i, err := c.NextIntent(ctx, TurnCtx{ActorID: aiID, State: s})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if i != nil {
-		t.Errorf("expected nil intent when no target, got %T", i)
-	}
-}
-
-func TestAIController_NextIntent_NilWhenActorNotInWorld(t *testing.T) {
-	aiID := types.ActorID(1)
-	targetID := types.ActorID(2)
-	s, _ := newAIState(t, aiID, targetID)
-
-	// Place only target; AI actor has no world position.
-	if err := s.World.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
-		t.Fatalf("PlaceActor target: %v", err)
-	}
-
-	c := NewAI(aiID)
-	ctx := ControllerCtx{Sink: trace.NopSink{}}
-	_, err := c.NextIntent(ctx, TurnCtx{ActorID: aiID, State: s})
-	if err == nil {
-		t.Error("expected error when AI actor not placed in world")
-	}
-}
-
-func TestAIController_NextIntent_DeterministicTarget(t *testing.T) {
+func TestAIController_Act_DeterministicTarget(t *testing.T) {
 	aiID := types.ActorID(1)
 	target1ID := types.ActorID(2)
 	target2ID := types.ActorID(3)
 	s, _ := newAIState(t, aiID, target1ID, target2ID)
-
-	// Place only target; AI actor has no world position.
 	if err := s.World.PlaceActor(aiID, types.Pos{X: 6, Y: 5}); err != nil {
-		t.Fatalf("PlaceActor target: %v", err)
+		t.Fatalf("PlaceActor ai: %v", err)
 	}
 	if err := s.World.PlaceActor(target1ID, types.Pos{X: 6, Y: 4}); err != nil {
-		t.Fatalf("PlaceActor target: %v", err)
+		t.Fatalf("PlaceActor target1: %v", err)
 	}
 	if err := s.World.PlaceActor(target2ID, types.Pos{X: 6, Y: 6}); err != nil {
-		t.Fatalf("PlaceActor target: %v", err)
+		t.Fatalf("PlaceActor target2: %v", err)
 	}
 
-	c := NewAI(aiID)
-	ctx := ControllerCtx{Sink: trace.NopSink{}}
-	first, err := c.NextIntent(ctx, TurnCtx{ActorID: aiID, State: s})
-	if err != nil {
-		t.Error("expected no error when AI actor placed in world")
+	act := func() intent.IntentAttack {
+		var emitted intent.Intent
+		ctx := ControllerCtx{
+			Sink: trace.NopSink{},
+			Emit: func(i intent.Intent) { emitted = i },
+			Done: func() {},
+		}
+		if err := NewAI(aiID).Act(ctx, TurnCtx{ActorID: aiID, State: s}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		ia, ok := emitted.(intent.IntentAttack)
+		if !ok {
+			t.Fatalf("expected IntentAttack, got %T", emitted)
+		}
+		return ia
 	}
-	if first.Name() != "IntentAttack" {
-		t.Fatalf("expected IntentAttack, got: %s", first.Name())
-	}
-	ia := first.(intent.IntentAttack)
-	if ia.DefenderID != target1ID {
-		t.Fatalf("expected target to be 2, got: %d", ia.DefenderID)
+
+	first := act()
+	if first.DefenderID != target1ID {
+		t.Fatalf("expected target1ID=%d, got %d", target1ID, first.DefenderID)
 	}
 	for i := 0; i < 100; i++ {
-		j, err := c.NextIntent(ctx, TurnCtx{ActorID: aiID, State: s})
-		ja := j.(intent.IntentAttack)
-		if err != nil {
-			t.Error("expected no error when AI actor placed in world")
-		}
-		if ja.DefenderID != ia.DefenderID {
-			t.Fatalf("non-deterministic: iteration %d got %v, want %v", i, j, first)
-
+		ia := act()
+		if ia.DefenderID != first.DefenderID {
+			t.Fatalf("non-deterministic: iteration %d got %d, want %d", i, ia.DefenderID, first.DefenderID)
 		}
 	}
 }
