@@ -24,7 +24,7 @@ func (c AIController) IsPlayer() bool            { return false }
 func (c AIController) Reroll(reason string) bool { return true }
 
 func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
-	i, err := c.NextIntent(ctx, turn)
+	i, err := c.nextIntent(turn)
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func (c AIController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.Reaction
 	return nil
 }
 
-func (c AIController) NextIntent(ctx ControllerCtx, turn TurnCtx) (intent.Intent, error) {
+func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	var target *state.Actor
 	actor := turn.State.Actors[c.actorID]
 	var tPos types.Pos
