@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -83,7 +82,70 @@ func renderMap(ctx RenderCtx, width, height int) string {
 // 	return mapStyle.MaxWidth(width).MaxHeight(height).Render(sb.String())
 // }
 
+// borderCache maps (x,y) to a computed border character.
+// A nil pointer value means the tile is currently being computed (cycle detection).
+type borderCache map[[2]int]*string
+
+// GetWallBorderCharacter returns the box-drawing character for an opaque tile at (x,y).
+// It uses memoization to detect and break cycles that would otherwise cause infinite recursion.
 func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
+	cache := make(borderCache)
+	return wallBorderChar(w, x, y, cache)
+}
+
+// wallBorderChar is the memoized implementation of GetWallBorderCharacter.
+func wallBorderChar(w *domain_world.World, x, y int, cache borderCache) string {
+	key := [2]int{x, y}
+	if v, ok := cache[key]; ok {
+		if v == nil {
+			// Cycle detected — return a fallback that breaks the cycle gracefully.
+			return wallBorderCycleFallback(w, x, y)
+		}
+		return *v
+	}
+	// Mark as computing before recursing.
+	cache[key] = nil
+	result := computeWallBorderChar(w, x, y, cache)
+	cache[key] = &result
+	return result
+}
+
+// wallBorderCycleFallback returns a safe character for a tile that is currently being computed
+// (i.e., we detected a cycle). For 3-way tiles, returns the T-junction character, which causes
+// the tile that called us to return the straight-line character, giving consistent results.
+func wallBorderCycleFallback(w *domain_world.World, x, y int) string {
+	b := lipgloss.DoubleBorder()
+	n := w.IsOpaque(types.Pos{X: x, Y: y - 1})
+	e := w.IsOpaque(types.Pos{X: x + 1, Y: y})
+	s := w.IsOpaque(types.Pos{X: x, Y: y + 1})
+	wst := w.IsOpaque(types.Pos{X: x - 1, Y: y})
+	mask := 0
+	if n {
+		mask |= 1
+	}
+	if e {
+		mask |= 2
+	}
+	if s {
+		mask |= 4
+	}
+	if wst {
+		mask |= 8
+	}
+	switch mask {
+	case 1 | 2 | 4:
+		return b.Left // ║ — causes the caller to return ║ (not T-junction)
+	case 4 | 8 | 1:
+		return b.Right // ║
+	case 2 | 4 | 8:
+		return b.MiddleTop // ╦ — causes case 8|1|2 caller to return ═
+	case 8 | 1 | 2:
+		return b.MiddleBottom // ╩ — causes case 2|4|8 caller to return ═
+	}
+	return " "
+}
+
+func computeWallBorderChar(w *domain_world.World, x, y int, cache borderCache) string {
 	north := w.IsOpaque(types.Pos{X: x, Y: y - 1})
 	east := w.IsOpaque(types.Pos{X: x + 1, Y: y})
 	south := w.IsOpaque(types.Pos{X: x, Y: y + 1})
@@ -146,52 +208,34 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 	case 8 | 1: // W + N
 		return b.BottomRight
 	case 1 | 2 | 4:
-		neighbor := GetWallBorderCharacter(w, x+1, y)
-		if slices.ContainsFunc([]string{
-			b.Top,
-			b.Bottom,
-		}, func(e string) bool {
-			return e == neighbor
-		}) {
+		neighbor := wallBorderChar(w, x+1, y, cache)
+		if neighbor == b.Top || neighbor == b.Bottom {
 			return b.MiddleLeft
 		}
 		return b.Left
 	case 2 | 4 | 8:
-		neighbor := GetWallBorderCharacter(w, x, y+1)
-		if slices.ContainsFunc([]string{
-			b.BottomRight,
-			b.BottomLeft,
-			b.Bottom,
-			b.Right,
-			b.Left,
-		}, func(e string) bool {
-			return e == neighbor
-		}) {
+		neighbor := wallBorderChar(w, x, y+1, cache)
+		if neighbor == b.BottomRight ||
+			neighbor == b.BottomLeft ||
+			neighbor == b.Bottom ||
+			neighbor == b.Right ||
+			neighbor == b.Left {
 			return b.MiddleTop
 		}
 		return b.Top
 	case 4 | 8 | 1:
-		neighbor := GetWallBorderCharacter(w, x-1, y)
-		if slices.ContainsFunc([]string{
-			b.Top,
-			b.Bottom,
-		}, func(e string) bool {
-			return e == neighbor
-		}) {
+		neighbor := wallBorderChar(w, x-1, y, cache)
+		if neighbor == b.Top || neighbor == b.Bottom {
 			return b.MiddleRight
 		}
 		return b.Right
 	case 8 | 1 | 2:
-		neighbor := GetWallBorderCharacter(w, x, y-1)
-		if slices.ContainsFunc([]string{
-			b.TopRight,
-			b.TopLeft,
-			b.Top,
-			b.Right,
-			b.Left,
-		}, func(e string) bool {
-			return e == neighbor
-		}) {
+		neighbor := wallBorderChar(w, x, y-1, cache)
+		if neighbor == b.TopRight ||
+			neighbor == b.TopLeft ||
+			neighbor == b.Top ||
+			neighbor == b.Right ||
+			neighbor == b.Left {
 			return b.MiddleBottom
 		}
 		return b.Bottom
