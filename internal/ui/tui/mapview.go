@@ -2,6 +2,10 @@ package tui
 
 import (
 	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 )
 
 func renderMap(ctx RenderCtx, width, height int) string {
@@ -21,4 +25,135 @@ func renderMap(ctx RenderCtx, width, height int) string {
 
 	}
 	return MapBorderStyle.Width(width).Height(height).Render(b.String())
+}
+
+// RenderMap renders the game map with actors and enhanced wall borders.
+// TODO: update to use *domain_world.World once client has a world copy.
+// func RenderMap(ctx RenderCtx) string {
+// 	snap := ctx.Snap
+// 	width := ctx.Width
+// 	height := ctx.Height
+// 	var sb strings.Builder
+//
+// 	actorMap := make(map[string]*types.ActorRender)
+// 	for i := range snap.Actors {
+// 		key := fmt.Sprintf("%d,%d", snap.Actors[i].X, snap.Actors[i].Y)
+// 		actorMap[key] = &snap.Actors[i]
+// 	}
+//
+// 	contentHeight := height - 2
+// 	contentWidth := width - 2
+// 	for y := 0; y < snap.Height && y < contentHeight; y++ {
+// 		for x := 0; x < snap.Width && x < contentWidth; x++ {
+// 			key := fmt.Sprintf("%d,%d", x, y)
+// 			if actor, ok := actorMap[key]; ok {
+// 				var actorStyle lipgloss.Style
+// 				if actor.IsPlayer {
+// 					actorStyle = styles.PlayerStyle
+// 				} else if actor.Glyph == 'g' {
+// 					actorStyle = styles.NPCStyle
+// 				} else {
+// 					actorStyle = styles.ActorStyle
+// 				}
+// 				if actor.ID == ctx.SelectedTargetID {
+// 					actorStyle = actorStyle.Bold(true)
+// 				}
+// 				if !actor.IsAlive {
+// 					actorStyle = actorStyle.Foreground(styles.DarkGrey)
+// 				}
+// 				sb.WriteString(actorStyle.Render(fmt.Sprintf("%c", actor.Glyph)))
+// 			} else {
+// 				tile := snap.TileAt(x, y)
+// 				switch tile {
+// 				case '#':
+// 					borderChar := GetWallBorderCharacter(w, x, y)
+// 					sb.WriteString(styles.WallStyle.Render(borderChar))
+// 				case ' ':
+// 					sb.WriteRune(' ')
+// 				default:
+// 					sb.WriteString(styles.FloorStyle.Render("·"))
+// 				}
+// 			}
+// 		}
+// 		sb.WriteRune('\n')
+// 	}
+//
+// 	mapStyle := styles.MapBorderStyle
+// 	return mapStyle.MaxWidth(width).MaxHeight(height).Render(sb.String())
+// }
+
+func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
+	north := w.IsOpaque(types.Pos{X: x, Y: y - 1})
+	east := w.IsOpaque(types.Pos{X: x + 1, Y: y})
+	south := w.IsOpaque(types.Pos{X: x, Y: y + 1})
+	west := w.IsOpaque(types.Pos{X: x - 1, Y: y})
+	northEast := w.IsOpaque(types.Pos{X: x + 1, Y: y - 1})
+	northWest := w.IsOpaque(types.Pos{X: x - 1, Y: y - 1})
+	southEast := w.IsOpaque(types.Pos{X: x + 1, Y: y + 1})
+	southWest := w.IsOpaque(types.Pos{X: x - 1, Y: y + 1})
+
+	// Bitmask: N=1, E=2, S=4, W=8
+	mask := 0
+	if north {
+		mask |= 1
+	}
+	if east {
+		mask |= 2
+	}
+	if south {
+		mask |= 4
+	}
+	if west {
+		mask |= 8
+	}
+
+	b := lipgloss.DoubleBorder()
+
+	switch mask {
+	case 1 | 4: // N + S
+		return b.Left // vertical line
+
+	case 2 | 8: // E + W
+		return b.Top // horizontal line
+
+	case 1 | 2: // N + E
+		return b.BottomLeft
+
+	case 2 | 4: // E + S
+		return b.TopLeft
+
+	case 4 | 8: // S + W
+		return b.TopRight
+
+	case 8 | 1: // W + N
+		return b.BottomRight
+
+	case 1 | 2 | 4:
+		return b.Left
+
+	case 2 | 4 | 8:
+		return b.Bottom
+
+	case 4 | 8 | 1:
+		return b.Right
+
+	case 8 | 1 | 2:
+		return b.Top
+
+	case 1 | 2 | 4 | 8:
+		if !northEast {
+			return b.BottomLeft
+		}
+		if !northWest {
+			return b.BottomRight
+		}
+		if !southEast {
+			return b.TopLeft
+		}
+		if !southWest {
+			return b.TopRight
+		}
+	}
+
+	return " "
 }
