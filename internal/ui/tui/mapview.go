@@ -146,25 +146,55 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 	case 8 | 1: // W + N
 		return b.BottomRight
 	case 1 | 2 | 4:
-		return b.Left
-	case 2 | 4 | 8:
-		neighbor := GetWallBorderCharacter(w, x, y-1)
-		if slices.ContainsFunc([]string{" ", b.Bottom, b.TopLeft, b.TopRight, b.Left, b.Top, b.Right}, func(e string) bool {
+		neighbor := GetWallBorderCharacter(w, x+1, y)
+		if slices.ContainsFunc([]string{
+			b.Top,
+			b.Bottom,
+		}, func(e string) bool {
 			return e == neighbor
 		}) {
-			return b.Top
+			return b.MiddleLeft
 		}
-		return b.MiddleTop
+		return b.Left
+	case 2 | 4 | 8:
+		neighbor := GetWallBorderCharacter(w, x, y+1)
+		if slices.ContainsFunc([]string{
+			b.BottomRight,
+			b.BottomLeft,
+			b.Bottom,
+			b.Right,
+			b.Left,
+		}, func(e string) bool {
+			return e == neighbor
+		}) {
+			return b.MiddleTop
+		}
+		return b.Top
 	case 4 | 8 | 1:
+		neighbor := GetWallBorderCharacter(w, x-1, y)
+		if slices.ContainsFunc([]string{
+			b.Top,
+			b.Bottom,
+		}, func(e string) bool {
+			return e == neighbor
+		}) {
+			return b.MiddleRight
+		}
 		return b.Right
 	case 8 | 1 | 2:
 		neighbor := GetWallBorderCharacter(w, x, y-1)
-		if slices.ContainsFunc([]string{" ", b.Bottom, b.BottomLeft, b.BottomRight, b.Left, b.Top, b.Right}, func(e string) bool {
+		if slices.ContainsFunc([]string{
+			b.TopRight,
+			b.TopLeft,
+			b.Top,
+			b.Right,
+			b.Left,
+		}, func(e string) bool {
 			return e == neighbor
 		}) {
-			return b.Bottom
+			return b.MiddleBottom
 		}
-		return b.MiddleBottom
+		return b.Bottom
 	case 1 | 2 | 4 | 8:
 		switch diagMask {
 		case 1:
