@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -147,11 +148,23 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 	case 1 | 2 | 4:
 		return b.Left
 	case 2 | 4 | 8:
-		return b.Bottom
+		neighbor := GetWallBorderCharacter(w, x, y-1)
+		if slices.ContainsFunc([]string{" ", b.Bottom, b.TopLeft, b.TopRight, b.Left, b.Top, b.Right}, func(e string) bool {
+			return e == neighbor
+		}) {
+			return b.Top
+		}
+		return b.MiddleTop
 	case 4 | 8 | 1:
 		return b.Right
 	case 8 | 1 | 2:
-		return b.Top
+		neighbor := GetWallBorderCharacter(w, x, y-1)
+		if slices.ContainsFunc([]string{" ", b.Bottom, b.BottomLeft, b.BottomRight, b.Left, b.Top, b.Right}, func(e string) bool {
+			return e == neighbor
+		}) {
+			return b.Bottom
+		}
+		return b.MiddleBottom
 	case 1 | 2 | 4 | 8:
 		switch diagMask {
 		case 1:
@@ -174,6 +187,14 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 			return b.MiddleRight
 		case 4 | 8: // SE / SW
 			return b.MiddleTop
+		case 2 | 4 | 8:
+			return b.Middle
+		case 1 | 4 | 8:
+			return b.Middle
+		case 1 | 2 | 8:
+			return b.Middle
+		case 1 | 2 | 4:
+			return b.Middle
 		case 1 | 2 | 4 | 8:
 			return b.Middle
 		}
