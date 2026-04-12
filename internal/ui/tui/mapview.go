@@ -123,38 +123,45 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 	b := lipgloss.DoubleBorder()
 
 	switch mask {
+
+	case 1:
+		return b.Right
+	case 2:
+		return b.Bottom
+	case 4:
+		return b.Left
+	case 8:
+		return b.Top
 	case 1 | 4: // N + S
 		return b.Left // vertical line
-
 	case 2 | 8: // E + W
 		return b.Top // horizontal line
-
 	case 1 | 2: // N + E
 		return b.BottomLeft
-
 	case 2 | 4: // E + S
 		return b.TopLeft
-
 	case 4 | 8: // S + W
 		return b.TopRight
-
 	case 8 | 1: // W + N
 		return b.BottomRight
-
 	case 1 | 2 | 4:
 		return b.Left
-
 	case 2 | 4 | 8:
 		return b.Bottom
-
 	case 4 | 8 | 1:
 		return b.Right
-
 	case 8 | 1 | 2:
 		return b.Top
-
 	case 1 | 2 | 4 | 8:
 		switch diagMask {
+		case 1:
+			return b.BottomLeft
+		case 2:
+			return b.BottomRight
+		case 4:
+			return b.TopLeft
+		case 8:
+			return b.TopRight
 		case 1 | 2: // NE / NW
 			return b.MiddleBottom
 		case 1 | 4: // NE / SE
@@ -169,15 +176,8 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 			return b.MiddleTop
 		case 1 | 2 | 4 | 8:
 			return b.Middle
-		case 1:
-			return b.BottomLeft
-		case 2:
-			return b.BottomRight
-		case 4:
-			return b.TopLeft
-		case 8:
-			return b.TopRight
 		}
+
 	}
 
 	return " "
