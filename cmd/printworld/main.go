@@ -17,7 +17,8 @@ func main() {
 		Iterations: 5,
 		Algo:       pcg_world.WorldCellularAutomata,
 	}
-	rng := rand.NewSeeded(12399)
+	//rng := rand.NewSeeded(uint64(random.IntN(10000)))
+	rng := rand.NewSeeded(uint64(976))
 	gen := pcg_world.WorldGenerator{
 		Spec: spec,
 		Rng:  rng,
@@ -38,6 +39,4 @@ func main() {
 		}
 		fmt.Println()
 	}
-
-	fmt.Println(w.Print(nil))
 }
