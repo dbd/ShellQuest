@@ -17,7 +17,7 @@ func main() {
 		Iterations: 5,
 		Algo:       pcg_world.WorldCellularAutomata,
 	}
-	rng := rand.NewSeeded(12398)
+	rng := rand.NewSeeded(12399)
 	gen := pcg_world.WorldGenerator{
 		Spec: spec,
 		Rng:  rng,
