@@ -209,7 +209,10 @@ func computeWallBorderChar(w *domain_world.World, x, y int, cache borderCache) s
 		return b.BottomRight
 	case 1 | 2 | 4:
 		neighbor := wallBorderChar(w, x+1, y, cache)
-		if neighbor == b.Top || neighbor == b.Bottom {
+		if neighbor == b.Top ||
+			neighbor == b.Bottom ||
+			neighbor == b.TopRight ||
+			neighbor == b.BottomRight {
 			return b.MiddleLeft
 		}
 		return b.Left
@@ -225,7 +228,10 @@ func computeWallBorderChar(w *domain_world.World, x, y int, cache borderCache) s
 		return b.Top
 	case 4 | 8 | 1:
 		neighbor := wallBorderChar(w, x-1, y, cache)
-		if neighbor == b.Top || neighbor == b.Bottom {
+		if neighbor == b.Top ||
+			neighbor == b.Bottom ||
+			neighbor == b.TopLeft ||
+			neighbor == b.BottomLeft {
 			return b.MiddleRight
 		}
 		return b.Right

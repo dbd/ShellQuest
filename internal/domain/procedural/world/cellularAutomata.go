@@ -10,8 +10,7 @@ import (
 func (g *WorldGenerator) CellularAutomataGenerate() (*domain_world.World, error) {
 	w := domain_world.New(g.Spec.Width, g.Spec.Height)
 	tilesToFill := int(float64(g.Spec.Height*g.Spec.Width) * g.Spec.FillRatio)
-	fmt.Printf("Total tiles: %d\n", g.Spec.Height*g.Spec.Width)
-	fmt.Printf("Total to fill: %d\n", tilesToFill)
+	fmt.Printf("Seed: %d\n", g.Rng.Seed())
 
 	for x := 0; x < g.Spec.Width; x++ {
 		w.SetWall(types.Pos{X: x, Y: 0})
