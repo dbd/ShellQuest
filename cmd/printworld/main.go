@@ -6,11 +6,10 @@ import (
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/ui/tui"
 )
 
 func main() {
-	// a1 := types.NewActorID()
-	// a2 := types.NewActorID()
 	spec := pcg_world.WorldGenerationSpec{
 		Width:      40,
 		Height:     40,
@@ -29,7 +28,16 @@ func main() {
 		panic(err)
 	}
 
-	labels := map[types.ActorID]rune{}
+	for y := 0; y < w.Height; y++ {
+		for x := 0; x < w.Width; x++ {
+			if w.IsOpaque(types.Pos{X: x, Y: y}) {
+				fmt.Print(tui.GetWallBorderCharacter(w, x, y))
+			} else {
+				fmt.Print("·")
+			}
+		}
+		fmt.Println()
+	}
 
-	fmt.Print(w.Print(labels))
+	fmt.Println(w.Print(nil))
 }
