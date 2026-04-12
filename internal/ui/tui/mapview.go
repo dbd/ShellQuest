@@ -106,6 +106,19 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 	if west {
 		mask |= 8
 	}
+	diagMask := 0
+	if !northEast {
+		diagMask |= 1
+	}
+	if !northWest {
+		diagMask |= 2
+	}
+	if !southEast {
+		diagMask |= 4
+	}
+	if !southWest {
+		diagMask |= 8
+	}
 
 	b := lipgloss.DoubleBorder()
 
@@ -141,16 +154,28 @@ func GetWallBorderCharacter(w *domain_world.World, x, y int) string {
 		return b.Top
 
 	case 1 | 2 | 4 | 8:
-		if !northEast {
+		switch diagMask {
+		case 1 | 2: // NE / NW
+			return b.MiddleBottom
+		case 1 | 4: // NE / SE
+			return b.MiddleLeft
+		case 1 | 8: // NE / SW
+			return b.Middle
+		case 2 | 4: // NW / SE
+			return b.Middle
+		case 2 | 8: // NW / SW
+			return b.MiddleRight
+		case 4 | 8: // SE / SW
+			return b.MiddleTop
+		case 1 | 2 | 4 | 8:
+			return b.Middle
+		case 1:
 			return b.BottomLeft
-		}
-		if !northWest {
+		case 2:
 			return b.BottomRight
-		}
-		if !southEast {
+		case 4:
 			return b.TopLeft
-		}
-		if !southWest {
+		case 8:
 			return b.TopRight
 		}
 	}
