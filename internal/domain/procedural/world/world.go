@@ -1,6 +1,9 @@
 package world
 
 import (
+	"maps"
+
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
@@ -24,7 +27,13 @@ type WorldGenerator struct {
 	Rng  rand.RNG
 }
 
-func (g *WorldGenerator) Generate() (*domain_world.World, error) {
+type GeneratedWorld struct {
+	Spaces       []Space
+	World        *domain_world.World
+	WallDistance map[types.Pos]int
+}
+
+func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	var w *domain_world.World
 	var err error
 
@@ -34,5 +43,11 @@ func (g *WorldGenerator) Generate() (*domain_world.World, error) {
 	default:
 		w, err = g.CellularAutomataGenerate()
 	}
-	return w, err
+	sp := g.identifySpaces(w)
+	wd := make(map[types.Pos]int)
+	for _, s := range sp {
+		c := g.center(w, s.Tiles)
+		maps.Copy(wd, c)
+	}
+	return GeneratedWorld{Spaces: sp, World: w, WallDistance: wd}, err
 }

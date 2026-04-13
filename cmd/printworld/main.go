@@ -2,7 +2,11 @@ package main
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
@@ -14,27 +18,42 @@ func main() {
 		Width:      40,
 		Height:     40,
 		FillRatio:  0.40,
-		Iterations: 5,
+		Iterations: 6,
 		Algo:       pcg_world.WorldCellularAutomata,
 	}
 	//rng := rand.NewSeeded(uint64(random.IntN(10000)))
-	rng := rand.NewSeeded(uint64(976))
+	rng := rand.NewSeeded(uint64(977))
 	gen := pcg_world.WorldGenerator{
 		Spec: spec,
 		Rng:  rng,
 	}
 
-	w, err := gen.Generate()
+	gw, err := gen.Generate()
 	if err != nil {
 		panic(err)
 	}
+	w := gw.World
+	lipgloss.Writer.Profile = colorprofile.TrueColor
 
 	for y := 0; y < w.Height; y++ {
 		for x := 0; x < w.Width; x++ {
-			if w.IsOpaque(types.Pos{X: x, Y: y}) {
+			var color string
+			pos := types.Pos{X: x, Y: y}
+			for i, space := range gw.Spaces {
+				if slices.ContainsFunc(space.Tiles, func(p types.Pos) bool {
+					return p == pos
+				}) {
+					color = strconv.Itoa((i + 1) * 13)
+				}
+			}
+			if w.IsOpaque(pos) {
 				fmt.Print(tui.GetWallBorderCharacter(w, x, y))
 			} else {
-				fmt.Print("·")
+				char := "·"
+				if op, ok := gw.WallDistance[pos]; ok {
+					char = strconv.Itoa(op)
+				}
+				lipgloss.Print(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(char))
 			}
 		}
 		fmt.Println()
