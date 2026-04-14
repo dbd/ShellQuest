@@ -57,20 +57,12 @@ There is no separate spell engine or attack engine.
 
 **Features** are behavior: they provide hooks, modifiers, and intent options. They react to events and may apply effects. They do not tick.
 
-### Two Separate Event Systems
-
-- `internal/domain/events.Event` — domain pipeline events returned by resolvers. Fed into `state.Reduce()` to drive state changes and open reaction windows. Never emitted through a Sink.
-- `internal/trace.Event` / `trace.Sink` — observability only (UI log, debug output). Carried on `resolve.Ctx`. Nothing in domain depends on trace for correctness.
-
-A resolver can do both (return domain events and log to Sink) but these are orthogonal.
-
 ### Package Dependency Rules
 
 Key constraints enforced by `make boundaries`:
 
 - `domain/*` never imports `adapters`
 - `state` never imports `resolve` (no cycle)
-- `resolve` never imports `internal/rand` directly (uses hooks.RNG interface)
 - `controller` never imports `game` (dependency is one-way: game → controller)
 - Only `game` injects a concrete `rand.RNG` into the domain
 
