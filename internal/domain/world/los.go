@@ -11,7 +11,7 @@ func (w *World) HasLineOfSight(from, to types.Pos) bool {
 		return false
 	}
 
-	path := bresenham_los(from, to)
+	path := from.Path(to)
 	return !slices.ContainsFunc(path, w.IsOpaque)
 }
 
