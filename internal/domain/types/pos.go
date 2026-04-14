@@ -56,3 +56,42 @@ func (p Pos) IsAdjacent8(q Pos) bool {
 	}
 	return (dx <= 1 && dy <= 1) && (dx != 0 || dy != 0)
 }
+func (p Pos) Path(to Pos) []Pos {
+	var path []Pos
+	x := p.X
+	y := p.Y
+	dx := to.X - p.X
+	sx := 1
+	if dx < 0 {
+		dx = -dx
+		sx = -1
+	}
+	dy := to.Y - p.Y
+	sy := 1
+	if dy < 0 {
+		dy = -dy
+		sy = -1
+	}
+	pi := dx - dy
+	for i := 0; true; i++ {
+		if x == to.X && y == to.Y {
+			break
+		}
+		if i != 0 {
+			// skip the first cell and the last cell since we
+			// break before we hit this
+			path = append(path, Pos{X: x, Y: y})
+		}
+		p1 := 2 * pi
+		if p1 > -dy {
+			pi -= dy
+			x += sx
+		}
+		if p1 < dx {
+			pi += dx
+			y += sy
+
+		}
+	}
+	return path
+}

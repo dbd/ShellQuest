@@ -23,14 +23,16 @@ type WorldGenerationSpec struct {
 }
 
 type WorldGenerator struct {
-	Spec WorldGenerationSpec
-	Rng  rand.RNG
+	Spec   WorldGenerationSpec
+	Rng    rand.RNG
+	Spaces []Space
 }
 
 type GeneratedWorld struct {
 	Spaces       []Space
 	World        *domain_world.World
 	WallDistance map[types.Pos]int
+	Rng          rand.RNG
 }
 
 func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
@@ -43,11 +45,12 @@ func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	default:
 		w, err = g.CellularAutomataGenerate()
 	}
-	sp := g.identifySpaces(w)
+	g.identifySpaces(w)
 	wd := make(map[types.Pos]int)
-	for _, s := range sp {
-		c := g.center(w, s.Tiles)
-		maps.Copy(wd, c)
+	for _, s := range g.Spaces {
+		maps.Copy(wd, s.WallDistances)
 	}
-	return GeneratedWorld{Spaces: sp, World: w, WallDistance: wd}, err
+	gw := GeneratedWorld{Spaces: g.Spaces, World: w, WallDistance: wd, Rng: g.Rng}
+	gw.ConnectSpaces()
+	return gw, err
 }

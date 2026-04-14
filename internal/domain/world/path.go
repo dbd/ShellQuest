@@ -16,7 +16,7 @@ type node struct {
 	g int
 }
 
-func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
+func (w *World) Path(from, to types.Pos, passable bool) ([]types.Pos, error) {
 	sn := node{pos: from}
 	en := node{pos: to}
 
@@ -48,10 +48,13 @@ func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 		}
 		children := []node{}
 		for _, pos := range cn.pos.Adjacent8() {
-			if !w.InBounds(pos) || !w.IsPassable(pos) {
+			if !w.InBounds(pos) {
 				continue
 			}
-			if _, occupied := w.ActorAt(pos); occupied {
+			if passable && !w.IsPassable(pos) {
+				continue
+			}
+			if _, occupied := w.ActorAt(pos); occupied && passable {
 				continue
 			}
 			nn := node{parent: &cn, pos: pos}
