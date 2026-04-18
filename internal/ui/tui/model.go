@@ -24,13 +24,13 @@ func waitForFrame(cl *client.Client) tea.Cmd {
 }
 
 type Model struct {
-	cl                  *client.Client
-	v                   tea.View
-	frame               *client.Frame
-	width, height       int
-	rctx                RenderCtx
-	sink                trace.Sink
-	pendingDX, pendingDY  int
+	cl                   *client.Client
+	v                    tea.View
+	frame                *client.Frame
+	width, height        int
+	rctx                 RenderCtx
+	sink                 trace.Sink
+	pendingDX, pendingDY int
 	pendingMovementKey   bool
 }
 
