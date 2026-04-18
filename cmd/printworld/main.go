@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	random "math/rand/v2"
 	"slices"
 	"strconv"
 
@@ -15,14 +16,15 @@ import (
 
 func main() {
 	spec := pcg_world.WorldGenerationSpec{
-		Width:      40,
-		Height:     40,
+		Width:      60,
+		Height:     60,
 		FillRatio:  0.40,
 		Iterations: 6,
 		Algo:       pcg_world.WorldCellularAutomata,
 	}
-	//rng := rand.NewSeeded(uint64(random.IntN(10000)))
-	rng := rand.NewSeeded(uint64(977))
+	_ = random.IntN(10)
+	rng := rand.NewSeeded(uint64(random.IntN(10000)))
+	//rng := rand.NewSeeded(uint64(5231))
 	gen := pcg_world.WorldGenerator{
 		Spec: spec,
 		Rng:  rng,
@@ -34,6 +36,7 @@ func main() {
 	}
 	w := gw.World
 	lipgloss.Writer.Profile = colorprofile.TrueColor
+	colors := []string{}
 
 	for y := 0; y < w.Height; y++ {
 		for x := 0; x < w.Width; x++ {
@@ -44,6 +47,9 @@ func main() {
 					return p == pos
 				}) {
 					color = strconv.Itoa((i + 1) * 13)
+					if !slices.Contains(colors, color) {
+						colors = append(colors, color)
+					}
 				}
 			}
 			if w.IsOpaque(pos) {
@@ -53,9 +59,20 @@ func main() {
 				if op, ok := gw.WallDistance[pos]; ok {
 					char = strconv.Itoa(op)
 				}
-				lipgloss.Print(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(char))
+				_, err := lipgloss.Print(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(char))
+				if err != nil {
+					panic(err)
+				}
 			}
 		}
 		fmt.Println()
 	}
+	for i, color := range colors {
+		_, err := lipgloss.Print(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(fmt.Sprintf("%d", i)))
+		if err != nil {
+			panic(err)
+		}
+		fmt.Printf(",")
+	}
+	fmt.Println(rng.Seed())
 }
