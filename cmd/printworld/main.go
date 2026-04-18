@@ -15,12 +15,12 @@ import (
 )
 
 func main() {
-	spec := pcg_world.WorldGenerationSpec{
+	spec := types.WorldGenerationSpec{
 		Width:      60,
 		Height:     60,
 		FillRatio:  0.40,
 		Iterations: 6,
-		Algo:       pcg_world.WorldCellularAutomata,
+		Algo:       types.WorldCellularAutomata,
 	}
 	_ = random.IntN(10)
 	rng := rand.NewSeeded(uint64(random.IntN(10000)))

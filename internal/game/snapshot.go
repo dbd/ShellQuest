@@ -1,7 +1,6 @@
 package game
 
 import (
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -26,7 +25,7 @@ type ActorSnapshot struct {
 }
 
 type WorldSnapshot struct {
-	Spec     pcg_world.WorldGenerationSpec
+	Spec     types.WorldGenerationSpec
 	ActorPos map[types.ActorID]types.Pos
 }
 
@@ -68,7 +67,7 @@ func (g *Game) Snapshot() Snapshot {
 	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
-		WorldSnapshot: WorldSnapshot{Spec: g.worldSpec, ActorPos: w.ActorPos},
+		WorldSnapshot: WorldSnapshot{Spec: g.state.WorldSpec, ActorPos: w.ActorPos},
 		LogEvents:     logs,
 		Mode:          g.mode,
 	}

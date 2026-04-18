@@ -8,17 +8,22 @@ import (
 
 // StateConfig holds configuration for creating a state
 type StateConfig struct {
-	Sink trace.Sink
+	Sink      trace.Sink
+	World     *world.World
+	WorldSpec types.WorldGenerationSpec
 }
 
 // NewState creates a new game state with all feature factories registered.
 func (f *Factory) NewState(cfg StateConfig) (*State, error) {
-	w := world.NewSimpleWorld()
+	w := cfg.World
+	if w == nil {
+		w = world.NewSimpleWorld()
+	}
 	sink := cfg.Sink
 	if cfg.Sink == nil {
 		sink = trace.NopSink{}
 	}
-	s := &State{Actors: make(map[types.ActorID]*Actor), World: w, Sink: sink}
+	s := &State{Actors: make(map[types.ActorID]*Actor), World: w, WorldSpec: cfg.WorldSpec, Sink: sink}
 	if f.FeatureRegistry != nil {
 		s.Features = *f.FeatureRegistry
 	}
