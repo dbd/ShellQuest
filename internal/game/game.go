@@ -2,6 +2,7 @@ package game
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/controller"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -11,17 +12,19 @@ import (
 )
 
 type Config struct {
-	RNG      rand.RNG
-	Seed     uint64
-	Sink     trace.Sink
-	Registry *registry.Registry
-	Params   map[string]any
+	RNG       rand.RNG
+	Seed      uint64
+	WorldSpec pcg_world.WorldGenerationSpec
+	Sink      trace.Sink
+	Registry  *registry.Registry
+	Params    map[string]any
 }
 
 type Game struct {
 	state       *state.State
 	rng         rand.RNG
 	seed        uint64
+	worldSpec   pcg_world.WorldGenerationSpec
 	sink        trace.Sink
 	capture     *trace.CaptureSink
 	reg         *registry.Registry
@@ -40,6 +43,7 @@ func NewGame(cfg Config, s *state.State) *Game {
 	g := &Game{state: s,
 		rng:         cfg.RNG,
 		seed:        cfg.Seed,
+		worldSpec:   cfg.WorldSpec,
 		sink:        sink,
 		capture:     c,
 		reg:         cfg.Registry,
