@@ -20,6 +20,7 @@ type WorldGenerationSpec struct {
 	FillRatio  float64
 	Iterations int
 	Algo       WorldAlgorithm
+	Seed       uint64
 }
 
 type WorldGenerator struct {

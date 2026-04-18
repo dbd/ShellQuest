@@ -3,6 +3,7 @@ package client
 import (
 	"testing"
 
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -29,8 +30,7 @@ func combatSnapshot(playerID, aiID types.ActorID) game.Snapshot {
 			Round:   1,
 		},
 		WorldSnapshot: game.WorldSnapshot{
-			Width:  10,
-			Height: 10,
+			Spec: pcg_world.WorldGenerationSpec{Width: 10, Height: 10},
 			ActorPos: map[types.ActorID]types.Pos{
 				playerID: {X: 1, Y: 1},
 				aiID:     {X: 3, Y: 3},
@@ -50,7 +50,7 @@ func explorationSnapshot(playerID types.ActorID) game.Snapshot {
 			Order:   []types.ActorID{playerID},
 			Current: playerID,
 		},
-		WorldSnapshot: game.WorldSnapshot{Width: 10, Height: 10, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
+		WorldSnapshot: game.WorldSnapshot{Spec: pcg_world.WorldGenerationSpec{Width: 10, Height: 10}, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
 	}
 }
 
