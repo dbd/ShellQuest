@@ -68,7 +68,7 @@ func (g *Game) Snapshot() Snapshot {
 	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
-		WorldSnapshot: WorldSnapshot{Spec: pcg_world.WorldGenerationSpec{Width: w.Width, Height: w.Height}, ActorPos: w.ActorPos},
+		WorldSnapshot: WorldSnapshot{Spec: g.worldSpec, ActorPos: w.ActorPos},
 		LogEvents:     logs,
 		Mode:          g.mode,
 	}
