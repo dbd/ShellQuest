@@ -196,15 +196,15 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		})
 	}
 	w := snap.WorldSnapshot
-	glyphs := make([][]rune, w.Height)
+	glyphs := make([][]rune, w.Spec.Height)
 	for y := range glyphs {
-		glyphs[y] = make([]rune, w.Width)
+		glyphs[y] = make([]rune, w.Spec.Width)
 		for x := range glyphs[y] {
 			glyphs[y][x] = '·'
 		}
 	}
 	for id, pos := range w.ActorPos {
-		if pos.Y >= w.Height || pos.X >= w.Width {
+		if pos.Y >= w.Spec.Height || pos.X >= w.Spec.Width {
 			// out of bounds
 			continue
 		}
@@ -220,8 +220,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		}
 	}
 	c.frame.Map = MapFrame{
-		Width:    w.Width,
-		Height:   w.Height,
+		Width:    w.Spec.Width,
+		Height:   w.Spec.Height,
 		Glyphs:   glyphs,
 		ActorPos: w.ActorPos,
 	}
