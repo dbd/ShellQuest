@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -15,17 +17,21 @@ type frameMsg struct {
 	frame *client.Frame
 }
 
+type chordMsg struct{}
+
 func waitForFrame(cl *client.Client) tea.Cmd {
 	return func() tea.Msg { return frameMsg{frame: cl.Next()} }
 }
 
 type Model struct {
-	cl            *client.Client
-	v             tea.View
-	frame         *client.Frame
-	width, height int
-	rctx          RenderCtx
-	sink          trace.Sink
+	cl                  *client.Client
+	v                   tea.View
+	frame               *client.Frame
+	width, height       int
+	rctx                RenderCtx
+	sink                trace.Sink
+	pendingDX, pendingDY  int
+	pendingMovementKey   bool
 }
 
 func NewModel(cl *client.Client) Model {
@@ -53,6 +59,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.frame = msg.frame
 		m.rctx.frame = *m.frame
 		return m, waitForFrame(m.cl)
+	case chordMsg:
+		if m.pendingMovementKey {
+			m.pendingMovementKey = false
+			err := m.cl.MoveXY(m.pendingDX, m.pendingDY)
+			if err != nil {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to move", err))
+			}
+		}
 	case tea.KeyMsg:
 		if m.frame.RerollPending {
 			switch msg.String() {
@@ -110,25 +124,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "S":
 			m.cl.Save()
-		case "w":
-			err := m.cl.Move(client.Up)
-			if err != nil {
-				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
+		case "w", "a", "s", "d":
+			var dx, dy int
+			switch msg.String() {
+			case "w":
+				dy = -1
+			case "s":
+				dy = 1
+			case "a":
+				dx = -1
+			case "d":
+				dx = 1
 			}
-		case "d":
-			err := m.cl.Move(client.Right)
-			if err != nil {
-				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
-			}
-		case "s":
-			err := m.cl.Move(client.Down)
-			if err != nil {
-				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
-			}
-		case "a":
-			err := m.cl.Move(client.Left)
-			if err != nil {
-				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to move", err))
+			if m.pendingMovementKey {
+				m.pendingMovementKey = false
+				err := m.cl.MoveXY(m.pendingDX+dx, m.pendingDY+dy)
+				if err != nil {
+					m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to move", err))
+				}
+			} else {
+				m.pendingDX, m.pendingDY = dx, dy
+				m.pendingMovementKey = true
+				return m, tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return chordMsg{} })
 			}
 		case "A":
 			err := m.cl.Attack(types.ActorID(2))

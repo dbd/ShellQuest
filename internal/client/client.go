@@ -135,24 +135,26 @@ func (c *Client) React(featureID types.FeatureInstanceID) error {
 	return err
 }
 
-func (c *Client) Move(dir Direction) error {
+func (c *Client) MoveXY(dx, dy int) error {
 	cpos, ok := c.frame.Map.ActorPos[c.currentActor]
 	if !ok {
 		return fmt.Errorf("%d is not in the world", c.currentActor)
 	}
-	var tpos types.Pos
+	return c.sendIntent(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: cpos.AddXY(dx, dy)})
+}
+
+func (c *Client) Move(dir Direction) error {
 	switch dir {
 	case Up:
-		tpos = cpos.AddXY(0, -1)
+		return c.MoveXY(0, -1)
 	case Right:
-		tpos = cpos.AddXY(1, 0)
+		return c.MoveXY(1, 0)
 	case Down:
-		tpos = cpos.AddXY(0, 1)
+		return c.MoveXY(0, 1)
 	case Left:
-		tpos = cpos.AddXY(-1, 0)
+		return c.MoveXY(-1, 0)
 	}
-
-	return c.sendIntent(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: tpos})
+	return nil
 }
 
 func (c *Client) IsPlayerTurn() bool {
