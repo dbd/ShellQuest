@@ -8,23 +8,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-type WorldAlgorithm string
-
-const (
-	WorldCellularAutomata WorldAlgorithm = "pcg.world.cellularAutomata"
-)
-
-type WorldGenerationSpec struct {
-	Width      int
-	Height     int
-	FillRatio  float64
-	Iterations int
-	Algo       WorldAlgorithm
-	Seed       uint64
-}
-
 type WorldGenerator struct {
-	Spec   WorldGenerationSpec
+	Spec   types.WorldGenerationSpec
 	Rng    rand.RNG
 	Spaces []Space
 }
@@ -41,7 +26,7 @@ func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	var err error
 
 	switch g.Spec.Algo {
-	case WorldCellularAutomata:
+	case types.WorldCellularAutomata:
 		w, err = g.CellularAutomataGenerate()
 	default:
 		w, err = g.CellularAutomataGenerate()

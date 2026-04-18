@@ -10,10 +10,11 @@ import (
 )
 
 type State struct {
-	Actors   map[types.ActorID]*Actor
-	Features feature.Registry
-	World    *world.World
-	Sink     trace.Sink
+	Actors    map[types.ActorID]*Actor
+	Features  feature.Registry
+	World     *world.World
+	WorldSpec types.WorldGenerationSpec
+	Sink      trace.Sink
 }
 
 func (s *State) Actor(id types.ActorID) (*Actor, bool) {
