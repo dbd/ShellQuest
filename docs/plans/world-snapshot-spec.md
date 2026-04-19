@@ -66,7 +66,7 @@ at `w.Spaces[0].Centers[0]` and `w.Spaces[len-1].Centers[0]`.
 
 ---
 
-### 6. `savedata.go` — replace `WorldDTO` with `WorldSpecDTO`
+### ✅ 6. `savedata.go` — replace `WorldDTO` with `WorldSpecDTO`
 **File:** `internal/savedata/savedata.go`
 
 - Remove `WorldDTO` (Opaque/Blocked arrays).
@@ -90,7 +90,7 @@ type WorldSpecDTO struct {
 
 ---
 
-### 7. `internal/adapters/save/save.go` — SaveState and Reconstruct
+### ✅ 7. `internal/adapters/save/save.go` — SaveState and Reconstruct
 **File:** `internal/adapters/save/save.go`
 
 **`SaveState`** — add `worldSpec types.WorldGenerationSpec` parameter.
@@ -154,9 +154,9 @@ Iterate using `MapFrame.Width` / `MapFrame.Height`.
 | `internal/domain/state/state.go` | ✅ done | `State.WorldSpec` |
 | `internal/domain/state/state_factory.go` | ✅ done | `StateConfig.World` + `StateConfig.WorldSpec` |
 | `cmd/spsq/main.go` | ✅ done | Generate world at startup, space-based placement |
-| `internal/savedata/savedata.go` | pending | `WorldSpecDTO`, bump version |
-| `internal/adapters/save/save.go` | pending | `SaveState` + `Reconstruct` |
-| `internal/game/server.go` | pending | Pass `state.WorldSpec` to `SaveState` |
+| `internal/savedata/savedata.go` | ✅ done | `WorldSpecDTO`, bump version |
+| `internal/adapters/save/save.go` | ✅ done | `SaveState` + `Reconstruct` |
+| `internal/game/server.go` | ✅ done | Pass `state.WorldSpec` to `SaveState` |
 | `internal/client/client.go` | pending | Cache world, add `World` to `MapFrame` |
 | `internal/ui/tui/mapview.go` | pending | Render walls via `World.IsOpaque` |
 
