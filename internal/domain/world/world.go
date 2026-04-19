@@ -2,6 +2,13 @@ package world
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
+type Space struct {
+	ID            int
+	Centers       []types.Pos
+	WallDistances map[types.Pos]int
+	Tiles         []types.Pos
+}
+
 type World struct {
 	ID            types.AreaID
 	Width, Height int
@@ -11,6 +18,8 @@ type World struct {
 
 	ActorPos map[types.ActorID]types.Pos
 	Occupant map[types.Pos]types.ActorID
+
+	Spaces []Space
 }
 
 func New(width, height int) *World {
