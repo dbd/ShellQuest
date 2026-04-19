@@ -20,7 +20,7 @@ func renderMap(ctx RenderCtx, width, height int) string {
 			if m.World != nil && m.World.IsOpaque(types.Pos{X: x, Y: yIdx}) {
 				b.WriteString(GetWallBorderCharacter(m.World, x, yIdx))
 			} else {
-				b.WriteRune(glyph)
+				b.WriteString(getGlyphStyle(glyph))
 			}
 		}
 		b.WriteByte('\n')
@@ -28,60 +28,16 @@ func renderMap(ctx RenderCtx, width, height int) string {
 	return MapBorderStyle.Width(width).Height(height).Render(b.String())
 }
 
-// RenderMap renders the game map with actors and enhanced wall borders.
-// TODO: update to use *domain_world.World once client has a world copy.
-// func RenderMap(ctx RenderCtx) string {
-// 	snap := ctx.Snap
-// 	width := ctx.Width
-// 	height := ctx.Height
-// 	var sb strings.Builder
-//
-// 	actorMap := make(map[string]*types.ActorRender)
-// 	for i := range snap.Actors {
-// 		key := fmt.Sprintf("%d,%d", snap.Actors[i].X, snap.Actors[i].Y)
-// 		actorMap[key] = &snap.Actors[i]
-// 	}
-//
-// 	contentHeight := height - 2
-// 	contentWidth := width - 2
-// 	for y := 0; y < snap.Height && y < contentHeight; y++ {
-// 		for x := 0; x < snap.Width && x < contentWidth; x++ {
-// 			key := fmt.Sprintf("%d,%d", x, y)
-// 			if actor, ok := actorMap[key]; ok {
-// 				var actorStyle lipgloss.Style
-// 				if actor.IsPlayer {
-// 					actorStyle = styles.PlayerStyle
-// 				} else if actor.Glyph == 'g' {
-// 					actorStyle = styles.NPCStyle
-// 				} else {
-// 					actorStyle = styles.ActorStyle
-// 				}
-// 				if actor.ID == ctx.SelectedTargetID {
-// 					actorStyle = actorStyle.Bold(true)
-// 				}
-// 				if !actor.IsAlive {
-// 					actorStyle = actorStyle.Foreground(styles.DarkGrey)
-// 				}
-// 				sb.WriteString(actorStyle.Render(fmt.Sprintf("%c", actor.Glyph)))
-// 			} else {
-// 				tile := snap.TileAt(x, y)
-// 				switch tile {
-// 				case '#':
-// 					borderChar := GetWallBorderCharacter(w, x, y)
-// 					sb.WriteString(styles.WallStyle.Render(borderChar))
-// 				case ' ':
-// 					sb.WriteRune(' ')
-// 				default:
-// 					sb.WriteString(styles.FloorStyle.Render("·"))
-// 				}
-// 			}
-// 		}
-// 		sb.WriteRune('\n')
-// 	}
-//
-// 	mapStyle := styles.MapBorderStyle
-// 	return mapStyle.MaxWidth(width).MaxHeight(height).Render(sb.String())
-// }
+func getGlyphStyle(glyph rune) string {
+	switch glyph {
+	case '@':
+		return PlayerStyle.Render("@")
+	case '·':
+		return FloorStyle.Render("·")
+	default:
+		return ActorStyle.Render(string(glyph))
+	}
+}
 
 // borderCache maps (x,y) to a computed border character.
 // A nil pointer value means the tile is currently being computed (cycle detection).
