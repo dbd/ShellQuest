@@ -16,12 +16,12 @@ type node struct {
 	g int
 }
 
-func (w *World) Path(from, to types.Pos, passable bool) ([]types.Pos, error) {
+func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 	sn := node{pos: from}
 	en := node{pos: to}
 
 	open := []node{sn}
-	closed := []node{}
+	closed := make(map[types.Pos]bool)
 
 	for len(open) > 0 {
 		cn := open[0]
@@ -34,7 +34,7 @@ func (w *World) Path(from, to types.Pos, passable bool) ([]types.Pos, error) {
 			}
 		}
 		open = append(open[:index], open[index+1:]...)
-		closed = append(closed, cn)
+		closed[cn.pos] = true
 
 		if cn.pos == en.pos {
 			path := []types.Pos{}
@@ -51,10 +51,10 @@ func (w *World) Path(from, to types.Pos, passable bool) ([]types.Pos, error) {
 			if !w.InBounds(pos) {
 				continue
 			}
-			if passable && !w.IsPassable(pos) {
+			if !w.IsPassable(pos) {
 				continue
 			}
-			if _, occupied := w.ActorAt(pos); occupied && passable {
+			if _, occupied := w.ActorAt(pos); occupied && pos != to {
 				continue
 			}
 			nn := node{parent: &cn, pos: pos}
@@ -62,10 +62,8 @@ func (w *World) Path(from, to types.Pos, passable bool) ([]types.Pos, error) {
 		}
 	ChildLoop:
 		for _, child := range children {
-			for _, closedNode := range closed {
-				if closedNode.pos == child.pos {
-					continue ChildLoop
-				}
+			if closed[child.pos] {
+				continue ChildLoop
 			}
 			child.g = cn.g + 1
 			child.h = int(w.Distance(child.pos, en.pos))

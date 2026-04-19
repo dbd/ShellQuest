@@ -12,7 +12,7 @@ func TestPath_StraightLine(t *testing.T) {
 	from := types.Pos{X: 1, Y: 1}
 	to := types.Pos{X: 4, Y: 1}
 
-	path, err := w.Path(from, to, true)
+	path, err := w.Path(from, to)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestPath_AroundWall(t *testing.T) {
 	from := types.Pos{X: 1, Y: 2}
 	to := types.Pos{X: 5, Y: 2}
 
-	path, err := w.Path(from, to, true)
+	path, err := w.Path(from, to)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestPath_Unreachable(t *testing.T) {
 	from := types.Pos{X: 1, Y: 1}
 	to := types.Pos{X: 5, Y: 5}
 
-	path, err := w.Path(from, to, true)
+	path, err := w.Path(from, to)
 	if err == nil {
 		t.Error("expected error for unreachable destination, got nil")
 	}
@@ -80,7 +80,7 @@ func TestPath_SamePosition(t *testing.T) {
 	w := newWorld()
 	pos := types.Pos{X: 3, Y: 3}
 
-	path, err := w.Path(pos, pos, true)
+	path, err := w.Path(pos, pos)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestPath_Adjacent(t *testing.T) {
 	from := types.Pos{X: 3, Y: 3}
 	to := types.Pos{X: 4, Y: 3}
 
-	path, err := w.Path(from, to, true)
+	path, err := w.Path(from, to)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestPath_OccupantBlocks(t *testing.T) {
 	from := types.Pos{X: 1, Y: 4}
 	to := types.Pos{X: 8, Y: 4}
 
-	_, err := w.Path(from, to, true)
+	_, err := w.Path(from, to)
 	if err == nil {
 		t.Error("expected error when path blocked by occupant, got nil")
 	}
