@@ -73,7 +73,7 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 		Spell: sp, ItemInstance: ii, Area: ar,
 	}
 	path := filepath.Join(t.TempDir(), "save.json")
-	if err := save.SaveState(s.Actors, s.World, gameParams, counters, path); err != nil {
+	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, gameParams, counters, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
 	}
 

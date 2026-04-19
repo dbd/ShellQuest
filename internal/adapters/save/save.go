@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
+	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
 )
 
@@ -45,11 +47,12 @@ func Load(path string) (savedata.SaveFile, error) {
 }
 
 // SaveState builds and writes a SaveFile from the live game state.
-// Callers pass actors, world, pre-flattened game params, and ID counters.
+// Callers pass actors, world, worldSpec, pre-flattened game params, and ID counters.
 // All ActorEntry construction is handled internally.
 func SaveState(
 	actors map[types.ActorID]*state.Actor,
 	w *world.World,
+	worldSpec types.WorldGenerationSpec,
 	gameParams map[string]any,
 	counters savedata.IDCounters,
 	path string,
@@ -63,14 +66,14 @@ func SaveState(
 		Game:       gameParams,
 		IDCounters: counters,
 		Actors:     entries,
-		World:      WorldToDTO(w),
+		World:      worldToSpecDTO(w, worldSpec),
 	}
 	return Save(sf, path)
 }
 
 // Reconstruct builds a *state.State from a loaded SaveFile.
-// Restores ID counters, reconstructs actors via fac, replaces the world.
-// Returns the state and the raw game params map for the caller to pass into game.Config.Params.
+// Regenerates the world from the saved spec+seed, restores actor positions,
+// and returns the state and raw game params.
 func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[string]any, error) {
 	types.RestoreIDCounters(
 		sf.IDCounters.Actor,
@@ -81,11 +84,30 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		sf.IDCounters.Area,
 	)
 
-	s, err := fac.NewState(state.StateConfig{})
+	spec := types.WorldGenerationSpec{
+		Width:      sf.World.Width,
+		Height:     sf.World.Height,
+		FillRatio:  sf.World.FillRatio,
+		Iterations: sf.World.Iterations,
+		Algo:       types.WorldAlgorithm(sf.World.Algo),
+		Seed:       sf.World.Seed,
+	}
+	gen := pcg_world.WorldGenerator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
+	gw, err := gen.Generate()
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to regenerate world: %w", err)
+	}
+	for _, ae := range sf.World.ActorPos {
+		gw.World.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
+	}
+	for _, oe := range sf.World.Occupant {
+		gw.World.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
+	}
+
+	s, err := fac.NewState(state.StateConfig{World: gw.World, WorldSpec: spec})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create state: %w", err)
 	}
-	s.World = dtoToWorld(sf.World)
 
 	for _, entry := range sf.Actors {
 		actor, err := fac.NewActor(entryToParams(entry))
@@ -239,12 +261,14 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 	}
 }
 
-// WorldToDTO converts a *world.World to a serializable WorldSpecDTO.
-// Spec fields (FillRatio, Iterations, Algo, Seed) are populated in step 7.
-func WorldToDTO(w *world.World) savedata.WorldSpecDTO {
+func worldToSpecDTO(w *world.World, spec types.WorldGenerationSpec) savedata.WorldSpecDTO {
 	dto := savedata.WorldSpecDTO{
-		Width:  w.Width,
-		Height: w.Height,
+		Width:      spec.Width,
+		Height:     spec.Height,
+		FillRatio:  spec.FillRatio,
+		Iterations: spec.Iterations,
+		Algo:       string(spec.Algo),
+		Seed:       spec.Seed,
 	}
 	for actorID, pos := range w.ActorPos {
 		dto.ActorPos = append(dto.ActorPos, savedata.ActorPosEntry{
@@ -259,22 +283,4 @@ func WorldToDTO(w *world.World) savedata.WorldSpecDTO {
 		})
 	}
 	return dto
-}
-
-func dtoToWorld(dto savedata.WorldSpecDTO) *world.World {
-	w := &world.World{
-		Width:    dto.Width,
-		Height:   dto.Height,
-		Opaque:   make(map[types.Pos]struct{}),
-		Blocked:  make(map[types.Pos]struct{}),
-		ActorPos: make(map[types.ActorID]types.Pos, len(dto.ActorPos)),
-		Occupant: make(map[types.Pos]types.ActorID, len(dto.Occupant)),
-	}
-	for _, ae := range dto.ActorPos {
-		w.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
-	}
-	for _, oe := range dto.Occupant {
-		w.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
-	}
-	return w
 }
