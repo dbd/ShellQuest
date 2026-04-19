@@ -31,14 +31,15 @@ type OccupantEntry struct {
 	ActorID uint64   `json:"actor_id"`
 }
 
-type WorldDTO struct {
-	ID       uint64          `json:"id"`
-	Width    int             `json:"width"`
-	Height   int             `json:"height"`
-	Opaque   []PosEntry      `json:"opaque"`
-	Blocked  []PosEntry      `json:"blocked"`
-	ActorPos []ActorPosEntry `json:"actor_pos"`
-	Occupant []OccupantEntry `json:"occupant"`
+type WorldSpecDTO struct {
+	Width      int             `json:"width"`
+	Height     int             `json:"height"`
+	FillRatio  float64         `json:"fill_ratio"`
+	Iterations int             `json:"iterations"`
+	Algo       string          `json:"algo"`
+	Seed       uint64          `json:"seed"`
+	ActorPos   []ActorPosEntry `json:"actor_pos"`
+	Occupant   []OccupantEntry `json:"occupant"`
 }
 
 type SaveFile struct {
@@ -46,5 +47,5 @@ type SaveFile struct {
 	Game       map[string]any `json:"game"`
 	IDCounters IDCounters     `json:"id_counters"`
 	Actors     []ActorEntry   `json:"actors"`
-	World      WorldDTO       `json:"world"`
+	World      WorldSpecDTO   `json:"world"`
 }
