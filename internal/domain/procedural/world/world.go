@@ -11,11 +11,11 @@ import (
 type WorldGenerator struct {
 	Spec   types.WorldGenerationSpec
 	Rng    rand.RNG
-	Spaces []Space
+	Spaces []domain_world.Space
 }
 
 type GeneratedWorld struct {
-	Spaces       []Space
+	Spaces       []domain_world.Space
 	World        *domain_world.World
 	WallDistance map[types.Pos]int
 	Rng          rand.RNG

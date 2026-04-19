@@ -10,16 +10,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-type Space struct {
-	ID            int
-	Centers       []types.Pos
-	WallDistances map[types.Pos]int
-	Tiles         []types.Pos
-}
-
 type Neighbor struct {
-	Start    Space
-	End      Space
+	Start    domain_world.Space
+	End      domain_world.Space
 	StartPos types.Pos
 	EndPos   types.Pos
 	Distance types.DistanceTiles
@@ -28,7 +21,7 @@ type Neighbor struct {
 func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
 	visited := make(map[types.Pos]bool)
 
-	var spaces []Space
+	var spaces []domain_world.Space
 
 	id := 0
 
@@ -38,9 +31,9 @@ func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
 			if !w.IsPassable(pos) || visited[pos] {
 				continue
 			}
-			s := Space{ID: id}
-			s.floodFill(w, pos, visited)
-			s.wallDistances(w)
+			s := domain_world.Space{ID: id}
+			s.FloodFill(w, pos, visited)
+			s.ComputeWallDistances(w)
 			for _, tile := range s.Tiles {
 				visited[tile] = true
 			}
@@ -49,66 +42,7 @@ func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
 		}
 	}
 	g.Spaces = spaces
-}
-
-func (s *Space) floodFill(w *domain_world.World, start types.Pos, visited map[types.Pos]bool) {
-	tiles := []types.Pos{}
-	search := []types.Pos{start}
-	visited[start] = true
-
-	for len(search) > 0 {
-		cp := search[0]
-		search = search[1:]
-		tiles = append(tiles, cp)
-		for _, np := range cp.Adjacent8() {
-			if !visited[np] && w.IsPassable(np) {
-				visited[np] = true
-				search = append(search, np)
-			}
-		}
-	}
-	s.Tiles = tiles
-}
-
-func (s *Space) wallDistances(w *domain_world.World) {
-	wallDist := make(map[types.Pos]int)
-	centers := make(map[int][]types.Pos)
-	for len(wallDist) < len(s.Tiles) {
-		td := make(map[types.Pos]int)
-		for _, pos := range s.Tiles {
-			if _, ok := wallDist[pos]; ok {
-				continue
-			}
-			neighbors := pos.Adjacent8()
-			if slices.ContainsFunc(neighbors, func(p types.Pos) bool {
-				return !w.IsPassable(p)
-			}) {
-				wallDist[pos] = 1
-				centers[1] = append(centers[1], pos)
-				continue
-			}
-			distances := []int{}
-			for _, np := range neighbors {
-				if op, ok := wallDist[np]; ok {
-					distances = append(distances, op+1)
-				}
-			}
-			if len(distances) > 0 {
-				d := slices.Min(distances)
-				td[pos] = d
-				centers[d] = append(centers[d], pos)
-			}
-		}
-		maps.Copy(wallDist, td)
-	}
-	s.WallDistances = wallDist
-	maxDist := 0
-	for k := range centers {
-		if k > maxDist {
-			maxDist = k
-		}
-	}
-	s.Centers = centers[maxDist]
+	w.Spaces = spaces
 }
 
 func (n *Neighbor) connect(w *domain_world.World, rng rand.RNG) {
