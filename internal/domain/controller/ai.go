@@ -9,6 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type AIController struct {
@@ -80,6 +81,12 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	if !inWorld {
 		return nil, fmt.Errorf("ai actor %v is not placed in the world", c.actorID)
 	}
+	turn.State.Sink.Emit(&trace.EventRaw{Name: "turn economy",
+		Fields: map[string]any{
+			"actorID":  actor.ID(),
+			"eco":      actor.TurnBudget(),
+			"movement": actor.Movement(),
+		}})
 	distance := turn.State.World.Distance(aPos, tPos)
 	if distance <= 1 {
 		return intent.IntentAttack{
@@ -103,5 +110,25 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 			}, nil
 		}
 	}
+	if rules.HasMovement(actor) {
+		path, err := turn.State.World.Path(aPos, tPos)
+		if err != nil {
+			turn.State.Sink.Emit(trace.ErrorEvent("failed to get path", err))
+			return nil, err
+		}
+		turn.State.Sink.Emit(&trace.EventRaw{Name: "moving",
+			Fields: map[string]any{
+				"actor": actor.ID(),
+				"tpos":  fmt.Sprintf("X:%d, Y:%d", tPos.X, tPos.Y),
+				"npos":  fmt.Sprintf("X:%d, Y:%d", path[0].X, path[0].Y),
+			}})
+		return intent.IntentMove{TargetActorID: actor.ID(), TargetPos: path[0]}, nil
+	}
+	turn.State.Sink.Emit(&trace.EventRaw{Name: "no more actions",
+		Fields: map[string]any{
+			"actorID":  actor.ID(),
+			"eco":      actor.TurnBudget(),
+			"movement": actor.Movement(),
+		}})
 	return nil, nil
 }
