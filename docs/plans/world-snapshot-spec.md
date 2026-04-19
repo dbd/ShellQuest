@@ -15,93 +15,54 @@ replaced by a spec + seed, and actor positions are preserved separately.
 
 ## Changes
 
-### 1. Add `Seed uint64` to `WorldGenerationSpec`
-**File:** `internal/domain/procedural/world/world.go`
+### ✅ 1. `WorldGenerationSpec` and `WorldAlgorithm` moved to `internal/domain/types`
+**File:** `internal/domain/types/worldspec.go`
 
-```go
-type WorldGenerationSpec struct {
-    Width      int
-    Height     int
-    FillRatio  float64
-    Iterations int
-    Algo       WorldAlgorithm
-    Seed       uint64   // NEW
-}
-```
-
-The caller sets `Seed` before passing the spec to `WorldGenerator`. `WorldGenerator.Rng`
-stays injected by the caller (using `rand.NewSeeded(spec.Seed)`).
+Moved out of `procedural/world` so `State`, `Game`, and `snapshot` can reference the
+spec without importing the procedural package. `Seed uint64` added to the spec.
+`procedural/world` now uses `types.WorldGenerationSpec` and `types.WorldCellularAutomata`.
 
 ---
 
-### 2. `WorldSnapshot` — replace `Width`/`Height` with `Spec`
+### ✅ 2. `WorldSnapshot` — replace `Width`/`Height` with `Spec`
 **File:** `internal/game/snapshot.go`
 
 ```go
 type WorldSnapshot struct {
-    Spec     pcg_world.WorldGenerationSpec
+    Spec     types.WorldGenerationSpec
     ActorPos map[types.ActorID]types.Pos
 }
 ```
 
-Width and Height are now `Spec.Width` / `Spec.Height`. Update the `Snapshot()` method
-to populate `Spec` from `g.worldSpec` (see step 3).
+`Snapshot()` reads `g.state.WorldSpec`. No `pcg_world` import in `game` package.
 
 ---
 
-### 3. Store `worldSpec` on `Game`
-**File:** `internal/game/game.go`
+### ✅ 3. `WorldSpec` lives on `State`, threaded through `StateConfig`
+**Files:** `internal/domain/state/state.go`, `internal/domain/state/state_factory.go`
 
-- Add `worldSpec pcg_world.WorldGenerationSpec` field to `Game`.
-- Add `WorldSpec pcg_world.WorldGenerationSpec` to `Config`.
-- In `NewGame`, set `g.worldSpec = cfg.WorldSpec`.
-- Add accessor `func (g *Game) WorldSpec() pcg_world.WorldGenerationSpec`.
-
-`Snapshot()` reads `g.worldSpec` when building `WorldSnapshot.Spec`.
+`State.WorldSpec types.WorldGenerationSpec` — the spec lives alongside the world it
+describes. `StateConfig` accepts both `World *world.World` (nil → `NewSimpleWorld()`)
+and `WorldSpec`. `Game` has no spec field; `Snapshot()` reads `g.state.WorldSpec`.
 
 ---
 
-### 4. `StateConfig` — accept pre-built `*world.World`
-**File:** `internal/domain/state/state_factory.go`
+### ✅ 4. `Space` moved to `internal/domain/world`
+**Files:** `internal/domain/world/world.go`, `internal/domain/world/space.go`
 
-```go
-type StateConfig struct {
-    Sink  trace.Sink
-    World *world.World  // NEW: nil → fall back to NewSimpleWorld()
-}
-```
-
-`NewState`: if `cfg.World != nil` use it; otherwise `world.NewSimpleWorld()`.
-
-This keeps `state` free of any `procedural/world` or `rand` imports.
+`Space` (with `FloodFill` and `ComputeWallDistances` methods) lives in `domain/world`
+since the world owns spaces. `World.Spaces []Space` field added. `pcg_world` keeps
+only `Neighbor` (internal to the connection algorithm) and writes spaces to `w.Spaces`
+after generation.
 
 ---
 
-### 5. Wire world generation in `cmd/spsq/main.go`
+### ✅ 5. Wire world generation in `cmd/spsq/main.go`
 **File:** `cmd/spsq/main.go`
 
-**New game path:**
-```go
-seed := rand.NewUInt64()
-spec := pcg_world.WorldGenerationSpec{
-    Width: 60, Height: 60, FillRatio: 0.40,
-    Iterations: 6, Algo: pcg_world.WorldCellularAutomata,
-    Seed: seed,
-}
-worldRng := rand.NewSeeded(seed)
-gen := pcg_world.WorldGenerator{Spec: spec, Rng: worldRng}
-gw, err := gen.Generate()
-// ...
-s, err := fac.NewState(state.StateConfig{Sink: ssink, World: gw.World})
-gameRng := rand.NewSeeded(seed)  // fresh RNG for game events
-g = game.NewGame(game.Config{RNG: gameRng, Seed: seed, WorldSpec: spec, ...}, s)
-```
-
-Defaults mirror `cmd/printworld/main.go`: 60×60, FillRatio 0.40, 6 iterations.
-
-**Load path:**
-`save.Reconstruct` now returns the `WorldGenerationSpec` (see step 7). Pass it to
-`game.Config.WorldSpec`.
+New game path generates a 60×60 procedural world using the game's RNG (seed
+consistent throughout), passes world and spec into `StateConfig`, and places actors
+at `w.Spaces[0].Centers[0]` and `w.Spaces[len-1].Centers[0]`.
 
 ---
 
@@ -132,39 +93,25 @@ type WorldSpecDTO struct {
 ### 7. `internal/adapters/save/save.go` — SaveState and Reconstruct
 **File:** `internal/adapters/save/save.go`
 
-**`SaveState`** — add `worldSpec pcg_world.WorldGenerationSpec` parameter (after `w`).
-Replace `WorldToDTO(w)` with a new `worldToSpecDTO(w, worldSpec)` that writes spec fields
-plus `w.ActorPos` and `w.Occupant` (tile data is discarded).
+**`SaveState`** — add `worldSpec types.WorldGenerationSpec` parameter.
+Replace `WorldToDTO(w)` with `worldToSpecDTO(w, worldSpec)` — writes spec fields plus
+`w.ActorPos` and `w.Occupant` (tile data discarded).
+
+**`Reconstruct`** — return `types.WorldGenerationSpec` as second return value.
+Regenerate world from spec+seed, apply saved actor positions, pass into `StateConfig`:
 
 ```go
-func worldToSpecDTO(w *world.World, spec pcg_world.WorldGenerationSpec) savedata.WorldSpecDTO {
-    dto := savedata.WorldSpecDTO{
-        Width: spec.Width, Height: spec.Height,
-        FillRatio: spec.FillRatio, Iterations: spec.Iterations,
-        Algo: string(spec.Algo), Seed: spec.Seed,
-    }
-    // copy ActorPos and Occupant from w
-    ...
-    return dto
-}
-```
-
-**`Reconstruct`** — return `pcg_world.WorldGenerationSpec` as second return value.
-Regenerate the world from the spec rather than restoring from tile data:
-
-```go
-spec := pcg_world.WorldGenerationSpec{
-    Width: sf.World.Width, ..., Seed: sf.World.Seed,
-}
+spec := types.WorldGenerationSpec{...from sf.World...}
 gen := pcg_world.WorldGenerator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
 gw, _ := gen.Generate()
 // apply saved ActorPos / Occupant onto gw.World
-s, err := fac.NewState(state.StateConfig{World: gw.World})
-...
+s, err := fac.NewState(state.StateConfig{World: gw.World, WorldSpec: spec})
 return s, spec, sf.Game, nil
 ```
 
-Also update the `server.go` call site: add `s.game.WorldSpec()` argument to `save.SaveState`.
+Update `server.go` call site: pass `s.game.state.WorldSpec` to `save.SaveState`.
+Update `cmd/spsq/main.go` load path: `Reconstruct` now returns the spec; wire into
+`StateConfig`.
 
 ---
 
@@ -173,57 +120,54 @@ Also update the `server.go` call site: add `s.game.WorldSpec()` argument to `sav
 
 - Add to `Client` struct:
   ```go
-  cachedWorldSpec *pcg_world.WorldGenerationSpec
+  cachedWorldSpec *types.WorldGenerationSpec
   cachedWorld     *domain_world.World
   ```
-- In `applySnapshot`, compare incoming spec to cached. If different, run:
+- In `applySnapshot`, compare incoming spec to cached. If different, regenerate:
   ```go
   gen := pcg_world.WorldGenerator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
   gw, _ := gen.Generate()
   c.cachedWorld = gw.World
-  c.cachedWorldSpec = &spec
   ```
 - Add `World *domain_world.World` to `MapFrame`.
-- Pass `c.cachedWorld` when building `MapFrame`.
-- Keep building the `Glyphs` grid for actor positions (unchanged logic).
+- Keep building `Glyphs` for actor positions (unchanged logic).
 
 ---
 
 ### 9. TUI map rendering — render walls from `MapFrame.World`
 **File:** `internal/ui/tui/mapview.go`
 
-Update `renderMap` to check `MapFrame.World` when non-nil. For each tile position:
-- `World.IsOpaque(pos)` → `GetWallBorderCharacter(World, x, y)` (already exists in this file)
-- Otherwise → `Glyphs[y][x]` (actor glyph or `'·'`)
-
-Iterate using `MapFrame.Width` / `MapFrame.Height` rather than `len(rows)`.
+Update `renderMap`: for each tile position, if `World.IsOpaque(pos)` →
+`GetWallBorderCharacter(World, x, y)`; otherwise → `Glyphs[y][x]`.
+Iterate using `MapFrame.Width` / `MapFrame.Height`.
 
 ---
 
 ## Key files
 
-| File | Change |
-|---|---|
-| `internal/domain/procedural/world/world.go` | Add `Seed` to spec |
-| `internal/game/game.go` | Add `worldSpec` field + Config entry + accessor |
-| `internal/game/snapshot.go` | `WorldSnapshot` uses `Spec`; update `Snapshot()` |
-| `internal/domain/state/state_factory.go` | `StateConfig.World` optional field |
-| `internal/savedata/savedata.go` | `WorldSpecDTO`, bump version |
-| `internal/adapters/save/save.go` | `SaveState` + `Reconstruct` |
-| `internal/game/server.go` | Pass `WorldSpec()` to `SaveState` |
-| `internal/client/client.go` | Cache world, add `World` to `MapFrame` |
-| `internal/ui/tui/mapview.go` | Render walls via `World.IsOpaque` |
-| `cmd/spsq/main.go` | Generate world at startup, pass spec to game |
+| File | Status | Change |
+|---|---|---|
+| `internal/domain/types/worldspec.go` | ✅ done | `WorldGenerationSpec` + `WorldAlgorithm` + `Seed` |
+| `internal/domain/world/world.go` | ✅ done | `Space` type + `World.Spaces []Space` |
+| `internal/domain/world/space.go` | ✅ done | `FloodFill` + `ComputeWallDistances` methods |
+| `internal/game/snapshot.go` | ✅ done | `WorldSnapshot` uses `types.WorldGenerationSpec` |
+| `internal/domain/state/state.go` | ✅ done | `State.WorldSpec` |
+| `internal/domain/state/state_factory.go` | ✅ done | `StateConfig.World` + `StateConfig.WorldSpec` |
+| `cmd/spsq/main.go` | ✅ done | Generate world at startup, space-based placement |
+| `internal/savedata/savedata.go` | pending | `WorldSpecDTO`, bump version |
+| `internal/adapters/save/save.go` | pending | `SaveState` + `Reconstruct` |
+| `internal/game/server.go` | pending | Pass `state.WorldSpec` to `SaveState` |
+| `internal/client/client.go` | pending | Cache world, add `World` to `MapFrame` |
+| `internal/ui/tui/mapview.go` | pending | Render walls via `World.IsOpaque` |
 
 ---
 
 ## Verification
 
 1. `make build` — confirms no import cycles or type errors.
-2. Run `cmd/spsq` — world should be 60×60 procedural cave, walls rendered as box-drawing
-   characters, actors movable to any floor tile.
-3. Save with `S`, restart with `-load saves/save.json` — world regenerates identically
-   (same seed), actor positions restore correctly.
-4. Run `cmd/printworld` — unchanged; still uses its own spec/rng directly.
-5. `make test` — existing tests pass; any snapshot tests may need `WorldSnapshot.Spec`
-   populated.
+2. Run `cmd/spsq` — world is 60×60 procedural cave, actors placed in different spaces.
+3. Save with `S`, restart with `-load saves/save.json` — world regenerates identically,
+   actor positions restore correctly.
+4. Run `cmd/printworld` — unchanged.
+5. `make test` — all tests pass.
+6. After step 9: walls render as box-drawing characters, actors movable to any floor tile.
