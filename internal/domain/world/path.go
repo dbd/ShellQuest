@@ -1,6 +1,7 @@
 package world
 
 import (
+	"container/heap"
 	"fmt"
 	"slices"
 
@@ -16,27 +17,36 @@ type node struct {
 	g int
 }
 
+type nodeHeap []node
+
+func (h nodeHeap) Len() int           { return len(h) }
+func (h nodeHeap) Less(i, j int) bool { return h[i].f < h[j].f }
+func (h nodeHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *nodeHeap) Push(x any)        { *h = append(*h, x.(node)) }
+func (h *nodeHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
+}
+
 func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 	sn := node{pos: from}
-	en := node{pos: to}
 
-	open := []node{sn}
+	open := &nodeHeap{sn}
+	heap.Init(open)
+	openBest := map[types.Pos]int{from: 0}
 	closed := make(map[types.Pos]bool)
 
-	for len(open) > 0 {
-		cn := open[0]
-		index := 0
-
-		for i, n := range open {
-			if n.f < cn.f {
-				cn = n
-				index = i
-			}
+	for open.Len() > 0 {
+		cn := heap.Pop(open).(node)
+		if cn.g > openBest[cn.pos] {
+			continue
 		}
-		open = append(open[:index], open[index+1:]...)
 		closed[cn.pos] = true
 
-		if cn.pos == en.pos {
+		if cn.pos == to {
 			path := []types.Pos{}
 			c := cn
 			for c.parent != nil {
@@ -46,7 +56,7 @@ func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 			slices.Reverse(path)
 			return path, nil
 		}
-		children := []node{}
+
 		for _, pos := range cn.pos.Adjacent8() {
 			if !w.InBounds(pos) {
 				continue
@@ -57,24 +67,18 @@ func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 			if _, occupied := w.ActorAt(pos); occupied && pos != to {
 				continue
 			}
-			nn := node{parent: &cn, pos: pos}
-			children = append(children, nn)
-		}
-	ChildLoop:
-		for _, child := range children {
-			if closed[child.pos] {
-				continue ChildLoop
+			if closed[pos] {
+				continue
 			}
+			child := node{parent: &cn, pos: pos}
 			child.g = cn.g + 1
-			child.h = int(w.Distance(child.pos, en.pos))
+			child.h = int(w.Distance(pos, to))
 			child.f = child.g + child.h
-
-			for _, on := range open {
-				if child.pos == on.pos && child.g > on.g {
-					continue ChildLoop
-				}
+			if best, ok := openBest[pos]; ok && child.g >= best {
+				continue
 			}
-			open = append(open, child)
+			openBest[pos] = child.g
+			heap.Push(open, child)
 		}
 	}
 	return []types.Pos{}, fmt.Errorf("no path")
