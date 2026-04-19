@@ -34,6 +34,15 @@ var (
 	PopupBorderStyle = NormalBorder.
 				BorderForeground(Green)
 
+	PlayerStyle = lipgloss.NewStyle().
+			Bold(true).Foreground(Green)
+
+	ActorStyle = lipgloss.NewStyle().
+			Bold(true).Foreground(DarkYellow)
+
+	FloorStyle = lipgloss.NewStyle().
+			Foreground(LightGrey)
+
 	ErrorMessageStyle = lipgloss.NewStyle().
 				Bold(true).Foreground(Red)
 )
