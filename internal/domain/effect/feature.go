@@ -8,6 +8,8 @@ func FeatureTypeKeyForEffect(t types.EffectType) (types.FeatureKey, bool) {
 	switch t {
 	case types.EffectRaging:
 		return types.FeatureRaging, true
+	case types.EffectRecklessAttacking:
+		return types.FeatureRecklessAttacking, true
 	}
 	return types.FeatureUnknown, false
 }

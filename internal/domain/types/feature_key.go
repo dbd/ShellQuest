@@ -166,7 +166,8 @@ const (
 	FeatureSignatureSpells FeatureKey = "feature.wizard.signature_spells"
 
 	// Effect applied Features
-	FeatureRaging FeatureKey = "feature.effect.raging"
+	FeatureRaging            FeatureKey = "feature.effect.raging"
+	FeatureRecklessAttacking FeatureKey = "feature.effect.reckless_attacking"
 
 	// Features for the equipment on an actor
 	FeatureWeapon FeatureKey = "feature.item.weapon"
