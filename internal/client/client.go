@@ -4,8 +4,11 @@ import (
 	"fmt"
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/game"
+	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -31,6 +34,7 @@ type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
 	Glyphs        [][]rune
+	World         *domain_world.World
 }
 
 type Frame struct {
@@ -52,8 +56,10 @@ type Client struct {
 	cmds      chan<- game.Command
 	evts      <-chan game.ServerEvent
 
-	currentActor types.ActorID
-	frame        *Frame
+	currentActor    types.ActorID
+	frame           *Frame
+	cachedWorldSpec types.WorldGenerationSpec
+	cachedWorld     *domain_world.World
 
 	Sink trace.Sink
 }
@@ -196,6 +202,12 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		})
 	}
 	w := snap.WorldSnapshot
+	if w.Spec != c.cachedWorldSpec {
+		gen := pcg_world.WorldGenerator{Spec: w.Spec, Rng: rand.NewSeeded(w.Spec.Seed)}
+		gw, _ := gen.Generate()
+		c.cachedWorld = gw.World
+		c.cachedWorldSpec = w.Spec
+	}
 	glyphs := make([][]rune, w.Spec.Height)
 	for y := range glyphs {
 		glyphs[y] = make([]rune, w.Spec.Width)
@@ -224,6 +236,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		Height:   w.Spec.Height,
 		Glyphs:   glyphs,
 		ActorPos: w.ActorPos,
+		World:    c.cachedWorld,
 	}
 
 	c.frame.Log = append(c.frame.Log, snap.LogEvents...)

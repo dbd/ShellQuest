@@ -10,19 +10,20 @@ import (
 
 func renderMap(ctx RenderCtx, width, height int) string {
 	var b strings.Builder
-	rows := ctx.frame.Map.Glyphs
+	m := ctx.frame.Map
+	rows := m.Glyphs
 	if height > 1 && len(rows) > height {
 		rows = rows[:height]
 	}
-	for _, y := range rows {
-		for i, x := range y {
-			b.WriteRune(x)
-			if i < len(y)-1 {
-				b.WriteByte(' ')
+	for yIdx, row := range rows {
+		for x, glyph := range row {
+			if m.World != nil && m.World.IsOpaque(types.Pos{X: x, Y: yIdx}) {
+				b.WriteString(GetWallBorderCharacter(m.World, x, yIdx))
+			} else {
+				b.WriteRune(glyph)
 			}
 		}
 		b.WriteByte('\n')
-
 	}
 	return MapBorderStyle.Width(width).Height(height).Render(b.String())
 }

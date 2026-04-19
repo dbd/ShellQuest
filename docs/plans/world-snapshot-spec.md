@@ -115,7 +115,7 @@ Update `cmd/spsq/main.go` load path: `Reconstruct` now returns the spec; wire in
 
 ---
 
-### 8. Client — cache generated world, add `World` to `MapFrame`
+### ✅ 8. Client — cache generated world, add `World` to `MapFrame`
 **File:** `internal/client/client.go`
 
 - Add to `Client` struct:
@@ -134,7 +134,7 @@ Update `cmd/spsq/main.go` load path: `Reconstruct` now returns the spec; wire in
 
 ---
 
-### 9. TUI map rendering — render walls from `MapFrame.World`
+### ✅ 9. TUI map rendering — render walls from `MapFrame.World`
 **File:** `internal/ui/tui/mapview.go`
 
 Update `renderMap`: for each tile position, if `World.IsOpaque(pos)` →
@@ -157,8 +157,8 @@ Iterate using `MapFrame.Width` / `MapFrame.Height`.
 | `internal/savedata/savedata.go` | ✅ done | `WorldSpecDTO`, bump version |
 | `internal/adapters/save/save.go` | ✅ done | `SaveState` + `Reconstruct` |
 | `internal/game/server.go` | ✅ done | Pass `state.WorldSpec` to `SaveState` |
-| `internal/client/client.go` | pending | Cache world, add `World` to `MapFrame` |
-| `internal/ui/tui/mapview.go` | pending | Render walls via `World.IsOpaque` |
+| `internal/client/client.go` | ✅ done | Cache world, add `World` to `MapFrame` |
+| `internal/ui/tui/mapview.go` | ✅ done | Render walls via `World.IsOpaque` |
 
 ---
 
