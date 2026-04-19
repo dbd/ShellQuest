@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
-	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
 )
 
@@ -241,18 +239,12 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 	}
 }
 
-// WorldToDTO converts a *world.World to a serializable WorldDTO.
-func WorldToDTO(w *world.World) savedata.WorldDTO {
-	dto := savedata.WorldDTO{
-		ID:     uint64(w.ID),
+// WorldToDTO converts a *world.World to a serializable WorldSpecDTO.
+// Spec fields (FillRatio, Iterations, Algo, Seed) are populated in step 7.
+func WorldToDTO(w *world.World) savedata.WorldSpecDTO {
+	dto := savedata.WorldSpecDTO{
 		Width:  w.Width,
 		Height: w.Height,
-	}
-	for pos := range w.Opaque {
-		dto.Opaque = append(dto.Opaque, savedata.PosEntry{X: pos.X, Y: pos.Y})
-	}
-	for pos := range w.Blocked {
-		dto.Blocked = append(dto.Blocked, savedata.PosEntry{X: pos.X, Y: pos.Y})
 	}
 	for actorID, pos := range w.ActorPos {
 		dto.ActorPos = append(dto.ActorPos, savedata.ActorPosEntry{
@@ -269,21 +261,14 @@ func WorldToDTO(w *world.World) savedata.WorldDTO {
 	return dto
 }
 
-func dtoToWorld(dto savedata.WorldDTO) *world.World {
+func dtoToWorld(dto savedata.WorldSpecDTO) *world.World {
 	w := &world.World{
-		ID:       types.AreaID(dto.ID),
 		Width:    dto.Width,
 		Height:   dto.Height,
-		Opaque:   make(map[types.Pos]struct{}, len(dto.Opaque)),
-		Blocked:  make(map[types.Pos]struct{}, len(dto.Blocked)),
+		Opaque:   make(map[types.Pos]struct{}),
+		Blocked:  make(map[types.Pos]struct{}),
 		ActorPos: make(map[types.ActorID]types.Pos, len(dto.ActorPos)),
 		Occupant: make(map[types.Pos]types.ActorID, len(dto.Occupant)),
-	}
-	for _, pe := range dto.Opaque {
-		w.Opaque[types.Pos{X: pe.X, Y: pe.Y}] = struct{}{}
-	}
-	for _, pe := range dto.Blocked {
-		w.Blocked[types.Pos{X: pe.X, Y: pe.Y}] = struct{}{}
 	}
 	for _, ae := range dto.ActorPos {
 		w.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
