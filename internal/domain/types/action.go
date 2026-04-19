@@ -57,6 +57,7 @@ const (
 	CostReaction
 	CostMovement
 	CostAttack
+	CostFree
 )
 
 type TurnBudget struct {

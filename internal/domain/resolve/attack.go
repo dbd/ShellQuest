@@ -98,6 +98,9 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		for _, h := range attacker.BeforeRollHooks() {
 			h.BeforeRoll(&hrctx)
 		}
+		for _, h := range defender.BeforeRollHooks() {
+			h.BeforeRoll(&hrctx)
+		}
 		for _, h := range attacker.ModifyRollHooks() {
 			h.ModifyRoll(&hrctx)
 		}

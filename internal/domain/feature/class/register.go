@@ -24,6 +24,11 @@ func RegisterAll(r *feature.Registry) error {
 			base: &Rage{},
 		},
 		{
+			key:  types.FeatureRecklessAttack,
+			name: "Reckless Attack",
+			base: &RecklessAttack{},
+		},
+		{
 			key:  types.FeatureUnarmoredDefense,
 			name: "Unarmored Defense",
 			base: &UnarmoredDefense{},

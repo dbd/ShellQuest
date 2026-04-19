@@ -20,8 +20,9 @@ const (
 	EffectUnconscious   EffectType = "Unconscious"
 
 	// Features
-	EffectRaging     EffectType = "Raging"
-	EffectDisengaged EffectType = "Disengaged"
+	EffectRaging            EffectType = "Raging"
+	EffectDisengaged        EffectType = "Disengaged"
+	EffectRecklessAttacking EffectType = "RecklessAttacking"
 )
 
 type Effect struct {
