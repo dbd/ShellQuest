@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -72,13 +73,27 @@ func main() {
 			}
 		}
 	} else {
-		s, err := fac.NewState(state.StateConfig{Sink: ssink})
+		seed := rand.NewUInt64()
+		rng := rand.NewSeeded(seed)
+		spec := types.WorldGenerationSpec{
+			Width:      60,
+			Height:     60,
+			FillRatio:  0.40,
+			Iterations: 6,
+			Algo:       types.WorldCellularAutomata,
+			Seed:       seed,
+		}
+		gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}
+		gw, err := gen.Generate()
+		if err != nil {
+			panic("failed to generate world: " + err.Error())
+		}
+
+		s, err := fac.NewState(state.StateConfig{Sink: ssink, World: gw.World, WorldSpec: spec})
 		if err != nil {
 			panic("failed to create state")
 		}
 
-		seed := rand.NewUInt64()
-		rng := rand.NewSeeded(seed)
 		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
 
 		ac := map[string]any{
@@ -96,7 +111,7 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		err = s.World.PlaceActor(ba.ID(), types.Pos{X: 2, Y: 2})
+		err = s.World.PlaceActor(ba.ID(), gw.World.Spaces[0].Centers[0])
 		if err != nil {
 			panic(err)
 		}
@@ -113,7 +128,7 @@ func main() {
 		if err != nil {
 			panic("failed to create Gorwin")
 		}
-		err = s.World.PlaceActor(ga.ID(), types.Pos{X: 4, Y: 4})
+		err = s.World.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0])
 		if err != nil {
 			panic(err)
 		}
