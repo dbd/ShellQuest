@@ -15,11 +15,11 @@ func renderSidebar(ctx RenderCtx, width, height int) string {
 		fmt.Fprintf(&b, "%s%s\n", a.Name, tag)
 		fmt.Fprintf(&b, "HP: %d/%d\n", a.HP, a.MaxHP)
 		if a.IsPlayerControlled {
-			weapon := a.WeaponName
+			weapon := a.Weapon.Name
 			if weapon == "" {
 				weapon = "-"
 			}
-			armor := a.ArmorName
+			armor := a.Armor.Name
 			if armor == "" {
 				armor = "-"
 			}

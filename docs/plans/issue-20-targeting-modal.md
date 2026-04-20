@@ -12,67 +12,29 @@ to compute range-filtered targets, and the TUI richer display data going forward
 
 ---
 
-## Step 1 — Inventory snapshot refactor
+## ~~Step 1 — Inventory snapshot refactor~~ ✓ Done
 
-**File: `internal/game/snapshot.go`**
+`WeaponSnapshot` and `ArmorSnapshot` are defined in `internal/game/snapshot.go` and
+mirrored on `ActorFrame` in `internal/client/client.go`. Sidebar uses `a.Weapon.Name` /
+`a.Armor.Name` directly. No `Has*` bools — empty `Name` is the sentinel.
 
-Define two new value structs (no pointers, no maps — safe for future serialization):
+Actual implemented fields (trimmed to only what the client needs):
 
 ```go
 type WeaponSnapshot struct {
     Name        string
-    Reach       types.DistanceFeet
     RangeNormal types.DistanceFeet
-    RangeLong   types.DistanceFeet
+    RangeFar    types.DistanceFeet  // note: RangeFar, not RangeLong
     DamageDice  dice.Dice
-    DamageType  types.DamageType
     BaseDamage  int
     ToHit       int
 }
 
 type ArmorSnapshot struct {
-    Name    string
-    AC      int
-    ACBonus int
+    Name string
+    AC   int
 }
 ```
-
-Update `ActorSnapshot` — replace `WeaponName string` / `ArmorName string` with:
-
-```go
-type ActorSnapshot struct {
-    ID        types.ActorID
-    Name      string
-    HP        int
-    MaxHP     int
-    Dead      bool
-    Weapon    WeaponSnapshot
-    HasWeapon bool
-    Armor     ArmorSnapshot
-    HasArmor  bool
-}
-```
-
-Update `Game.Snapshot()` to populate:
-- `HasWeapon = wpn != nil` where `wpn = a.EquippedWeapon()`
-- `Weapon` from `wpn.Spec()` fields (Name, Reach, RangeNormal, RangeLong, DamageDice, etc.)
-- Same pattern for armor via `a.EquippedArmor()`
-
-**File: `internal/client/client.go`**
-
-Mirror the same change on `ActorFrame` — replace `WeaponName`/`ArmorName` string fields with
-`Weapon game.WeaponSnapshot`, `HasWeapon bool`, `Armor game.ArmorSnapshot`, `HasArmor bool`.
-Update `applySnapshot()` mapping accordingly.
-
-**File: `internal/ui/tui/sidebar.go`**
-
-Update `weapon` / `armor` local vars to use `a.Weapon.Name` guarded by `a.HasWeapon` and
-`a.Armor.Name` guarded by `a.HasArmor`. Logic otherwise unchanged.
-
-**File: `internal/client/client_test.go`**
-
-Update the test fixture that sets `WeaponName: "Unarmed Strike"` to use `HasWeapon: true,
-Weapon: game.WeaponSnapshot{Name: "Unarmed Strike"}`.
 
 ---
 

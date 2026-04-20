@@ -1,6 +1,7 @@
 package game
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -15,13 +16,27 @@ type Snapshot struct {
 }
 
 type ActorSnapshot struct {
-	ID         types.ActorID
-	Name       string
-	HP         int
-	MaxHP      int
-	Dead       bool
-	WeaponName string
-	ArmorName  string
+	ID     types.ActorID
+	Name   string
+	HP     int
+	MaxHP  int
+	Dead   bool
+	Weapon WeaponSnapshot
+	Armor  ArmorSnapshot
+}
+
+type WeaponSnapshot struct {
+	Name        string
+	RangeNormal types.DistanceFeet
+	RangeFar    types.DistanceFeet
+	DamageDice  dice.Dice
+	BaseDamage  int
+	ToHit       int
+}
+
+type ArmorSnapshot struct {
+	Name string
+	AC   int
 }
 
 type WorldSnapshot struct {
@@ -34,6 +49,7 @@ type CombatSnapshot struct {
 	Current types.ActorID
 	Round   int
 }
+
 type ExplorationSnapshot struct {
 	Order   []types.ActorID
 	Current types.ActorID
@@ -51,10 +67,21 @@ func (g *Game) Snapshot() Snapshot {
 			Dead:  a.IsDead(),
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
-			as.WeaponName = wpn.Name()
+			ws := WeaponSnapshot{
+				Name:       wpn.Name(),
+				DamageDice: wpn.RollDamage(),
+				BaseDamage: wpn.BaseDamage(),
+				ToHit:      wpn.ToHit(),
+			}
+			ws.RangeNormal, ws.RangeFar = wpn.Range()
+			as.Weapon = ws
 		}
 		if armr := a.EquippedArmor(); armr != nil {
-			as.ArmorName = armr.Name()
+			ars := ArmorSnapshot{
+				Name: armr.Name(),
+				AC:   armr.AC(),
+			}
+			as.Armor = ars
 		}
 		mas[a.ID()] = as
 	}
