@@ -10,4 +10,5 @@ type RenderCtx struct {
 	frame         client.Frame
 	logsView      *viewport.Model
 	reactionsList *list.Model
+	targetList    *list.Model
 }

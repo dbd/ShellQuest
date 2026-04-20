@@ -22,7 +22,9 @@ const (
 )
 
 type ActorFrame struct {
+	ID                 types.ActorID
 	Name               string
+	Groups             []types.GroupKey
 	HP, MaxHP          int
 	Dead               bool
 	IsPlayerControlled bool
@@ -193,6 +195,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		_, isLocal := c.playerIds[id]
 		c.frame.Actors = append(c.frame.Actors, ActorFrame{
 			Name:               a.Name,
+			ID:                 a.ID,
+			Groups:             a.Groups,
 			HP:                 a.HP,
 			MaxHP:              a.MaxHP,
 			Dead:               a.Dead,

@@ -37,9 +37,10 @@ type Model struct {
 func NewModel(cl *client.Client) Model {
 	lv := viewport.New()
 	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
+	tl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	v := tea.NewView("")
 	v.AltScreen = true
-	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl}, sink: cl.Sink}
+	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl, targetList: &tl}, sink: cl.Sink}
 }
 
 func (m Model) Init() tea.Cmd {
