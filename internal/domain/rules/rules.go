@@ -1,6 +1,8 @@
 package rules
 
 import (
+	"slices"
+
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -56,6 +58,12 @@ type Reactor interface {
 	TurnBudget() types.TurnBudget
 	HasEffect(e types.EffectType) bool
 	HasAnyEffect(e []types.EffectType) bool
+}
+
+type Targeter interface {
+	IsDead() bool
+	ID() types.ActorID
+	Groups() []faction.Group
 }
 
 type ReactionCtx struct {
@@ -181,4 +189,33 @@ func RelationBetween(source, target Factioner) targeting.Relation {
 
 func IsHostile(source, target Factioner) bool {
 	return RelationBetween(source, target) == targeting.RelationHostile
+}
+
+func CanTarget(attacker, target Targeter, spec targeting.TargetSpec) (bool, string) {
+	if target.IsDead() && !spec.AllowDead {
+		return false, "target is dead"
+	}
+	if !targeting.FilterEnemies.Allows(RelationBetween(attacker, target)) {
+		return false, "relationship doesn't allow attacks"
+	}
+	dist := spec.World.ActorDistance(attacker.ID(), target.ID())
+	if dist > spec.RangeLong && dist > spec.RangeNormal {
+		return false, "too far away"
+	}
+	if spec.RequiresLOS {
+		aPos, ok := spec.World.ActorPos[attacker.ID()]
+		if !ok {
+			return false, "don't know where attacker is in world"
+		}
+		tPos, ok := spec.World.ActorPos[target.ID()]
+		if !ok {
+			return false, "don't know where target is in world"
+		}
+		if slices.ContainsFunc(aPos.Path(tPos), func(p types.Pos) bool {
+			return spec.World.IsOpaque(p)
+		}) {
+			return false, "path is blocked and requires los"
+		}
+	}
+	return true, ""
 }

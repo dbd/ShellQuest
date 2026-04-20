@@ -39,3 +39,7 @@ func (w *World) InRange(start types.Pos, radius int) []types.Pos {
 	}
 	return positions
 }
+
+func (w *World) ActorDistance(start, end types.ActorID) types.DistanceTiles {
+	return w.Distance(w.ActorPos[start], w.ActorPos[end])
+}

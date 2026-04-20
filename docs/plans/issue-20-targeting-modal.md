@@ -38,77 +38,87 @@ type ArmorSnapshot struct {
 
 ---
 
-## Step 2 — AttackTargets in snapshot
+## Step 2 — `internal/game/snapshot.go`: add faction groups
 
-**File: `internal/game/snapshot.go`**
+Add `Groups []types.GroupKey` to `ActorSnapshot`. Populate in `Game.Snapshot()` by ranging
+over `a.Groups()` (returns `[]faction.Group`) and appending `g.Key()` for each.
 
-Add:
-```go
-type AttackTarget struct {
-    ID         types.ActorID
-    Name       string
-    DistanceFt int
-}
+Tests pass: no callers of `ActorSnapshot` break (additive field).
+
+---
+
+## Step 3 — `internal/client/client.go`: add ID, groups, and CurrentActorID
+
+Three additive changes, all in `applySnapshot()`:
+
+1. Add `ID types.ActorID` to `ActorFrame` — copy from `a.ID` when building the slice.
+2. Add `Groups []types.GroupKey` to `ActorFrame` — copy from `a.Groups`.
+3. Add `CurrentActorID types.ActorID` to `Frame` — set from `c.currentActor`.
+
+Update `client_test.go` fixture to include `ID` on the existing `ActorFrame` literal.
+
+Tests pass: additive fields; existing assertions unchanged.
+
+---
+
+## Step 4 — `internal/ui/tui/render.go`: add targetsList to RenderCtx
+
+Add `targetsList *list.Model` to `RenderCtx`. Initialize it in the same place as
+`reactionsList` (same style: `list.New(nil, list.NewDefaultDelegate(), 0, 0)`).
+
+Tests pass: compile-only change to the render context.
+
+---
+
+## Step 5 — `internal/ui/tui/targeting.go` (new file): modal + list item type
+
+Define a package-private `targetItem` struct implementing `list.Item`:
+- `Title()` → actor name
+- `Description()` → distance string, e.g. `"5 ft"`
+- Fields: `id types.ActorID`, `name string`, `distFt int`
+
+Implement `renderTargetingModal(rctx *RenderCtx, w, h int) string` following `reactions.go`
+pattern exactly (lipgloss border, title, delegate to `rctx.targetsList`).
+
+Add a helper `validTargets(f *client.Frame) []targetItem` that performs the client-side
+filtering:
+
 ```
+find player ActorFrame where ID == f.CurrentActorID
+playerGroups = faction.Lookup each key in player.Groups
 
-Add `AttackTargets []AttackTarget` to `Snapshot`.
-
-**File: `internal/game/server.go`**
-
-In `Server.snapshot()`, after calling `s.game.Snapshot()`, compute attack targets if
-the current turn actor is player-controlled:
-
-```
-currentActorID = snap.Combat.Current (or snap.Exploration.Current based on mode)
-if _, isPlayer := s.playerInputs[currentActorID]; isPlayer {
-    attacker = s.game.state.Actors[currentActorID]
-    if rules.HasAction(attacker) && rules.HasAttack(attacker) {
-        for each other actor in s.game.state.Actors:
-            skip if dead
-            skip if !targeting.FilterEnemies.Allows(rules.RelationBetween(attacker, candidate))
-            dist = s.game.state.World.Distance(attackerPos, candidatePos)
-            check range: dist <= 1 (melee) OR dist <= wpn.RangeNormal.Tiles() if ranged
-            if in range: append AttackTarget{ID, Name, DistanceFt: dist.Feet()}
-    }
-}
+for each actorID, pos in f.Map.ActorPos:
+    candidate = ActorFrame where ID == actorID
+    skip if dead or actorID == f.CurrentActorID
+    candidateGroups = faction.Lookup each key in candidate.Groups
+    skip if no playerGroup.IsHostileTo(candidateGroups)
+    dist = f.Map.World.Distance(playerPos, pos)
+    inRange = dist <= 1
+    if player.Weapon.RangeNormal > 0: inRange ||= dist <= player.Weapon.RangeNormal.Tiles()
+    if inRange: append targetItem{id, name, dist.Feet()}
 ```
 
 Range logic mirrors `internal/domain/controller/ai.go:97-112`.
 
-**File: `internal/client/client.go`**
-
-Add `AttackTargets []game.AttackTarget` to `Frame`.
-In `applySnapshot()` copy `snap.AttackTargets` into `c.frame.AttackTargets`.
+Tests pass: new file, no existing code touched.
 
 ---
 
-## Step 3 — TUI targeting modal
-
-**New file: `internal/ui/tui/targeting.go`**
-
-Implement `renderTargetingModal(rctx *RenderCtx, w, h int) string` following `reactions.go`
-pattern. The `RenderCtx` needs a `targetsList *list.Model` field added (alongside existing
-`reactionsList`).
-
-List items are `client.AttackTarget` values implementing `list.Item`:
-- `Title()` → actor name
-- `Description()` → distance string, e.g. `"5 ft"`
-
-**File: `internal/ui/tui/model.go`**
+## Step 6 — `internal/ui/tui/model.go`: wire targeting modal
 
 1. Add `targeting bool` to `Model`.
-2. In `Update()`, add targeting input gate **before** normal key handling (same pattern as
+2. In `Update()`, add targeting gate **before** normal key handling (same pattern as
    `ReactionPending`):
    - If `m.targeting`:
-     - Arrow keys / j/k: delegate to `m.rctx.targetsList`
-     - Enter: call `m.cl.Attack(selectedID)`, set `m.targeting = false`
+     - Up/down / j/k: delegate to `m.rctx.targetsList`
+     - Enter: `m.cl.Attack(selected.id)`, set `m.targeting = false`
      - Escape / q: set `m.targeting = false`
-     - Return early (suppress normal game keys)
-   - On "A" key (currently hardcoded attack):
-     - If `len(m.frame.AttackTargets) == 0`: append a log event "no targets in range", return
-     - Else: populate `m.rctx.targetsList` items from `m.frame.AttackTargets`, set
-       `m.targeting = true`
-3. In `View()`, add:
+     - Return early
+   - On `"A"` key: replace hardcoded `m.cl.Attack(types.ActorID(2))` with:
+     - Compute `targets := validTargets(m.frame)`
+     - If empty: append `"no targets in range"` trace event to log, return
+     - Else: `m.rctx.targetsList.SetItems(targets)`, set `m.targeting = true`
+3. In `View()`:
    ```go
    if m.targeting {
        modal := renderTargetingModal(m.rctx, w/3, h/2)
@@ -116,25 +126,19 @@ List items are `client.AttackTarget` values implementing `list.Item`:
    }
    ```
 
-**File: `internal/ui/tui/render.go`**
-
-Add `targetsList *list.Model` to `RenderCtx`. Initialize it in the same place
-`reactionsList` is initialized.
+Tests pass: TUI has no unit tests; change compiles cleanly against steps 3–5.
 
 ---
 
 ## Critical files
 
-| File | Change |
-|------|--------|
-| `internal/game/snapshot.go` | `WeaponSnapshot`, `ArmorSnapshot`, `AttackTarget`; update `ActorSnapshot`, `Snapshot`, `Game.Snapshot()` |
-| `internal/game/server.go` | compute `AttackTargets` in `Server.snapshot()` |
-| `internal/client/client.go` | update `ActorFrame`, `Frame`; update `applySnapshot()` |
-| `internal/client/client_test.go` | update fixture |
-| `internal/ui/tui/model.go` | add `targeting` flag, targeting key handling, View overlay |
-| `internal/ui/tui/render.go` | add `targetsList` to `RenderCtx` |
-| `internal/ui/tui/targeting.go` | new — modal renderer |
-| `internal/ui/tui/sidebar.go` | use `a.Weapon.Name` / `a.Armor.Name` |
+| Step | File | Change |
+|------|------|--------|
+| 2 | `internal/game/snapshot.go` | add `Groups []types.GroupKey` to `ActorSnapshot` |
+| 3 | `internal/client/client.go` + `client_test.go` | add `ID`, `Groups` to `ActorFrame`; add `CurrentActorID` to `Frame` |
+| 4 | `internal/ui/tui/render.go` | add `targetsList *list.Model` to `RenderCtx` |
+| 5 | `internal/ui/tui/targeting.go` | new — `targetItem`, `validTargets()`, `renderTargetingModal()` |
+| 6 | `internal/ui/tui/model.go` | `targeting` flag, key handling, View overlay |
 
 ---
 

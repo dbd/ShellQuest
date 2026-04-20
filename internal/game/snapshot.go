@@ -23,12 +23,13 @@ type ActorSnapshot struct {
 	Dead   bool
 	Weapon WeaponSnapshot
 	Armor  ArmorSnapshot
+	Groups []types.GroupKey
 }
 
 type WeaponSnapshot struct {
 	Name        string
 	RangeNormal types.DistanceFeet
-	RangeFar    types.DistanceFeet
+	RangeLong   types.DistanceFeet
 	DamageDice  dice.Dice
 	BaseDamage  int
 	ToHit       int
@@ -60,11 +61,12 @@ func (g *Game) Snapshot() Snapshot {
 	w := g.state.World
 	for _, a := range g.state.Actors {
 		as := ActorSnapshot{
-			ID:    a.ID(),
-			Name:  a.Name(),
-			HP:    a.HP(),
-			MaxHP: a.MaxHP(),
-			Dead:  a.IsDead(),
+			ID:     a.ID(),
+			Name:   a.Name(),
+			HP:     a.HP(),
+			MaxHP:  a.MaxHP(),
+			Dead:   a.IsDead(),
+			Groups: []types.GroupKey{},
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
 			ws := WeaponSnapshot{
@@ -73,7 +75,7 @@ func (g *Game) Snapshot() Snapshot {
 				BaseDamage: wpn.BaseDamage(),
 				ToHit:      wpn.ToHit(),
 			}
-			ws.RangeNormal, ws.RangeFar = wpn.Range()
+			ws.RangeNormal, ws.RangeLong = wpn.Range()
 			as.Weapon = ws
 		}
 		if armr := a.EquippedArmor(); armr != nil {
@@ -82,6 +84,9 @@ func (g *Game) Snapshot() Snapshot {
 				AC:   armr.AC(),
 			}
 			as.Armor = ars
+		}
+		for _, g := range a.Groups() {
+			as.Groups = append(as.Groups, g.Key())
 		}
 		mas[a.ID()] = as
 	}
