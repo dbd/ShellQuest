@@ -85,7 +85,6 @@ func (f *RecklessAttack) ActivationSpec(a types.ActorIdentity) hooks.ActivationS
 		Cost: types.CostFree,
 		Target: targeting.TargetSpec{
 			Mode:        targeting.TargetSelf,
-			Range:       0, // Self-target only
 			RequiresLOS: false,
 			Filter:      targeting.FilterSelf,
 		},

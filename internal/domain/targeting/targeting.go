@@ -1,5 +1,10 @@
 package targeting
 
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
+)
+
 // TargetMode defines how an activation selects its target
 type TargetMode int
 
@@ -14,7 +19,10 @@ const (
 // TargetSpec defines targeting constraints for an activation
 type TargetSpec struct {
 	Mode        TargetMode
-	Range       int
+	RangeNormal types.DistanceTiles
+	RangeLong   types.DistanceTiles
 	RequiresLOS bool
+	World       world.World
 	Filter      Filter
+	AllowDead   bool
 }

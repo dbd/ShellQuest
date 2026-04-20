@@ -102,7 +102,6 @@ func (f *Rage) ActivationSpec(a types.ActorIdentity) hooks.ActivationSpec {
 		Cost: types.CostBonusAction,
 		Target: targeting.TargetSpec{
 			Mode:        targeting.TargetSelf,
-			Range:       0, // Self-target only
 			RequiresLOS: false,
 			Filter:      targeting.FilterSelf,
 		},
