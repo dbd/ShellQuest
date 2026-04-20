@@ -20,7 +20,7 @@ func combatSnapshot(playerID, aiID types.ActorID) game.Snapshot {
 	return game.Snapshot{
 		Mode: game.CombatMode,
 		Actors: map[types.ActorID]game.ActorSnapshot{
-			playerID: {ID: playerID, Name: "Alice", HP: 20, MaxHP: 20, WeaponName: "Unarmed Strike"},
+			playerID: {ID: playerID, Name: "Alice", HP: 20, MaxHP: 20, Weapon: game.WeaponSnapshot{Name: "Unarmed Strike"}},
 			aiID:     {ID: aiID, Name: "Bob", HP: 20, MaxHP: 20},
 		},
 		Combat: game.CombatSnapshot{

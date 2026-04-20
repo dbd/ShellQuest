@@ -27,7 +27,7 @@ func TestSnapshot_CombatMode_ActorFields(t *testing.T) {
 	if a.HP <= 0 {
 		t.Errorf("HP: expected >0, got %d", a.HP)
 	}
-	if a.WeaponName == "" {
+	if a.Weapon.Name == "" {
 		t.Error("WeaponName: expected non-empty (unarmed strike)")
 	}
 }

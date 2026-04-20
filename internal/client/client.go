@@ -26,8 +26,8 @@ type ActorFrame struct {
 	HP, MaxHP          int
 	Dead               bool
 	IsPlayerControlled bool
-	WeaponName         string
-	ArmorName          string
+	Weapon             game.WeaponSnapshot
+	Armor              game.ArmorSnapshot
 }
 
 type MapFrame struct {
@@ -197,8 +197,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			MaxHP:              a.MaxHP,
 			Dead:               a.Dead,
 			IsPlayerControlled: isLocal,
-			WeaponName:         a.WeaponName,
-			ArmorName:          a.ArmorName,
+			Weapon:             a.Weapon,
+			Armor:              a.Armor,
 		})
 	}
 	w := snap.WorldSnapshot
