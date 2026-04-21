@@ -70,3 +70,16 @@ type Scaling struct {
 	DurationPerLevel   [10]Duration
 	BaseDmgPerLevel    [10]int
 }
+
+type SpellSchool string
+
+const (
+	SpellSchoolAbjuration    SpellSchool = "spell.school.abjuration"
+	SpellSchoolConjuration   SpellSchool = "spell.school.conjuration"
+	SpellSchoolDivination    SpellSchool = "spell.school.divination"
+	SpellSchoolEnchantment   SpellSchool = "spell.school.enchantment"
+	SpellSchoolEvocation     SpellSchool = "spell.school.evocation"
+	SpellSchoolIllusion      SpellSchool = "spell.school.illusion"
+	SpellSchoolNecromancy    SpellSchool = "spell.school.necromancy"
+	SpellSchoolTransmutation SpellSchool = "spell.school.transmutation"
+)
