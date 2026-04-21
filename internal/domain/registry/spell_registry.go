@@ -1,0 +1,43 @@
+package registry
+
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+type SpellRegistry struct {
+	byKey map[types.SpellKey]spell.SpellSpec
+}
+
+func NewSpellRegistry() *SpellRegistry {
+	return &SpellRegistry{
+		byKey: map[types.SpellKey]spell.SpellSpec{},
+	}
+}
+
+func (r *SpellRegistry) Register(spec spell.SpellSpec) error {
+	if spec.Key == "" {
+		return fmt.Errorf("spell spec missing key")
+	}
+	if _, exists := r.byKey[spec.Key]; exists {
+		return fmt.Errorf("spell spec already registered: %s", spec.Key)
+	}
+	r.byKey[spec.Key] = spec
+	return nil
+}
+
+func (r *SpellRegistry) MustRegister(spec spell.SpellSpec) {
+	if err := r.Register(spec); err != nil {
+		panic(err)
+	}
+}
+
+func (r *SpellRegistry) Get(key types.SpellKey) (spell.SpellSpec, bool) {
+	spec, ok := r.byKey[key]
+	return spec, ok
+}
+
+func (r *SpellRegistry) RegisterAll() {
+}

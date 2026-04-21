@@ -2,7 +2,7 @@ package registry
 
 type Registry struct {
 	Classes *ClassRegistry
-	// Spells *SpellRegistry
+	Spells  *SpellRegistry
 	// Items  *ItemRegistry
 	// ...
 }
@@ -10,10 +10,12 @@ type Registry struct {
 func New() *Registry {
 	reg := &Registry{
 		Classes: NewClassRegistry(),
+		Spells:  NewSpellRegistry(),
 	}
 
 	// Register built-in classes
 	reg.Classes.RegisterAll()
+	reg.Spells.RegisterAll()
 
 	return reg
 }
