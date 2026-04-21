@@ -10,42 +10,28 @@ The correct approach: a `rules` helper for the bonus, a new domain event for rec
 
 ## Changes
 
-### 1. `internal/domain/types/stats.go`
+### 1. `internal/domain/types/stats.go` ✓
 
-Add saving throw proficiency bools to the existing `Stats` struct (mirrors a D&D paper character sheet — score and proficiency checkbox side by side):
+Prof bools interleaved with scores (score and proficiency checkbox adjacent, mirrors paper sheet):
 
 ```go
 type Stats struct {
-    Str int
-    Dex int
-    Con int
-    Int int
-    Wis int
-    Cha int
+    Str     int
     StrProf bool
+    Dex     int
     DexProf bool
+    Con     int
     ConProf bool
+    Int     int
     IntProf bool
+    Wis     int
     WisProf bool
+    Cha     int
     ChaProf bool
 }
 ```
 
-Add `IsProficient` method parallel to `Modifier`:
-
-```go
-func (s Stats) IsProficient(stat Stat) bool {
-    switch stat {
-    case Strength:     return s.StrProf
-    case Dexterity:    return s.DexProf
-    case Constitution: return s.ConProf
-    case Intelligence: return s.IntProf
-    case Wisdom:       return s.WisProf
-    case Charisma:     return s.ChaProf
-    default:           return false
-    }
-}
-```
+`IsProficient(stat Stat) bool` added parallel to `Modifier`. Zero values default to not proficient. **Done.**
 
 ### 2. `internal/domain/rules/rules.go`
 
