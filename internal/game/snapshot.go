@@ -2,6 +2,7 @@ package game
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -33,6 +34,7 @@ type WeaponSnapshot struct {
 	DamageDice  dice.Dice
 	BaseDamage  int
 	ToHit       int
+	TargetSpec  targeting.TargetSpec
 }
 
 type ArmorSnapshot struct {
@@ -76,6 +78,7 @@ func (g *Game) Snapshot() Snapshot {
 				ToHit:      wpn.ToHit(),
 			}
 			ws.RangeNormal, ws.RangeLong = wpn.Range()
+			ws.TargetSpec = wpn.TargetSpec()
 			as.Weapon = ws
 		}
 		if armr := a.EquippedArmor(); armr != nil {

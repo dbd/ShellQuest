@@ -26,3 +26,7 @@ type TargetSpec struct {
 	Filter      Filter
 	AllowDead   bool
 }
+
+type SpecProvider interface {
+	TargetSpec() TargetSpec
+}

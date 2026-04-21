@@ -56,6 +56,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.logsView.SetHeight(m.height - 4)
 		m.rctx.reactionsList.SetHeight((m.height - 6) / 2)
 		m.rctx.reactionsList.SetWidth((m.width - 4) / 3)
+		m.rctx.targetList.SetHeight((m.height - 6) / 2)
+		m.rctx.targetList.SetWidth((m.width - 4) / 3)
 	case frameMsg:
 		m.frame = msg.frame
 		m.rctx.frame = *m.frame
@@ -112,6 +114,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+		if m.frame.TargetingPending {
+			switch msg.String() {
+			case "enter":
+				if sel, ok := m.rctx.targetList.SelectedItem().(client.TargetItem); ok {
+					m.sink.Emit(&trace.EventRaw{Name: "sending attack intent",
+						Fields: map[string]any{"target": sel.ID}})
+					err := m.cl.Attack(sel.ID)
+					if err != nil {
+						m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to attack", err))
+					}
+				}
+				return m, nil
+			case "q":
+				m.frame.TargetingPending = false
+				return m, nil
+			default:
+				var tl list.Model
+				tl, cmd = m.rctx.targetList.Update(msg)
+				m.rctx.targetList = &tl
+				return m, cmd
+			}
+		}
 		switch msg.String() {
 		case "q", "ctrl+c":
 			if m.frame.ReactionPending {
@@ -149,9 +173,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return chordMsg{} })
 			}
 		case "A":
-			err := m.cl.Attack(types.ActorID(2))
-			if err != nil {
-				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to attack", err))
+			caf := m.cl.CurrentActorFrame()
+			if len(m.cl.ValidTargets(caf.Weapon.TargetSpec)) == 0 {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no targets", nil))
+			} else {
+				m.frame.TargetingPending = true
 			}
 		case ".":
 			err := m.cl.EndTurn()
@@ -185,6 +211,16 @@ func (m Model) View() tea.View {
 		}
 		m.rctx.reactionsList.SetItems(items)
 		modal := renderReactionsPicker(m.rctx, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.frame != nil && m.frame.TargetingPending {
+		var items []list.Item
+		caf := m.cl.CurrentActorFrame()
+		for _, t := range m.cl.ValidTargets(caf.Weapon.TargetSpec) {
+			items = append(items, t)
+		}
+		m.rctx.targetList.SetItems(items)
+		modal := renderTargetPicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	if m.frame != nil && m.frame.RerollPending {

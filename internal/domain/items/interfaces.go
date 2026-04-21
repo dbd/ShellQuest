@@ -2,6 +2,7 @@ package items
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -13,6 +14,7 @@ type Weapon interface {
 	BaseDamage() int
 	RollDamage() dice.Dice
 	Tags() types.Tags
+	TargetSpec() targeting.TargetSpec
 	// This will need the feature of the actor
 	// but maybe this just lives in the resolver/reducer?
 	// commenting out for now to avoid import cycles

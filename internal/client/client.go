@@ -5,6 +5,8 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/game"
@@ -21,17 +23,6 @@ const (
 	Left
 )
 
-type ActorFrame struct {
-	ID                 types.ActorID
-	Name               string
-	Groups             []types.GroupKey
-	HP, MaxHP          int
-	Dead               bool
-	IsPlayerControlled bool
-	Weapon             game.WeaponSnapshot
-	Armor              game.ArmorSnapshot
-}
-
 type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
@@ -40,17 +31,18 @@ type MapFrame struct {
 }
 
 type Frame struct {
-	Actors          []ActorFrame
-	Map             MapFrame
-	Log             []trace.Event
-	NeedsInput      bool
-	Round           int
-	Mode            string
-	ReactionPending bool
-	ReactionOptions []game.ReactionOption
-	ReactionTrigger types.ReactionTrigger
-	RerollTrigger   string
-	RerollPending   bool
+	Actors           []ActorFrame
+	Map              MapFrame
+	Log              []trace.Event
+	NeedsInput       bool
+	Round            int
+	Mode             string
+	ReactionPending  bool
+	TargetingPending bool
+	ReactionOptions  []game.ReactionOption
+	ReactionTrigger  types.ReactionTrigger
+	RerollTrigger    string
+	RerollPending    bool
 }
 
 type Client struct {
@@ -65,6 +57,16 @@ type Client struct {
 
 	Sink trace.Sink
 }
+
+type TargetItem struct {
+	Name     string
+	ID       types.ActorID
+	Distance types.DistanceTiles
+}
+
+func (t TargetItem) Title() string       { return t.Name }
+func (t TargetItem) Description() string { return fmt.Sprintf("%d ft.", t.Distance.Feet()) }
+func (t TargetItem) FilterValue() string { return t.Name }
 
 func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
 	ids := make(map[types.ActorID]struct{}, len(playerIDs))
@@ -114,6 +116,7 @@ func (c *Client) Attack(target types.ActorID) error {
 		AttackerID: c.currentActor,
 		DefenderID: target,
 	}
+	c.frame.TargetingPending = false
 	return c.sendIntent(i)
 }
 
@@ -195,8 +198,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		_, isLocal := c.playerIds[id]
 		c.frame.Actors = append(c.frame.Actors, ActorFrame{
 			Name:               a.Name,
-			ID:                 a.ID,
-			Groups:             a.Groups,
+			id:                 a.ID,
+			GroupKeys:          a.Groups,
 			HP:                 a.HP,
 			MaxHP:              a.MaxHP,
 			Dead:               a.Dead,
@@ -235,6 +238,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			glyphs[pos.Y][pos.X] = 'E'
 		}
 	}
+	c.cachedWorld.ActorPos = w.ActorPos
 	c.frame.Map = MapFrame{
 		Width:    w.Spec.Width,
 		Height:   w.Spec.Height,
@@ -246,4 +250,37 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	c.frame.Log = append(c.frame.Log, snap.LogEvents...)
 }
 
-// func (c *Client) X() Y {}
+func (c *Client) CurrentActorFrame() ActorFrame {
+	for _, pt := range c.frame.Actors {
+		if pt.id == c.currentActor {
+			return pt
+		}
+	}
+	return ActorFrame{}
+}
+func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
+	targets := []TargetItem{}
+	caf := c.CurrentActorFrame()
+	if caf.id == types.InvalidActorID {
+		return targets
+	}
+	spec.World = *c.frame.Map.World
+	for _, pt := range c.frame.Actors {
+		if ok, _ := rules.CanTarget(caf, pt, spec); ok {
+			dist := c.frame.Map.World.ActorDistance(caf.id, pt.id)
+			targets = append(targets, TargetItem{Name: pt.Name, ID: pt.id, Distance: dist})
+		}
+	}
+	c.Sink.Emit(&trace.EventRaw{Name: "found targets",
+		Fields: map[string]any{
+			"len":         len(targets),
+			"Mode":        caf.Weapon.TargetSpec.Mode,
+			"RangeNormal": caf.Weapon.TargetSpec.RangeNormal,
+			"RangeLong":   caf.Weapon.TargetSpec.RangeLong,
+			"RequiresLOS": caf.Weapon.TargetSpec.RequiresLOS,
+			"World":       caf.Weapon.TargetSpec.World,
+			"Filter":      caf.Weapon.TargetSpec.Filter,
+			"AllowDead":   caf.Weapon.TargetSpec.AllowDead,
+		}})
+	return targets
+}

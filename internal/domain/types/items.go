@@ -117,7 +117,6 @@ type WeaponSpec struct {
 	DamageType  DamageType
 	ToHit       int
 	BaseDamage  int
-	Reach       DistanceFeet
 	RangeNormal DistanceFeet
 	RangeLong   DistanceFeet
 	Category    WeaponCategory
