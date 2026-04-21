@@ -33,38 +33,21 @@ type Stats struct {
 
 `IsProficient(stat Stat) bool` added parallel to `Modifier`. Zero values default to not proficient. **Done.**
 
-### 2. `internal/domain/rules/rules.go`
+### 2. `internal/domain/rules/rules.go` ✓
 
-Add `SavingThrowBonus` using the existing `Stater` interface (already has `Stats()` and `ProficiencyBonus()`):
+`SavingThrowBonus(actor Stater, stat types.Stat) int` — calls `Modifier(stat)` then conditionally adds `ProficiencyBonus()` via `IsProficient(stat)`. No RNG, mirrors `AttackBonus`. **Done.**
 
-```go
-func SavingThrowBonus(actor Stater, stat types.Stat) int {
-    bonus := actor.Stats().Modifier(stat)
-    if actor.Stats().IsProficient(stat) {
-        bonus += actor.ProficiencyBonus()
-    }
-    return bonus
-}
-```
+### 3. `internal/domain/events/combat.go` ✓
 
-No RNG — mirrors `AttackBonus` exactly.
+`events.SavingThrow` added with `TypeSavingThrow` kind constant. Fields: `ActorID`, `Stat`, `DC`, `Roll`, `Total`, `Success`. No reducer needed yet. **Done.**
 
-### 3. `internal/domain/events/` — new `SaveResult` event
+### 4. `internal/domain/rules/rules_test.go` — `SavingThrowBonus` tests
 
-Add to the appropriate events file:
+- No proficiency: returns bare ability modifier
+- With proficiency: returns modifier + proficiency bonus
+- Each stat dispatches correctly via `IsProficient`
+- `Stats.IsProficient` unknown stat returns false
 
-```go
-type SaveResult struct {
-    ActorID types.ActorID
-    Stat    types.Stat
-    DC      int
-    Roll    int
-    Total   int
-    Success bool
-}
-```
-
-No reducer needed yet — event is unused until spell resolvers are wired.
 
 ## Call Site Pattern
 

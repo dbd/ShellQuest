@@ -69,3 +69,18 @@ type Targeted struct {
 func (Targeted) EventKind() string {
 	return TypeTargeted
 }
+
+const TypeSavingThrow = "TypeSavingThrow"
+
+type SavingThrow struct {
+	ActorID types.ActorID
+	Stat    types.Stat
+	DC      int
+	Roll    int
+	Total   int
+	Success bool
+}
+
+func (SavingThrow) EventKind() string {
+	return TypeSavingThrow
+}
