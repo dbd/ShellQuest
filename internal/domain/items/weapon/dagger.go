@@ -12,7 +12,6 @@ func TemplateDagger() *types.ItemTemplate {
 		Weapon: &types.WeaponSpec{
 			DamageDice:  dice.Dice{dice.D4},
 			DamageType:  types.DamagePiercing,
-			Reach:       1,
 			RangeNormal: 20, // Thrown range
 			RangeLong:   60, // Long range with disadvantage
 			Tags:        types.Tags{types.ItemWeapon: struct{}{}, types.AttackMelee: struct{}{}, types.WeaponFinesse: struct{}{}, types.WeaponLight: struct{}{}, types.AttackThrown: struct{}{}},

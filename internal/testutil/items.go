@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -45,3 +46,4 @@ func (s *StubWeaponItem) RollDamage() dice.Dice                           { retu
 func (s *StubWeaponItem) Tags() types.Tags                                { return nil }
 func (s *StubWeaponItem) ToParams() types.Params                          { return nil }
 func (s *StubWeaponItem) Key() types.ItemKey                              { return "" }
+func (s *StubWeaponItem) TargetSpec() targeting.TargetSpec                { return targeting.TargetSpec{} }

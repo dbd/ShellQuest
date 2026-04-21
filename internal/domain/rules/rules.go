@@ -184,6 +184,11 @@ func RelationBetween(source, target Factioner) targeting.Relation {
 			return targeting.RelationHostile
 		}
 	}
+	for _, g := range target.Groups() {
+		if g.IsHostileTo(source.Groups()) {
+			return targeting.RelationHostile
+		}
+	}
 	return targeting.RelationNeutral
 }
 
@@ -195,7 +200,7 @@ func CanTarget(attacker, target Targeter, spec targeting.TargetSpec) (bool, stri
 	if target.IsDead() && !spec.AllowDead {
 		return false, "target is dead"
 	}
-	if !targeting.FilterEnemies.Allows(RelationBetween(attacker, target)) {
+	if !spec.Filter.Allows(RelationBetween(attacker, target)) {
 		return false, "relationship doesn't allow attacks"
 	}
 	dist := spec.World.ActorDistance(attacker.ID(), target.ID())

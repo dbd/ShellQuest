@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/game"
+	"github.com/dbd/ShellQuest/internal/trace"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
@@ -24,6 +25,12 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 	}
 	for _, log := range logs {
 		switch l := log.(type) {
+		case *trace.EventRaw:
+			if l.Level() != trace.Error {
+				continue
+			}
+			s := ErrorMessageStyle.Render(fmt.Sprintf("%s!\n", c.String(l.String())))
+			b.WriteString(s)
 		case *game.RouteError:
 			s := ErrorMessageStyle.Render(fmt.Sprintf("%s!\n", c.String(l.String())))
 			b.WriteString(s)

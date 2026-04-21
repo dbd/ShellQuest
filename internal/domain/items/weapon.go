@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -62,6 +63,17 @@ func (i *WeaponItem) ToHit() int {
 
 func (i *WeaponItem) Range() (types.DistanceFeet, types.DistanceFeet) {
 	return i.spec.Weapon.RangeNormal, i.spec.Weapon.RangeLong
+}
+
+func (i *WeaponItem) TargetSpec() targeting.TargetSpec {
+	return targeting.TargetSpec{
+		Mode:        targeting.TargetActor,
+		RangeNormal: i.spec.Weapon.RangeNormal.Tiles(),
+		RangeLong:   i.spec.Weapon.RangeLong.Tiles(),
+		RequiresLOS: true,
+		Filter:      targeting.FilterEnemies,
+		AllowDead:   true,
+	}
 }
 
 func (i *WeaponItem) GrantedFeature() *types.FeatureInstanceID { return i.feature }
