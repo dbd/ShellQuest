@@ -143,6 +143,14 @@ func Modifier(actor Stater, stat types.Stat) int {
 	return actor.Stats().Modifier(stat)
 }
 
+func SavingThrowBonus(actor Stater, stat types.Stat) int {
+	base := actor.Stats().Modifier(stat)
+	if actor.Stats().IsProficient(stat) {
+		base += actor.ProficiencyBonus()
+	}
+	return base
+}
+
 func MaxMovement(actor Mover) types.DistanceFeet {
 	return actor.Movement()
 }
