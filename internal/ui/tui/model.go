@@ -177,6 +177,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(m.cl.ValidTargets(caf.Weapon.TargetSpec)) == 0 {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no targets", nil))
 			} else {
+				m.frame.TargetingOptions = append(m.frame.TargetingOptions, m.cl.ValidTargets(caf.Weapon.TargetSpec)...)
 				m.frame.TargetingPending = true
 			}
 		case ".":
@@ -215,8 +216,7 @@ func (m Model) View() tea.View {
 	}
 	if m.frame != nil && m.frame.TargetingPending {
 		var items []list.Item
-		caf := m.cl.CurrentActorFrame()
-		for _, t := range m.cl.ValidTargets(caf.Weapon.TargetSpec) {
+		for _, t := range m.frame.TargetingOptions {
 			items = append(items, t)
 		}
 		m.rctx.targetList.SetItems(items)
