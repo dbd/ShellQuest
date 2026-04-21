@@ -1,5 +1,7 @@
 package types
 
+import "github.com/dbd/ShellQuest/internal/domain/dice"
+
 var SpellSlotTable = [21][10]int{
 	1:  {1: 2},
 	2:  {1: 3},
@@ -57,4 +59,14 @@ func (s SpellSourceKey) String() string {
 type SpellcastingProfile struct {
 	Source  SpellSourceKey
 	Ability Stat // Which ability score for DC (INT/CHA/WIS)
+}
+
+type Scaling struct {
+	ByCasterLevel      bool
+	BySpellLevel       bool
+	DicePerSpellLevel  [10]dice.Dice
+	DicePerCasterLevel [21]dice.Die
+	TargetPerLevel     [10]int
+	DurationPerLevel   [10]Duration
+	BaseDmgPerLevel    [10]int
 }
