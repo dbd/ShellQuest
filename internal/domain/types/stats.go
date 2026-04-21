@@ -59,12 +59,18 @@ type SavingThrow struct {
 
 // Stats holds core ability scores (D&D standard 3-20, typically 8-18)
 type Stats struct {
-	Str int // Strength
-	Dex int // Dexterity
-	Con int // Constitution
-	Int int // Intelligence
-	Wis int // Wisdom
-	Cha int // Charisma
+	Str     int // Strength
+	StrProf bool
+	Dex     int // Dexterity
+	DexProf bool
+	Con     int // Constitution
+	ConProf bool
+	Int     int // Intelligence
+	IntProf bool
+	Wis     int // Wisdom
+	WisProf bool
+	Cha     int // Charisma
+	ChaProf bool
 }
 
 func DefaultStats() Stats {
@@ -134,4 +140,24 @@ func (s Stats) Modifier(stat Stat) int {
 	default:
 		return 0 // Default to 10 (no modifier)
 	}
+}
+
+func (s Stats) IsProficient(stat Stat) bool {
+	switch stat {
+	case Strength:
+		return s.StrProf
+	case Dexterity:
+		return s.DexProf
+	case Constitution:
+		return s.ConProf
+	case Intelligence:
+		return s.IntProf
+	case Wisdom:
+		return s.WisProf
+	case Charisma:
+		return s.ChaProf
+	default:
+		return false
+	}
+
 }
