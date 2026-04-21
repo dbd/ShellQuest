@@ -39,6 +39,7 @@ type Frame struct {
 	Mode             string
 	ReactionPending  bool
 	TargetingPending bool
+	TargetingOptions []TargetItem
 	ReactionOptions  []game.ReactionOption
 	ReactionTrigger  types.ReactionTrigger
 	RerollTrigger    string
@@ -117,6 +118,7 @@ func (c *Client) Attack(target types.ActorID) error {
 		DefenderID: target,
 	}
 	c.frame.TargetingPending = false
+	c.frame.TargetingOptions = []TargetItem{}
 	return c.sendIntent(i)
 }
 
