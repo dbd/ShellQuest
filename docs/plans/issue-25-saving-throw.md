@@ -41,12 +41,9 @@ type Stats struct {
 
 `events.SavingThrow` added with `TypeSavingThrow` kind constant. Fields: `ActorID`, `Stat`, `DC`, `Roll`, `Total`, `Success`. No reducer needed yet. **Done.**
 
-### 4. `internal/domain/rules/rules_test.go` — `SavingThrowBonus` tests
+### 4. `internal/domain/rules/rules_test.go` ✓
 
-- No proficiency: returns bare ability modifier
-- With proficiency: returns modifier + proficiency bonus
-- Each stat dispatches correctly via `IsProficient`
-- `Stats.IsProficient` unknown stat returns false
+`TestSavingThrowBonus` (8 table cases: no prof, with prof, each stat) and `TestIsProficient` (8 cases: each stat true, str false, unknown stat). All pass. **Done.**
 
 
 ## Call Site Pattern
