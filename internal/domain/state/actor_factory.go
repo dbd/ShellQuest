@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/utils"
 )
@@ -20,7 +21,7 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	bp := a.ToParams()
 	types.ApplyParams(bp, params)
 	var err error
-	for _, key := range []string{"effects", "features", "inventory", "equipment"} {
+	for _, key := range []string{"effects", "features", "inventory", "equipment", "known_spells"} {
 		v, ok := params[key]
 		if !ok {
 			p, ok := bp[key]
@@ -88,6 +89,24 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 			}
 			if e.Weapon != types.InvalidItemInstanceID {
 				a.equipment.Weapon = &e.Weapon
+			}
+		case "known_spells":
+			ks, ok := v.(map[types.SpellKey]bool)
+			if !ok || len(ks) == 0 {
+				continue
+			}
+			if f.Registry == nil {
+				err = utils.WrapError(err, fmt.Errorf("factory missing registry"))
+				continue
+			}
+			a.knownSpells = make(map[types.SpellKey]spell.SpellSpec, len(ks))
+			for k, prepared := range ks {
+				spec, ok := f.Registry.Spells.Get(k)
+				if !ok {
+					continue
+				}
+				spec.Prepared = prepared
+				a.knownSpells[k] = spec
 			}
 		}
 	}

@@ -5,18 +5,31 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
+func Lookup(key types.ClassKey) (ClassSpec, bool) {
+	switch key {
+	case types.ClassBarbarian:
+		return Barbarian(), true
+	case types.ClassWizard:
+		return Wizard(), true
+	default:
+		return ClassSpec{}, false
+	}
+}
+
 type LevelGrant struct {
-	Level         int
-	GrantFeatures []types.FeatureKey
-	GrantSpells   []types.SpellKey
+	Level                   int
+	GrantFeatures           []types.FeatureKey
+	SpellcastingProgression types.SpellcastingProgression
 }
 
 type ClassSpec struct {
 	Key            types.ClassKey
 	Name           string
 	HitDie         dice.Die
-	PrimaryAbility string
+	PrimaryAbility types.Stat
 
 	// Deterministic level plan
-	Progression []LevelGrant
+	Progression         []LevelGrant
+	SpellcastingProfile types.SpellcastingProfile
+	EligibleSpells      map[int][]types.SpellKey
 }

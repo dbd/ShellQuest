@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -23,6 +24,8 @@ type Actor struct {
 	classes map[types.ClassKey]ClassProgress
 
 	spellSlotState types.SpellSlotState
+	knownSpells    map[types.SpellKey]spell.SpellSpec
+	concentrating  types.SpellKey
 
 	actionEconomy types.TurnBudget
 
@@ -71,6 +74,14 @@ func (a *Actor) Features() []feature.Feature {
 
 func (a *Actor) Effects() []*types.Effect {
 	return a.effects.All()
+}
+
+func (a *Actor) KnownSpells() map[types.SpellKey]spell.SpellSpec {
+	return a.knownSpells
+}
+
+func (a *Actor) Concentrating() *types.SpellKey {
+	return &a.concentrating
 }
 
 func (a *Actor) Groups() []faction.Group {
@@ -320,6 +331,14 @@ func (a *Actor) ToParams() types.Params {
 		return types.ActorEquipmentSpec{Weapon: ws, Armor: as}
 	}
 
+	knownSpellsGet := func() (v any) {
+		ks := make(map[types.SpellKey]bool)
+		for k, v := range a.knownSpells {
+			ks[k] = v.Prepared
+		}
+		return ks
+	}
+
 	params := types.Params{
 		"id": {
 			Default: uint64(0),
@@ -403,6 +422,12 @@ func (a *Actor) ToParams() types.Params {
 			Default: nil,
 			Hint:    types.HintEquipment,
 			Get:     equipmentGet,
+			Set:     func(v any) {},
+		},
+		"known_spells": {
+			Default: nil,
+			Hint:    types.HintKnownSpells,
+			Get:     knownSpellsGet,
 			Set:     func(v any) {},
 		},
 	}

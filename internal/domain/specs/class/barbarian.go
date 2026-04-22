@@ -10,7 +10,7 @@ func Barbarian() ClassSpec {
 		Key:            types.ClassBarbarian,
 		Name:           "Barbarian",
 		HitDie:         dice.D12,
-		PrimaryAbility: "STR",
+		PrimaryAbility: types.Strength,
 		Progression: []LevelGrant{
 			{
 				Level: 1,

@@ -21,6 +21,7 @@ const (
 	HintEquipment
 	HintItemTemplate
 	HintTags
+	HintKnownSpells
 )
 
 type Param struct {

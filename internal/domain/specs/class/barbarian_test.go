@@ -19,7 +19,7 @@ func TestBarbarian(t *testing.T) {
 	if spec.HitDie != dice.D12 {
 		t.Errorf("hit die: expected D12, got %v", spec.HitDie)
 	}
-	if spec.PrimaryAbility != "STR" {
+	if spec.PrimaryAbility != types.Strength {
 		t.Errorf("primary ability: expected STR, got %q", spec.PrimaryAbility)
 	}
 	if len(spec.Progression) == 0 {
