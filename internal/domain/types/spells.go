@@ -31,13 +31,12 @@ type SpellSlotState struct {
 	SlotsCurrent         [10]int // slot level -> current available
 }
 
-type CasterProgression int
+type SpellcastingProficiency int
 
 const (
-	NonCaster CasterProgression = iota
+	NonCaster SpellcastingProficiency = iota
 	HalfCaster
 	FullCaster
-	ThirdCaster
 )
 
 // SpellSourceKey identifies the source of spellcasting ability
@@ -57,8 +56,19 @@ func (s SpellSourceKey) String() string {
 
 // SpellcastingProfile defines how an actor casts spells from a source
 type SpellcastingProfile struct {
-	Source  SpellSourceKey
-	Ability Stat // Which ability score for DC (INT/CHA/WIS)
+	Source      SpellSourceKey
+	Ability     Stat // Which ability score for DC (INT/CHA/WIS)
+	Proficiency SpellcastingProficiency
+}
+
+type SpellcastingProgression struct {
+	Cantrips            int
+	PreparedSpells      int
+	SorceryPoints       int
+	EldritchInvocations int
+	SlotLevel           int // warlock only
+	SpellSlots          int // warlock only
+	ChannelDivinity     int
 }
 
 type Scaling struct {

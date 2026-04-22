@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	classspec "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -25,6 +26,10 @@ var (
 
 type Actor interface {
 	Stats() types.Stats
+}
+
+type Classer interface {
+	Classes() map[types.ClassKey]int
 }
 
 type TurnActor interface {
@@ -231,4 +236,24 @@ func CanTarget(attacker, target Targeter, spec targeting.TargetSpec) (bool, stri
 		}
 	}
 	return true, ""
+}
+
+func MaxSpellSlots(actor Classer) [10]int {
+	effective := 0
+	for key, level := range actor.Classes() {
+		spec, ok := classspec.Lookup(key)
+		if !ok {
+			continue
+		}
+		switch spec.SpellcastingProfile.Proficiency {
+		case types.FullCaster:
+			effective += level
+		case types.HalfCaster:
+			effective += (level + 1) / 2
+		}
+	}
+	if effective <= 0 || effective >= len(types.SpellSlotTable) {
+		return [10]int{}
+	}
+	return types.SpellSlotTable[effective]
 }
