@@ -6,20 +6,20 @@ import "sync/atomic"
 type ActorID uint64
 type FeatureInstanceID uint64
 type ClassInstanceID uint64
-type SpellID uint64
+type CastInstanceID uint64
 type AreaID uint64
 type ItemInstanceID uint64
 
 const InvalidFeatureInstanceID FeatureInstanceID = 0
 const InvalidActorID ActorID = 0
 const InvalidClassInstanceID ClassInstanceID = 0
-const InvalidSpellID SpellID = 0
+const InvalidCastInstanceID CastInstanceID = 0
 const InvalidItemInstanceID ItemInstanceID = 0
 
 var nextActorID atomic.Int64
 var nextFeatureInstanceID atomic.Int64
 var nextClassInstanceID atomic.Int64
-var nextSpellID atomic.Int64
+var nextCastInstanceID atomic.Int64
 var nextItemInstanceID atomic.Int64
 var nextAreaID atomic.Int64
 
@@ -39,8 +39,8 @@ func NewClassInstanceID() ClassInstanceID {
 }
 
 // NewSpellID generates a new unique spell ID.
-func NewSpellID() SpellID {
-	return SpellID(nextSpellID.Add(1))
+func NewCastInstanceID() CastInstanceID {
+	return CastInstanceID(nextCastInstanceID.Add(1))
 }
 
 // NewItemInstanceID generates a new unique item instance ID.
@@ -57,7 +57,7 @@ func CurrentIDCounters() (actor, featureInstance, classInstance, spell, itemInst
 	return uint64(nextActorID.Load()),
 		uint64(nextFeatureInstanceID.Load()),
 		uint64(nextClassInstanceID.Load()),
-		uint64(nextSpellID.Load()),
+		uint64(nextCastInstanceID.Load()),
 		uint64(nextItemInstanceID.Load()),
 		uint64(nextAreaID.Load())
 }
@@ -66,7 +66,7 @@ func RestoreIDCounters(actor, featureInstance, classInstance, spell, itemInstanc
 	nextActorID.Store(int64(actor))
 	nextFeatureInstanceID.Store(int64(featureInstance))
 	nextClassInstanceID.Store(int64(classInstance))
-	nextSpellID.Store(int64(spell))
+	nextCastInstanceID.Store(int64(spell))
 	nextItemInstanceID.Store(int64(itemInstance))
 	nextAreaID.Store(int64(area))
 }

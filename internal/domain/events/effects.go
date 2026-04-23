@@ -11,6 +11,7 @@ type ApplyEffect struct {
 	TargetID        types.ActorID
 	SourceActorID   types.ActorID
 	SourceFeatureID types.FeatureInstanceID
+	CastInstanceID  types.CastInstanceID
 	EffectType      types.EffectType
 	Duration        types.Duration
 }
@@ -29,6 +30,7 @@ type ExpireEffect struct {
 	SourceActorID    types.ActorID
 	SourceFeatureID  types.FeatureInstanceID
 	SpawnedFeatureID types.FeatureInstanceID
+	CastInstanceID   types.CastInstanceID
 	EffectType       types.EffectType
 	Reason           string
 }

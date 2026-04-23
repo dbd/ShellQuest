@@ -23,12 +23,16 @@ const (
 	EffectRaging            EffectType = "Raging"
 	EffectDisengaged        EffectType = "Disengaged"
 	EffectRecklessAttacking EffectType = "RecklessAttacking"
+
+	// Spells
+	EffectHideousLaughter EffectType = "HideousLaughter"
 )
 
 type Effect struct {
 	Type              EffectType
 	FeatureSourceID   FeatureInstanceID
 	FeatureInstanceID FeatureInstanceID
+	CastInstanceID    CastInstanceID
 	ActorSourceID     ActorID
 	Concentration     bool
 	Duration          Duration
