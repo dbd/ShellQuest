@@ -7,43 +7,44 @@ import (
 
 // Reduce applies a domain event to the state, mutating it in place.
 // Only this package may call Actor mutation methods.
-func Reduce(s *State, e events.Event) {
+func Reduce(s *State, e events.Event) []events.Event {
 	switch ev := e.(type) {
 	case events.DealDamage:
-		reduceDealDamage(s, ev)
+		return reduceDealDamage(s, ev)
 	case events.ActorDied:
-		reduceActorDied(s, ev)
+		return reduceActorDied(s, ev)
 	case events.HitPointsChanged:
-		reduceHitPointsChanged(s, ev)
+		return reduceHitPointsChanged(s, ev)
 	case events.ApplyEffect:
-		reduceApplyEffect(s, ev)
+		return reduceApplyEffect(s, ev)
 	case events.ExpireEffect:
-		reduceExpireEffect(s, ev)
+		return reduceExpireEffect(s, ev)
 	case events.TickEffects:
-		reduceTickEffects(s, ev)
+		return reduceTickEffects(s, ev)
 	case events.GrantFeature:
-		reduceGrantFeature(s, ev)
+		return reduceGrantFeature(s, ev)
 	case events.RemoveFeature:
-		reduceRemoveFeature(s, ev)
+		return reduceRemoveFeature(s, ev)
 	case events.ActivateFeature:
-		reduceActivateFeature(s, ev)
+		return reduceActivateFeature(s, ev)
 	case events.TurnStarted:
-		reduceTurnStarted(s, ev)
+		return reduceTurnStarted(s, ev)
 	case events.TurnEnded:
-		reduceTurnEnded(s, ev)
+		return reduceTurnEnded(s, ev)
 	case events.TurnBudgetSpent:
-		reduceTurnBudgetSpent(s, ev)
+		return reduceTurnBudgetSpent(s, ev)
 	case events.EquipItem:
-		reduceEquipItem(s, ev)
+		return reduceEquipItem(s, ev)
 	case events.UnequipItem:
-		reduceUnequipItem(s, ev)
+		return reduceUnequipItem(s, ev)
 	case events.DisposeItem:
-		reduceDisposeItem(s, ev)
+		return reduceDisposeItem(s, ev)
 	case events.GrantItem:
-		reduceGrantItem(s, ev)
+		return reduceGrantItem(s, ev)
 	case events.Move:
-		reduceMove(s, ev)
+		return reduceMove(s, ev)
 	}
+	return nil
 }
 
 // actorFor returns the actor for the given ID, or nil if not found.

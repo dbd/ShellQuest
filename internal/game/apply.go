@@ -6,8 +6,12 @@ import (
 )
 
 func (g *Game) Apply(evs []events.Event) []events.Event {
-	for _, ev := range evs {
-		state.Reduce(g.state, ev)
+	queue := []events.Event{}
+	queue = append(queue, evs...)
+	for len(queue) > 0 {
+		ev := queue[0]
+		queue = queue[1:]
+		queue = append(state.Reduce(g.state, ev), queue...)
 	}
 	return evs
 }
