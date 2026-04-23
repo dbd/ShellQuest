@@ -13,13 +13,19 @@ func TestManagerAdd(t *testing.T) {
 		t      types.Effect
 		outErr error
 		outLen int
+		err    bool
 	}{
-		{*NewManager(), types.Effect{}, nil, 1},
-		{manager{effects: []*types.Effect{&con}}, types.Effect{}, nil, 2},
-		{manager{effects: []*types.Effect{&con}}, con, nil, 1},
+		{*NewManager(), types.Effect{}, nil, 1, false},
+		{manager{effects: []*types.Effect{&con}}, types.Effect{}, nil, 2, false},
+		{manager{effects: []*types.Effect{&con}}, con, nil, 1, true},
 	}
 	for _, d := range data {
-		d.m.Add(&d.t)
+		err := d.m.Add(&d.t)
+		if err != nil {
+			if !d.err {
+				t.Errorf("unexpected error while Adding effect: %s", err.Error())
+			}
+		}
 		if d.outLen != len(d.m.All()) {
 			t.Errorf("expected %d effects, got %d", d.outLen, len(d.m.All()))
 		}
