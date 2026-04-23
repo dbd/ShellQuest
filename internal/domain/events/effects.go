@@ -51,3 +51,16 @@ type TickEffects struct {
 func (TickEffects) EventKind() string {
 	return TypeTickEffects
 }
+
+const TypeDispelEffects = "TypeDispelEffects"
+
+// TickEffects advances the effect clock for an actor by one tick. The reducer
+// calls EffectManager.Tick and emits ExpireEffect for any effects whose
+// duration reaches zero.
+type DispelEffects struct {
+	CastInstanceID types.CastInstanceID
+}
+
+func (DispelEffects) EventKind() string {
+	return TypeDispelEffects
+}

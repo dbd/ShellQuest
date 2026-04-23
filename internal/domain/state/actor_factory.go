@@ -37,7 +37,8 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 				continue
 			}
 			for _, eff := range effs {
-				a.addEffect(eff)
+				utils.WrapError(err, a.addEffect(&eff))
+
 			}
 		case "features":
 			feats, ok := v.([]feature.FeatureSpec)

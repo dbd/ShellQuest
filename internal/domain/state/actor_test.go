@@ -106,7 +106,11 @@ func TestActor_ProficiencyBonus(t *testing.T) {
 func TestActor_HasAnyEffect(t *testing.T) {
 	actorID := types.ActorID(1)
 	_, actor := newActorInState(t, actorID, 10)
-	actor.addEffect(types.Effect{Type: types.EffectCharmed})
+	eff := types.Effect{Type: types.EffectCharmed}
+	err := actor.addEffect(&eff)
+	if err != nil {
+		t.Error("unexpected error adding charmed effect")
+	}
 
 	if !actor.HasAnyEffect([]types.EffectType{types.EffectCharmed}) {
 		t.Error("expected HasAnyEffect=true for present effect")
@@ -119,7 +123,11 @@ func TestActor_HasAnyEffect(t *testing.T) {
 func TestActor_Effects(t *testing.T) {
 	actorID := types.ActorID(1)
 	_, actor := newActorInState(t, actorID, 10)
-	actor.addEffect(types.Effect{Type: types.EffectCharmed})
+	eff := types.Effect{Type: types.EffectCharmed}
+	err := actor.addEffect(&eff)
+	if err != nil {
+		t.Error("unexpected error adding charmed effect")
+	}
 
 	effs := actor.Effects()
 	if len(effs) != 1 {

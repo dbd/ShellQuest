@@ -18,6 +18,7 @@ type Manager interface {
 	HasAny(effectType []types.EffectType) bool
 	Get(effectType types.EffectType) *types.Effect
 	GetAll(effectType types.EffectType) []*types.Effect
+	GetByCastInstanceID(id types.CastInstanceID) []*types.Effect
 	All() []*types.Effect
 	Count() int
 	Tick() []types.Effect
@@ -124,6 +125,16 @@ func (m *manager) GetAll(effectType types.EffectType) []*types.Effect {
 		}
 	}
 	return result
+}
+
+func (m *manager) GetByCastInstanceID(id types.CastInstanceID) []*types.Effect {
+	res := []*types.Effect{}
+	for _, e := range m.effects {
+		if e.CastInstanceID == id {
+			res = append(res, e)
+		}
+	}
+	return res
 }
 
 // All returns all effects
