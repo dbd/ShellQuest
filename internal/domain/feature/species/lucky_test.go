@@ -3,7 +3,6 @@ package species
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -35,11 +34,8 @@ func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
 	lucky := (*f).(*Lucky)
 
 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
-	ctx := &hooks.RollCtx{
-		RollCtx:      rctx,
-		ShouldReroll: func(string) bool { return true },
-	}
-	lucky.AfterRoll(ctx)
+	rctx.ShouldReroll = func(string) bool { return true }
+	lucky.AfterRoll(rctx)
 
 	if !rctx.Rerolled {
 		t.Error("expected Rerolled=true after nat 1 with accepted reroll")
@@ -54,11 +50,8 @@ func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
 	lucky := (*f).(*Lucky)
 
 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
-	ctx := &hooks.RollCtx{
-		RollCtx:      rctx,
-		ShouldReroll: func(string) bool { return false },
-	}
-	lucky.AfterRoll(ctx)
+	rctx.ShouldReroll = func(string) bool { return false }
+	lucky.AfterRoll(rctx)
 
 	if rctx.Rerolled {
 		t.Error("expected Rerolled=false when reroll declined")
@@ -70,11 +63,8 @@ func TestLucky_AfterRoll_NotNat1(t *testing.T) {
 	lucky := (*f).(*Lucky)
 
 	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}}
-	ctx := &hooks.RollCtx{
-		RollCtx:      rctx,
-		ShouldReroll: func(string) bool { return true },
-	}
-	lucky.AfterRoll(ctx)
+	rctx.ShouldReroll = func(string) bool { return true }
+	lucky.AfterRoll(rctx)
 
 	if rctx.Rerolled {
 		t.Error("expected no reroll on non-nat-1 roll")
