@@ -80,7 +80,7 @@ func (a *Actor) KnownSpells() map[types.SpellKey]spell.SpellSpec {
 }
 
 func (a *Actor) Concentrating() *types.SpellKey {
-	return &a.concentrating
+	return &a.effects.Get(types.EffectConcentrating).SpellKey
 }
 
 func (a *Actor) Groups() []faction.Group {
@@ -212,8 +212,8 @@ func (a *Actor) removeFeature(f types.FeatureInstanceID) bool {
 	return a.features.Remove(f)
 }
 
-func (a *Actor) addEffect(e types.Effect) {
-	a.effects.Add(&e)
+func (a *Actor) addEffect(e *types.Effect) error {
+	return a.effects.Add(e)
 }
 
 func (a *Actor) removeEffect(e types.EffectType) int {

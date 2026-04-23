@@ -19,6 +19,10 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) []events.Event {
 		Duration:        ev.Duration,
 		CastInstanceID:  ev.CastInstanceID,
 	}
+	err := a.addEffect(&eff)
+	if err != nil {
+		return nil
+	}
 	featureKey, ok := effect.FeatureTypeKeyForEffect(ev.EffectType)
 	if ok {
 		feature, err := s.Features.NewWithParams(featureKey, nil, feature.Ctx{OwnerID: ev.TargetID})
@@ -29,7 +33,6 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) []events.Event {
 		a.addFeature(feature)
 		eff.FeatureInstanceID = feature.ID()
 	}
-	a.addEffect(eff)
 	effTypes, ok := effect.EffectTypesForEffect(ev.EffectType)
 	if ok {
 		derived := make([]events.Event, 0, len(effTypes))
@@ -64,6 +67,11 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) []events.Event {
 	if ev.EffectType != "" {
 		a.removeEffect(ev.EffectType)
 	}
+	if ev.EffectType == types.EffectConcentrating {
+		return []events.Event{events.DispelEffects{
+			CastInstanceID: ev.CastInstanceID,
+		}}
+	}
 	return nil
 }
 
@@ -80,4 +88,19 @@ func reduceTickEffects(s *State, ev events.TickEffects) []events.Event {
 		a.removeEffect(exp.Type)
 	}
 	return nil
+}
+
+func reduceDispelEffects(s *State, ev events.DispelEffects) []events.Event {
+	derived := []events.Event{}
+	for _, a := range s.Actors {
+		for _, eff := range a.effects.GetByCastInstanceID(ev.CastInstanceID) {
+			derived = append(derived, events.ExpireEffect{
+				TargetID:         a.ID(),
+				SpawnedFeatureID: eff.FeatureInstanceID,
+				CastInstanceID:   ev.CastInstanceID,
+				EffectType:       eff.Type,
+			})
+		}
+	}
+	return derived
 }
