@@ -80,7 +80,11 @@ func (a *Actor) KnownSpells() map[types.SpellKey]spell.SpellSpec {
 }
 
 func (a *Actor) Concentrating() *types.SpellKey {
-	return &a.effects.Get(types.EffectConcentrating).SpellKey
+	eff := a.effects.Get(types.EffectConcentrating)
+	if eff != nil {
+		return &eff.SpellKey
+	}
+	return nil
 }
 
 func (a *Actor) Groups() []faction.Group {
