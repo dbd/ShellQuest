@@ -17,6 +17,9 @@ type Rng interface {
 
 // Context holds state during roll execution
 type Context struct {
+	// Used by hooks to determine if they should fire
+	RollerID types.ActorID
+
 	Type types.RollType
 	Tags types.Tags
 	Rng  Rng
@@ -47,6 +50,12 @@ type Context struct {
 	// Control
 	Cancel       bool // Cancel the roll entirely
 	CancelReason string
+
+	// Hooks
+	BeforeHooks  []func(*Context)
+	ModifyHooks  []func(*Context)
+	AfterHooks   []func(*Context)
+	ShouldReroll func(string) bool
 }
 
 func (c *Context) SetAdvantage()            { c.Advantage = true }
@@ -61,7 +70,7 @@ func (c *Context) Reroll() {
 }
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
-func NewContext(rollType types.RollType, rng Rng) *Context {
+func NewContext(rollType types.RollType, rng Rng, reroll func(string) bool) *Context {
 	return &Context{
 		Type:      rollType,
 		Tags:      make(types.Tags),
@@ -76,6 +85,10 @@ func (ctx *Context) RollD20() {
 	if ctx.Cancel {
 		ctx.Success = false
 		return
+	}
+
+	for _, hook := range ctx.BeforeHooks {
+		hook(ctx)
 	}
 
 	// Roll the d20
@@ -95,6 +108,10 @@ func (ctx *Context) RollD20() {
 		}
 	}
 
+	for _, hook := range ctx.ModifyHooks {
+		hook(ctx)
+	}
+
 	// Calculate total
 	total := ctx.RawRoll + ctx.StatModifier + ctx.FlatBonus
 	for _, bonusDie := range ctx.BonusDice {
@@ -105,11 +122,16 @@ func (ctx *Context) RollD20() {
 	ctx.Natural20 = ctx.RawRoll == 20
 	ctx.BonusRolled = sumSlice(ctx.BonusDice)
 	ctx.Total = total
+
+	for _, hook := range ctx.AfterHooks {
+		hook(ctx)
+	}
+
 	ctx.Success = total >= ctx.DC
 }
 
 func Initiative(a InitiativeRoller, rng Rng) int {
-	ctx := NewContext(types.RollTypeInitiative, rng)
+	ctx := NewContext(types.RollTypeInitiative, rng, nil)
 	roll := ctx.Rng.Roll(20)
 	roll += a.Stats().Modifier(types.Dexterity)
 	return roll

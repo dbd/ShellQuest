@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -58,9 +59,9 @@ func (f *fullFeature) Activate(*hooks.ActivationCtx) (hooks.ActivationResult, er
 func (f *fullFeature) Use() {}
 
 // Roll hooks (no Feature embedding)
-func (f *fullFeature) BeforeRoll(*hooks.RollCtx) {}
-func (f *fullFeature) ModifyRoll(*hooks.RollCtx) {}
-func (f *fullFeature) AfterRoll(*hooks.RollCtx)  {}
+func (f *fullFeature) BeforeRoll(*roll.Context) {}
+func (f *fullFeature) ModifyRoll(*roll.Context) {}
+func (f *fullFeature) AfterRoll(*roll.Context)  {}
 
 // --- Registry ---
 

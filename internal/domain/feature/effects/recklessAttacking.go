@@ -1,7 +1,7 @@
 package effects
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -45,11 +45,12 @@ func (f *RecklessAttacking) ClassKey() types.ClassKey {
 }
 
 // BeforeRoll set advantage on attack rolls
-func (f *RecklessAttacking) BeforeRoll(ctx *hooks.RollCtx) error {
-	if ctx.RollCtx.RollType() == types.RollTypeAttack {
-		ctx.RollCtx.Advantage = true
+func (f *RecklessAttacking) BeforeRoll(ctx *roll.Context) error {
+	if ctx.RollType() == types.RollTypeAttack {
+		ctx.Advantage = true
 	}
 	return nil
+
 }
 
 func (f *RecklessAttacking) ToParams() types.Params {

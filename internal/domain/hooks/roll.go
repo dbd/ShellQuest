@@ -4,11 +4,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 )
 
-type RollCtx struct {
-	RollCtx      *roll.Context
-	ShouldReroll func(string) bool
-}
-
-type BeforeRoll interface{ BeforeRoll(ctx *RollCtx) }
-type ModifyRoll interface{ ModifyRoll(ctx *RollCtx) }
-type AfterRoll interface{ AfterRoll(result *RollCtx) }
+type BeforeRoll interface{ BeforeRoll(ctx *roll.Context) }
+type ModifyRoll interface{ ModifyRoll(ctx *roll.Context) }
+type AfterRoll interface{ AfterRoll(result *roll.Context) }
