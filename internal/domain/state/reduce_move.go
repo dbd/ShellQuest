@@ -7,7 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-func reduceMove(s *State, ev events.Move) {
+func reduceMove(s *State, ev events.Move) []events.Event {
 	s.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%d moved", ev.TargetActorID),
 		Fields: map[string]any{
@@ -23,4 +23,5 @@ func reduceMove(s *State, ev events.Move) {
 			Name: "sending join",
 		})
 	}
+	return nil
 }

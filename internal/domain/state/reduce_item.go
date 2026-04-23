@@ -9,19 +9,19 @@ import (
 
 // reduceTurnStarted is a skeleton; per-turn budget resets land here once
 // Actor carries action budget state.
-func reduceEquipItem(s *State, ev events.EquipItem) {
+func reduceEquipItem(s *State, ev events.EquipItem) []events.Event {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
-		return
+		return nil
 	}
 	item := a.inventory.GetItem(ev.ItemID)
 	if item == nil {
-		return
+		return nil
 	}
 	var equipment items.Equipable
 	var ok bool
 	if equipment, ok = item.(items.Equipable); !ok {
-		return
+		return nil
 	}
 	switch equipment.Type() {
 	case types.ItemWeapon:
@@ -39,26 +39,27 @@ func reduceEquipItem(s *State, ev events.EquipItem) {
 			a.equipment.Armor = &ev.ItemID
 		}
 	}
+	return nil
 }
 
 // reduceTurnEnded is a skeleton.
-func reduceUnequipItem(s *State, ev events.UnequipItem) {
+func reduceUnequipItem(s *State, ev events.UnequipItem) []events.Event {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
-		return
+		return nil
 	}
 	item := a.inventory.GetItem(ev.ItemID)
 	if item == nil {
-		return
+		return nil
 	}
 	var equipment items.Equipable
 	var ok bool
 	if equipment, ok = item.(items.Equipable); !ok {
-		return
+		return nil
 	}
 	if ok = a.removeFeature(*equipment.GrantedFeature()); !ok {
 		// log here
-		return
+		return nil
 	}
 	equipment.ClearGrantedFeature()
 	switch equipment.Type() {
@@ -67,11 +68,13 @@ func reduceUnequipItem(s *State, ev events.UnequipItem) {
 	case types.ItemArmor:
 		a.equipment.Armor = nil
 	}
+	return nil
 }
 
 // reduceTurnBudgetSpent is a skeleton.
-func reduceDisposeItem(s *State, ev events.DisposeItem) {
-
+func reduceDisposeItem(s *State, ev events.DisposeItem) []events.Event {
+	return nil
 }
-func reduceGrantItem(s *State, ev events.GrantItem) {
+func reduceGrantItem(s *State, ev events.GrantItem) []events.Event {
+	return nil
 }
