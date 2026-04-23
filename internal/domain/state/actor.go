@@ -25,7 +25,6 @@ type Actor struct {
 
 	spellSlotState types.SpellSlotState
 	knownSpells    map[types.SpellKey]spell.SpellSpec
-	concentrating  types.SpellKey
 
 	actionEconomy types.TurnBudget
 
