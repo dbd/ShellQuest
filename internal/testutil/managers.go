@@ -130,11 +130,9 @@ type MockEffectManager struct {
 	effects []*types.Effect
 }
 
-func (m *MockEffectManager) Add(e *types.Effect) {
-	if e.Concentration {
-		m.RemoveConcentration()
-	}
+func (m *MockEffectManager) Add(e *types.Effect) error {
 	m.effects = append(m.effects, e)
+	return nil
 }
 
 func (m *MockEffectManager) Has(t types.EffectType) bool {
@@ -153,14 +151,3 @@ func (m *MockEffectManager) HasAny(t []types.EffectType) bool {
 }
 
 func (m *MockEffectManager) All() []*types.Effect { return m.effects }
-
-func (m *MockEffectManager) RemoveConcentration() int {
-	removed := 0
-	for i := len(m.effects) - 1; i >= 0; i-- {
-		if m.effects[i].Concentration {
-			m.effects = append(m.effects[:i], m.effects[i+1:]...)
-			removed++
-		}
-	}
-	return removed
-}

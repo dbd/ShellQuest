@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -8,12 +9,11 @@ import (
 
 // manager manages temporary effects on an actor
 type Manager interface {
-	Add(effect *types.Effect)
+	Add(effect *types.Effect) error
 	RemoveByIndex(index int)
 	Remove(effectType types.EffectType) int
 	RemoveByFeatureSource(source types.FeatureInstanceID) int
 	RemoveByActorSource(source types.ActorID) int
-	RemoveConcentration() int
 	Has(effectType types.EffectType) bool
 	HasAny(effectType []types.EffectType) bool
 	Get(effectType types.EffectType) *types.Effect
@@ -36,12 +36,13 @@ func NewManager() *manager {
 
 // Add adds an effect to the manager. If the effect requires concentration,
 // any existing concentration effects are removed first.
-func (m *manager) Add(effect *types.Effect) {
-	if effect.Concentration {
-		m.RemoveConcentration()
+func (m *manager) Add(effect *types.Effect) error {
+	if effect.Type == types.EffectConcentrating && m.IsConcentrating() {
+		return fmt.Errorf("can't add another concentration effect, must be removed first")
 	}
 
 	m.effects = append(m.effects, effect)
+	return nil
 }
 
 // Remove removes an effect by index
@@ -80,18 +81,6 @@ func (m *manager) RemoveByActorSource(source types.ActorID) int {
 	removed := 0
 	for i := len(m.effects) - 1; i >= 0; i-- {
 		if m.effects[i].ActorSourceID == source {
-			m.RemoveByIndex(i)
-			removed++
-		}
-	}
-	return removed
-}
-
-// RemoveConcentration removes all concentration effects
-func (m *manager) RemoveConcentration() int {
-	removed := 0
-	for i := len(m.effects) - 1; i >= 0; i-- {
-		if m.effects[i].Concentration {
 			m.RemoveByIndex(i)
 			removed++
 		}
@@ -162,12 +151,9 @@ func (m *manager) Tick() []types.Effect {
 
 // IsConcentrating returns true if the actor has any concentration effect
 func (m *manager) IsConcentrating() bool {
-	for _, e := range m.effects {
-		if e.Concentration {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(m.effects, func(e *types.Effect) bool {
+		return e.Type == types.EffectConcentrating
+	})
 }
 
 // Extend extends the duration of effects of a given type

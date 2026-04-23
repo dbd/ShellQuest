@@ -18,6 +18,7 @@ const (
 	EffectRestrained    EffectType = "Restrained"
 	EffectStunned       EffectType = "Stunned"
 	EffectUnconscious   EffectType = "Unconscious"
+	EffectConcentrating EffectType = "Concentrating"
 
 	// Features
 	EffectRaging            EffectType = "Raging"
@@ -33,8 +34,8 @@ type Effect struct {
 	FeatureSourceID   FeatureInstanceID
 	FeatureInstanceID FeatureInstanceID
 	CastInstanceID    CastInstanceID
+	SpellKey          SpellKey // Used only for concentration to lookup the name
 	ActorSourceID     ActorID
-	Concentration     bool
 	Duration          Duration
 	Ticks             Tick
 }

@@ -349,10 +349,10 @@ func TestNewIDs_Unique(t *testing.T) {
 		t.Error("NewClassInstanceID: expected unique IDs")
 	}
 
-	s1 := NewSpellID()
-	s2 := NewSpellID()
+	s1 := NewCastInstanceID()
+	s2 := NewCastInstanceID()
 	if s1 == s2 {
-		t.Error("NewSpellID: expected unique IDs")
+		t.Error("NewCastInstanceID: expected unique IDs")
 	}
 
 	i1 := NewItemInstanceID()

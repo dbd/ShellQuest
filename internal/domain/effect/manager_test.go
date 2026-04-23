@@ -7,7 +7,7 @@ import (
 )
 
 func TestManagerAdd(t *testing.T) {
-	con := types.Effect{Concentration: true}
+	con := types.Effect{Type: types.EffectConcentrating}
 	data := []struct {
 		m      manager
 		t      types.Effect
@@ -129,24 +129,31 @@ func TestManagerRemoveByActorSource(t *testing.T) {
 }
 
 func TestManagerRemoveConcentration(t *testing.T) {
-	con1 := types.Effect{Type: types.EffectRaging, Concentration: true}
-	con2 := types.Effect{Type: types.EffectCharmed, Concentration: true}
+	con1 := types.Effect{Type: types.EffectConcentrating}
+	con2 := types.Effect{Type: types.EffectConcentrating}
 	plain := types.Effect{Type: types.EffectBlinded}
 	data := []struct {
 		effects    []*types.Effect
 		outRemoved int
 		outLen     int
+		err        bool
 	}{
-		{[]*types.Effect{&con1, &con2, &plain}, 2, 1},
-		{[]*types.Effect{&con1, &plain}, 1, 1},
-		{[]*types.Effect{&plain}, 0, 1},
-		{[]*types.Effect{}, 0, 0},
+		{[]*types.Effect{&con1, &plain, &con2}, 2, 2, true},
+		{[]*types.Effect{&con1, &plain}, 1, 2, false},
+		{[]*types.Effect{&plain}, 0, 1, false},
+		{[]*types.Effect{}, 0, 0, false},
 	}
 	for _, d := range data {
-		m := manager{effects: d.effects}
-		removed := m.RemoveConcentration()
-		if removed != d.outRemoved {
-			t.Errorf("expected %d removed, got %d", d.outRemoved, removed)
+		m := manager{}
+		var err error
+		for _, eff := range d.effects {
+			err = m.Add(eff)
+			if err != nil {
+				break
+			}
+		}
+		if d.err && err == nil {
+			t.Errorf("unexpected err returned from Add: %s", err)
 		}
 		if len(m.All()) != d.outLen {
 			t.Errorf("expected %d effects, got %d", d.outLen, len(m.All()))
@@ -284,7 +291,7 @@ func TestManagerTick(t *testing.T) {
 }
 
 func TestManagerIsConcentrating(t *testing.T) {
-	con := types.Effect{Concentration: true}
+	con := types.Effect{Type: types.EffectConcentrating}
 	plain := types.Effect{}
 	data := []struct {
 		effects []*types.Effect
