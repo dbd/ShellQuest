@@ -9,6 +9,7 @@ const (
 	RollTypeSavingThrow
 	RollTypeSkillCheck
 	RollTypeInitiative
+	RollTypeConcentrationCheck
 )
 
 func (t RollType) String() string {
@@ -23,6 +24,8 @@ func (t RollType) String() string {
 		return "Skill Check"
 	case RollTypeInitiative:
 		return "Initiative"
+	case RollTypeConcentrationCheck:
+		return "Concentration Check"
 	default:
 		return "Unknown"
 	}
