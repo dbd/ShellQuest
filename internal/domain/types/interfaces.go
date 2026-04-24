@@ -14,11 +14,10 @@ type Progressor interface {
 // Defender represents an actor defending in combat.
 // Used by: AttackCtx, DamageCtx for receiving attacks/damage.
 type Combatant interface {
-	ActorIdentity            // Composes base ID() method
+	ActorIdentity // Composes base ID() method
+	ActorStats
 	IsDead() bool            // Check if defender is dead
 	ClassLevel(ClassKey) int // Get level in specific class
-	Stats() Stats            // Get level in specific class
-	ProficiencyBonus() int
 	TurnBudget() TurnBudget
 }
 
@@ -30,4 +29,10 @@ type Combatant interface {
 type AttackerProgressor interface {
 	Combatant  // ID(), Stats()
 	Progressor // ClassLevel(ClassKey)
+}
+
+type ActorStats interface {
+	ActorIdentity
+	Stats() Stats
+	ProficiencyBonus() int
 }

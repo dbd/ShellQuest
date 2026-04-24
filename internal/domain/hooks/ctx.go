@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -231,4 +232,12 @@ type ReactionResult struct {
 	// Control flags
 	Cancel       bool
 	CancelReason string
+}
+
+type ConcentrationCheckCtx struct {
+	ActualDamage   int
+	Roll           *roll.Context
+	Actor          types.ActorStats
+	Failed         bool
+	CastInstanceID types.CastInstanceID
 }

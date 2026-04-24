@@ -202,6 +202,8 @@ func (a *Actor) AfterRollHooks() []hooks.AfterRoll   { return a.features.AfterRo
 func (a *Actor) ModifyACHooks() []hooks.ModifyAC { return a.features.ModifyACHooks() }
 func (a *Actor) DispelHooks() []hooks.Dispel     { return a.features.DispelHooks() }
 
+func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck { return a.features.ConcentrationHook() }
+
 // Modifiers
 
 func (a *Actor) applyDamage(amount int) {

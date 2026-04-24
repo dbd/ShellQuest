@@ -168,6 +168,7 @@ const (
 	// Effect applied Features
 	FeatureRaging            FeatureKey = "feature.effect.raging"
 	FeatureRecklessAttacking FeatureKey = "feature.effect.reckless_attacking"
+	FeatureConcentrating     FeatureKey = "feature.effect.concentrating"
 
 	// Features for the equipment on an actor
 	FeatureWeapon FeatureKey = "feature.item.weapon"
