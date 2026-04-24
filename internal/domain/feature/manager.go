@@ -47,6 +47,8 @@ type Manager interface {
 	DispelHooks() []hooks.Dispel
 
 	Saveables() []types.Saveable
+
+	ConcentrationHook() hooks.ConcentrationCheck
 }
 
 type manager struct {
@@ -89,6 +91,8 @@ type manager struct {
 	Dispel []hooks.Dispel
 
 	Saveable []types.Saveable
+
+	Concentrating hooks.ConcentrationCheck
 }
 
 // Add adds a feature to the set
@@ -210,6 +214,10 @@ func (m *manager) Rebuild() {
 		if h, ok := f.(types.Saveable); ok {
 			m.Saveable = append(m.Saveable, h)
 		}
+
+		if h, ok := f.(hooks.ConcentrationCheck); ok {
+			m.Concentrating = h
+		}
 	}
 }
 
@@ -277,3 +285,5 @@ func (m *manager) ModifyACHooks() []hooks.ModifyAC { return m.ModifyAC }
 func (m *manager) DispelHooks() []hooks.Dispel { return m.Dispel }
 
 func (m *manager) Saveables() []types.Saveable { return m.Saveable }
+
+func (m *manager) ConcentrationHook() hooks.ConcentrationCheck { return m.Concentrating }

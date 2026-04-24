@@ -105,3 +105,8 @@ type ModifyAC interface {
 	Feature
 	ModifyAC(actx *ArmorClassCtx) error
 }
+
+type ConcentrationCheck interface {
+	Feature
+	ConcentrationCheck(ctx *ConcentrationCheckCtx)
+}
