@@ -30,6 +30,7 @@ type MockFeatureManager struct {
 	afterRoll             []hooks.AfterRoll
 	modifyAC              []hooks.ModifyAC
 	dispel                []hooks.Dispel
+	concentrationHook     hooks.ConcentrationCheck
 }
 
 // Add type-asserts v against every hook interface and appends to matching slices.
@@ -91,6 +92,9 @@ func (m *MockFeatureManager) Add(v any) {
 	if h, ok := v.(hooks.Dispel); ok {
 		m.dispel = append(m.dispel, h)
 	}
+	if h, ok := v.(hooks.ConcentrationCheck); ok {
+		m.concentrationHook = h
+	}
 }
 
 func (m *MockFeatureManager) BeforeActionHooks() []hooks.BeforeAction { return m.beforeAction }
@@ -118,11 +122,12 @@ func (m *MockFeatureManager) BeforeTargetHooks() []hooks.BeforeTarget { return m
 func (m *MockFeatureManager) ActivatablesHooks() []hooks.Activatable { return m.activatables }
 func (m *MockFeatureManager) ReactionHooks() []hooks.Reaction        { return m.reactions }
 
-func (m *MockFeatureManager) BeforeRollHooks() []hooks.BeforeRoll { return m.beforeRoll }
-func (m *MockFeatureManager) ModifyRollHooks() []hooks.ModifyRoll { return m.modifyRoll }
-func (m *MockFeatureManager) AfterRollHooks() []hooks.AfterRoll   { return m.afterRoll }
-func (m *MockFeatureManager) ModifyACHooks() []hooks.ModifyAC     { return m.modifyAC }
-func (m *MockFeatureManager) DispelHooks() []hooks.Dispel         { return m.dispel }
+func (m *MockFeatureManager) BeforeRollHooks() []hooks.BeforeRoll         { return m.beforeRoll }
+func (m *MockFeatureManager) ModifyRollHooks() []hooks.ModifyRoll         { return m.modifyRoll }
+func (m *MockFeatureManager) AfterRollHooks() []hooks.AfterRoll           { return m.afterRoll }
+func (m *MockFeatureManager) ModifyACHooks() []hooks.ModifyAC             { return m.modifyAC }
+func (m *MockFeatureManager) DispelHooks() []hooks.Dispel                 { return m.dispel }
+func (m *MockFeatureManager) ConcentrationHook() hooks.ConcentrationCheck { return m.concentrationHook }
 
 // MockEffectManager satisfies the subset of effect.Manager used in tests
 // without importing the effect package.

@@ -178,3 +178,117 @@ func TestReduceTickEffects_UnknownActor_IsNoop(t *testing.T) {
 	s, _ := f.NewState(StateConfig{})
 	Reduce(s, events.TickEffects{ActorID: 99})
 }
+
+func newStateWithConcentrating(t *testing.T, casterID types.ActorID, castID types.CastInstanceID) *State {
+	t.Helper()
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	f := Factory{FeatureRegistry: reg}
+	s, err := f.NewState(StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	actor, _ := f.NewActor(map[string]any{"id": uint64(casterID), "hp": 20, "maxHp": 20})
+	s.Actors[casterID] = actor
+	Reduce(s, events.ApplyEffect{
+		TargetID:       casterID,
+		EffectType:     types.EffectConcentrating,
+		CastInstanceID: castID,
+		Duration:       types.DurationIndefinite,
+	})
+	return s
+}
+
+func TestReduceApplyEffect_Concentrating(t *testing.T) {
+	casterID := types.ActorID(1)
+	castID := types.NewCastInstanceID()
+	s := newStateWithConcentrating(t, casterID, castID)
+
+	a, _ := s.Actor(casterID)
+	if !a.HasEffect(types.EffectConcentrating) {
+		t.Error("actor should have EffectConcentrating")
+	}
+	var hasFeature bool
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureConcentrating {
+			hasFeature = true
+			break
+		}
+	}
+	if !hasFeature {
+		t.Error("actor should have FeatureConcentrating spawned by EffectConcentrating")
+	}
+}
+
+func TestReduceExpireEffect_Concentrating_RemovesFeature(t *testing.T) {
+	casterID := types.ActorID(1)
+	castID := types.NewCastInstanceID()
+	s := newStateWithConcentrating(t, casterID, castID)
+
+	derived := Reduce(s, events.ExpireEffect{
+		TargetID:       casterID,
+		EffectType:     types.EffectConcentrating,
+		CastInstanceID: castID,
+	})
+
+	a, _ := s.Actor(casterID)
+	if a.HasEffect(types.EffectConcentrating) {
+		t.Error("expected EffectConcentrating removed after expire")
+	}
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureConcentrating {
+			t.Error("expected FeatureConcentrating removed after expire")
+			break
+		}
+	}
+
+	var hasDispel bool
+	for _, ev := range derived {
+		if d, ok := ev.(events.DispelEffects); ok && d.CastInstanceID == castID {
+			hasDispel = true
+		}
+	}
+	if !hasDispel {
+		t.Error("expected DispelEffects{CastInstanceID} in derived events after expiring EffectConcentrating")
+	}
+}
+
+func TestReduceDispelEffects_Cascade(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+	castID := types.NewCastInstanceID()
+
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	fac := Factory{FeatureRegistry: reg}
+	s, _ := fac.NewState(StateConfig{})
+	caster, _ := fac.NewActor(map[string]any{"id": uint64(casterID), "hp": 20, "maxHp": 20})
+	target, _ := fac.NewActor(map[string]any{"id": uint64(targetID), "hp": 20, "maxHp": 20})
+	s.Actors[casterID] = caster
+	s.Actors[targetID] = target
+
+	Reduce(s, events.ApplyEffect{
+		TargetID:       targetID,
+		EffectType:     types.EffectBlinded,
+		CastInstanceID: castID,
+	})
+
+	a, _ := s.Actor(targetID)
+	if !a.HasEffect(types.EffectBlinded) {
+		t.Fatal("expected EffectBlinded before DispelEffects")
+	}
+
+	derived := Reduce(s, events.DispelEffects{CastInstanceID: castID})
+	for _, ev := range derived {
+		Reduce(s, ev)
+	}
+
+	a, _ = s.Actor(targetID)
+	if a.HasEffect(types.EffectBlinded) {
+		t.Error("expected EffectBlinded removed by DispelEffects cascade")
+	}
+}
