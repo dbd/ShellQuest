@@ -165,6 +165,24 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 				Amount:     dctx.ActualDamage,
 				DamageType: finalType,
 			})
+			if defender.ConcentrationHook() != nil {
+				hook := defender.ConcentrationHook()
+				rollCtx := newRollContext(types.RollTypeConcentrationCheck, ctx.RNG, nil, defender)
+				ccCtx := &hooks.ConcentrationCheckCtx{
+					ActualDamage: dctx.ActualDamage,
+					Roll:         rollCtx,
+					Actor:        defender,
+				}
+				hook.ConcentrationCheck(ccCtx)
+				if ccCtx.Failed {
+					evts = append(evts, events.ExpireEffect{
+						TargetID:       defender.ID(),
+						EffectType:     types.EffectConcentrating,
+						CastInstanceID: ccCtx.CastInstanceID,
+					})
+
+				}
+			}
 		}
 	}
 

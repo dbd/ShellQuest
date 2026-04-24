@@ -26,6 +26,7 @@ type Combatant interface {
 	AfterDamageHooks() []hooks.AfterDamage
 	HasAnyEffect(e []types.EffectType) bool
 	ModifyACHooks() []hooks.ModifyAC
+	ConcentrationHook() hooks.ConcentrationCheck
 }
 
 type Activator interface {
