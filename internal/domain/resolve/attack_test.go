@@ -6,6 +6,8 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -424,6 +426,96 @@ func TestResolveAttackIntent_ConvertDamageType(t *testing.T) {
 	}
 	if dmg.DamageType != types.DamageFire {
 		t.Errorf("expected DamageFire after conversion, got %v", dmg.DamageType)
+	}
+}
+
+// TestResolveAttackIntent_ConcentrationSave_Failed verifies a failed concentration save emits ExpireEffect.
+func TestResolveAttackIntent_ConcentrationSave_Failed(t *testing.T) {
+	attackerID := types.ActorID(1)
+	defenderID := types.ActorID(2)
+
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	castID := types.NewCastInstanceID()
+	feat, err := reg.NewWithParams(types.FeatureConcentrating, map[string]any{"castInstanceID": uint64(castID)}, feature.Ctx{})
+	if err != nil {
+		t.Fatalf("NewWithParams: %v", err)
+	}
+
+	// SeqRNG: roll 20 (attack hits), then roll 1 (concentration check fails, DC=10 with BaseDamage=20).
+	rng := &testutil.SeqRNG{Vals: []int{20, 1}}
+	defender := newActor(defenderID, types.Stats{Con: 10}).WithFeature(feat)
+
+	ctx := makeCtx(rng, map[types.ActorID]*testutil.Actor{
+		attackerID: newActor(attackerID, types.Stats{Str: 10}),
+		defenderID: defender,
+	})
+
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
+		AttackerID: attackerID,
+		DefenderID: defenderID,
+		BaseDamage: 20,
+		DamageType: types.DamageSlashing,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var found bool
+	var expireEvt events.ExpireEffect
+	for _, e := range evts {
+		if ev, ok := e.(events.ExpireEffect); ok && ev.EffectType == types.EffectConcentrating {
+			found = true
+			expireEvt = ev
+		}
+	}
+	if !found {
+		t.Fatal("expected ExpireEffect{EffectConcentrating} when concentration save fails")
+	}
+	if expireEvt.CastInstanceID != castID {
+		t.Errorf("CastInstanceID: want %v, got %v", castID, expireEvt.CastInstanceID)
+	}
+}
+
+// TestResolveAttackIntent_ConcentrationSave_Passed verifies a passed concentration save emits no ExpireEffect.
+func TestResolveAttackIntent_ConcentrationSave_Passed(t *testing.T) {
+	attackerID := types.ActorID(1)
+	defenderID := types.ActorID(2)
+
+	reg := feature.NewRegistry()
+	if err := featureeffects.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	feat, err := reg.NewWithParams(types.FeatureConcentrating, nil, feature.Ctx{})
+	if err != nil {
+		t.Fatalf("NewWithParams: %v", err)
+	}
+
+	// SeqRNG: roll 20 (attack hits), then roll 15 (concentration check passes, DC=10 with BaseDamage=20).
+	rng := &testutil.SeqRNG{Vals: []int{20, 15}}
+	defender := newActor(defenderID, types.Stats{Con: 10}).WithFeature(feat)
+
+	ctx := makeCtx(rng, map[types.ActorID]*testutil.Actor{
+		attackerID: newActor(attackerID, types.Stats{Str: 10}),
+		defenderID: defender,
+	})
+
+	evts, err := ResolveAttackIntent(ctx, intent.IntentAttack{
+		AttackerID: attackerID,
+		DefenderID: defenderID,
+		BaseDamage: 20,
+		DamageType: types.DamageSlashing,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for _, e := range evts {
+		if ev, ok := e.(events.ExpireEffect); ok && ev.EffectType == types.EffectConcentrating {
+			t.Errorf("unexpected ExpireEffect{EffectConcentrating} when concentration save passes: %v", ev)
+		}
 	}
 }
 
