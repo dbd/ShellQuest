@@ -23,7 +23,12 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) []events.Event {
 	var f feature.Feature
 	var err error
 	if ok {
-		f, err = s.Features.NewWithParams(featureKey, map[string]any{"actorID": uint64(a.ID())}, feature.Ctx{OwnerID: ev.TargetID})
+		params := ev.FeatureParams
+		if params == nil {
+			params = make(map[string]any)
+		}
+		params["actorID"] = uint64(a.ID())
+		f, err = s.Features.NewWithParams(featureKey, params, feature.Ctx{OwnerID: ev.TargetID})
 		if err != nil {
 			//trace log the error eventually
 			return nil
@@ -67,7 +72,13 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) []events.Event {
 		}
 	}
 	if ev.EffectType != "" {
-		a.removeEffect(ev.EffectType)
+		eff := a.effects.Get(ev.EffectType)
+		if eff != nil {
+			if eff.FeatureInstanceID != types.InvalidFeatureInstanceID {
+				a.removeFeature(eff.FeatureInstanceID)
+			}
+			a.removeEffect(eff.Type)
+		}
 	}
 	if ev.EffectType == types.EffectConcentrating {
 		return []events.Event{events.DispelEffects{
@@ -84,7 +95,7 @@ func reduceTickEffects(s *State, ev events.TickEffects) []events.Event {
 	}
 	exps := a.tickEffects()
 	for _, exp := range exps {
-		if exp.FeatureInstanceID >= types.InvalidFeatureInstanceID {
+		if exp.FeatureInstanceID != types.InvalidFeatureInstanceID {
 			a.removeFeature(exp.FeatureInstanceID)
 		}
 		a.removeEffect(exp.Type)

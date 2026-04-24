@@ -32,6 +32,14 @@ func RegisterAll(r *feature.Registry) error {
 				return f, f
 			},
 		},
+		{
+			key:  types.FeatureConcentrating,
+			name: "Concentrating",
+			feature: func() (feature.Feature, types.Saveable) {
+				f := &Concentrating{}
+				return f, f
+			},
+		},
 	}
 
 	for _, spec := range specs {

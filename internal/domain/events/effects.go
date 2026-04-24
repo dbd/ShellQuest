@@ -14,6 +14,7 @@ type ApplyEffect struct {
 	CastInstanceID  types.CastInstanceID
 	EffectType      types.EffectType
 	Duration        types.Duration
+	FeatureParams   map[string]any
 }
 
 func (ApplyEffect) EventKind() string {

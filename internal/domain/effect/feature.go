@@ -10,14 +10,8 @@ func FeatureTypeKeyForEffect(t types.EffectType) (types.FeatureKey, bool) {
 		return types.FeatureRaging, true
 	case types.EffectRecklessAttacking:
 		return types.FeatureRecklessAttacking, true
+	case types.EffectConcentrating:
+		return types.FeatureConcentrating, true
 	}
 	return types.FeatureUnknown, false
-}
-
-func EffectTypesForEffect(t types.EffectType) ([]types.EffectType, bool) {
-	switch t {
-	case types.EffectHideousLaughter:
-		return []types.EffectType{types.EffectProne, types.EffectIncapacitated}, true
-	}
-	return nil, false
 }
