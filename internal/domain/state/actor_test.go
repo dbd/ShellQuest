@@ -85,7 +85,7 @@ func TestActor_Stats(t *testing.T) {
 
 func TestActor_ProficiencyBonus(t *testing.T) {
 	data := []struct {
-		classes map[types.ClassKey]ClassProgress
+		classes map[types.ClassKey]types.ClassProgress
 		out     int
 	}{
 		{nil, 1}, // tl=0: 0/4+1=1

@@ -1,12 +1,13 @@
 package state
 
 import (
+	"slices"
+
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -21,10 +22,10 @@ type Actor struct {
 	maxHp         int
 	baseMoveSpeed types.DistanceFeet
 
-	classes map[types.ClassKey]ClassProgress
+	classes map[types.ClassKey]types.ClassProgress
 
 	spellSlotState types.SpellSlotState
-	knownSpells    map[types.SpellKey]spell.SpellSpec
+	preparedSpells []types.SpellKey
 
 	actionEconomy types.TurnBudget
 
@@ -75,8 +76,21 @@ func (a *Actor) Effects() []*types.Effect {
 	return a.effects.All()
 }
 
-func (a *Actor) KnownSpells() map[types.SpellKey]spell.SpellSpec {
-	return a.knownSpells
+func (a *Actor) PreparedSpells() []types.SpellKey {
+	return a.preparedSpells
+}
+
+func (a *Actor) SpellClass(key types.SpellKey) ([]types.ClassKey, bool) {
+	cs := []types.ClassKey{}
+	var found bool
+	for ck, cp := range a.classes {
+		if slices.ContainsFunc(cp.KnownSpells, func(ik types.SpellKey) bool { return ik == key }) {
+			cs = append(cs, ck)
+			found = true
+			continue
+		}
+	}
+	return cs, found
 }
 
 func (a *Actor) Concentrating() *types.SpellKey {
@@ -255,7 +269,7 @@ func (a *Actor) ToParams() types.Params {
 	classGet := func() (v any) {
 		m := make(map[types.ClassKey]int)
 		if a.classes == nil {
-			a.classes = make(map[types.ClassKey]ClassProgress)
+			a.classes = make(map[types.ClassKey]types.ClassProgress)
 		}
 		for _, c := range a.classes {
 			m[c.Class] = c.Level
@@ -264,7 +278,7 @@ func (a *Actor) ToParams() types.Params {
 	}
 	classSet := func(v any) {
 		for k, l := range v.(map[types.ClassKey]int) {
-			c := ClassProgress{Class: k, Level: l}
+			c := types.ClassProgress{Class: k, Level: l}
 			a.classes[k] = c
 		}
 	}
@@ -334,14 +348,6 @@ func (a *Actor) ToParams() types.Params {
 			ws = *a.equipment.Weapon
 		}
 		return types.ActorEquipmentSpec{Weapon: ws, Armor: as}
-	}
-
-	knownSpellsGet := func() (v any) {
-		ks := make(map[types.SpellKey]bool)
-		for k, v := range a.knownSpells {
-			ks[k] = v.Prepared
-		}
-		return ks
 	}
 
 	params := types.Params{
@@ -429,10 +435,10 @@ func (a *Actor) ToParams() types.Params {
 			Get:     equipmentGet,
 			Set:     func(v any) {},
 		},
-		"known_spells": {
+		"prepared_spells": {
 			Default: nil,
-			Hint:    types.HintKnownSpells,
-			Get:     knownSpellsGet,
+			Hint:    types.HintPreparedSpells,
+			Get:     func() any { return a.preparedSpells },
 			Set:     func(v any) {},
 		},
 	}
