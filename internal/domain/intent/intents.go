@@ -131,3 +131,14 @@ type IntentReroll struct {
 }
 
 func (IntentReroll) Name() string { return "IntentReroll" }
+
+type IntentCast struct {
+	CasterID  types.ActorID
+	TargetIDs []types.ActorID
+	Pos       types.Pos
+	SpellKey  types.SpellKey
+	ClassKey  types.ClassKey
+	SlotLevel int
+}
+
+func (IntentCast) Name() string { return "IntentCast" }
