@@ -26,9 +26,7 @@ var SpellSlotTable = [21][10]int{
 }
 
 type SpellSlotState struct {
-	EffectiveCasterLevel int
-	SlotsMax             [10]int // slot level -> max slots
-	SlotsCurrent         [10]int // slot level -> current available
+	SlotsCurrent [10]int // slot level -> current available
 }
 
 type SpellcastingProficiency int
