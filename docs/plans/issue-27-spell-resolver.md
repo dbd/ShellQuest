@@ -207,7 +207,7 @@ func (a *Actor) TotalLevel() int {
 }
 ```
 
-### Step 6: `internal/domain/state/reduce_spell.go` — reducer
+### Step 6: `internal/domain/state/reduce_spell.go` — reducer ✓
 
 ```go
 package state
@@ -226,7 +226,7 @@ func reduceSpellSlotUsed(s *State, e events.SpellSlotUsed) []events.Event {
 }
 ```
 
-### Step 7: `internal/domain/state/reduce.go` — dispatch case
+### Step 7: `internal/domain/state/reduce.go` — dispatch case ✓
 
 Add to the switch in `Reduce()`:
 
