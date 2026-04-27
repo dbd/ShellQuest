@@ -19,3 +19,9 @@ func New() *Registry {
 
 	return reg
 }
+
+var GlobalRegistry *Registry
+
+func init() {
+	GlobalRegistry = New()
+}
