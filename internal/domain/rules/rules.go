@@ -155,6 +155,13 @@ func SavingThrowBonus(actor Stater, stat types.Stat) int {
 	}
 	return base
 }
+func SpellAttackBonus(actor Stater, stat types.Stat) int {
+	// Dupe of SavingThrowBonus but both will later diverge when features that
+	// can modify them are implemented.
+	base := actor.Stats().Modifier(stat)
+	base += actor.ProficiencyBonus()
+	return base
+}
 
 func MaxMovement(actor Mover) types.DistanceFeet {
 	return actor.Movement()

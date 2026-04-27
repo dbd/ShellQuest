@@ -185,7 +185,7 @@ Add to `Ctx`:
 CasterLookup func(id types.ActorID) (Caster, bool)
 ```
 
-### Step 4: `internal/domain/rules/rules.go` — SpellAttackBonus
+### Step 4: `internal/domain/rules/rules.go` — SpellAttackBonus ✓
 
 ```go
 func SpellAttackBonus(actor Stater, ability types.Stat) int {
