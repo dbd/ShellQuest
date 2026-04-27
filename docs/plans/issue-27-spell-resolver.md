@@ -166,7 +166,7 @@ type SpellSlotUsed struct {
 func (SpellSlotUsed) EventKind() string { return TypeSpellSlotUsed }
 ```
 
-### Step 3: `internal/domain/resolve/resolve.go` — Caster interface + CasterLookup
+### Step 3: `internal/domain/resolve/resolve.go` — Caster interface + CasterLookup ✓
 
 Add after the existing `Reactor` interface:
 
@@ -195,7 +195,7 @@ func SpellAttackBonus(actor Stater, ability types.Stat) int {
 
 `Stater` is the existing interface already used by `AttackBonus` and `SavingThrowBonus`.
 
-### Step 5: `internal/domain/state/actor.go` — TotalLevel
+### Step 5: `internal/domain/state/actor.go` — TotalLevel ✓
 
 ```go
 func (a *Actor) TotalLevel() int {
@@ -353,7 +353,7 @@ case intent.IntentCast:
     evts, err = resolve.ResolveSpellIntent(g.resolveCtx(), v)
 ```
 
-### Step 10: `internal/game/game.go` — CasterLookup in resolveCtx
+### Step 10: `internal/game/game.go` — CasterLookup in resolveCtx ✓
 
 ```go
 CasterLookup: func(id types.ActorID) (resolve.Caster, bool) {
