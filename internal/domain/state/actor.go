@@ -135,6 +135,14 @@ func (a *Actor) ClassLevel(class types.ClassKey) int {
 	return a.classes[class].Level
 }
 
+func (a *Actor) Classes() map[types.ClassKey]int {
+	m := make(map[types.ClassKey]int, len(a.classes))
+	for k, c := range a.classes {
+		m[k] = c.Level
+	}
+	return m
+}
+
 func (a *Actor) SpellSlotsRemaining() [10]int {
 	return a.spellSlotState.SlotsCurrent
 }
@@ -435,10 +443,10 @@ func (a *Actor) ToParams() types.Params {
 			Set:     func(v any) {},
 		},
 		"prepared_spells": {
-			Default: nil,
+			Default: []types.SpellKey{},
 			Hint:    types.HintPreparedSpells,
 			Get:     func() any { return a.preparedSpells },
-			Set:     func(v any) {},
+			Set:     func(v any) { a.preparedSpells = v.([]types.SpellKey) },
 		},
 	}
 	return params

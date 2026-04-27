@@ -158,17 +158,31 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	// classes: map[string]any{float64} → map[types.ClassKey]int
+	// classes: map[string]any → map[types.ClassKey]types.ClassProgress
 	if v, ok := result["classes"]; ok {
-		if _, already := v.(map[types.ClassKey]int); !already {
+		if _, already := v.(map[types.ClassKey]types.ClassProgress); !already {
 			if clsRaw, ok := v.(map[string]any); ok {
-				cls := make(map[types.ClassKey]int, len(clsRaw))
+				cls := make(map[types.ClassKey]types.ClassProgress, len(clsRaw))
 				for k, lv := range clsRaw {
-					switch n := lv.(type) {
-					case float64:
-						cls[types.ClassKey(k)] = int(n)
+					ck := types.ClassKey(k)
+					switch val := lv.(type) {
+					case float64: // old format: just a level number
+						cls[ck] = types.ClassProgress{Class: ck, Level: int(val)}
 					case int:
-						cls[types.ClassKey(k)] = n
+						cls[ck] = types.ClassProgress{Class: ck, Level: val}
+					case map[string]any: // new format: {Level, KnownSpells}
+						cp := types.ClassProgress{Class: ck}
+						if l, ok := val["Level"].(float64); ok {
+							cp.Level = int(l)
+						}
+						if ks, ok := val["KnownSpells"].([]any); ok {
+							for _, s := range ks {
+								if sk, ok := s.(string); ok {
+									cp.KnownSpells = append(cp.KnownSpells, types.SpellKey(sk))
+								}
+							}
+						}
+						cls[ck] = cp
 					}
 				}
 				result["classes"] = cls
