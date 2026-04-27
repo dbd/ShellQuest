@@ -26,6 +26,8 @@ type Actor struct {
 	MaxHP         int
 	Prof          int
 	Classes       map[types.ClassKey]int
+	SpellSlots    [10]int
+	SpellClasses  map[types.SpellKey]types.ClassKey
 	Feats         *MockFeatureManager
 	Effs          *MockEffectManager
 	BaseMoveSpd   types.DistanceFeet
@@ -80,6 +82,15 @@ func (a *Actor) ClassLevel(k types.ClassKey) int {
 	return a.Classes[k]
 }
 
+func (a *Actor) SpellSlotsRemaining() [10]int { return a.SpellSlots }
+
+func (a *Actor) SpellClass(key types.SpellKey) ([]types.ClassKey, bool) {
+	if c, ok := a.SpellClasses[key]; ok {
+		return []types.ClassKey{c}, true
+	}
+	return nil, false
+}
+
 // Modifier returns the D&D ability modifier for a raw score: (score-10)/2.
 func (a *Actor) Modifier(score int) int { return (score - 10) / 2 }
 
@@ -127,5 +138,18 @@ func (a *Actor) WithTurnBudget(b types.TurnBudget) *Actor {
 
 func (a *Actor) WithGroups(groups ...faction.Group) *Actor {
 	a.FactionGroups = groups
+	return a
+}
+
+func (a *Actor) WithSpellSlots(slots [10]int) *Actor {
+	a.SpellSlots = slots
+	return a
+}
+
+func (a *Actor) WithSpellClass(key types.SpellKey, class types.ClassKey) *Actor {
+	if a.SpellClasses == nil {
+		a.SpellClasses = make(map[types.SpellKey]types.ClassKey)
+	}
+	a.SpellClasses[key] = class
 	return a
 }
