@@ -69,6 +69,7 @@ func (g *Game) resolveCtx() resolve.Ctx {
 		ActorPosLookup:   g.state.World.PosOf,
 		ControllerLookup: g.ControllerLookup,
 		TurnEnderLookup:  g.TurnEnderLookup,
+		CasterLookup:     g.CasterLookup,
 	}
 }
 func (g *Game) turnCtx(id types.ActorID) controller.TurnCtx {
@@ -105,6 +106,11 @@ func (g *Game) ControllerLookup(id types.ActorID) (controller.Controller, bool) 
 }
 
 func (g *Game) TurnEnderLookup(id types.ActorID) (resolve.TurnEnder, bool) {
+	a, ok := g.state.Actors[id]
+	return a, ok
+}
+
+func (g *Game) CasterLookup(id types.ActorID) (resolve.Caster, bool) {
 	a, ok := g.state.Actors[id]
 	return a, ok
 }

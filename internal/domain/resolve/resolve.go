@@ -62,6 +62,13 @@ type TurnEnder interface {
 	DispelHooks() []hooks.Dispel
 }
 
+type Caster interface {
+	Combatant
+	SpellClass(key types.SpellKey) ([]types.ClassKey, bool)
+	SpellSlotsRemaining() [10]int
+	TotalLevel() int
+}
+
 type Ctx struct {
 	RNG              RNG
 	Sink             trace.Sink
@@ -72,4 +79,5 @@ type Ctx struct {
 	ReactorLookup    func(id types.ActorID) (Reactor, bool)
 	ControllerLookup func(id types.ActorID) (controller.Controller, bool)
 	TurnEnderLookup  func(id types.ActorID) (TurnEnder, bool)
+	CasterLookup     func(id types.ActorID) (Caster, bool)
 }

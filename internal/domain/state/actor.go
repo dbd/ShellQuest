@@ -151,6 +151,14 @@ func (a *Actor) TurnBudget() types.TurnBudget {
 	return a.actionEconomy
 }
 
+func (a *Actor) TotalLevel() int {
+	tl := 0
+	for _, c := range a.classes {
+		tl += c.Level
+	}
+	return tl
+}
+
 func (a *Actor) Equipment() types.ActorEquipment {
 	return a.equipment
 }
