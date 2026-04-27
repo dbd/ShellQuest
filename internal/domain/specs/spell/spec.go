@@ -18,9 +18,10 @@ type SpellSpec struct {
 	Prepared       bool
 	CanRitualCast  bool
 	Duration       types.Duration
-	SavingThrow    types.SavingThrow
+	SavingThrow    *types.SavingThrow
 	AttackRoll     bool
 	DirectDamage   bool
+	Healing        bool
 	CastTime       types.Duration
 	RitualCastTime types.Duration
 	School         types.SpellSchool
