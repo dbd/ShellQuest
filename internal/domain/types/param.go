@@ -107,7 +107,7 @@ func ApplyParams(schema Params, params map[string]any) {
 			}
 			param.Set(s)
 		case HintClassMap:
-			def := param.Default.(map[ClassKey]int)
+			def := param.Default.(map[ClassKey]ClassProgress)
 			if params == nil {
 				param.Set(def)
 				continue
@@ -117,7 +117,7 @@ func ApplyParams(schema Params, params map[string]any) {
 				param.Set(def)
 				continue
 			}
-			s, ok := v.(map[ClassKey]int)
+			s, ok := v.(map[ClassKey]ClassProgress)
 			if !ok {
 				param.Set(def)
 				continue

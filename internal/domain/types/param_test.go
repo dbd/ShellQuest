@@ -160,17 +160,18 @@ func TestApplyParams_Groups_NilParams(t *testing.T) {
 }
 
 func TestApplyParams_ClassMap(t *testing.T) {
-	var got map[ClassKey]int
-	p := Params{"classes": {Default: map[ClassKey]int{}, Hint: HintClassMap, Get: func() any { return got }, Set: func(v any) { got = v.(map[ClassKey]int) }}}
-	ApplyParams(p, map[string]any{"classes": map[ClassKey]int{ClassBarbarian: 3}})
-	if got[ClassBarbarian] != 3 {
-		t.Errorf("HintClassMap: expected Barbarian=3, got %d", got[ClassBarbarian])
+	var got map[ClassKey]ClassProgress
+	p := Params{"classes": {Default: map[ClassKey]ClassProgress{}, Hint: HintClassMap, Get: func() any { return got }, Set: func(v any) { got = v.(map[ClassKey]ClassProgress) }}}
+	input := map[ClassKey]ClassProgress{ClassBarbarian: {Class: ClassBarbarian, Level: 3}}
+	ApplyParams(p, map[string]any{"classes": input})
+	if got[ClassBarbarian].Level != 3 {
+		t.Errorf("HintClassMap: expected Barbarian level 3, got %d", got[ClassBarbarian].Level)
 	}
 }
 
 func TestApplyParams_ClassMap_NilParams(t *testing.T) {
-	var got map[ClassKey]int
-	p := Params{"classes": {Default: map[ClassKey]int{}, Hint: HintClassMap, Get: func() any { return got }, Set: func(v any) { got = v.(map[ClassKey]int) }}}
+	var got map[ClassKey]ClassProgress
+	p := Params{"classes": {Default: map[ClassKey]ClassProgress{}, Hint: HintClassMap, Get: func() any { return got }, Set: func(v any) { got = v.(map[ClassKey]ClassProgress) }}}
 	ApplyParams(p, nil)
 	_ = got
 }
