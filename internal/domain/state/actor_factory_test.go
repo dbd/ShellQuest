@@ -130,6 +130,50 @@ func TestNewActor_WithInventory_WithRegistry(t *testing.T) {
 	}
 }
 
+func TestNewActor_Classes_KnownSpells_RoundTrip(t *testing.T) {
+	f := &Factory{}
+	classes := map[types.ClassKey]types.ClassProgress{
+		types.ClassWizard: {
+			Class:       types.ClassWizard,
+			Level:       3,
+			KnownSpells: []types.SpellKey{types.SpellFireBolt, types.SpellMageHand},
+		},
+	}
+	actor, err := f.NewActor(map[string]any{"hp": 10, "maxHp": 10, "classes": classes})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+
+	// Flatten and reload to exercise the roundtrip.
+	// The flattened params include inventory/features (unarmed strike), so the
+	// reload factory needs registries.
+	itemReg := items.NewRegistry()
+	if err := weapon.RegisterWeapons(itemReg); err != nil {
+		t.Fatalf("RegisterWeapons: %v", err)
+	}
+	featReg := feature.NewRegistry()
+	if err := feature.RegisterAll(featReg); err != nil {
+		t.Fatalf("feature.RegisterAll: %v", err)
+	}
+	if err := featureeffects.RegisterAll(featReg); err != nil {
+		t.Fatalf("featureeffects.RegisterAll: %v", err)
+	}
+	f2 := &Factory{FeatureRegistry: featReg, ItemRegistry: itemReg}
+	flat := types.FlattenParams(actor.ToParams())
+	actor2, err := f2.NewActor(flat)
+	if err != nil {
+		t.Fatalf("NewActor reload: %v", err)
+	}
+
+	cs, ok := actor2.SpellClass(types.SpellFireBolt)
+	if !ok || len(cs) == 0 || cs[0] != types.ClassWizard {
+		t.Errorf("expected FireBolt known under Wizard, got %v ok=%v", cs, ok)
+	}
+	if actor2.ClassLevel(types.ClassWizard) != 3 {
+		t.Errorf("expected Wizard level 3, got %d", actor2.ClassLevel(types.ClassWizard))
+	}
+}
+
 func TestNewActor_WithEquipment(t *testing.T) {
 	f := &Factory{}
 	itemID := types.NewItemInstanceID()

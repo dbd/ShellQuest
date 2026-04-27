@@ -285,7 +285,11 @@ func (a *Actor) ToParams() types.Params {
 		return m
 	}
 	classSet := func(v any) {
-		for k, c := range v.(map[types.ClassKey]types.ClassProgress) {
+		m := v.(map[types.ClassKey]types.ClassProgress)
+		if a.classes == nil {
+			a.classes = make(map[types.ClassKey]types.ClassProgress, len(m))
+		}
+		for k, c := range m {
 			a.classes[k] = c
 		}
 	}
