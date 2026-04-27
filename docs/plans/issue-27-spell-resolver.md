@@ -124,7 +124,7 @@ func init() {
 `SpellRegistry.RegisterAll()` already exists (currently empty); it will be
 populated when spell specs are added in later issues.
 
-### Step 1: `internal/domain/intent/intents.go` — IntentCast
+### Step 1: `internal/domain/intent/intents.go` — IntentCast ✓
 
 ```go
 type IntentCast struct {
@@ -139,7 +139,7 @@ type IntentCast struct {
 func (IntentCast) Name() string { return "IntentCast" }
 ```
 
-### Step 2: `internal/domain/events/spells.go` — new events
+### Step 2: `internal/domain/events/spells.go` — new events ✓
 
 ```go
 package events
