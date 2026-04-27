@@ -89,9 +89,9 @@ func TestActor_ProficiencyBonus(t *testing.T) {
 		out     int
 	}{
 		{nil, 1}, // tl=0: 0/4+1=1
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 1}}, 2}, // tl=1: 0+2=2
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 4}}, 2}, // tl=4: 1+1=2
-		{map[types.ClassKey]ClassProgress{types.ClassBarbarian: {Level: 5}}, 3}, // tl=5: 1+2=3
+		{map[types.ClassKey]types.ClassProgress{types.ClassBarbarian: {Level: 1}}, 2}, // tl=1: 0+2=2
+		{map[types.ClassKey]types.ClassProgress{types.ClassBarbarian: {Level: 4}}, 2}, // tl=4: 1+1=2
+		{map[types.ClassKey]types.ClassProgress{types.ClassBarbarian: {Level: 5}}, 3}, // tl=5: 1+2=3
 	}
 	for _, d := range data {
 		f := &Factory{}

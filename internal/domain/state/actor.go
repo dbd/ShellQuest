@@ -267,18 +267,17 @@ func (a *Actor) useMovement(distance types.DistanceTiles) {
 // Saveable interface
 func (a *Actor) ToParams() types.Params {
 	classGet := func() (v any) {
-		m := make(map[types.ClassKey]int)
 		if a.classes == nil {
 			a.classes = make(map[types.ClassKey]types.ClassProgress)
 		}
-		for _, c := range a.classes {
-			m[c.Class] = c.Level
+		m := make(map[types.ClassKey]types.ClassProgress, len(a.classes))
+		for k, c := range a.classes {
+			m[k] = c
 		}
 		return m
 	}
 	classSet := func(v any) {
-		for k, l := range v.(map[types.ClassKey]int) {
-			c := types.ClassProgress{Class: k, Level: l}
+		for k, c := range v.(map[types.ClassKey]types.ClassProgress) {
 			a.classes[k] = c
 		}
 	}
@@ -394,7 +393,7 @@ func (a *Actor) ToParams() types.Params {
 			Set:     groupsSet,
 		},
 		"classes": {
-			Default: map[types.ClassKey]int{},
+			Default: map[types.ClassKey]types.ClassProgress{},
 			Hint:    types.HintClassMap,
 			Get:     classGet,
 			Set:     classSet,
