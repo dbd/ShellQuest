@@ -18,13 +18,14 @@ const (
 
 // TargetSpec defines targeting constraints for an activation
 type TargetSpec struct {
-	Mode        TargetMode
-	RangeNormal types.DistanceTiles
-	RangeLong   types.DistanceTiles
-	RequiresLOS bool
-	World       world.World
-	Filter      Filter
-	AllowDead   bool
+	Mode          TargetMode
+	RangeNormal   types.DistanceTiles
+	RangeLong     types.DistanceTiles
+	RequiresLOS   bool
+	World         world.World
+	Filter        Filter
+	AllowDead     bool
+	UniqueTargets bool
 }
 
 type SpecProvider interface {

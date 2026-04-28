@@ -66,6 +66,7 @@ type Caster interface {
 	Combatant
 	SpellClass(key types.SpellKey) ([]types.ClassKey, bool)
 	SpellSlotsRemaining() [10]int
+	PreparedSpells() []types.SpellKey
 	TotalLevel() int
 }
 
