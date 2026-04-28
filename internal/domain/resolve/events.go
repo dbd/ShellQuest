@@ -172,3 +172,39 @@ func NewDamageEvent(target types.ActorID, dmg, taken int) *DamageEvent {
 		Taken:  taken,
 	}
 }
+
+type CastEvent struct {
+	trace.EventRaw
+	Caster   types.ActorID
+	Targets  []types.ActorID
+	Pos      types.Pos
+	SpellKey types.SpellKey
+}
+
+// Implement Event interface for EventRaw
+func (e *CastEvent) Scope() string      { return "" }
+func (e *CastEvent) Level() trace.Level { return trace.Info }
+func (e *CastEvent) Kind() string       { return "Cast Event" }
+func (e *CastEvent) String() string {
+	return fmt.Sprintf("%d cast %s ", e.Caster, e.SpellKey)
+}
+func (e *CastEvent) SpanID() uint64             { return e.SpanId }
+func (e *CastEvent) ParentSpanID() uint64       { return e.ParentSpanId }
+func (e *CastEvent) Type() trace.EventType      { return e.EventType }
+func (e *CastEvent) SetSpanID(id uint64)        { e.SpanId = id }
+func (e *CastEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
+func (e *CastEvent) SetType(et trace.EventType) { e.EventType = et }
+func (e *CastEvent) SendToBridge() bool         { return true }
+
+func NewCastEvent(caster types.ActorID, key types.SpellKey) *CastEvent {
+	return &CastEvent{
+		EventRaw: trace.EventRaw{
+			Fields: map[string]any{
+				"caster": caster,
+				"spell":  key,
+			},
+		},
+		Caster:   caster,
+		SpellKey: key,
+	}
+}

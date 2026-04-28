@@ -139,6 +139,7 @@ type IntentCast struct {
 	SpellKey  types.SpellKey
 	ClassKey  types.ClassKey
 	SlotLevel int
+	Cost      types.ActionCost
 }
 
 func (IntentCast) Name() string { return "IntentCast" }

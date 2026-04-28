@@ -54,7 +54,7 @@ Key design decisions settled in planning:
 | File | Purpose |
 |------|---------|
 | `internal/domain/events/spells.go` | SpellCast, SpellSlotUsed events |
-| `internal/domain/resolve/spell.go` | ResolveSpellIntent |
+| `internal/domain/resolve/spell.go` | ResolveCastIntent |
 | `internal/domain/resolve/spell_test.go` | tests for spell resolver |
 | `internal/domain/state/reduce_spell.go` | reduceSpellSlotUsed |
 
@@ -237,7 +237,7 @@ case events.SpellSlotUsed:
 
 ### Step 8: `internal/domain/resolve/spell.go` — resolver
 
-**Phase 1: Validation**
+**Phase 1: Validation** ✓
 1. `ctx.CasterLookup(intent.CasterID)` — error if not found
 2. `rules.HasAction(caster)` — error if out of actions
 3. `caster.SpellClass(intent.SpellKey)` — error if spell not known via `intent.ClassKey`
@@ -246,7 +246,7 @@ case events.SpellSlotUsed:
 6. Validate spec is non-empty: error if none of `AttackRoll`, `DirectDamage`, `SavingThrow != nil`, `Effect != ""`, `Healing` are set
 7. If `intent.SlotLevel > 0`: error if `caster.SpellSlotsRemaining()[intent.SlotLevel] == 0`
 
-**Phase 2: Base events**
+**Phase 2: Base events** ✓
 
 ```go
 evts := []events.Event{
@@ -350,7 +350,7 @@ if intent.Pos != (types.Pos{}) && spec.TargetingSpec.TargetMode == targeting.Are
 
 ```go
 case intent.IntentCast:
-    evts, err = resolve.ResolveSpellIntent(g.resolveCtx(), v)
+    evts, err = resolve.ResolveCastIntent(g.resolveCtx(), v)
 ```
 
 ### Step 10: `internal/game/game.go` — CasterLookup in resolveCtx ✓

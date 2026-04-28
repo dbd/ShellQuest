@@ -19,6 +19,7 @@ const TypeSpellSlotUsed = "TypeSpellSlotUsed"
 type SpellSlotUsed struct {
 	ActorID   types.ActorID
 	SlotLevel int
+	SpellKey  types.SpellKey
 }
 
 func (SpellSlotUsed) EventKind() string {
