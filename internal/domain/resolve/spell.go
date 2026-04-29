@@ -136,14 +136,17 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		}
 		if spec.Healing {
 			// stub
+			_ = evts
 		}
 		if spec.Effect != "" {
 			// stub
+			_ = evts
 		}
 	}
 
 	if i.Pos != (types.Pos{}) && spec.TargetingSpec.Mode == targeting.TargetArea {
 		// stub
+		_ = evts
 		// something is going to have define shape and size
 	}
 
