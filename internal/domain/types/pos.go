@@ -95,3 +95,23 @@ func (p Pos) Path(to Pos) []Pos {
 	}
 	return path
 }
+
+type AreaShape int
+
+const (
+	AreaNone AreaShape = iota
+	AreaSphere
+	AreaCone
+	AreaCube
+	AreaLine
+	AreaCylinder
+)
+
+type AreaSpec struct {
+	Shape        AreaShape
+	CasterOrigin bool
+	Radius       DistanceTiles
+	Length       DistanceTiles
+	Width        DistanceTiles
+	Height       DistanceTiles
+}
