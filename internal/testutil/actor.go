@@ -20,24 +20,25 @@ func NewMockActor(id types.ActorID) *Actor {
 // required by resolve.Combatant and rules.TurnActor. Use With* methods to
 // configure fields; do not define local wrapper types in individual tests.
 type Actor struct {
-	ActorID       types.ActorID
-	BaseStats     types.Stats
-	HP            int
-	MaxHP         int
-	Prof          int
-	Classes       map[types.ClassKey]int
-	SpellSlots    [10]int
-	SpellClasses  map[types.SpellKey]types.ClassKey
-	Feats         *MockFeatureManager
-	Effs          *MockEffectManager
-	BaseMoveSpd   types.DistanceFeet
-	Budget        types.TurnBudget
-	Equip         types.ActorEquipment
-	Inv           types.Inventory
-	Armor         items.Armor
-	Weapon        items.Weapon
-	Shield        items.Shield
-	FactionGroups []faction.Group
+	ActorID            types.ActorID
+	BaseStats          types.Stats
+	HP                 int
+	MaxHP              int
+	Prof               int
+	Classes            map[types.ClassKey]int
+	SpellSlots         [10]int
+	SpellClasses       map[types.SpellKey]types.ClassKey
+	PreparedSpellsList []types.SpellKey
+	Feats              *MockFeatureManager
+	Effs               *MockEffectManager
+	BaseMoveSpd        types.DistanceFeet
+	Budget             types.TurnBudget
+	Equip              types.ActorEquipment
+	Inv                types.Inventory
+	Armor              items.Armor
+	Weapon             items.Weapon
+	Shield             items.Shield
+	FactionGroups      []faction.Group
 }
 
 func (a *Actor) ID() types.ActorID                      { return a.ActorID }
@@ -83,6 +84,16 @@ func (a *Actor) ClassLevel(k types.ClassKey) int {
 }
 
 func (a *Actor) SpellSlotsRemaining() [10]int { return a.SpellSlots }
+
+func (a *Actor) PreparedSpells() []types.SpellKey { return a.PreparedSpellsList }
+
+func (a *Actor) TotalLevel() int {
+	total := 0
+	for _, l := range a.Classes {
+		total += l
+	}
+	return total
+}
 
 func (a *Actor) SpellClass(key types.SpellKey) ([]types.ClassKey, bool) {
 	if c, ok := a.SpellClasses[key]; ok {
@@ -143,6 +154,11 @@ func (a *Actor) WithGroups(groups ...faction.Group) *Actor {
 
 func (a *Actor) WithSpellSlots(slots [10]int) *Actor {
 	a.SpellSlots = slots
+	return a
+}
+
+func (a *Actor) WithPreparedSpells(keys ...types.SpellKey) *Actor {
+	a.PreparedSpellsList = append(a.PreparedSpellsList, keys...)
 	return a
 }
 
