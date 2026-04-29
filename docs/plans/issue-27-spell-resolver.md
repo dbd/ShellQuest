@@ -235,7 +235,7 @@ case events.SpellSlotUsed:
     return reduceSpellSlotUsed(s, ev)
 ```
 
-### Step 8: `internal/domain/resolve/spell.go` — resolver
+### Step 8: `internal/domain/resolve/spell.go` — resolver ✓
 
 **Phase 1: Validation** ✓
 1. `ctx.CasterLookup(intent.CasterID)` — error if not found
@@ -346,7 +346,7 @@ if intent.Pos != (types.Pos{}) && spec.TargetingSpec.TargetMode == targeting.Are
 - Concentration check on defender (same pattern as `attack.go`)
 - Append `events.DealDamage{..., Amount: dctx.ActualDamage, DamageType: finalType}`
 
-### Step 9: `internal/game/route.go` — dispatch
+### Step 9: `internal/game/route.go` — dispatch ✓
 
 ```go
 case intent.IntentCast:
