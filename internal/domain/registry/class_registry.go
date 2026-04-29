@@ -41,4 +41,5 @@ func (r *ClassRegistry) Get(key types.ClassKey) (class.ClassSpec, bool) {
 
 func (r *ClassRegistry) RegisterAll() {
 	r.MustRegister(class.Barbarian())
+	r.MustRegister(class.Wizard())
 }

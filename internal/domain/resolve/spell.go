@@ -185,7 +185,9 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 	dctx := hooks.NewDamageCtxFromAttack(actx, base)
 	dctx.DamageType = spec.DamageType
 
-	return rollDamage(ctx, caster, target, dctx)
+	dmgEvents, err := rollDamage(ctx, caster, target, dctx)
+
+	return append(evts, dmgEvents...), err
 }
 
 func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
