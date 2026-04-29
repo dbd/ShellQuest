@@ -1,8 +1,15 @@
 package resolve
 
 import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func newRollContext(rollType types.RollType, rng roll.Rng, reroll func(string) bool, actors ...Roller) *roll.Context {
@@ -26,4 +33,232 @@ func newRollContext(rollType types.RollType, rng roll.Rng, reroll func(string) b
 		}
 	}
 	return ctx
+}
+
+func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, error) {
+	// 1. Create attack context and run BeforeAttack hooks
+	actx := hooks.NewAttackCtx(attacker, target, ctx.RNG)
+	if err := executeBeforeAttack(ctx, actx, attacker); err != nil {
+		ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: BeforeAttack hook failed", err))
+		return actx, err
+	}
+	if actx.Cancel {
+		ctx.Sink.Emit(&trace.EventRaw{Name: "attack cancelled", Fields: map[string]any{"reason": actx.CancelReason}})
+		return actx, fmt.Errorf("attack cancelled: %s", actx.CancelReason)
+	}
+
+	// 2. Resolve target AC
+	hactx := hooks.ArmorClassCtx{
+		HasArmor:  target.EquippedArmor() != nil,
+		HasShield: target.EquippedShield() != nil,
+		Stats:     target.Stats(),
+	}
+	for _, h := range target.ModifyACHooks() {
+		if err := h.ModifyAC(&hactx); err != nil {
+			ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: ModifyAC hook failed", err))
+			return actx, err
+		}
+	}
+	defenderAC := rules.AC(target, rules.ArmorClassCtx(hactx))
+
+	// 3. Build roll context with spell attack bonus
+	ctrl, ok := ctx.ControllerLookup(attacker.ID())
+	var rerollFunc func(string) bool
+	if ok {
+		rerollFunc = ctrl.Reroll
+	}
+	rollCtx := newRollContext(types.RollTypeAttack, ctx.RNG, rerollFunc, attacker, target)
+	switch rollType {
+	case types.RollTypeSpellAttack:
+		rollCtx.StatModifier = rules.SpellAttackBonus(attacker, attackerClass.SpellcastingProfile.Ability)
+	case types.RollTypeAttack:
+		w := attacker.EquippedWeapon()
+		if w == nil {
+			return actx, fmt.Errorf("attacker has no weapon")
+		}
+		rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), true)
+	}
+
+	rollCtx.FlatBonus = actx.HitBonus
+	rollCtx.DC = defenderAC
+
+	// 4. Roll D20
+	rollCtx.RollD20()
+	ctx.Sink.Emit(NewAttackRollEvent(
+		attacker.ID(), target.ID(),
+		rollCtx.RawRoll, rollCtx.StatModifier, rollCtx.DC,
+		rollCtx.Success, false, "",
+	))
+
+	actx.RollTotal = rollCtx.Total
+	actx.Hit = rollCtx.Success || rollCtx.Natural20
+	actx.RawRoll = rollCtx.RawRoll
+	actx.Natural20 = rollCtx.Natural20
+
+	if actx.Hit {
+		if err := executeOnHit(ctx, actx, attacker); err != nil {
+			ctx.Sink.Emit(trace.ErrorEvent("onHit hook failed", err))
+			return actx, err
+		}
+	}
+
+	return actx, nil
+
+}
+
+func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]events.Event, error) {
+	var evts []events.Event
+
+	if err := executeBeforeDamage(ctx, dctx, attacker); err != nil {
+		ctx.Sink.Emit(trace.ErrorEvent("beforeDamage hook failed", err))
+		return evts, err
+	}
+
+	if dctx.Cancel {
+		ctx.Sink.Emit(&trace.EventRaw{Name: "attack cancelled", Fields: map[string]any{"reason": dctx.CancelReason}})
+		return evts, fmt.Errorf("damage cancelled: %s", dctx.CancelReason)
+	}
+
+	dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
+
+	if err := executeModifyDamage(ctx, dctx, attacker, target); err != nil {
+		ctx.Sink.Emit(trace.ErrorEvent("modifyDamage hook failed", err))
+		return evts, err
+	}
+	if err := executeAfterDamage(ctx, dctx, attacker); err != nil {
+		ctx.Sink.Emit(trace.ErrorEvent("afterDamage hook failed", err))
+		return evts, err
+	}
+
+	finalType := dctx.DamageType
+	if dctx.ConvertTo != "" {
+		finalType = dctx.ConvertTo
+	}
+
+	ctx.Sink.Emit(NewDamageEvent(target.ID(), dctx.BaseDamage+dctx.Damage, dctx.ActualDamage))
+	dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
+
+	evts = append(evts, events.DealDamage{
+		AttackerID: attacker.ID(),
+		DefenderID: target.ID(),
+		Amount:     dctx.ActualDamage,
+		DamageType: finalType,
+	})
+
+	// 8. Concentration check on target
+	if target.ConcentrationHook() != nil {
+		hook := target.ConcentrationHook()
+		ccRollCtx := newRollContext(types.RollTypeConcentrationCheck, ctx.RNG, nil, target)
+		ccCtx := &hooks.ConcentrationCheckCtx{
+			ActualDamage: dctx.ActualDamage,
+			Roll:         ccRollCtx,
+			Actor:        target,
+		}
+		hook.ConcentrationCheck(ccCtx)
+		if ccCtx.Failed {
+			evts = append(evts, events.ExpireEffect{
+				TargetID:       target.ID(),
+				EffectType:     types.EffectConcentrating,
+				CastInstanceID: ccCtx.CastInstanceID,
+			})
+		}
+	}
+	return evts, nil
+}
+
+// executeBeforeAttack runs BeforeAttack hooks from cached slice
+func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
+	for _, h := range attacker.BeforeAttackHooks() {
+		if err := h.BeforeAttack(actx); err != nil {
+			return err
+		}
+		if actx.Cancel {
+			break
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved BeforeAttack",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"actx":     actx,
+				"f.id":     h.ID(),
+			},
+		})
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
+	for _, h := range attacker.OnHitHooks() {
+		if err := h.OnHit(actx); err != nil {
+			return err
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved OnHit",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"actx":     actx,
+				"f.id":     h.ID(),
+			},
+		})
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
+	for _, h := range attacker.BeforeDamageHooks() {
+		if err := h.BeforeDamage(dctx); err != nil {
+			return err
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved BeforeDamage",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"f.id":     h.ID(),
+			},
+		})
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Combatant) error {
+	for _, h := range attacker.ModifyAttackingDamageHooks() {
+		if err := h.ModifyAttackingDamage(dctx); err != nil {
+			return err
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved ModifyDamage",
+			Fields: map[string]any{
+				"attacker": attacker,
+				"dctx":     dctx,
+				"f.id":     h.ID(),
+			},
+		})
+	}
+	for _, h := range defender.ModifyIncomingDamageHooks() {
+		if err := h.ModifyIncomingDamage(dctx); err != nil {
+			return err
+		}
+		ctx.Sink.Emit(&trace.EventRaw{
+			Name: "resolved ModifyIncomingDamage",
+			Fields: map[string]any{
+				"damage": attacker,
+				"dctx":   dctx,
+				"f.id":   h.ID(),
+			},
+		})
+	}
+	return nil
+}
+
+// executeOnHit runs OnHit hooks from cached slice
+func executeAfterDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
+	for _, h := range attacker.AfterDamageHooks() {
+		if err := h.AfterDamage(dctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }

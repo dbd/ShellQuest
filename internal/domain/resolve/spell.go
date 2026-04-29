@@ -5,13 +5,19 @@ import (
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/specs/class"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/utils"
 )
 
 func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
+	var err error
 	evts := []events.Event{}
 
 	// PHASE 1: Validation
@@ -75,10 +81,12 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		return evts, fmt.Errorf("not enough spell slots to cast %d", i.SlotLevel)
 	}
 
+	// 9. Make sure we have enough targets
 	if spec.Scaling.TargetPerLevel[i.SlotLevel] > 0 && spec.Scaling.TargetPerLevel[i.SlotLevel] != len(i.TargetIDs) {
 		return evts, fmt.Errorf("target count does not match spell level target count")
 	}
 
+	// 10. Make sure we have unique targets if that is required
 	if spec.TargetingSpec.UniqueTargets {
 		for j, tid := range i.TargetIDs {
 			if slices.ContainsFunc(i.TargetIDs[j+1:], func(stid types.ActorID) bool {
@@ -96,5 +104,108 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
 
-	return evts, nil
+	// PHASE 3: Start actually doing stuff
+	for _, targetID := range i.TargetIDs {
+		target, ok := ctx.CasterLookup(targetID)
+		if !ok {
+			// log to sink eventually
+			continue
+		}
+		evts = append(evts,
+			events.Targeted{SourceActorID: i.CasterID, TargetActorID: targetID},
+		)
+		var saved bool
+		if spec.SavingThrow != nil {
+			roll := newRollContext(types.RollTypeSavingThrow, ctx.RNG, nil, caster, target)
+			roll.RollD20()
+			saved = roll.Success
+		}
+		if spec.AttackRoll {
+			aEvts, er := handleSpellAttackRoll(ctx, caster, target, i, spec, class, saved)
+			if er != nil {
+				err = utils.WrapError(err, er)
+			}
+			evts = append(evts, aEvts...)
+		}
+		if spec.DirectDamage {
+			aEvts, er := handleDirectDamage(ctx, caster, target, i, spec, class, saved)
+			if er != nil {
+				err = utils.WrapError(err, er)
+			}
+			evts = append(evts, aEvts...)
+		}
+		if spec.Healing {
+			// stub
+		}
+		if spec.Effect != "" {
+			// stub
+		}
+	}
+
+	if i.Pos != (types.Pos{}) && spec.TargetingSpec.Mode == targeting.TargetArea {
+		// stub
+		// something is going to have define shape and size
+	}
+
+	return evts, err
+}
+
+func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
+	var evts []events.Event
+
+	actx, err := rollAttack(ctx, caster, target, types.RollTypeSpellAttack, &class)
+	if err != nil {
+		return evts, err
+	}
+
+	// 5. Attack event emitted hit or miss — opens reaction windows (e.g. Shield)
+	evts = append(evts, events.Attack{AttackerID: i.CasterID, DefenderID: target.ID()})
+
+	if !actx.Hit {
+		return evts, nil
+	}
+
+	// 6. Roll spell damage
+	base := spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
+	for _, d := range spec.DamageDice {
+		base += d.Roll(ctx.RNG)
+	}
+	if spec.Scaling.ByCasterLevel {
+		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; d != 0 {
+			base += d.Roll(ctx.RNG)
+		}
+	}
+	if spec.Scaling.BySpellLevel && i.SlotLevel > 0 {
+		for _, d := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
+			base += d.Roll(ctx.RNG)
+		}
+	}
+
+	// 7. Damage hooks
+	dctx := hooks.NewDamageCtxFromAttack(actx, base)
+	dctx.DamageType = spec.DamageType
+
+	return rollDamage(ctx, caster, target, dctx)
+}
+
+func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
+	base := spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
+	for _, d := range spec.DamageDice {
+		base += d.Roll(ctx.RNG)
+	}
+	if spec.Scaling.ByCasterLevel {
+		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; d != 0 {
+			base += d.Roll(ctx.RNG)
+		}
+	}
+	if spec.Scaling.BySpellLevel && i.SlotLevel > 0 {
+		for _, d := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
+			base += d.Roll(ctx.RNG)
+		}
+	}
+
+	dctx := hooks.NewDamageCtx(caster, target, base, ctx.RNG)
+	dctx.DamageType = spec.DamageType
+
+	return rollDamage(ctx, caster, target, dctx)
 }

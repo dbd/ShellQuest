@@ -6,6 +6,7 @@ type RollType int
 const (
 	RollTypeAbilityCheck RollType = iota
 	RollTypeAttack
+	RollTypeSpellAttack
 	RollTypeSavingThrow
 	RollTypeSkillCheck
 	RollTypeInitiative
@@ -17,6 +18,8 @@ func (t RollType) String() string {
 	case RollTypeAbilityCheck:
 		return "Ability Check"
 	case RollTypeAttack:
+		return "Attack"
+	case RollTypeSpellAttack:
 		return "Attack"
 	case RollTypeSavingThrow:
 		return "Saving Throw"

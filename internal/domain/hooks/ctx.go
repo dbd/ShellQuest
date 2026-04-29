@@ -82,6 +82,7 @@ type DamageCtx struct {
 
 	// Control flags
 	Cancel       bool
+	CancelReason string
 	ConvertTo    types.DamageType
 	Advantage    bool
 	Disadvantage bool
