@@ -26,6 +26,7 @@ type TargetSpec struct {
 	Filter        Filter
 	AllowDead     bool
 	UniqueTargets bool
+	AreaSpec      types.AreaSpec
 }
 
 type SpecProvider interface {
