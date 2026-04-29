@@ -328,8 +328,8 @@ func TestResolveAttackIntent_DamageCancelled(t *testing.T) {
 		DefenderID: defenderID,
 		BaseDamage: 5,
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err == nil {
+		t.Fatalf("expected error but didn't get one")
 	}
 	for _, e := range evts {
 		if _, ok := e.(events.DealDamage); ok {
