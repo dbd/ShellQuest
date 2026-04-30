@@ -24,12 +24,12 @@ func (w *World) IsAdjacent(start, end types.Pos) bool {
 	return w.Distance(start, end) == types.DistanceTiles(1)
 }
 
-func (w *World) InRange(start types.Pos, radius int) []types.Pos {
+func (w *World) InRange(start types.Pos, radius types.DistanceTiles) []types.Pos {
 	positions := make([]types.Pos, 0, (2*radius+1)^2)
 
 	for dy := -radius; dy <= radius; dy++ {
 		for dx := -radius; dx <= radius; dx++ {
-			pos := types.Pos{X: start.X + dx, Y: start.Y + dy}
+			pos := types.Pos{X: start.X + int(dx), Y: start.Y + int(dy)}
 			if w.Distance(start, pos) <= types.DistanceTiles(radius) && w.InBounds(pos) {
 				positions = append(positions, pos)
 			}

@@ -40,7 +40,7 @@ func (w *World) ActorAt(p types.Pos) (types.ActorID, bool) {
 	return id, ok
 }
 
-func (w *World) ActorsInArea() []types.ActorID {
+func (w *World) ActorsInWorld() []types.ActorID {
 	actors := make([]types.ActorID, 0, len(w.ActorPos))
 	for id := range w.ActorPos {
 		actors = append(actors, id)
@@ -55,7 +55,7 @@ func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 	if !ok {
 		return actors, fmt.Errorf("target does not exist in the world")
 	}
-	for _, a := range w.ActorsInArea() {
+	for _, a := range w.ActorsInWorld() {
 		if a == target {
 			continue
 		}
@@ -76,4 +76,62 @@ func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 	}
 	return actors, nil
 
+}
+
+func (w *World) TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]types.Pos, error) {
+	tiles := []types.Pos{}
+	center := target
+	if area.CasterOrigin {
+		center = origin
+	}
+	switch area.Shape {
+	case types.AreaNone:
+		return tiles, fmt.Errorf("invalid areaspec")
+	case types.AreaSphere:
+		return w.InRange(center, area.Radius), nil
+	case types.AreaCube:
+		l := int(area.Length)
+		// target is the bottom left corner
+		// y=0 is the top row so decrement to go "up"
+		for y := center.Y; y > center.Y-l; y-- {
+			for x := center.X; x < center.X+l; x++ {
+				tiles = append(tiles, types.Pos{X: x, Y: y})
+			}
+		}
+		return tiles, nil
+	case types.AreaCone:
+		dx := target.X - origin.X
+		dy := target.Y - origin.Y
+		for _, pos := range w.InRange(origin, area.Length) {
+			px := pos.X - origin.X
+			py := pos.Y - origin.Y
+			dot := px*dx + py*dy
+			if dot <= 0 {
+				continue
+			}
+			cross := px*dy - py*dx
+			if cross < 0 {
+				cross = -cross
+			}
+			if 2*cross <= dot {
+				tiles = append(tiles, pos)
+			}
+		}
+		return tiles, nil
+	}
+	return tiles, fmt.Errorf("invalid areaspec")
+
+}
+func (w *World) ActorsInArea(origin, target types.Pos, area types.AreaSpec) ([]types.ActorID, error) {
+	actors := []types.ActorID{}
+	tiles, err := w.TilesInArea(origin, target, area)
+	if err != nil {
+		return actors, err
+	}
+	for _, pos := range tiles {
+		if id, ok := w.ActorAt(pos); ok {
+			actors = append(actors, id)
+		}
+	}
+	return actors, nil
 }

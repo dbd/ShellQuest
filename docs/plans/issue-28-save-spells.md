@@ -54,9 +54,9 @@ type TargetSpec struct {
 }
 ```
 
-### 3. `internal/domain/world/query.go`
+### 3. ✅ `internal/domain/world/query.go`
 
-Implement `ActorsForArea` for the three shapes needed by issues #28 and #31: sphere (Fireball), cube (Thunderwave), and cone (Burning Hands). Other shapes return an error.
+`TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]types.Pos, error)` is the shared primitive; `ActorsInArea` delegates to it. Sphere uses `InRange`, cube iterates corner-based (`center` = bottom-left, `y > center.Y-l` / `x < center.X+l`), cone uses SRD integer math (`2*|cross| <= dot`). `InRange` takes `DistanceTiles`. `ActorsInWorld` rename done.
 
 ```go
 // ActorsForArea returns all actors whose position falls within the given area.
@@ -128,10 +128,10 @@ func (w *World) ActorsForArea(origin, target types.Pos, area types.AreaSpec) ([]
 Add one field:
 
 ```go
-ActorsInAreaLookup func(origin types.Pos, target types.Pos, area types.AreaSpec) []types.ActorID
+World *world.World
 ```
 
-Origin is not always the caster — passing it explicitly keeps the closure general. The resolver looks it up via the already-present `ActorPosLookup`.
+`world` only imports `types` so there is no circular dependency. Replacing the lookup closure — the abstraction overhead is no longer worth it given the number of interfaces already on `Ctx`.
 
 ### 5. `internal/domain/resolve/spell.go`
 
@@ -141,9 +141,9 @@ Origin is not always the caster — passing it explicitly keeps the closure gene
 targetIDs := i.TargetIDs
 if spec.TargetingSpec.Mode == targeting.TargetArea &&
     spec.TargetingSpec.AreaSpec.Shape != types.AreaNone &&
-    ctx.ActorsInAreaLookup != nil {
+    ctx.World != nil {
     origin, _ := ctx.ActorPosLookup(i.CasterID)
-    targetIDs = ctx.ActorsInAreaLookup(origin, i.Pos, spec.TargetingSpec.AreaSpec)
+    targetIDs, _ = ctx.World.ActorsInArea(origin, i.Pos, spec.TargetingSpec.AreaSpec)
 }
 for _, targetID := range targetIDs { ... }
 ```
