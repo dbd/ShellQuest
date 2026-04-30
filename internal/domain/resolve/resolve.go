@@ -5,6 +5,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -73,6 +74,7 @@ type Caster interface {
 type Ctx struct {
 	RNG              RNG
 	Sink             trace.Sink
+	World            *world.World
 	CombatantLookup  func(id types.ActorID) (Combatant, bool)
 	ActivatorLookup  func(id types.ActorID) (Activator, bool)
 	HoarderLookup    func(id types.ActorID) (Hoarder, bool)

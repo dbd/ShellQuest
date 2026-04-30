@@ -62,6 +62,7 @@ func (g *Game) resolveCtx() resolve.Ctx {
 	return resolve.Ctx{
 		RNG:              g.rng,
 		Sink:             g.sink,
+		World:            g.state.World,
 		CombatantLookup:  g.CombatantLookup,
 		ActivatorLookup:  g.ActivatorLookup,
 		HoarderLookup:    g.HoarderLookup,

@@ -123,7 +123,7 @@ func (w *World) ActorsForArea(origin, target types.Pos, area types.AreaSpec) ([]
 }
 ```
 
-### 4. `internal/domain/resolve/resolve.go` — `Ctx`
+### 4. ✅ `internal/domain/resolve/resolve.go` — `Ctx`
 
 Add one field:
 
