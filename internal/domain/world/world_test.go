@@ -293,11 +293,11 @@ func TestPosOf_NotFound(t *testing.T) {
 
 // --- ActorsInArea ---
 
-func TestActorsInArea(t *testing.T) {
+func TestActorsInWorld(t *testing.T) {
 	w := newWorld()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
-	actors := w.ActorsInArea()
+	actors := w.ActorsInWorld()
 	if len(actors) != 2 {
 		t.Errorf("expected 2 actors, got %d", len(actors))
 	}
@@ -347,7 +347,7 @@ func TestIsAdjacent(t *testing.T) {
 func TestInRange(t *testing.T) {
 	w := newWorld()
 	center := types.Pos{X: 5, Y: 5}
-	tiles := w.InRange(center, 1)
+	tiles := w.InRange(center, types.DistanceTiles(1))
 	// radius 1 Chebyshev square: all tiles where max(|dx|,|dy|) <= 1, within bounds
 	if len(tiles) == 0 {
 		t.Error("expected non-empty result")
