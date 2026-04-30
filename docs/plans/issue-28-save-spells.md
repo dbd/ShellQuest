@@ -133,7 +133,7 @@ World *world.World
 
 `world` only imports `types` so there is no circular dependency. Replacing the lookup closure — the abstraction overhead is no longer worth it given the number of interfaces already on `Ctx`.
 
-### 5. `internal/domain/resolve/spell.go`
+### 5. ✅ `internal/domain/resolve/spell.go`
 
 **A. Unify target collection before the loop (replaces line 108 header + deletes lines 147–151)**
 

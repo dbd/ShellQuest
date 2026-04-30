@@ -103,9 +103,25 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		events.SpellCast{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
+	targets := i.TargetIDs
+	if spec.TargetingSpec.Mode == targeting.TargetArea && spec.TargetingSpec.AreaSpec.Shape != types.AreaNone {
+		if ctx.World == nil {
+			return nil, fmt.Errorf("tried to resolve AoE spell but world not set in ctx")
+		}
+		origin, ok := ctx.ActorPosLookup(i.CasterID)
+		if !ok {
+			return nil, fmt.Errorf("actor does not exist in world")
+		}
+		var er error
+		targets, er = ctx.World.ActorsInArea(origin, i.Pos, spec.TargetingSpec.AreaSpec)
+		if er != nil {
+			err = utils.WrapError(err, er)
+			return nil, err
+		}
+	}
 
 	// PHASE 3: Start actually doing stuff
-	for _, targetID := range i.TargetIDs {
+	for _, targetID := range targets {
 		target, ok := ctx.CasterLookup(targetID)
 		if !ok {
 			// log to sink eventually
@@ -117,8 +133,18 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		var saved bool
 		if spec.SavingThrow != nil {
 			roll := newRollContext(types.RollTypeSavingThrow, ctx.RNG, nil, caster, target)
+			roll.DC = rules.SavingThrowDC(caster, class.SpellcastingProfile.Ability)
+			roll.StatModifier += rules.SavingThrowBonus(target, spec.SavingThrow.Stat)
 			roll.RollD20()
 			saved = roll.Success
+			evts = append(evts, events.SavingThrow{
+				ActorID: targetID,
+				Stat:    spec.SavingThrow.Stat,
+				DC:      roll.DC,
+				Roll:    roll.RawRoll,
+				Total:   roll.Total,
+				Success: roll.Success,
+			})
 		}
 		if spec.AttackRoll {
 			aEvts, er := handleSpellAttackRoll(ctx, caster, target, i, spec, class, saved)
@@ -142,12 +168,6 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 			// stub
 			_ = evts
 		}
-	}
-
-	if i.Pos != (types.Pos{}) && spec.TargetingSpec.Mode == targeting.TargetArea {
-		// stub
-		_ = evts
-		// something is going to have define shape and size
 	}
 
 	return evts, err
@@ -188,6 +208,13 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 	dctx := hooks.NewDamageCtxFromAttack(actx, base)
 	dctx.DamageType = spec.DamageType
 
+	if saved {
+		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {
+			return evts, nil
+		}
+		dctx.BaseDamage /= 2
+	}
+
 	dmgEvents, err := rollDamage(ctx, caster, target, dctx)
 
 	return append(evts, dmgEvents...), err
@@ -211,6 +238,12 @@ func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spe
 
 	dctx := hooks.NewDamageCtx(caster, target, base, ctx.RNG)
 	dctx.DamageType = spec.DamageType
+	if saved {
+		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {
+			return nil, nil
+		}
+		dctx.BaseDamage /= 2
+	}
 
 	return rollDamage(ctx, caster, target, dctx)
 }
