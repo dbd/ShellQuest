@@ -401,3 +401,79 @@ func TestHasLineOfSight_NegativeDirection(t *testing.T) {
 		t.Error("expected LOS on clear path in negative direction")
 	}
 }
+
+// --- TilesInArea ---
+
+func TestTilesInArea_None(t *testing.T) {
+	w := newWorld()
+	_, err := w.TilesInArea(types.Pos{}, types.Pos{}, types.AreaSpec{Shape: types.AreaNone})
+	if err == nil {
+		t.Error("expected error for AreaNone")
+	}
+}
+
+func TestTilesInArea_Sphere(t *testing.T) {
+	w := newWorld()
+	center := types.Pos{X: 5, Y: 5}
+	tiles, err := w.TilesInArea(center, center, types.AreaSpec{Shape: types.AreaSphere, Radius: 1})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// Chebyshev radius 1: 3×3 square = 9 tiles
+	if len(tiles) != 9 {
+		t.Errorf("Sphere radius 1: want 9 tiles, got %d", len(tiles))
+	}
+	for _, p := range tiles {
+		if w.Distance(center, p) > 1 {
+			t.Errorf("tile %v is outside radius 1", p)
+		}
+	}
+}
+
+func TestTilesInArea_Cube(t *testing.T) {
+	w := newWorld()
+	// Corner at (3,5), length 3: x∈[3,5], y∈[3,5] (y decrements from corner), 9 tiles.
+	corner := types.Pos{X: 3, Y: 5}
+	tiles, err := w.TilesInArea(types.Pos{}, corner, types.AreaSpec{Shape: types.AreaCube, Length: 3})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tiles) != 9 {
+		t.Errorf("Cube length 3: want 9 tiles, got %d", len(tiles))
+	}
+	for _, p := range tiles {
+		if p.X < 3 || p.X > 5 || p.Y < 3 || p.Y > 5 {
+			t.Errorf("tile %v is outside expected cube bounds [3,5]×[3,5]", p)
+		}
+	}
+}
+
+func TestTilesInArea_Cone(t *testing.T) {
+	w := newWorld()
+	// East-facing cone: origin (2,5), aim (5,5), length 3.
+	// Expected 7 tiles: (3,5),(4,4),(4,5),(4,6),(5,4),(5,5),(5,6)
+	origin := types.Pos{X: 2, Y: 5}
+	target := types.Pos{X: 5, Y: 5}
+	tiles, err := w.TilesInArea(origin, target, types.AreaSpec{Shape: types.AreaCone, Length: 3})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tiles) != 7 {
+		t.Errorf("Cone east length 3: want 7 tiles, got %d: %v", len(tiles), tiles)
+	}
+}
+
+func TestActorsInArea_Sphere(t *testing.T) {
+	w := newWorld()
+	_ = w.PlaceActor(1, types.Pos{X: 5, Y: 5})
+	_ = w.PlaceActor(2, types.Pos{X: 5, Y: 6})
+	_ = w.PlaceActor(3, types.Pos{X: 9, Y: 9}) // outside radius
+	center := types.Pos{X: 5, Y: 5}
+	actors, err := w.ActorsInArea(center, center, types.AreaSpec{Shape: types.AreaSphere, Radius: 1})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(actors) != 2 {
+		t.Errorf("ActorsInArea sphere radius 1: want 2 actors, got %d", len(actors))
+	}
+}

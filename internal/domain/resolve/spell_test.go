@@ -9,7 +9,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -20,6 +22,9 @@ const (
 	testSpellEffect        types.SpellKey = "test.spell.effect"
 	testSpellCantripScaled types.SpellKey = "test.spell.cantrip.scaled"
 	testSpellLevelScaled   types.SpellKey = "test.spell.level.scaled"
+	testSpellSave          types.SpellKey = "test.spell.save"
+	testSpellSaveZero      types.SpellKey = "test.spell.save.zero"
+	testSpellSaveAOE       types.SpellKey = "test.spell.save.aoe"
 )
 
 func init() {
@@ -59,6 +64,34 @@ func init() {
 			DicePerSpellLevel: [10]dice.Dice{2: {dice.D6}},
 		},
 	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:          testSpellSave,
+		DirectDamage: true,
+		DamageDice:   dice.Dice{dice.D4},
+		DamageType:   types.DamageForce,
+		SavingThrow:  &types.SavingThrow{Stat: types.Dexterity, HalfDamage: true},
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:          testSpellSaveZero,
+		DirectDamage: true,
+		DamageDice:   dice.Dice{dice.D4},
+		DamageType:   types.DamageForce,
+		SavingThrow:  &types.SavingThrow{Stat: types.Dexterity, HalfDamage: false},
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:          testSpellSaveAOE,
+		DirectDamage: true,
+		DamageDice:   dice.Dice{dice.D4},
+		DamageType:   types.DamageForce,
+		SavingThrow:  &types.SavingThrow{Stat: types.Dexterity, HalfDamage: true},
+		TargetingSpec: targeting.TargetSpec{
+			Mode: targeting.TargetArea,
+			AreaSpec: types.AreaSpec{
+				Shape:  types.AreaSphere,
+				Radius: 2,
+			},
+		},
+	})
 }
 
 func makeSpellCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
@@ -71,6 +104,9 @@ func makeSpellCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
 		},
 		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
 			return nil, false
+		},
+		ActorPosLookup: func(id types.ActorID) (types.Pos, bool) {
+			return types.Pos{}, false
 		},
 	}
 }
@@ -475,6 +511,190 @@ func assertEventOrder(t *testing.T, evts []events.Event, expected ...events.Even
 	}
 }
 
+// TestResolveCastIntent_SaveFail verifies a failed save emits full damage.
+func TestResolveCastIntent_SaveFail(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 1}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, testSpellSave),
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellSave, 1))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEventOrder(t, evts,
+		events.TurnBudgetSpent{},
+		events.SpellCast{},
+		events.SpellSlotUsed{},
+		events.Targeted{},
+		events.SavingThrow{},
+		events.DealDamage{},
+	)
+}
+
+// TestResolveCastIntent_SaveSuccess_Half verifies a successful save with HalfDamage emits half damage.
+func TestResolveCastIntent_SaveSuccess_Half(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// Val=20: D20=20 ≥ DC14 → saved; D4=20 → base=20, halved=10
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, testSpellSave),
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellSave, 1))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEventOrder(t, evts,
+		events.TurnBudgetSpent{},
+		events.SpellCast{},
+		events.SpellSlotUsed{},
+		events.Targeted{},
+		events.SavingThrow{},
+		events.DealDamage{},
+	)
+
+	var dmg events.DealDamage
+	for _, e := range evts {
+		if d, ok := e.(events.DealDamage); ok {
+			dmg = d
+		}
+	}
+	if dmg.Amount != 10 {
+		t.Errorf("SaveSuccess_Half: want damage 10, got %d", dmg.Amount)
+	}
+}
+
+// TestResolveCastIntent_SaveSuccess_Zero verifies a successful save with HalfDamage=false emits no damage.
+func TestResolveCastIntent_SaveSuccess_Zero(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, testSpellSaveZero),
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellSaveZero, 1))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			t.Error("expected no DealDamage on save with HalfDamage=false")
+		}
+	}
+}
+
+// TestResolveCastIntent_SavingThrowEvent verifies SavingThrow event fields.
+// DC = 8 + 3 (prof) + 3 (Int:16 mod) = 14; target Dex:10 → bonus 0; Val=1 → total=1, fail.
+func TestResolveCastIntent_SavingThrowEvent(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 1}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, testSpellSave),
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellSave, 1))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var st events.SavingThrow
+	var found bool
+	for _, e := range evts {
+		if s, ok := e.(events.SavingThrow); ok {
+			st = s
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected SavingThrow event")
+	}
+	if st.ActorID != targetID {
+		t.Errorf("SavingThrow.ActorID: want %d, got %d", targetID, st.ActorID)
+	}
+	if st.Stat != types.Dexterity {
+		t.Errorf("SavingThrow.Stat: want Dexterity, got %v", st.Stat)
+	}
+	if st.DC != 14 {
+		t.Errorf("SavingThrow.DC: want 14, got %d", st.DC)
+	}
+	if st.Roll != 1 {
+		t.Errorf("SavingThrow.Roll: want 1, got %d", st.Roll)
+	}
+	if st.Total != 1 {
+		t.Errorf("SavingThrow.Total: want 1, got %d", st.Total)
+	}
+	if st.Success {
+		t.Error("SavingThrow.Success: want false, got true")
+	}
+}
+
+// TestResolveCastIntent_AOESave verifies AOE: both actors in the area get SavingThrow and DealDamage.
+func TestResolveCastIntent_AOESave(t *testing.T) {
+	casterID := types.ActorID(1)
+	target1ID := types.ActorID(2)
+	target2ID := types.ActorID(3)
+
+	w := world.New(10, 10)
+	_ = w.PlaceActor(target1ID, types.Pos{X: 5, Y: 5})
+	_ = w.PlaceActor(target2ID, types.Pos{X: 5, Y: 6})
+
+	actors := map[types.ActorID]*testutil.Actor{
+		casterID:  newSpellCaster(casterID, testSpellSaveAOE),
+		target1ID: newSpellTarget(target1ID),
+		target2ID: newSpellTarget(target2ID),
+	}
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 1}, actors)
+	ctx.World = w
+	ctx.ActorPosLookup = func(id types.ActorID) (types.Pos, bool) {
+		if id == casterID {
+			return types.Pos{X: 0, Y: 0}, true
+		}
+		return types.Pos{}, false
+	}
+
+	i := intent.IntentCast{
+		CasterID:  casterID,
+		SpellKey:  testSpellSaveAOE,
+		ClassKey:  types.ClassWizard,
+		SlotLevel: 1,
+		Pos:       types.Pos{X: 5, Y: 5},
+	}
+
+	evts, err := ResolveCastIntent(ctx, i)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var saves, damage int
+	for _, e := range evts {
+		switch e.(type) {
+		case events.SavingThrow:
+			saves++
+		case events.DealDamage:
+			damage++
+		}
+	}
+	if saves != 2 {
+		t.Errorf("AOESave: want 2 SavingThrow events, got %d", saves)
+	}
+	if damage != 2 {
+		t.Errorf("AOESave: want 2 DealDamage events, got %d", damage)
+	}
+}
+
 func eventTypeName(e events.Event) string {
 	switch e.(type) {
 	case events.TurnBudgetSpent:
@@ -489,6 +709,8 @@ func eventTypeName(e events.Event) string {
 		return "Attack"
 	case events.DealDamage:
 		return "DealDamage"
+	case events.SavingThrow:
+		return "SavingThrow"
 	default:
 		return "unknown"
 	}

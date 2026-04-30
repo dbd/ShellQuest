@@ -185,7 +185,7 @@ if saved {
 }
 ```
 
-### 6. `internal/domain/resolve/spell_test.go`
+### 6. ✅ `internal/domain/resolve/spell_test.go`
 
 Register `testSpellSave` (`DirectDamage: true`, `SavingThrow: &types.SavingThrow{Stat: types.Dexterity, HalfDamage: true}`) and add:
 
