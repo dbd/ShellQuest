@@ -148,6 +148,13 @@ func Modifier(actor Stater, stat types.Stat) int {
 	return actor.Stats().Modifier(stat)
 }
 
+func SavingThrowDC(actor Stater, stat types.Stat) int {
+	base := 8
+	base += actor.ProficiencyBonus()
+	base += Modifier(actor, stat)
+	return base
+}
+
 func SavingThrowBonus(actor Stater, stat types.Stat) int {
 	base := actor.Stats().Modifier(stat)
 	if actor.Stats().IsProficient(stat) {
@@ -155,6 +162,7 @@ func SavingThrowBonus(actor Stater, stat types.Stat) int {
 	}
 	return base
 }
+
 func SpellAttackBonus(actor Stater, stat types.Stat) int {
 	// Dupe of SavingThrowBonus but both will later diverge when features that
 	// can modify them are implemented.
