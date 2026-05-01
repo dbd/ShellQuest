@@ -73,7 +73,7 @@ type Scaling struct {
 	ByCasterLevel      bool
 	BySpellLevel       bool
 	DicePerSpellLevel  [10]dice.Dice
-	DicePerCasterLevel [21]dice.Die
+	DicePerCasterLevel [21]dice.Dice
 	TargetPerLevel     [10]int
 	DurationPerLevel   [10]Duration
 	BaseDmgPerLevel    [10]int
