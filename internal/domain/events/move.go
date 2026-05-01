@@ -14,3 +14,16 @@ type Move struct {
 func (Move) EventKind() string {
 	return TypeMove
 }
+
+// Move moves the actor to the target position.
+const TypePush = "TypePush"
+
+type Push struct {
+	TargetActorID types.ActorID
+	TargetPos     types.Pos
+	FromPos       types.Pos
+}
+
+func (Push) EventKind() string {
+	return TypePush
+}

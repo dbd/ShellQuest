@@ -38,6 +38,7 @@ const (
 	DamageNecrotic    DamageType = "tag.damage.necrotic"
 	DamageRadiant     DamageType = "tag.damage.radiant"
 	DamageForce       DamageType = "tag.damage.force"
+	DamageThunder     DamageType = "tag.damage.thunder"
 	DamagePsychic     DamageType = "tag.damage.psychic"
 )
 

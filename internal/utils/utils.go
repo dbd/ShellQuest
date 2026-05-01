@@ -15,6 +15,15 @@ func WrapError(err error, er error) error {
 
 }
 
+func Sign(n int) int {
+	if n > 0 {
+		return 1
+	} else if n < 0 {
+		return -1
+	}
+	return 0
+}
+
 // Int extracts an int parameter with default fallback
 // Returns error if key exists but is wrong type
 func Int(params map[string]any, key string, def int) (int, error) {

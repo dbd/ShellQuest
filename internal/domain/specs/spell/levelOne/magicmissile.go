@@ -1,4 +1,4 @@
-package levelone
+package levelOne
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
@@ -13,6 +13,7 @@ func MagicMissile() spell.SpellSpec {
 		Key:          types.SpellMagicMissile,
 		Name:         "Magic Missile",
 		Description:  "Strike a target of your choice with 1d4 dart. 3 darts at level 1.",
+		Cost:         types.CostAction,
 		DamageDice:   dice.Dice{dice.D4},
 		BaseDamage:   1,
 		DamageType:   types.DamageForce,

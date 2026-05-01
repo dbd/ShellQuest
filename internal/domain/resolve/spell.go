@@ -34,11 +34,18 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 	defer end(nil)
 
 	// 3: Check cost
+	spec, ok := registry.GlobalRegistry.Spells.Get(i.SpellKey)
+	if !ok {
+		return evts, fmt.Errorf("%s is not registered", i.SpellKey)
+	}
 	cost := i.Cost
 	if cost <= 0 {
 		// Default to action until there is evidence that there
 		// are free attacks
 		cost = types.CostAction
+		if spec.Cost > 0 {
+			cost = spec.Cost
+		}
 	}
 
 	// 4: Check the economy
@@ -119,6 +126,9 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 
 	// PHASE 3: Start actually doing stuff
 	for _, targetID := range targets {
+		if spec.ExcludeCaster && targetID == caster.ID() {
+			continue
+		}
 		target, ok := ctx.CasterLookup(targetID)
 		if !ok {
 			// log to sink eventually
@@ -171,6 +181,13 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		if spec.Effect != "" {
 			// stub
 			_ = evts
+		}
+		if spec.Move != nil {
+			aEvts, er := handleMove(ctx, caster, target, i, spec, saved)
+			if er != nil {
+				err = utils.WrapError(err, er)
+			}
+			evts = append(evts, aEvts...)
 		}
 	}
 
@@ -252,4 +269,70 @@ func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spe
 	}
 
 	return rollDamage(ctx, caster, target, dctx)
+}
+
+func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, saved bool) ([]events.Event, error) {
+	var evts []events.Event
+	dist := int(spec.Move.Distance)
+	if spec.SavingThrow != nil && saved {
+		if spec.SavingThrow.HalfMove {
+			dist /= 2
+		} else {
+			dist = 0
+		}
+	}
+	targetID := target.ID()
+	if spec.TargetingSpec.Mode == targeting.TargetSelf {
+		targetID = caster.ID()
+	}
+	cPos, ok := ctx.World.PosOf(caster.ID())
+	if !ok {
+		return nil, fmt.Errorf("caster does not exist in world")
+	}
+	fPos, ok := ctx.World.PosOf(targetID)
+	if !ok {
+		return nil, fmt.Errorf("target does not exist in world")
+	}
+	var tPos types.Pos
+	switch spec.Move.Direction {
+	case types.MoveTo:
+		if spec.Move.Teleport {
+			tPos = i.Pos
+			break
+		}
+		tPos = i.Pos
+		path := append(fPos.Path(i.Pos), i.Pos)
+		for j := 0; j < len(path); j++ {
+			tp := path[j]
+			if !ctx.World.IsPassable(tp) {
+				break
+			}
+			tPos = tp
+		}
+	case types.MoveToward:
+		path := fPos.Path(cPos)
+		tPos = fPos
+		for j := 0; j < dist; j++ {
+			tp := path[j]
+			if !ctx.World.IsPassable(tp) {
+				break
+			}
+			tPos = tp
+		}
+	case types.MoveAway:
+		dx := fPos.X - cPos.X
+		dy := fPos.Y - cPos.Y
+		sx := utils.Sign(dx)
+		sy := utils.Sign(dy)
+		tPos = fPos
+		for j := 1; j <= dist; j++ {
+			tp := types.Pos{X: fPos.X + j*sx, Y: fPos.Y + j*sy}
+			if !ctx.World.IsPassable(tp) {
+				break
+			}
+			tPos = tp
+		}
+	}
+	evts = append(evts, events.Push{TargetActorID: targetID, FromPos: fPos, TargetPos: tPos})
+	return evts, nil
 }

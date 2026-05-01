@@ -115,3 +115,11 @@ type AreaSpec struct {
 	Width        DistanceTiles
 	Height       DistanceTiles
 }
+
+type MoveDirection int
+
+const (
+	MoveAway MoveDirection = iota
+	MoveToward
+	MoveTo
+)

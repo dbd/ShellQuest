@@ -54,7 +54,8 @@ func (s Stat) Abbr() string {
 type SavingThrow struct {
 	Stat       Stat
 	Difficulty int
-	HalfDamage bool
+	HalfDamage bool // Only take half damage on save
+	HalfMove   bool // Only pushed half distance on save
 }
 
 // Stats holds core ability scores (D&D standard 3-20, typically 8-18)

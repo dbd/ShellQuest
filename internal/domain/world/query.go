@@ -93,10 +93,21 @@ func (w *World) TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]ty
 		l := int(area.Length)
 		// target is the bottom left corner
 		// y=0 is the top row so decrement to go "up"
-		for y := center.Y; y > center.Y-l; y-- {
-			for x := center.X; x < center.X+l; x++ {
-				tiles = append(tiles, types.Pos{X: x, Y: y})
+		if area.CasterOrigin {
+			l := l / 2
+			for y := center.Y - l; y <= center.Y+l; y++ {
+				for x := center.X - l; x <= center.X+l; x++ {
+					tiles = append(tiles, types.Pos{X: x, Y: y})
+				}
 			}
+
+		} else {
+			for y := center.Y; y > center.Y-l; y-- {
+				for x := center.X; x < center.X+l; x++ {
+					tiles = append(tiles, types.Pos{X: x, Y: y})
+				}
+			}
+
 		}
 		return tiles, nil
 	case types.AreaCone:

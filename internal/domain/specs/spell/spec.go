@@ -11,10 +11,12 @@ type SpellSpec struct {
 	Key            types.SpellKey
 	Name           string
 	Description    string
+	Cost           types.ActionCost
 	DamageDice     dice.Dice
 	BaseDamage     int
 	DamageType     types.DamageType
 	Effect         types.EffectType
+	Move           *SpellMove
 	Concentration  bool
 	CanRitualCast  bool
 	Duration       types.Duration
@@ -28,4 +30,11 @@ type SpellSpec struct {
 	Tags           types.Tags
 	Scaling        types.Scaling
 	TargetingSpec  targeting.TargetSpec
+	ExcludeCaster  bool
+}
+
+type SpellMove struct {
+	Direction types.MoveDirection
+	Distance  types.DistanceTiles
+	Teleport  bool
 }

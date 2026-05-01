@@ -13,6 +13,7 @@ func FireBolt() spell.SpellSpec {
 		Key:         types.SpellFireBolt,
 		Name:        "Fire Bolt",
 		Description: "Hurl a ball of fire doing 1d10 fire damage.",
+		Cost:        types.CostAction,
 		DamageDice:  dice.Dice{dice.D10},
 		DamageType:  types.DamageFire,
 		Duration:    types.DurationInstaneous,

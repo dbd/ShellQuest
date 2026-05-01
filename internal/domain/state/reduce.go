@@ -45,6 +45,8 @@ func Reduce(s *State, e events.Event) []events.Event {
 		return reduceGrantItem(s, ev)
 	case events.Move:
 		return reduceMove(s, ev)
+	case events.Push:
+		return reducePush(s, ev)
 	case events.SpellSlotUsed:
 		return reduceSpellSlotUsed(s, ev)
 	}
