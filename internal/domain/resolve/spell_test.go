@@ -25,7 +25,7 @@ const (
 	testSpellSave          types.SpellKey = "test.spell.save"
 	testSpellSaveZero      types.SpellKey = "test.spell.save.zero"
 	testSpellSaveAOE       types.SpellKey = "test.spell.save.aoe"
-	testSpellPushHalf types.SpellKey = "test.spell.push.half"
+	testSpellPushHalf      types.SpellKey = "test.spell.push.half"
 )
 
 func init() {

@@ -15,11 +15,15 @@ func TestReduceEquipItem_Weapon(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
 
+	before := len(actor.Features())
 	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: itemID})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedWeapon() == nil {
 		t.Error("expected weapon equipped")
+	}
+	if len(a.Features()) != before+1 {
+		t.Errorf("expected %d features after equip, got %d", before+1, len(a.Features()))
 	}
 }
 
@@ -29,11 +33,15 @@ func TestReduceEquipItem_Armor(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
 
+	before := len(actor.Features())
 	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: itemID})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedArmor() == nil {
 		t.Error("expected armor equipped")
+	}
+	if len(a.Features()) != before+1 {
+		t.Errorf("expected %d features after equip, got %d", before+1, len(a.Features()))
 	}
 }
 
@@ -78,12 +86,16 @@ func TestReduceUnequipItem_Weapon(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
 
+	baseline := len(actor.Features())
 	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: itemID})
 	Reduce(s, events.UnequipItem{TargetID: actorID, ItemID: itemID})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedWeapon() != nil {
 		t.Error("expected weapon unequipped")
+	}
+	if len(a.Features()) != baseline {
+		t.Errorf("expected %d features after unequip, got %d", baseline, len(a.Features()))
 	}
 }
 
@@ -93,12 +105,16 @@ func TestReduceUnequipItem_Armor(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
 
+	baseline := len(actor.Features())
 	Reduce(s, events.EquipItem{TargetID: actorID, ItemID: itemID})
 	Reduce(s, events.UnequipItem{TargetID: actorID, ItemID: itemID})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedArmor() != nil {
 		t.Error("expected armor unequipped")
+	}
+	if len(a.Features()) != baseline {
+		t.Errorf("expected %d features after unequip, got %d", baseline, len(a.Features()))
 	}
 }
 
