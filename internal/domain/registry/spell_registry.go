@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell/cantrip"
+	levelone "github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -42,4 +43,5 @@ func (r *SpellRegistry) Get(key types.SpellKey) (spell.SpellSpec, bool) {
 
 func (r *SpellRegistry) RegisterAll() {
 	r.MustRegister(cantrip.FireBolt())
+	r.MustRegister(levelone.MagicMissile())
 }
