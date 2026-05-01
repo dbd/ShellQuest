@@ -12,7 +12,7 @@ func ResolveMoveIntent(ctx Ctx, i intent.IntentMove) ([]events.Event, error) {
 	evts := []events.Event{
 		events.TurnBudgetSpent{ActorID: i.TargetActorID, Cost: types.CostMovement, Distance: types.DistanceTiles(1)},
 	}
-	pos, ok := ctx.ActorPosLookup(i.TargetActorID)
+	pos, ok := ctx.World.PosOf(i.TargetActorID)
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup mover in the world: %d", i.TargetActorID)
 	}

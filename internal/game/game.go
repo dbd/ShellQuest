@@ -67,7 +67,6 @@ func (g *Game) resolveCtx() resolve.Ctx {
 		ActivatorLookup:  g.ActivatorLookup,
 		HoarderLookup:    g.HoarderLookup,
 		ReactorLookup:    g.ReactorLookup,
-		ActorPosLookup:   g.state.World.PosOf,
 		ControllerLookup: g.ControllerLookup,
 		TurnEnderLookup:  g.TurnEnderLookup,
 		CasterLookup:     g.CasterLookup,

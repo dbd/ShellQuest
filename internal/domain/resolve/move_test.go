@@ -6,16 +6,18 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func makeMoveCtx(positions map[types.ActorID]types.Pos) Ctx {
+	w := world.NewSimpleWorld()
+	for id, pos := range positions {
+		_ = w.PlaceActor(id, pos)
+	}
 	return Ctx{
-		Sink: trace.NopSink{},
-		ActorPosLookup: func(id types.ActorID) (types.Pos, bool) {
-			p, ok := positions[id]
-			return p, ok
-		},
+		Sink:  trace.NopSink{},
+		World: w,
 	}
 }
 

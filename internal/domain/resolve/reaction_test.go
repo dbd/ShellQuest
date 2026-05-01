@@ -7,36 +7,34 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func makeReactCtx(
 	actors map[types.ActorID]*testutil.Actor,
-	positions map[types.ActorID]types.Pos,
+	w *world.World,
 ) Ctx {
 	return Ctx{
-		Sink: trace.NopSink{},
+		Sink:  trace.NopSink{},
+		World: w,
 		ReactorLookup: func(id types.ActorID) (Reactor, bool) {
 			a, ok := actors[id]
 			return a, ok
 		},
-		ActorPosLookup: func(id types.ActorID) (types.Pos, bool) {
-			p, ok := positions[id]
-			return p, ok
-		},
 	}
 }
 
-func bothInWorld(reactorID, initiatorID types.ActorID) map[types.ActorID]types.Pos {
-	return map[types.ActorID]types.Pos{
-		reactorID:   {X: 1, Y: 1},
-		initiatorID: {X: 2, Y: 1},
-	}
+func bothInWorld(reactorID, initiatorID types.ActorID) *world.World {
+	w := world.NewSimpleWorld()
+	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
+	_ = w.PlaceActor(initiatorID, types.Pos{X: 2, Y: 1})
+	return w
 }
 
 func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
-	ctx := makeReactCtx(map[types.ActorID]*testutil.Actor{}, map[types.ActorID]types.Pos{})
+	ctx := makeReactCtx(map[types.ActorID]*testutil.Actor{}, world.NewSimpleWorld())
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   1,
 		InitiatorActorID: 2,
@@ -52,7 +50,7 @@ func TestResolveReactIntent_InitiatorNotFound(t *testing.T) {
 		map[types.ActorID]*testutil.Actor{
 			reactorID: testutil.NewMockActor(reactorID),
 		},
-		map[types.ActorID]types.Pos{},
+		world.NewSimpleWorld(),
 	)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
@@ -71,7 +69,7 @@ func TestResolveReactIntent_ReactorPosNotFound(t *testing.T) {
 			reactorID:   testutil.NewMockActor(reactorID),
 			initiatorID: testutil.NewMockActor(initiatorID),
 		},
-		map[types.ActorID]types.Pos{},
+		world.NewSimpleWorld(), // neither actor placed
 	)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
@@ -85,15 +83,15 @@ func TestResolveReactIntent_ReactorPosNotFound(t *testing.T) {
 func TestResolveReactIntent_InitiatorPosNotFound(t *testing.T) {
 	reactorID := types.ActorID(1)
 	initiatorID := types.ActorID(2)
+	w := world.NewSimpleWorld()
+	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
+	// initiatorID intentionally not placed
 	ctx := makeReactCtx(
 		map[types.ActorID]*testutil.Actor{
 			reactorID:   testutil.NewMockActor(reactorID),
 			initiatorID: testutil.NewMockActor(initiatorID),
 		},
-		map[types.ActorID]types.Pos{
-			reactorID: {X: 1, Y: 1},
-			// initiatorID intentionally absent
-		},
+		w,
 	)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
@@ -114,6 +112,7 @@ func TestResolveReactIntent_NoHooks_ReturnsEmpty(t *testing.T) {
 		},
 		bothInWorld(reactorID, initiatorID),
 	)
+
 	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
@@ -162,11 +161,11 @@ func TestResolveReactIntent_HookReturnsError(t *testing.T) {
 
 // positionsForOA sets up positions so CanReact returns true for TriggerAfterMove:
 // reactor at (1,1), initiator moves FROM (2,1) [adjacent] TO (3,1) [not adjacent].
-func positionsForOA(reactorID, initiatorID types.ActorID) (map[types.ActorID]types.Pos, types.Pos) {
-	return map[types.ActorID]types.Pos{
-		reactorID:   {X: 1, Y: 1},
-		initiatorID: {X: 3, Y: 1},
-	}, types.Pos{X: 2, Y: 1} // initiatorFromPos
+func positionsForOA(reactorID, initiatorID types.ActorID) (*world.World, types.Pos) {
+	w := world.NewSimpleWorld()
+	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
+	_ = w.PlaceActor(initiatorID, types.Pos{X: 3, Y: 1})
+	return w, types.Pos{X: 2, Y: 1} // initiatorFromPos
 }
 
 func TestResolveReactIntent_CannotReact_Skips(t *testing.T) {

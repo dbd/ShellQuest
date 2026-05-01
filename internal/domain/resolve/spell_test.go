@@ -95,18 +95,20 @@ func init() {
 }
 
 func makeSpellCtx(rng RNG, actors map[types.ActorID]*testutil.Actor) Ctx {
+	w := world.NewSimpleWorld()
+	for id := range actors {
+		_ = w.PlaceActor(id, types.Pos{X: int(id), Y: 1})
+	}
 	return Ctx{
-		RNG:  rng,
-		Sink: trace.NopSink{},
+		RNG:   rng,
+		Sink:  trace.NopSink{},
+		World: w,
 		CasterLookup: func(id types.ActorID) (Caster, bool) {
 			a, ok := actors[id]
 			return a, ok
 		},
 		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
 			return nil, false
-		},
-		ActorPosLookup: func(id types.ActorID) (types.Pos, bool) {
-			return types.Pos{}, false
 		},
 	}
 }
@@ -658,12 +660,7 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 	}
 	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 1}, actors)
 	ctx.World = w
-	ctx.ActorPosLookup = func(id types.ActorID) (types.Pos, bool) {
-		if id == casterID {
-			return types.Pos{X: 0, Y: 0}, true
-		}
-		return types.Pos{}, false
-	}
+	_ = w.PlaceActor(casterID, types.Pos{X: 0, Y: 0})
 
 	i := intent.IntentCast{
 		CasterID:  casterID,

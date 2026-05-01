@@ -24,13 +24,13 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
 		return nil, err
 	}
-	rpos, ok := ctx.ActorPosLookup(i.ReactorActorID)
+	rpos, ok := ctx.World.PosOf(i.ReactorActorID)
 	if !ok {
 		err := fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
 		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup reacter in world", err))
 		return nil, err
 	}
-	ipos, ok := ctx.ActorPosLookup(i.InitiatorActorID)
+	ipos, ok := ctx.World.PosOf(i.InitiatorActorID)
 	if !ok {
 		err := fmt.Errorf("failed to lookup reactor in the world: %d", i.InitiatorActorID)
 		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup initiator in world", err))
