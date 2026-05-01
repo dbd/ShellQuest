@@ -78,7 +78,6 @@ type Ctx struct {
 	CombatantLookup  func(id types.ActorID) (Combatant, bool)
 	ActivatorLookup  func(id types.ActorID) (Activator, bool)
 	HoarderLookup    func(id types.ActorID) (Hoarder, bool)
-	ActorPosLookup   func(id types.ActorID) (types.Pos, bool)
 	ReactorLookup    func(id types.ActorID) (Reactor, bool)
 	ControllerLookup func(id types.ActorID) (controller.Controller, bool)
 	TurnEnderLookup  func(id types.ActorID) (TurnEnder, bool)

@@ -104,7 +104,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
 	targets := i.TargetIDs
-	cPos, ok := ctx.ActorPosLookup(i.CasterID)
+	cPos, ok := ctx.World.PosOf(i.CasterID)
 	if !ok {
 		return nil, fmt.Errorf("caster does not exist in world")
 	}
@@ -124,7 +124,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 			// log to sink eventually
 			continue
 		}
-		tPos, ok := ctx.ActorPosLookup(targetID)
+		tPos, ok := ctx.World.PosOf(targetID)
 		if !ok {
 			return nil, fmt.Errorf("target does not exist in world")
 		}
