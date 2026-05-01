@@ -25,6 +25,7 @@ const (
 	testSpellSave          types.SpellKey = "test.spell.save"
 	testSpellSaveZero      types.SpellKey = "test.spell.save.zero"
 	testSpellSaveAOE       types.SpellKey = "test.spell.save.aoe"
+	testSpellPushHalf types.SpellKey = "test.spell.push.half"
 )
 
 func init() {
@@ -91,6 +92,16 @@ func init() {
 				Radius: 2,
 			},
 		},
+	})
+	// push.half: no real spell has HalfMove=true; single-target CON save push
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:           testSpellPushHalf,
+		DirectDamage:  true,
+		DamageDice:    dice.Dice{dice.D4},
+		DamageType:    types.DamageThunder,
+		SavingThrow:   &types.SavingThrow{Stat: types.Constitution, HalfDamage: false, HalfMove: true},
+		Move:          &spell.SpellMove{Direction: types.MoveAway, Distance: 2},
+		TargetingSpec: targeting.TargetSpec{LOEExempt: true},
 	})
 }
 
@@ -876,6 +887,187 @@ func TestMagicMissile_UpcastLevel2(t *testing.T) {
 	}
 }
 
+// thunderwaveCtx builds a world with caster at {5,5} and target at tPos, and returns a Ctx using
+// types.SpellThunderwave. The cube AOE (CasterOrigin, Length=3) covers {4..6, 4..6}.
+func thunderwaveCtx(t *testing.T, rng testutil.FixedRNGVal, casterID, targetID types.ActorID, tPos types.Pos) Ctx {
+	t.Helper()
+	w := world.New(10, 10)
+	_ = w.PlaceActor(casterID, types.Pos{X: 5, Y: 5})
+	_ = w.PlaceActor(targetID, tPos)
+	actors := map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, types.SpellThunderwave),
+		targetID: newSpellTarget(targetID),
+	}
+	ctx := makeSpellCtx(rng, actors)
+	ctx.World = w
+	return ctx
+}
+
+func thunderwaveIntent(casterID types.ActorID) intent.IntentCast {
+	return intent.IntentCast{
+		CasterID:  casterID,
+		SpellKey:  types.SpellThunderwave,
+		ClassKey:  types.ClassWizard,
+		SlotLevel: 1,
+	}
+}
+
+// TestResolveCastIntent_PushOnFail verifies a failed CON save pushes the target 2 tiles away.
+// caster at {5,5}, target at {6,5}; push direction +X → TargetPos {8,5}.
+func TestResolveCastIntent_PushOnFail(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// Val=1: CON save total = 1 + (-5 mod) = -4 < DC 14 → fail → full push 2 tiles
+	ctx := thunderwaveCtx(t, testutil.FixedRNGVal{Val: 1}, casterID, targetID, types.Pos{X: 6, Y: 5})
+
+	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(casterID))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var push events.Push
+	var found bool
+	for _, e := range evts {
+		if p, ok := e.(events.Push); ok {
+			push = p
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected events.Push")
+	}
+	wantPos := types.Pos{X: 8, Y: 5}
+	if push.TargetPos != wantPos {
+		t.Errorf("PushOnFail: TargetPos want %v, got %v", wantPos, push.TargetPos)
+	}
+	if push.FromPos != (types.Pos{X: 6, Y: 5}) {
+		t.Errorf("PushOnFail: FromPos want {6,5}, got %v", push.FromPos)
+	}
+}
+
+// TestResolveCastIntent_NoPushOnSave verifies a successful save with HalfMove=false emits Push at FromPos.
+func TestResolveCastIntent_NoPushOnSave(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// Val=20: CON save total = 20 + (-5) = 15 ≥ DC 14 → success; HalfMove=false → dist=0
+	ctx := thunderwaveCtx(t, testutil.FixedRNGVal{Val: 20}, casterID, targetID, types.Pos{X: 6, Y: 5})
+
+	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(casterID))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var push events.Push
+	var found bool
+	for _, e := range evts {
+		if p, ok := e.(events.Push); ok {
+			push = p
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected events.Push")
+	}
+	fromPos := types.Pos{X: 6, Y: 5}
+	if push.TargetPos != fromPos {
+		t.Errorf("NoPushOnSave: TargetPos want %v (no movement), got %v", fromPos, push.TargetPos)
+	}
+}
+
+// TestResolveCastIntent_PushHalfOnSave verifies a successful save with HalfMove=true pushes 1 tile.
+func TestResolveCastIntent_PushHalfOnSave(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// Val=20: CON save succeeds; HalfMove=true → dist=2/2=1
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, testSpellPushHalf),
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellPushHalf, 1))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var push events.Push
+	var found bool
+	for _, e := range evts {
+		if p, ok := e.(events.Push); ok {
+			push = p
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected events.Push")
+	}
+	// target at {2,1}, push direction +X, 1 tile → {3,1}
+	wantPos := types.Pos{X: 3, Y: 1}
+	if push.TargetPos != wantPos {
+		t.Errorf("PushHalfOnSave: TargetPos want %v, got %v", wantPos, push.TargetPos)
+	}
+}
+
+// TestResolveCastIntent_PushBlockedByWall verifies a wall in the push path stops movement at FromPos.
+func TestResolveCastIntent_PushBlockedByWall(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// Val=1: save fails → full dist=2, but wall immediately in the push path stops it
+	ctx := thunderwaveCtx(t, testutil.FixedRNGVal{Val: 1}, casterID, targetID, types.Pos{X: 6, Y: 5})
+	ctx.World.SetWall(types.Pos{X: 7, Y: 5})
+
+	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(casterID))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var push events.Push
+	var found bool
+	for _, e := range evts {
+		if p, ok := e.(events.Push); ok {
+			push = p
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected events.Push")
+	}
+	fromPos := types.Pos{X: 6, Y: 5}
+	if push.TargetPos != fromPos {
+		t.Errorf("PushBlockedByWall: TargetPos want %v (blocked), got %v", fromPos, push.TargetPos)
+	}
+}
+
+// TestResolveCastIntent_ExcludesCaster verifies ExcludeCaster=true skips the caster in the AOE target list.
+// Thunderwave: cube CasterOrigin Length=3 → half=1 → area {4..6, 4..6}; caster {5,5} and target {5,6} both inside.
+func TestResolveCastIntent_ExcludesCaster(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	ctx := thunderwaveCtx(t, testutil.FixedRNGVal{Val: 1}, casterID, targetID, types.Pos{X: 5, Y: 6})
+
+	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(casterID))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var targeted int
+	for _, e := range evts {
+		if ev, ok := e.(events.Targeted); ok {
+			targeted++
+			if ev.TargetActorID == casterID {
+				t.Error("ExcludesCaster: caster must not be targeted")
+			}
+		}
+	}
+	if targeted != 1 {
+		t.Errorf("ExcludesCaster: want 1 Targeted event, got %d", targeted)
+	}
+}
+
 func eventTypeName(e events.Event) string {
 	switch e.(type) {
 	case events.TurnBudgetSpent:
@@ -892,6 +1084,8 @@ func eventTypeName(e events.Event) string {
 		return "DealDamage"
 	case events.SavingThrow:
 		return "SavingThrow"
+	case events.Push:
+		return "Push"
 	default:
 		return "unknown"
 	}

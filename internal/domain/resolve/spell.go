@@ -74,10 +74,6 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 	}
 
 	// 7. Check if the specs exists
-	spec, ok := registry.GlobalRegistry.Spells.Get(i.SpellKey)
-	if !ok {
-		return evts, fmt.Errorf("%s is not registered", i.SpellKey)
-	}
 	class, ok := registry.GlobalRegistry.Classes.Get(i.ClassKey)
 	if !ok {
 		return evts, fmt.Errorf("%s is not registered", i.ClassKey)
