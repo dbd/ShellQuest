@@ -15,7 +15,6 @@ type SpellSpec struct {
 	DamageType     types.DamageType
 	Effect         types.EffectType
 	Concentration  bool
-	Prepared       bool
 	CanRitualCast  bool
 	Duration       types.Duration
 	SavingThrow    *types.SavingThrow
