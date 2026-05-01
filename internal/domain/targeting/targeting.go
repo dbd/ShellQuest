@@ -12,6 +12,7 @@ const (
 	TargetNone TargetMode = iota
 	TargetSelf
 	TargetActor
+	TargetMultiActor
 	TargetTile
 	TargetArea
 )
