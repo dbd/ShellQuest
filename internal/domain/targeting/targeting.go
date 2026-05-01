@@ -22,6 +22,7 @@ type TargetSpec struct {
 	RangeNormal   types.DistanceTiles
 	RangeLong     types.DistanceTiles
 	RequiresLOS   bool
+	LOEExempt     bool // Most spells requires a "clear path" (SRD 5.2.1 pg. 106). Dimension door does not
 	World         world.World
 	Filter        Filter
 	AllowDead     bool

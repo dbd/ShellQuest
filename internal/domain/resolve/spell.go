@@ -104,16 +104,13 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
 	targets := i.TargetIDs
+	cPos, ok := ctx.ActorPosLookup(i.CasterID)
+	if !ok {
+		return nil, fmt.Errorf("caster does not exist in world")
+	}
 	if spec.TargetingSpec.Mode == targeting.TargetArea && spec.TargetingSpec.AreaSpec.Shape != types.AreaNone {
-		if ctx.World == nil {
-			return nil, fmt.Errorf("tried to resolve AoE spell but world not set in ctx")
-		}
-		origin, ok := ctx.ActorPosLookup(i.CasterID)
-		if !ok {
-			return nil, fmt.Errorf("actor does not exist in world")
-		}
 		var er error
-		targets, er = ctx.World.ActorsInArea(origin, i.Pos, spec.TargetingSpec.AreaSpec)
+		targets, er = ctx.World.ActorsInArea(cPos, i.Pos, spec.TargetingSpec.AreaSpec)
 		if er != nil {
 			err = utils.WrapError(err, er)
 			return nil, err
@@ -126,6 +123,13 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		if !ok {
 			// log to sink eventually
 			continue
+		}
+		tPos, ok := ctx.ActorPosLookup(targetID)
+		if !ok {
+			return nil, fmt.Errorf("target does not exist in world")
+		}
+		if !spec.TargetingSpec.LOEExempt && !ctx.World.HasLineOfSight(cPos, tPos) {
+			return nil, fmt.Errorf("spell must have clear path to target")
 		}
 		evts = append(evts,
 			events.Targeted{SourceActorID: i.CasterID, TargetActorID: targetID},
