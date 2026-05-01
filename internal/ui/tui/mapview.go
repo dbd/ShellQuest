@@ -8,19 +8,28 @@ import (
 	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 )
 
-func renderMap(ctx RenderCtx, width, height int) string {
+func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 	var b strings.Builder
 	m := ctx.frame.Map
-	rows := m.Glyphs
-	if height > 1 && len(rows) > height {
-		rows = rows[:height]
-	}
-	for yIdx, row := range rows {
-		for x, glyph := range row {
-			if m.World != nil && m.World.IsOpaque(types.Pos{X: x, Y: yIdx}) {
-				b.WriteString(GetWallBorderCharacter(m.World, x, yIdx))
+
+	viewW := width
+	viewH := height - 1
+
+	for dy := 0; dy < viewH; dy++ {
+		worldY := camY + dy
+		if worldY >= len(m.Glyphs) {
+			break
+		}
+		row := m.Glyphs[worldY]
+		for dx := 0; dx < viewW; dx++ {
+			worldX := camX + dx
+			if worldX >= len(row) {
+				break
+			}
+			if m.World != nil && m.World.IsOpaque(types.Pos{X: worldX, Y: worldY}) {
+				b.WriteString(GetWallBorderCharacter(m.World, worldX, worldY))
 			} else {
-				b.WriteString(getGlyphStyle(glyph))
+				b.WriteString(getGlyphStyle(row[worldX]))
 			}
 		}
 		b.WriteByte('\n')
