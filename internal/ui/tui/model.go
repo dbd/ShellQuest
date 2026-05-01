@@ -32,6 +32,7 @@ type Model struct {
 	sink                 trace.Sink
 	pendingDX, pendingDY int
 	pendingMovementKey   bool
+	camX, camY           int
 }
 
 func NewModel(cl *client.Client) Model {
@@ -58,9 +59,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.reactionsList.SetWidth((m.width - 4) / 3)
 		m.rctx.targetList.SetHeight((m.height - 6) / 2)
 		m.rctx.targetList.SetWidth((m.width - 4) / 3)
+		m.updateCamera()
 	case frameMsg:
 		m.frame = msg.frame
 		m.rctx.frame = *m.frame
+		m.updateCamera()
 		return m, waitForFrame(m.cl)
 	case chordMsg:
 		if m.pendingMovementKey {
@@ -191,6 +194,29 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m *Model) updateCamera() {
+	if m.frame == nil {
+		return
+	}
+	h := m.height - 2
+	w := m.width - 6
+	sideW := w / 4
+	mapW := w - sideW*2
+	viewW := mapW - 2
+	viewH := h - 2
+	if viewW <= 0 || viewH <= 0 {
+		return
+	}
+	p, ok := m.cl.PlayerPos()
+	if !ok {
+		return
+	}
+	mw := m.frame.Map.Width
+	mh := m.frame.Map.Height
+	m.camX = max(0, min(p.X-viewW/2, mw-viewW))
+	m.camY = max(0, min(p.Y-viewH/2, mh-viewH))
+}
+
 func (m Model) View() tea.View {
 	// borders at top and bottom
 	h := m.height - 2
@@ -201,7 +227,7 @@ func (m Model) View() tea.View {
 
 	body := lipgloss.JoinHorizontal(lipgloss.Top,
 		renderSidebar(m.rctx, sideW, h),
-		renderMap(m.rctx, mapW, h),
+		renderMap(m.rctx, mapW, h, m.camX, m.camY),
 		renderLogs(m.rctx, sideW, h),
 	)
 

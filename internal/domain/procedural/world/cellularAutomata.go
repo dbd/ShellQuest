@@ -1,8 +1,6 @@
 package world
 
 import (
-	"fmt"
-
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 )
@@ -10,7 +8,6 @@ import (
 func (g *WorldGenerator) CellularAutomataGenerate() (*domain_world.World, error) {
 	w := domain_world.New(g.Spec.Width, g.Spec.Height)
 	tilesToFill := int(float64(g.Spec.Height*g.Spec.Width) * g.Spec.FillRatio)
-	fmt.Printf("Seed: %d\n", g.Rng.Seed())
 
 	for x := 0; x < g.Spec.Width; x++ {
 		w.SetWall(types.Pos{X: x, Y: 0})

@@ -252,6 +252,14 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	c.frame.Log = append(c.frame.Log, snap.LogEvents...)
 }
 
+func (c *Client) PlayerPos() (types.Pos, bool) {
+	if _, ok := c.playerIds[c.currentActor]; !ok {
+		return types.Pos{}, false
+	}
+	pos, ok := c.frame.Map.ActorPos[c.currentActor]
+	return pos, ok
+}
+
 func (c *Client) CurrentActorFrame() ActorFrame {
 	for _, pt := range c.frame.Actors {
 		if pt.id == c.currentActor {
