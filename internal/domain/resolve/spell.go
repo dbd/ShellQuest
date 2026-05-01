@@ -194,7 +194,7 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 		base += d.Roll(ctx.RNG)
 	}
 	if spec.Scaling.ByCasterLevel {
-		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; d != 0 {
+		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
 			base += d.Roll(ctx.RNG)
 		}
 	}
@@ -226,7 +226,7 @@ func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spe
 		base += d.Roll(ctx.RNG)
 	}
 	if spec.Scaling.ByCasterLevel {
-		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; d != 0 {
+		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
 			base += d.Roll(ctx.RNG)
 		}
 	}

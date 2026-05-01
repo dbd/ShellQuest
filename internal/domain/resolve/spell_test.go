@@ -51,7 +51,7 @@ func init() {
 		DamageType: types.DamageFire,
 		Scaling: types.Scaling{
 			ByCasterLevel:      true,
-			DicePerCasterLevel: [21]dice.Die{5: dice.D6},
+			DicePerCasterLevel: [21]dice.Dice{5: {dice.D6}},
 		},
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
