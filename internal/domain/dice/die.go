@@ -44,3 +44,11 @@ func RepeatDie(d Die, n int) Dice {
 	}
 	return out
 }
+
+func (d Dice) Roll(rng RNG) int {
+	sum := 0
+	for _, die := range d {
+		sum += die.Roll(rng)
+	}
+	return sum
+}
