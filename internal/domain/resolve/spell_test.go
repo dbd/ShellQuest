@@ -143,11 +143,11 @@ func TestResolveCastIntent_AttackHit(t *testing.T) {
 	targetID := types.ActorID(2)
 
 	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
-		casterID: newSpellCaster(casterID, testSpellAttack),
+		casterID: newSpellCaster(casterID, types.SpellFireBolt),
 		targetID: newSpellTarget(targetID),
 	})
 
-	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellAttack, 1))
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, types.SpellFireBolt, 0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -168,11 +168,11 @@ func TestResolveCastIntent_AttackMiss(t *testing.T) {
 	targetID := types.ActorID(2)
 
 	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 1}, map[types.ActorID]*testutil.Actor{
-		casterID: newSpellCaster(casterID, testSpellAttack),
+		casterID: newSpellCaster(casterID, types.SpellFireBolt),
 		targetID: newSpellTarget(targetID),
 	})
 
-	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellAttack, 1))
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, types.SpellFireBolt, 0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -391,21 +391,21 @@ func TestResolveCastIntent_CantripScaling(t *testing.T) {
 	casterID := types.ActorID(1)
 	targetID := types.ActorID(2)
 
-	// Level 5 actor: DicePerCasterLevel[5] = D6.
-	// FixedRNGVal{20}: natural 20 hits, base D10 = 20, scaling D6 = 20 → total 40.
+	// Fire Bolt at level 5: DicePerCasterLevel[5] = {D10}.
+	// FixedRNGVal{20}: natural 20 hits, base D10 = 20, scaling D10 = 20 → total 40.
 	caster := testutil.NewMockActor(casterID).
 		WithStats(types.Stats{Int: 10}).
 		WithProfBonus(2).
 		WithClasses(map[types.ClassKey]int{types.ClassWizard: 5}).
-		WithSpellClass(testSpellCantripScaled, types.ClassWizard).
-		WithPreparedSpells(testSpellCantripScaled)
+		WithSpellClass(types.SpellFireBolt, types.ClassWizard).
+		WithPreparedSpells(types.SpellFireBolt)
 
 	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
 		casterID: caster,
 		targetID: newSpellTarget(targetID),
 	})
 
-	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, testSpellCantripScaled, 0))
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, types.SpellFireBolt, 0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -417,7 +417,7 @@ func TestResolveCastIntent_CantripScaling(t *testing.T) {
 		}
 	}
 
-	// base D10(20) + cantrip D6(20) = 40; without scaling it would be 20
+	// base D10(20) + cantrip D10(20) = 40; without scaling it would be 20
 	if dmg.Amount != 40 {
 		t.Errorf("CantripScaling: want damage 40, got %d", dmg.Amount)
 	}
@@ -689,6 +689,190 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 	}
 	if damage != 2 {
 		t.Errorf("AOESave: want 2 DealDamage events, got %d", damage)
+	}
+}
+
+func TestFireBolt_Level11Scales(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// DicePerCasterLevel[11] = {D10, D10}: base D10(20) + 2×D10(20) = 60.
+	caster := testutil.NewMockActor(casterID).
+		WithStats(types.Stats{Int: 10}).
+		WithProfBonus(2).
+		WithClasses(map[types.ClassKey]int{types.ClassWizard: 11}).
+		WithSpellClass(types.SpellFireBolt, types.ClassWizard).
+		WithPreparedSpells(types.SpellFireBolt)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		casterID: caster,
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, types.SpellFireBolt, 0))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var dmg events.DealDamage
+	for _, e := range evts {
+		if d, ok := e.(events.DealDamage); ok {
+			dmg = d
+		}
+	}
+	if dmg.Amount != 60 {
+		t.Errorf("FireBolt level 11: want 60 (3d10), got %d", dmg.Amount)
+	}
+}
+
+func TestFireBolt_Level17Scales(t *testing.T) {
+	casterID := types.ActorID(1)
+	targetID := types.ActorID(2)
+
+	// DicePerCasterLevel[17] = {D10, D10, D10}: base D10(20) + 3×D10(20) = 80.
+	caster := testutil.NewMockActor(casterID).
+		WithStats(types.Stats{Int: 10}).
+		WithProfBonus(2).
+		WithClasses(map[types.ClassKey]int{types.ClassWizard: 17}).
+		WithSpellClass(types.SpellFireBolt, types.ClassWizard).
+		WithPreparedSpells(types.SpellFireBolt)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
+		casterID: caster,
+		targetID: newSpellTarget(targetID),
+	})
+
+	evts, err := ResolveCastIntent(ctx, castIntent(casterID, targetID, types.SpellFireBolt, 0))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var dmg events.DealDamage
+	for _, e := range evts {
+		if d, ok := e.(events.DealDamage); ok {
+			dmg = d
+		}
+	}
+	if dmg.Amount != 80 {
+		t.Errorf("FireBolt level 17: want 80 (4d10), got %d", dmg.Amount)
+	}
+}
+
+func TestMagicMissile_AlwaysHits(t *testing.T) {
+	casterID := types.ActorID(1)
+	t1, t2, t3 := types.ActorID(2), types.ActorID(3), types.ActorID(4)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 4}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, types.SpellMagicMissile),
+		t1:       newSpellTarget(t1),
+		t2:       newSpellTarget(t2),
+		t3:       newSpellTarget(t3),
+	})
+
+	i := intent.IntentCast{
+		CasterID:  casterID,
+		TargetIDs: []types.ActorID{t1, t2, t3},
+		SpellKey:  types.SpellMagicMissile,
+		ClassKey:  types.ClassWizard,
+		SlotLevel: 1,
+	}
+	evts, err := ResolveCastIntent(ctx, i)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, e := range evts {
+		if _, ok := e.(events.Attack); ok {
+			t.Error("Magic Missile must not emit Attack event")
+		}
+	}
+	var damage int
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			damage++
+		}
+	}
+	if damage != 3 {
+		t.Errorf("want 3 DealDamage events (3 darts), got %d", damage)
+	}
+}
+
+func TestMagicMissile_DartDamage(t *testing.T) {
+	// FixedRNG{4}: D4 = 4, +1 = 5 force per dart.
+	casterID := types.ActorID(1)
+	t1, t2, t3 := types.ActorID(2), types.ActorID(3), types.ActorID(4)
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 4}, map[types.ActorID]*testutil.Actor{
+		casterID: newSpellCaster(casterID, types.SpellMagicMissile),
+		t1:       newSpellTarget(t1),
+		t2:       newSpellTarget(t2),
+		t3:       newSpellTarget(t3),
+	})
+
+	i := intent.IntentCast{
+		CasterID:  casterID,
+		TargetIDs: []types.ActorID{t1, t2, t3},
+		SpellKey:  types.SpellMagicMissile,
+		ClassKey:  types.ClassWizard,
+		SlotLevel: 1,
+	}
+	evts, err := ResolveCastIntent(ctx, i)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, e := range evts {
+		d, ok := e.(events.DealDamage)
+		if !ok {
+			continue
+		}
+		if d.Amount != 5 {
+			t.Errorf("dart damage: want 5 (1d4+1 with roll 4), got %d", d.Amount)
+		}
+		if d.DamageType != types.DamageForce {
+			t.Errorf("dart type: want Force, got %v", d.DamageType)
+		}
+	}
+}
+
+func TestMagicMissile_UpcastLevel2(t *testing.T) {
+	// Level 2 slot: TargetPerLevel[2] = 4 darts.
+	casterID := types.ActorID(1)
+	t1, t2, t3, t4 := types.ActorID(2), types.ActorID(3), types.ActorID(4), types.ActorID(5)
+
+	caster := testutil.NewMockActor(casterID).
+		WithStats(types.Stats{Int: 16}).
+		WithProfBonus(3).
+		WithClasses(map[types.ClassKey]int{types.ClassWizard: 3}).
+		WithSpellClass(types.SpellMagicMissile, types.ClassWizard).
+		WithPreparedSpells(types.SpellMagicMissile).
+		WithSpellSlots([10]int{1: 4, 2: 2})
+
+	ctx := makeSpellCtx(testutil.FixedRNGVal{Val: 4}, map[types.ActorID]*testutil.Actor{
+		casterID: caster,
+		t1:       newSpellTarget(t1),
+		t2:       newSpellTarget(t2),
+		t3:       newSpellTarget(t3),
+		t4:       newSpellTarget(t4),
+	})
+
+	i := intent.IntentCast{
+		CasterID:  casterID,
+		TargetIDs: []types.ActorID{t1, t2, t3, t4},
+		SpellKey:  types.SpellMagicMissile,
+		ClassKey:  types.ClassWizard,
+		SlotLevel: 2,
+	}
+	evts, err := ResolveCastIntent(ctx, i)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var damage int
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			damage++
+		}
+	}
+	if damage != 4 {
+		t.Errorf("upcast level 2: want 4 DealDamage events, got %d", damage)
 	}
 }
 
