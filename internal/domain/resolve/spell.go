@@ -194,6 +194,7 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 
 	// 6. Roll spell damage
 	base := spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
+	base += spec.BaseDamage
 	for _, d := range spec.DamageDice {
 		base += d.Roll(ctx.RNG)
 	}
@@ -229,6 +230,7 @@ func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spe
 	for _, d := range spec.DamageDice {
 		base += d.Roll(ctx.RNG)
 	}
+	base += spec.BaseDamage
 	if spec.Scaling.ByCasterLevel {
 		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
 			base += d.Roll(ctx.RNG)

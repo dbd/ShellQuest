@@ -12,6 +12,7 @@ type SpellSpec struct {
 	Name           string
 	Description    string
 	DamageDice     dice.Dice
+	BaseDamage     int
 	DamageType     types.DamageType
 	Effect         types.EffectType
 	Concentration  bool
