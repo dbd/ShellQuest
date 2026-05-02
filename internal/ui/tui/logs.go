@@ -6,16 +6,22 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
 
+var actorIDName map[types.ActorID]string
+
 func renderLogs(ctx RenderCtx, width, height int) string {
+	if actorIDName == nil {
+		actorIDName = make(map[types.ActorID]string)
+	}
 	var b strings.Builder
 	c := cases.Title(language.English)
-	maxLines := height - 2
+	maxLines := height - 1
 	if maxLines < 1 {
 		maxLines = 1
 	}
@@ -38,16 +44,39 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			b.WriteString(l.Kind())
 			b.WriteRune('\n')
 		case *state.TurnStartedEvent:
-			b.WriteString(l.String())
+			var name string
+			cf, ok := ctx.frame.ActorMap[l.Actor]
+			name = "Unknown"
+			if ok {
+				name = cf.Name
+			}
+			fmt.Fprintf(&b, "%s turn started", name)
 			b.WriteRune('\n')
 		case *resolve.AttackEvent:
-			b.WriteString(l.String())
+			var attacker, defender string
+			cf, ok := ctx.frame.ActorMap[l.Attacker]
+			attacker = "Unknown"
+			if ok {
+				attacker = cf.Name
+			}
+			cf, ok = ctx.frame.ActorMap[l.Defender]
+			defender = "Unknown"
+			if ok {
+				defender = cf.Name
+			}
+			fmt.Fprintf(&b, "%s attacked %s", attacker, defender)
 			b.WriteRune('\n')
 		case *resolve.AttackRollEvent:
 			b.WriteString(l.String())
 			b.WriteRune('\n')
 		case *resolve.DamageEvent:
-			b.WriteString(l.String())
+			var name string
+			cf, ok := ctx.frame.ActorMap[l.Target]
+			name = "Unknown"
+			if ok {
+				name = cf.Name
+			}
+			fmt.Fprintf(&b, "%s turn started", name)
 			b.WriteRune('\n')
 		}
 	}

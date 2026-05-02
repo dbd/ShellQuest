@@ -31,19 +31,21 @@ type MapFrame struct {
 }
 
 type Frame struct {
-	Actors           []ActorFrame
-	Map              MapFrame
-	Log              []trace.Event
-	NeedsInput       bool
-	Round            int
-	Mode             string
-	ReactionPending  bool
-	TargetingPending bool
-	TargetingOptions []TargetItem
-	ReactionOptions  []game.ReactionOption
-	ReactionTrigger  types.ReactionTrigger
-	RerollTrigger    string
-	RerollPending    bool
+	Actors            []ActorFrame
+	ActorMap          map[types.ActorID]ActorFrame
+	Map               MapFrame
+	Log               []trace.Event
+	NeedsInput        bool
+	CurrentActorFrame ActorFrame
+	Round             int
+	Mode              string
+	ReactionPending   bool
+	TargetingPending  bool
+	TargetingOptions  []TargetItem
+	ReactionOptions   []game.ReactionOption
+	ReactionTrigger   types.ReactionTrigger
+	RerollTrigger     string
+	RerollPending     bool
 }
 
 type Client struct {
@@ -192,13 +194,14 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 	_, needsInput := c.playerIds[c.currentActor]
 	c.frame.NeedsInput = needsInput
 	c.frame.Actors = c.frame.Actors[:0]
+	c.frame.ActorMap = make(map[types.ActorID]ActorFrame)
 	for _, id := range order {
 		a, ok := snap.Actors[id]
 		if !ok {
 			continue
 		}
 		_, isLocal := c.playerIds[id]
-		c.frame.Actors = append(c.frame.Actors, ActorFrame{
+		fa := ActorFrame{
 			Name:               a.Name,
 			id:                 a.ID,
 			GroupKeys:          a.Groups,
@@ -208,7 +211,12 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			IsPlayerControlled: isLocal,
 			Weapon:             a.Weapon,
 			Armor:              a.Armor,
-		})
+		}
+		c.frame.ActorMap[a.ID] = fa
+		if a.ID == c.currentActor {
+			c.frame.CurrentActorFrame = fa
+		}
+		c.frame.Actors = append(c.frame.Actors, fa)
 	}
 	w := snap.WorldSnapshot
 	if w.Spec != c.cachedWorldSpec {
