@@ -18,8 +18,9 @@ func renderSidebar(ctx RenderCtx, width, height int) string {
 		}
 	}
 	if found {
-		fmt.Fprintf(&b, "╒ %s ╕\n", pc.Name)
-		fmt.Fprintf(&b, "HP: %d/%d\n", pc.HP, pc.MaxHP)
+		fmt.Fprintf(&b, "╒ %s ╕\n", PlayerStyle.Render(pc.Name))
+		hpStr := hpStyle(pc.HP, pc.MaxHP).Render(fmt.Sprintf("%d/%d", pc.HP, pc.MaxHP))
+		fmt.Fprintf(&b, "HP: %s\n", hpStr)
 		weapon := pc.Weapon.Name
 		if weapon != "" {
 			fmt.Fprintf(&b, "Weapon: %s\n", weapon)
@@ -31,14 +32,16 @@ func renderSidebar(ctx RenderCtx, width, height int) string {
 	}
 
 	b.WriteString("\n\n")
-	fmt.Fprintf(&b, "╒   %s   ╕\n", ctx.frame.Mode)
+	fmt.Fprintf(&b, "%s\n", TurnStyle.Render(fmt.Sprintf("╒   %s   ╕", ctx.frame.Mode)))
 	fmt.Fprintf(&b, "┝  Round: %d  ┥\n", ctx.frame.Round)
 	for _, a := range ctx.frame.Actors {
-		tag := ""
-		if a.ID() == ctx.frame.CurrentActorFrame.ID() {
-			tag = "*"
+		isCurrent := a.ID() == ctx.frame.CurrentActorFrame.ID()
+		nameStr := hpStyle(a.HP, a.MaxHP).Render(a.Name)
+		if isCurrent {
+			fmt.Fprintf(&b, " %s %s", TurnStyle.Render("▶"), nameStr)
+		} else {
+			fmt.Fprintf(&b, "   %s", nameStr)
 		}
-		fmt.Fprintf(&b, " %s - %s", a.Name, tag)
 		b.WriteByte('\n')
 	}
 	return SidebarBorderStyle.Width(width).Height(height).Render(b.String())

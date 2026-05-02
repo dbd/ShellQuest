@@ -45,4 +45,25 @@ var (
 
 	ErrorMessageStyle = lipgloss.NewStyle().
 				Bold(true).Foreground(Red)
+
+	TurnStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("87")).Bold(true)
+	TurnHeaderStyle = lipgloss.NewStyle().Bold(true)
+	SuccessStyle    = lipgloss.NewStyle().Foreground(BrightGreen)
+	DamageNumStyle  = lipgloss.NewStyle().Foreground(Red).Bold(true)
+	MutedStyle      = lipgloss.NewStyle().Foreground(LightGrey)
 )
+
+func hpStyle(hp, maxHP int) lipgloss.Style {
+	if maxHP == 0 {
+		return lipgloss.NewStyle()
+	}
+	pct := float64(hp) / float64(maxHP)
+	switch {
+	case pct > 0.5:
+		return lipgloss.NewStyle().Foreground(BrightGreen)
+	case pct > 0.25:
+		return lipgloss.NewStyle().Foreground(DarkYellow)
+	default:
+		return lipgloss.NewStyle().Foreground(Red)
+	}
+}

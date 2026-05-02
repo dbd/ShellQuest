@@ -44,23 +44,21 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			b.WriteString(l.Kind())
 			b.WriteRune('\n')
 		case *state.TurnStartedEvent:
-			var name string
 			cf, ok := ctx.frame.ActorMap[l.Actor]
-			name = "Unknown"
+			name := "Unknown"
 			if ok {
 				name = cf.Name
 			}
-			fmt.Fprintf(&b, " ┫ %s turn started ┣", name)
+			b.WriteString(TurnHeaderStyle.Render(fmt.Sprintf(" ┫ %s turn started ┣", name)))
 			b.WriteRune('\n')
 		case *resolve.AttackEvent:
-			var attacker, defender string
 			cf, ok := ctx.frame.ActorMap[l.Attacker]
-			attacker = "Unknown"
+			attacker := "Unknown"
 			if ok {
 				attacker = cf.Name
 			}
 			cf, ok = ctx.frame.ActorMap[l.Defender]
-			defender = "Unknown"
+			defender := "Unknown"
 			if ok {
 				defender = cf.Name
 			}
@@ -68,16 +66,19 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			b.WriteRune('\n')
 		case *resolve.AttackRollEvent:
 			b.WriteString("   ")
-			b.WriteString(l.String())
+			if l.Success {
+				b.WriteString(SuccessStyle.Render(l.String()))
+			} else {
+				b.WriteString(ErrorMessageStyle.Render(l.String()))
+			}
 			b.WriteRune('\n')
 		case *resolve.DamageEvent:
-			var name string
 			cf, ok := ctx.frame.ActorMap[l.Target]
-			name = "Unknown"
+			name := "Unknown"
 			if ok {
 				name = cf.Name
 			}
-			fmt.Fprintf(&b, "   %s took %d damage", name, l.Damage)
+			fmt.Fprintf(&b, "   %s took %s damage", name, DamageNumStyle.Render(fmt.Sprintf("%d", l.Damage)))
 			b.WriteRune('\n')
 		}
 	}
