@@ -50,7 +50,7 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			if ok {
 				name = cf.Name
 			}
-			fmt.Fprintf(&b, "%s turn started", name)
+			fmt.Fprintf(&b, " ┫ %s turn started ┣", name)
 			b.WriteRune('\n')
 		case *resolve.AttackEvent:
 			var attacker, defender string
@@ -64,9 +64,10 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			if ok {
 				defender = cf.Name
 			}
-			fmt.Fprintf(&b, "%s attacked %s", attacker, defender)
+			fmt.Fprintf(&b, "   %s attacked %s", attacker, defender)
 			b.WriteRune('\n')
 		case *resolve.AttackRollEvent:
+			b.WriteString("   ")
 			b.WriteString(l.String())
 			b.WriteRune('\n')
 		case *resolve.DamageEvent:
@@ -76,7 +77,7 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			if ok {
 				name = cf.Name
 			}
-			fmt.Fprintf(&b, "%s turn started", name)
+			fmt.Fprintf(&b, "   %s took %d damage", name, l.Damage)
 			b.WriteRune('\n')
 		}
 	}
