@@ -41,7 +41,6 @@ func RegisterWeapons(r *items.Registry) error {
 		}); err != nil {
 			return fmt.Errorf("failed to register %s factory: %w", spec.name, err)
 		}
-
 	}
 
 	return nil
