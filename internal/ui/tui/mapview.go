@@ -26,7 +26,9 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 			if worldX >= len(row) {
 				break
 			}
-			if m.World != nil && m.World.IsOpaque(types.Pos{X: worldX, Y: worldY}) {
+			if ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y {
+				b.WriteString(CursorStyle.Render("X"))
+			} else if m.World != nil && m.World.IsOpaque(types.Pos{X: worldX, Y: worldY}) {
 				b.WriteString(GetWallBorderCharacter(m.World, worldX, worldY))
 			} else {
 				b.WriteString(getGlyphStyle(row[worldX]))

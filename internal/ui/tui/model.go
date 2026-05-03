@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -33,6 +35,11 @@ type Model struct {
 	pendingDX, pendingDY int
 	pendingMovementKey   bool
 	camX, camY           int
+	selectedSpell        *client.SpellItem
+	selectedTargets      []types.ActorID
+	targetPicksLeft      int
+	tilePickPending      bool
+	cursorPos            types.Pos
 }
 
 func NewModel(cl *client.Client) Model {
@@ -126,20 +133,66 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+		if m.tilePickPending {
+			switch msg.String() {
+			case "w":
+				m.cursorPos.Y = max(0, m.cursorPos.Y-1)
+			case "s":
+				m.cursorPos.Y = min(m.frame.Map.Height-1, m.cursorPos.Y+1)
+			case "a":
+				m.cursorPos.X = max(0, m.cursorPos.X-1)
+			case "d":
+				m.cursorPos.X = min(m.frame.Map.Width-1, m.cursorPos.X+1)
+			case "enter":
+				if m.selectedSpell != nil {
+					err := m.cl.Cast(nil, m.cursorPos, m.selectedSpell.Key, m.selectedSpell.Spec.Level, m.selectedSpell.Spec.Cost, m.selectedSpell.ClassKey)
+					if err != nil {
+						m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
+					}
+					m.selectedSpell = nil
+				}
+				m.tilePickPending = false
+			case "q":
+				m.selectedSpell = nil
+				m.tilePickPending = false
+			}
+			return m, nil
+		}
 		if m.frame.TargetingPending {
 			switch msg.String() {
 			case "enter":
 				if sel, ok := m.rctx.targetList.SelectedItem().(client.TargetItem); ok {
-					m.sink.Emit(&trace.EventRaw{Name: "sending attack intent",
-						Fields: map[string]any{"target": sel.ID}})
-					err := m.cl.Attack(sel.ID)
-					if err != nil {
-						m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to attack", err))
+					if m.selectedSpell != nil {
+						m.selectedTargets = append(m.selectedTargets, sel.ID)
+						m.targetPicksLeft--
+						if m.targetPicksLeft > 0 {
+							m.rctx.TargetPicksLeft = m.targetPicksLeft
+							return m, nil
+						}
+						err := m.cl.Cast(m.selectedTargets, types.Pos{}, m.selectedSpell.Key, m.selectedSpell.Spec.Level, m.selectedSpell.Spec.Cost, m.selectedSpell.ClassKey)
+						if err != nil {
+							m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
+						}
+						m.selectedSpell = nil
+						m.selectedTargets = nil
+						m.targetPicksLeft = 0
+						m.rctx.TargetPicksLeft = 0
+					} else {
+						m.sink.Emit(&trace.EventRaw{Name: "sending attack intent",
+							Fields: map[string]any{"target": sel.ID}})
+						err := m.cl.Attack(sel.ID)
+						if err != nil {
+							m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to attack", err))
+						}
 					}
 				}
 				return m, nil
 			case "q":
 				m.frame.TargetingPending = false
+				m.selectedSpell = nil
+				m.selectedTargets = nil
+				m.targetPicksLeft = 0
+				m.rctx.TargetPicksLeft = 0
 				return m, nil
 			default:
 				var tl list.Model
@@ -152,9 +205,41 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch msg.String() {
 			case "enter":
 				if sel, ok := m.rctx.spellList.SelectedItem().(client.SpellItem); ok {
-					m.sink.Emit(&trace.EventRaw{Name: "sending cast intent",
-						Fields: map[string]any{"spellKey": sel.Key}})
-					// Open targeting dialog. Targeting is going to have to support multiple selections and duplicate selections aoe
+					m.frame.SpellSelectPending = false
+					m.frame.SpellOptions = nil
+					switch sel.Spec.TargetingSpec.Mode {
+					case targeting.TargetArea:
+						if sel.Spec.TargetingSpec.AreaSpec.CasterOrigin {
+							pos, _ := m.cl.PlayerPos()
+							err := m.cl.Cast(nil, pos, sel.Key, sel.Spec.Level, sel.Spec.Cost, sel.ClassKey)
+							if err != nil {
+								m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
+							}
+						} else {
+							sp := sel
+							m.selectedSpell = &sp
+							pos, _ := m.cl.PlayerPos()
+							m.cursorPos = pos
+							m.tilePickPending = true
+						}
+					default:
+						targets := m.cl.ValidTargets(sel.Spec.TargetingSpec)
+						if len(targets) == 0 {
+							m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no valid targets", nil))
+							return m, nil
+						}
+						sp := sel
+						m.selectedSpell = &sp
+						m.selectedTargets = nil
+						picksNeeded := sel.Spec.Scaling.TargetPerLevel[sel.Spec.Level]
+						if picksNeeded == 0 {
+							picksNeeded = 1
+						}
+						m.targetPicksLeft = picksNeeded
+						m.rctx.TargetPicksLeft = picksNeeded
+						m.frame.TargetingOptions = targets
+						m.frame.TargetingPending = true
+					}
 				}
 				return m, nil
 			case "q":
@@ -205,11 +290,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "A":
 			caf := m.cl.CurrentActorFrame()
-			if len(m.cl.ValidTargets(caf.Weapon.TargetSpec)) == 0 {
+			if !rules.HasAttack(caf) {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("cannot attack", nil))
+			} else if targets := m.cl.ValidTargets(caf.Weapon.TargetSpec); len(targets) == 0 {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no targets", nil))
 			} else {
-				m.frame.TargetingOptions = append(m.frame.TargetingOptions, m.cl.ValidTargets(caf.Weapon.TargetSpec)...)
+				m.frame.TargetingOptions = targets
 				m.frame.TargetingPending = true
+			}
+		case "C":
+			spells := m.cl.ValidSpells()
+			if len(spells) == 0 {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no spells available", nil))
+			} else {
+				m.frame.SpellOptions = spells
+				m.frame.SpellSelectPending = true
 			}
 		case ".":
 			err := m.cl.EndTurn()
@@ -253,6 +348,9 @@ func (m Model) View() tea.View {
 	sideW := w / 4
 	mapW := w - sideW*2
 
+	m.rctx.TilePickPending = m.tilePickPending
+	m.rctx.CursorPos = m.cursorPos
+
 	body := lipgloss.JoinHorizontal(lipgloss.Top,
 		renderSidebar(m.rctx, sideW, h),
 		renderMap(m.rctx, mapW, h, m.camX, m.camY),
@@ -275,6 +373,15 @@ func (m Model) View() tea.View {
 		}
 		m.rctx.targetList.SetItems(items)
 		modal := renderTargetPicker(m.rctx, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.frame != nil && m.frame.SpellSelectPending {
+		var items []list.Item
+		for _, s := range m.frame.SpellOptions {
+			items = append(items, s)
+		}
+		m.rctx.spellList.SetItems(items)
+		modal := renderSpellPicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	if m.frame != nil && m.frame.RerollPending {

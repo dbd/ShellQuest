@@ -40,6 +40,9 @@ var (
 	ActorStyle = lipgloss.NewStyle().
 			Bold(true).Foreground(DarkYellow)
 
+	CursorStyle = lipgloss.NewStyle().
+			Bold(true).Foreground(Cyan)
+
 	FloorStyle = lipgloss.NewStyle().
 			Foreground(LightGrey)
 

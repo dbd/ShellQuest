@@ -78,7 +78,24 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 			if ok {
 				name = cf.Name
 			}
-			fmt.Fprintf(&b, "   %s took %s damage", name, DamageNumStyle.Render(fmt.Sprintf("%d", l.Damage)))
+			var parts []string
+			for i, roll := range l.Rolled {
+				if i < len(l.Dice) {
+					parts = append(parts, fmt.Sprintf("%d(d%d)", roll, int(l.Dice[i])))
+				} else {
+					parts = append(parts, fmt.Sprintf("%d", roll))
+				}
+			}
+			if l.Base != 0 {
+				parts = append(parts, fmt.Sprintf("%d", l.Base))
+			}
+			var dmgStr string
+			if len(parts) == 0 {
+				dmgStr = fmt.Sprintf("%d", l.Taken)
+			} else {
+				dmgStr = fmt.Sprintf("%s -> %d", strings.Join(parts, " + "), l.Taken)
+			}
+			fmt.Fprintf(&b, "   %s took %s damage", name, DamageNumStyle.Render(dmgStr))
 			b.WriteRune('\n')
 		}
 	}
