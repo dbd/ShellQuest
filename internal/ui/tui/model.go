@@ -31,9 +31,11 @@ type Model struct {
 	pendingMovementKey   bool
 	camX, camY           int
 	selectedSpell        *client.SpellItem
+	selectedSlotLevel    int
 	selectedTargets      []types.ActorID
 	targetPicksLeft      int
 	tilePickPending      bool
+	slotPickPending      bool
 	cursorPos            types.Pos
 }
 
@@ -93,6 +95,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.tilePickPending {
 			return handleTilePickInput(m, msg)
+		}
+		if m.slotPickPending {
+			return handleSlotPickInput(m, msg)
 		}
 		if m.frame.TargetingPending {
 			return handleTargetingInput(m, msg)
@@ -195,6 +200,10 @@ func (m Model) View() tea.View {
 		}
 		m.rctx.spellList.SetItems(items)
 		modal := renderSpellPicker(m.rctx, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.slotPickPending && m.selectedSpell != nil {
+		modal := renderSlotPicker(m.selectedSpell, m.frame.CurrentActorFrame.SpellSlots, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	if m.frame != nil && m.frame.RerollPending {

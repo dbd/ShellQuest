@@ -121,7 +121,7 @@ func main() {
 				},
 			},
 			"spell_slot_state": types.SpellSlotState{
-				SlotsCurrent: [10]int{10, 4, 0, 0, 0, 0, 0, 0, 0, 0},
+				SlotsCurrent: [10]int{10, 4, 2, 0, 0, 0, 0, 0, 0, 0},
 			},
 		}
 		ba, err := fac.NewActor(ac)
