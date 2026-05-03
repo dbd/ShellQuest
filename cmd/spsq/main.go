@@ -102,6 +102,27 @@ func main() {
 			"maxHp":         30,
 			"baseMoveSpeed": 30,
 			"groups":        []types.GroupKey{types.GroupKeyAdventurer},
+			"classes": map[types.ClassKey]types.ClassProgress{
+				types.ClassWizard: {
+					Class: types.ClassWizard,
+					Level: 3,
+					KnownSpells: []types.SpellKey{
+						types.SpellFireBolt,
+						types.SpellMagicMissile,
+						types.SpellThunderwave,
+						types.SpellBurningHands,
+					},
+					PreparedSpells: []types.SpellKey{
+						types.SpellFireBolt,
+						types.SpellMagicMissile,
+						types.SpellThunderwave,
+						types.SpellBurningHands,
+					},
+				},
+			},
+			"spell_slot_state": types.SpellSlotState{
+				SlotsCurrent: [10]int{10, 4, 0, 0, 0, 0, 0, 0, 0, 0},
+			},
 		}
 		ba, err := fac.NewActor(ac)
 		if err != nil {
