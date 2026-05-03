@@ -60,6 +60,7 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	// 1. Create the damage context using the attack context
 	dctx := hooks.NewDamageCtxFromAttack(actx, intent.BaseDamage)
 	dctx.DamageType = intent.DamageType
+	dctx.Tags.Add(types.AttackWeapon)
 
 	dmgEvents, err := rollDamage(ctx, attacker, defender, dctx)
 

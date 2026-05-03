@@ -225,6 +225,7 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 	// 7. Damage hooks
 	dctx := hooks.NewDamageCtxFromAttack(actx, base)
 	dctx.DamageType = spec.DamageType
+	dctx.Tags.Add(types.AttackSpell)
 
 	if saved {
 		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {
@@ -239,31 +240,42 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 }
 
 func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
-	base := spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
-	for _, d := range spec.DamageDice {
-		base += d.Roll(ctx.RNG)
+	dctx := hooks.NewDamageCtx(caster, target, 0, ctx.RNG)
+	dctx.Tags.Add(types.AttackDirectDamage)
+	dctx.DamageType = spec.DamageType
+	dctx.BaseDamage = spec.BaseDamage
+	dctx.BaseDamage += spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
+	for _, die := range spec.DamageDice {
+		dctx.Dice = append(dctx.Dice, die)
+		roll := die.Roll(dctx.Rng)
+		dctx.Rolls = append(dctx.Rolls, roll)
+		dctx.Damage += roll
 	}
-	base += spec.BaseDamage
 	if spec.Scaling.ByCasterLevel {
 		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
-			base += d.Roll(ctx.RNG)
+			for _, die := range d {
+				dctx.Dice = append(dctx.Dice, die)
+				roll := die.Roll(dctx.Rng)
+				dctx.Rolls = append(dctx.Rolls, roll)
+				dctx.Damage += roll
+			}
 		}
 	}
 	if spec.Scaling.BySpellLevel && i.SlotLevel > 0 {
-		for _, d := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
-			base += d.Roll(ctx.RNG)
+		for _, die := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
+			dctx.Dice = append(dctx.Dice, die)
+			roll := die.Roll(dctx.Rng)
+			dctx.Rolls = append(dctx.Rolls, roll)
+			dctx.Damage += roll
 		}
 	}
 
-	dctx := hooks.NewDamageCtx(caster, target, base, ctx.RNG)
-	dctx.DamageType = spec.DamageType
 	if saved {
 		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {
 			return nil, nil
 		}
 		dctx.BaseDamage /= 2
 	}
-
 	return rollDamage(ctx, caster, target, dctx)
 }
 

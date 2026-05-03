@@ -3,6 +3,7 @@ package resolve
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -139,6 +140,9 @@ func NewAttackRollEvent(attacker, defender types.ActorID, rr, b, dc int, success
 type DamageEvent struct {
 	trace.EventRaw
 	Target types.ActorID
+	Rolled []int
+	Dice   dice.Dice
+	Base   int
 	Damage int
 	Taken  int
 }
@@ -148,7 +152,7 @@ func (e *DamageEvent) Scope() string      { return "" }
 func (e *DamageEvent) Level() trace.Level { return trace.Info }
 func (e *DamageEvent) Kind() string       { return "Damage Event" }
 func (e *DamageEvent) String() string {
-	return fmt.Sprintf("%d: took damage %d ", e.Target, e.Taken)
+	return fmt.Sprintf("%d: took damage %d + %d -> %d ", e.Target, e.Rolled, e.Base, e.Taken)
 }
 func (e *DamageEvent) SpanID() uint64             { return e.SpanId }
 func (e *DamageEvent) ParentSpanID() uint64       { return e.ParentSpanId }
@@ -158,18 +162,24 @@ func (e *DamageEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
 func (e *DamageEvent) SetType(et trace.EventType) { e.EventType = et }
 func (e *DamageEvent) SendToBridge() bool         { return true }
 
-func NewDamageEvent(target types.ActorID, dmg, taken int) *DamageEvent {
+func NewDamageEvent(target types.ActorID, rolls []int, dice dice.Dice, base, dmg, taken int) *DamageEvent {
 	return &DamageEvent{
 		EventRaw: trace.EventRaw{
 			Fields: map[string]any{
 				"target": target,
 				"damage": dmg,
 				"taken":  taken,
+				"rolls":  rolls,
+				"dice":   dice,
+				"base":   base,
 			},
 		},
 		Target: target,
 		Damage: dmg,
 		Taken:  taken,
+		Rolled: rolls,
+		Dice:   dice,
+		Base:   base,
 	}
 }
 

@@ -49,10 +49,16 @@ func (f *Weapon) BeforeAttack(actx *hooks.AttackCtx) error {
 }
 
 func (f *Weapon) BeforeDamage(dctx *hooks.DamageCtx) error {
+	if !dctx.Tags.Has(types.AttackWeapon) {
+		return nil
+	}
 	dctx.BaseDamage += f.weapon.BaseDamage()
 	dctx.BaseDamage += rules.AttackBonus(dctx.Attacker, dctx.Tags, false)
 	for _, die := range f.weapon.RollDamage() {
-		dctx.Damage += die.Roll(dctx.Rng)
+		dctx.Dice = append(dctx.Dice, die)
+		roll := die.Roll(dctx.Rng)
+		dctx.Rolls = append(dctx.Rolls, roll)
+		dctx.Damage += roll
 	}
 	return nil
 }

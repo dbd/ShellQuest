@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -76,6 +77,8 @@ type DamageCtx struct {
 	Tags     types.Tags
 	Rng      RNG
 
+	Dice       dice.Dice
+	Rolls      []int
 	BaseDamage int
 	Damage     int
 	DamageType types.DamageType
