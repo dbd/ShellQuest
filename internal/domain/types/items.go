@@ -163,6 +163,29 @@ const (
 	WeaponMasteryVex
 )
 
+func (t WeaponMastery) String() string {
+	switch t {
+	case WeaponMasteryCleave:
+		return "Cleave"
+	case WeaponMasteryGraze:
+		return "Graze"
+	case WeaponMasteryNick:
+		return "Nick"
+	case WeaponMasteryPush:
+		return "Push"
+	case WeaponMasterySap:
+		return "Sap"
+	case WeaponMasterySlow:
+		return "Slow"
+	case WeaponMasteryTopple:
+		return "Topple"
+	case WeaponMasteryVex:
+		return "Vex"
+	default:
+		return "Unknown"
+	}
+}
+
 type ArmorCategory int
 
 const (

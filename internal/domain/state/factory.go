@@ -14,7 +14,6 @@ import (
 
 // Factory creates actors from templates
 type Factory struct {
-	//speciesRegistry *species.Registry
 	FeatureRegistry *feature.Registry
 	ItemRegistry    *items.Registry
 	Registry        *registry.Registry
@@ -25,6 +24,7 @@ func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Fac
 	f := Factory{Sink: sink}
 	var err error
 	if fr == nil {
+		// register all the various features, not the actual classes as those in Registry
 		f.FeatureRegistry = feature.NewRegistry()
 		er := species.RegisterAll(f.FeatureRegistry)
 		if er != nil {

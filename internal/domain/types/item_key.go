@@ -45,4 +45,5 @@ const (
 	ItemKeyWeaponWhip          ItemKey = "item.weapon.whip"
 	ItemKeyWeaponBlowgun       ItemKey = "item.weapon.blowgun"
 	ItemKeyWeaponHandCrossbow  ItemKey = "item.weapon.handcrossbow"
+	ItemKeyWeaponHeavyCrossbow ItemKey = "item.weapon.heavycrossbow"
 )
