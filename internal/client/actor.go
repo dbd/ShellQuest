@@ -15,7 +15,10 @@ type ActorFrame struct {
 	IsPlayerControlled bool
 	Weapon             game.WeaponSnapshot
 	Armor              game.ArmorSnapshot
-	PreparedSpells     []types.SpellKey
+	PreparedSpells     []types.PreparedSpellEntry
+	Effects            []types.Effect
+	Budget             types.TurnBudget
+	SpellSlots         [10]int
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }
@@ -28,4 +31,17 @@ func (a ActorFrame) Groups() []faction.Group {
 		}
 	}
 	return groups
+}
+
+func (a ActorFrame) TurnBudget() types.TurnBudget { return a.Budget }
+func (a ActorFrame) SpellSlotsRemaining() [10]int  { return a.SpellSlots }
+func (a ActorFrame) HasAnyEffect(e []types.EffectType) bool {
+	for _, eff := range a.Effects {
+		for _, t := range e {
+			if eff.Type == t {
+				return true
+			}
+		}
+	}
+	return false
 }

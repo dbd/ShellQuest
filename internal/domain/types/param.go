@@ -21,7 +21,6 @@ const (
 	HintEquipment
 	HintItemTemplate
 	HintTags
-	HintPreparedSpells
 )
 
 type Param struct {
@@ -157,18 +156,6 @@ func ApplyParams(schema Params, params map[string]any) {
 				continue
 			}
 			param.Set(s)
-		case HintPreparedSpells:
-			if params == nil {
-				param.Set(param.Default.([]SpellKey))
-				continue
-			}
-			if v, err := utils.StringSlice(params, key, []string{}); err == nil {
-				ps := []SpellKey{}
-				for _, ts := range v {
-					ps = append(ps, SpellKey(ts))
-				}
-				param.Set(ps)
-			}
 		case HintTags:
 			if params == nil {
 				param.Set(param.Default.(Tags))

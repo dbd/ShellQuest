@@ -52,6 +52,12 @@ func ClassKeyFromString(s string) ClassKey {
 }
 
 // ClassProgress tracks a character's progress in a specific class
+// PreparedSpellEntry pairs a prepared spell with the class it was prepared through.
+type PreparedSpellEntry struct {
+	SpellKey SpellKey
+	ClassKey ClassKey
+}
+
 type ClassProgress struct {
 	Class          ClassKey
 	Level          int
