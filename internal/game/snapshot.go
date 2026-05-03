@@ -25,7 +25,10 @@ type ActorSnapshot struct {
 	Weapon         WeaponSnapshot
 	Armor          ArmorSnapshot
 	Groups         []types.GroupKey
-	PreparedSpells []types.SpellKey
+	PreparedSpells []types.PreparedSpellEntry
+	Effects        []types.Effect
+	TurnBudget     types.TurnBudget
+	SpellSlots     [10]int
 }
 
 type WeaponSnapshot struct {
@@ -63,6 +66,10 @@ func (g *Game) Snapshot() Snapshot {
 	mas := make(map[types.ActorID]ActorSnapshot)
 	w := g.state.World
 	for _, a := range g.state.Actors {
+		effects := make([]types.Effect, 0, len(a.Effects()))
+		for _, e := range a.Effects() {
+			effects = append(effects, *e)
+		}
 		as := ActorSnapshot{
 			ID:             a.ID(),
 			Name:           a.Name(),
@@ -70,7 +77,10 @@ func (g *Game) Snapshot() Snapshot {
 			MaxHP:          a.MaxHP(),
 			Dead:           a.IsDead(),
 			Groups:         []types.GroupKey{},
-			PreparedSpells: a.PreparedSpells(),
+			PreparedSpells: a.PreparedSpellEntries(),
+			Effects:        effects,
+			TurnBudget:     a.TurnBudget(),
+			SpellSlots:     a.SpellSlotsRemaining(),
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
 			ws := WeaponSnapshot{

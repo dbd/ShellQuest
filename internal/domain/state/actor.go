@@ -83,6 +83,16 @@ func (a *Actor) PreparedSpells() []types.SpellKey {
 	return spells
 }
 
+func (a *Actor) PreparedSpellEntries() []types.PreparedSpellEntry {
+	var entries []types.PreparedSpellEntry
+	for ck, cp := range a.classes {
+		for _, sk := range cp.PreparedSpells {
+			entries = append(entries, types.PreparedSpellEntry{SpellKey: sk, ClassKey: ck})
+		}
+	}
+	return entries
+}
+
 func (a *Actor) SpellClass(key types.SpellKey) ([]types.ClassKey, bool) {
 	cs := []types.ClassKey{}
 	var found bool
