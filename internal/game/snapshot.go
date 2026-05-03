@@ -17,14 +17,15 @@ type Snapshot struct {
 }
 
 type ActorSnapshot struct {
-	ID     types.ActorID
-	Name   string
-	HP     int
-	MaxHP  int
-	Dead   bool
-	Weapon WeaponSnapshot
-	Armor  ArmorSnapshot
-	Groups []types.GroupKey
+	ID             types.ActorID
+	Name           string
+	HP             int
+	MaxHP          int
+	Dead           bool
+	Weapon         WeaponSnapshot
+	Armor          ArmorSnapshot
+	Groups         []types.GroupKey
+	PreparedSpells []types.SpellKey
 }
 
 type WeaponSnapshot struct {
@@ -63,12 +64,13 @@ func (g *Game) Snapshot() Snapshot {
 	w := g.state.World
 	for _, a := range g.state.Actors {
 		as := ActorSnapshot{
-			ID:     a.ID(),
-			Name:   a.Name(),
-			HP:     a.HP(),
-			MaxHP:  a.MaxHP(),
-			Dead:   a.IsDead(),
-			Groups: []types.GroupKey{},
+			ID:             a.ID(),
+			Name:           a.Name(),
+			HP:             a.HP(),
+			MaxHP:          a.MaxHP(),
+			Dead:           a.IsDead(),
+			Groups:         []types.GroupKey{},
+			PreparedSpells: a.PreparedSpells(),
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
 			ws := WeaponSnapshot{

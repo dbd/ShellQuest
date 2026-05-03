@@ -25,7 +25,6 @@ type Actor struct {
 	classes map[types.ClassKey]types.ClassProgress
 
 	spellSlotState types.SpellSlotState
-	preparedSpells []types.SpellKey
 
 	actionEconomy types.TurnBudget
 
@@ -77,7 +76,11 @@ func (a *Actor) Effects() []*types.Effect {
 }
 
 func (a *Actor) PreparedSpells() []types.SpellKey {
-	return a.preparedSpells
+	spells := []types.SpellKey{}
+	for _, c := range a.classes {
+		spells = append(spells, c.PreparedSpells...)
+	}
+	return spells
 }
 
 func (a *Actor) SpellClass(key types.SpellKey) ([]types.ClassKey, bool) {
@@ -453,12 +456,6 @@ func (a *Actor) ToParams() types.Params {
 			Hint:    types.HintEquipment,
 			Get:     equipmentGet,
 			Set:     func(v any) {},
-		},
-		"prepared_spells": {
-			Default: []types.SpellKey{},
-			Hint:    types.HintPreparedSpells,
-			Get:     func() any { return a.preparedSpells },
-			Set:     func(v any) { a.preparedSpells = v.([]types.SpellKey) },
 		},
 	}
 	return params

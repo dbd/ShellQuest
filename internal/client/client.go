@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -31,21 +32,24 @@ type MapFrame struct {
 }
 
 type Frame struct {
-	Actors            []ActorFrame
-	ActorMap          map[types.ActorID]ActorFrame
-	Map               MapFrame
-	Log               []trace.Event
-	NeedsInput        bool
-	CurrentActorFrame ActorFrame
-	Round             int
-	Mode              string
-	ReactionPending   bool
-	TargetingPending  bool
-	TargetingOptions  []TargetItem
-	ReactionOptions   []game.ReactionOption
-	ReactionTrigger   types.ReactionTrigger
-	RerollTrigger     string
-	RerollPending     bool
+	Actors             []ActorFrame
+	ActorMap           map[types.ActorID]ActorFrame
+	Map                MapFrame
+	Log                []trace.Event
+	NeedsInput         bool
+	CurrentActorFrame  ActorFrame
+	Round              int
+	Mode               string
+	ReactionPending    bool
+	TargetingPending   bool
+	SpellSelectPending bool
+	TargetingOptions   []TargetItem
+	SpellOptions       []SpellItem
+	ReactionOptions    []game.ReactionOption
+	ReactionTrigger    types.ReactionTrigger
+	RerollTrigger      string
+	RerollPending      bool
+	Registry           *registry.Registry
 }
 
 type Client struct {
@@ -61,22 +65,13 @@ type Client struct {
 	Sink trace.Sink
 }
 
-type TargetItem struct {
-	Name     string
-	ID       types.ActorID
-	Distance types.DistanceTiles
-}
-
-func (t TargetItem) Title() string       { return t.Name }
-func (t TargetItem) Description() string { return fmt.Sprintf("%d ft.", t.Distance.Feet()) }
-func (t TargetItem) FilterValue() string { return t.Name }
-
 func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
 	ids := make(map[types.ActorID]struct{}, len(playerIDs))
 	for _, id := range playerIDs {
 		ids[id] = struct{}{}
 	}
 	f := Frame{}
+	f.Registry = registry.GlobalRegistry
 	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f}
 	c.send(game.CommandJoin{})
 	return &c
@@ -121,6 +116,21 @@ func (c *Client) Attack(target types.ActorID) error {
 	}
 	c.frame.TargetingPending = false
 	c.frame.TargetingOptions = []TargetItem{}
+	return c.sendIntent(i)
+}
+
+func (c *Client) Cast(targets []types.ActorID, pos types.Pos, key types.SpellKey, level int, cost types.ActionCost, class types.ClassKey) error {
+	i := intent.IntentCast{
+		CasterID:  c.currentActor,
+		TargetIDs: targets,
+		Pos:       pos,
+		SpellKey:  key,
+		SlotLevel: level,
+		ClassKey:  class,
+		Cost:      cost,
+	}
+	c.frame.SpellSelectPending = false
+	c.frame.SpellOptions = []SpellItem{}
 	return c.sendIntent(i)
 }
 
@@ -211,6 +221,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			IsPlayerControlled: isLocal,
 			Weapon:             a.Weapon,
 			Armor:              a.Armor,
+			PreparedSpells:     a.PreparedSpells,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {
@@ -301,4 +312,24 @@ func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
 			"AllowDead":   caf.Weapon.TargetSpec.AllowDead,
 		}})
 	return targets
+}
+
+func (c *Client) ValidSpells(spec targeting.TargetSpec) []SpellItem {
+	spells := []SpellItem{}
+	caf := c.CurrentActorFrame()
+	if caf.id == types.InvalidActorID {
+		return spells
+	}
+	for _, sk := range caf.PreparedSpells {
+		spec, ok := registry.GlobalRegistry.Spells.Get(sk)
+		if !ok {
+			continue
+		}
+
+		if rules.CanCast(caf, spec.Level, sk) {
+			spells = append(spells, SpellItem{Key: sk, Name: spec.Name, Spec: spec})
+
+		}
+	}
+	return spells
 }

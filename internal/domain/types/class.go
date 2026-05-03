@@ -53,7 +53,8 @@ func ClassKeyFromString(s string) ClassKey {
 
 // ClassProgress tracks a character's progress in a specific class
 type ClassProgress struct {
-	Class       ClassKey
-	Level       int
-	KnownSpells []SpellKey
+	Class          ClassKey
+	Level          int
+	KnownSpells    []SpellKey
+	PreparedSpells []SpellKey
 }

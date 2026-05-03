@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	classspec "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -69,6 +70,12 @@ type Targeter interface {
 	IsDead() bool
 	ID() types.ActorID
 	Groups() []faction.Group
+}
+
+type Caster interface {
+	TurnActor
+	SpellSlotsRemaining() [10]int
+	TurnBudget() types.TurnBudget
 }
 
 type ReactionCtx struct {
@@ -271,4 +278,23 @@ func MaxSpellSlots(actor Classer) [10]int {
 		return [10]int{}
 	}
 	return types.SpellSlotTable[effective]
+}
+
+func CanCast(actor Caster, castLevel int, spell types.SpellKey) bool {
+	spec, ok := registry.GlobalRegistry.Spells.Get(spell)
+	if !ok {
+		return false
+	}
+	if actor.SpellSlotsRemaining()[castLevel] < 1 {
+		return false
+	}
+	switch spec.Cost {
+	case types.CostAction:
+		return HasAction(actor)
+	case types.CostBonusAction:
+		return HasBonusAct(actor)
+	case types.CostReaction:
+		return HasReaction(actor)
+	}
+	return true
 }

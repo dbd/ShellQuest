@@ -39,9 +39,16 @@ func NewModel(cl *client.Client) Model {
 	lv := viewport.New()
 	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	tl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
+	sl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	v := tea.NewView("")
 	v.AltScreen = true
-	return Model{v: v, cl: cl, rctx: RenderCtx{logsView: &lv, reactionsList: &rl, targetList: &tl}, sink: cl.Sink}
+	rctx := RenderCtx{
+		logsView:      &lv,
+		reactionsList: &rl,
+		targetList:    &tl,
+		spellList:     &sl,
+	}
+	return Model{v: v, cl: cl, rctx: rctx, sink: cl.Sink}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -59,6 +66,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.reactionsList.SetWidth((m.width - 4) / 3)
 		m.rctx.targetList.SetHeight((m.height - 6) / 2)
 		m.rctx.targetList.SetWidth((m.width - 4) / 3)
+		m.rctx.spellList.SetHeight((m.height - 6) / 2)
+		m.rctx.spellList.SetWidth((m.width - 4) / 3)
 		m.updateCamera()
 	case frameMsg:
 		m.frame = msg.frame
@@ -136,6 +145,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				var tl list.Model
 				tl, cmd = m.rctx.targetList.Update(msg)
 				m.rctx.targetList = &tl
+				return m, cmd
+			}
+		}
+		if m.frame.SpellSelectPending {
+			switch msg.String() {
+			case "enter":
+				if sel, ok := m.rctx.spellList.SelectedItem().(client.SpellItem); ok {
+					m.sink.Emit(&trace.EventRaw{Name: "sending cast intent",
+						Fields: map[string]any{"spellKey": sel.Key}})
+					// Open targeting dialog. Targeting is going to have to support multiple selections and duplicate selections aoe
+				}
+				return m, nil
+			case "q":
+				m.frame.SpellSelectPending = false
+				return m, nil
+			default:
+				var sl list.Model
+				sl, cmd = m.rctx.spellList.Update(msg)
+				m.rctx.spellList = &sl
 				return m, cmd
 			}
 		}

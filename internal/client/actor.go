@@ -15,6 +15,7 @@ type ActorFrame struct {
 	IsPlayerControlled bool
 	Weapon             game.WeaponSnapshot
 	Armor              game.ArmorSnapshot
+	PreparedSpells     []types.SpellKey
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }

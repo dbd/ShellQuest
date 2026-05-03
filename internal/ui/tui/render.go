@@ -11,4 +11,5 @@ type RenderCtx struct {
 	logsView      *viewport.Model
 	reactionsList *list.Model
 	targetList    *list.Model
+	spellList     *list.Model
 }
