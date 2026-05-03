@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -131,7 +132,7 @@ func TestNewAttackRollEvent(t *testing.T) {
 }
 
 func TestNewDamageEvent(t *testing.T) {
-	e := NewDamageEvent(3, 10, 8)
+	e := NewDamageEvent(3, []int{}, dice.Dice{}, 2, 10, 8)
 	if e.Target != 3 {
 		t.Errorf("Target: expected 3, got %d", e.Target)
 	}

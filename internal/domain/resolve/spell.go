@@ -275,6 +275,7 @@ func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spe
 			return nil, nil
 		}
 		dctx.BaseDamage /= 2
+		dctx.Damage /= 2
 	}
 	return rollDamage(ctx, caster, target, dctx)
 }

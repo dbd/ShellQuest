@@ -25,5 +25,5 @@ type SpellItem struct {
 }
 
 func (t SpellItem) Title() string       { return t.Name }
-func (t SpellItem) Description() string { return fmt.Sprintf("%s", t.Spec.Description) }
+func (t SpellItem) Description() string { return t.Spec.Description }
 func (t SpellItem) FilterValue() string { return t.Name }

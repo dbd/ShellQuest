@@ -69,6 +69,7 @@ func TestFeatureWeapon_BeforeDamage_NoDice(t *testing.T) {
 	// STR 10 → modifier 0, so ability bonus adds 0 to BaseDamage
 	attacker := testutil.NewMockActor(1).WithStats(types.Stats{Str: 10})
 	ctx := &hooks.DamageCtx{BaseDamage: 0, Damage: 0, Rng: testutil.FixedRNG{}, Attacker: attacker}
+	ctx.Tags = types.Tags{types.AttackWeapon: struct{}{}}
 	if err := f.BeforeDamage(ctx); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -86,6 +87,7 @@ func TestFeatureWeapon_BeforeDamage_WithDice(t *testing.T) {
 
 	attacker := testutil.NewMockActor(1).WithStats(types.Stats{Str: 10})
 	ctx := &hooks.DamageCtx{BaseDamage: 0, Damage: 0, Rng: testutil.FixedRNG{}, Attacker: attacker}
+	ctx.Tags = types.Tags{types.AttackWeapon: struct{}{}}
 	if err := f.BeforeDamage(ctx); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

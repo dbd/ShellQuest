@@ -34,7 +34,7 @@ func (a ActorFrame) Groups() []faction.Group {
 }
 
 func (a ActorFrame) TurnBudget() types.TurnBudget { return a.Budget }
-func (a ActorFrame) SpellSlotsRemaining() [10]int  { return a.SpellSlots }
+func (a ActorFrame) SpellSlotsRemaining() [10]int { return a.SpellSlots }
 func (a ActorFrame) HasAnyEffect(e []types.EffectType) bool {
 	for _, eff := range a.Effects {
 		for _, t := range e {
