@@ -18,9 +18,10 @@ func (t TargetItem) Description() string { return fmt.Sprintf("%d ft.", t.Distan
 func (t TargetItem) FilterValue() string { return t.Name }
 
 type SpellItem struct {
-	Name string
-	Key  types.SpellKey
-	Spec spell.SpellSpec
+	Name     string
+	Key      types.SpellKey
+	ClassKey types.ClassKey
+	Spec     spell.SpellSpec
 }
 
 func (t SpellItem) Title() string       { return t.Name }

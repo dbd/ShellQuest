@@ -130,6 +130,7 @@ func (c *Client) Cast(targets []types.ActorID, pos types.Pos, key types.SpellKey
 		Cost:      cost,
 	}
 	c.frame.SpellSelectPending = false
+	c.frame.TargetingPending = false
 	c.frame.SpellOptions = []SpellItem{}
 	return c.sendIntent(i)
 }
@@ -222,6 +223,9 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			Weapon:             a.Weapon,
 			Armor:              a.Armor,
 			PreparedSpells:     a.PreparedSpells,
+			Effects:            a.Effects,
+			Budget:             a.TurnBudget,
+			SpellSlots:         a.SpellSlots,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {
@@ -314,21 +318,19 @@ func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
 	return targets
 }
 
-func (c *Client) ValidSpells(spec targeting.TargetSpec) []SpellItem {
+func (c *Client) ValidSpells() []SpellItem {
 	spells := []SpellItem{}
 	caf := c.CurrentActorFrame()
 	if caf.id == types.InvalidActorID {
 		return spells
 	}
-	for _, sk := range caf.PreparedSpells {
-		spec, ok := registry.GlobalRegistry.Spells.Get(sk)
+	for _, entry := range caf.PreparedSpells {
+		spec, ok := registry.GlobalRegistry.Spells.Get(entry.SpellKey)
 		if !ok {
 			continue
 		}
-
-		if rules.CanCast(caf, spec.Level, sk) {
-			spells = append(spells, SpellItem{Key: sk, Name: spec.Name, Spec: spec})
-
+		if rules.CanCast(caf, spec.Level, entry.SpellKey) {
+			spells = append(spells, SpellItem{Key: entry.SpellKey, ClassKey: entry.ClassKey, Name: spec.Name, Spec: spec})
 		}
 	}
 	return spells
