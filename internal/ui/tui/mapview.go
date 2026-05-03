@@ -26,9 +26,18 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 			if worldX >= len(row) {
 				break
 			}
-			if ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y {
+			pos := types.Pos{X: worldX, Y: worldY}
+			isCursor := ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y
+			_, isAOE := ctx.HighlightedTiles[pos]
+			if isCursor {
 				b.WriteString(CursorStyle.Render("X"))
-			} else if m.World != nil && m.World.IsOpaque(types.Pos{X: worldX, Y: worldY}) {
+			} else if isAOE {
+				if m.World != nil && m.World.IsOpaque(pos) {
+					b.WriteString(AOEHighlightStyle.Render(GetWallBorderCharacter(m.World, worldX, worldY)))
+				} else {
+					b.WriteString(AOEHighlightStyle.Render(string(row[worldX])))
+				}
+			} else if m.World != nil && m.World.IsOpaque(pos) {
 				b.WriteString(GetWallBorderCharacter(m.World, worldX, worldY))
 			} else {
 				b.WriteString(getGlyphStyle(row[worldX]))

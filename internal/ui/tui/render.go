@@ -8,12 +8,13 @@ import (
 )
 
 type RenderCtx struct {
-	frame           client.Frame
-	logsView        *viewport.Model
-	reactionsList   *list.Model
-	targetList      *list.Model
-	spellList       *list.Model
-	TilePickPending bool
-	CursorPos       types.Pos
-	TargetPicksLeft int
+	frame            client.Frame
+	logsView         *viewport.Model
+	reactionsList    *list.Model
+	targetList       *list.Model
+	spellList        *list.Model
+	TilePickPending  bool
+	CursorPos        types.Pos
+	TargetPicksLeft  int
+	HighlightedTiles map[types.Pos]struct{}
 }

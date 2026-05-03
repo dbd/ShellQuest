@@ -136,13 +136,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.tilePickPending {
 			switch msg.String() {
 			case "w":
-				m.cursorPos.Y = max(0, m.cursorPos.Y-1)
+				m.moveCursor(types.Pos{X: m.cursorPos.X, Y: m.cursorPos.Y - 1})
 			case "s":
-				m.cursorPos.Y = min(m.frame.Map.Height-1, m.cursorPos.Y+1)
+				m.moveCursor(types.Pos{X: m.cursorPos.X, Y: m.cursorPos.Y + 1})
 			case "a":
-				m.cursorPos.X = max(0, m.cursorPos.X-1)
+				m.moveCursor(types.Pos{X: m.cursorPos.X - 1, Y: m.cursorPos.Y})
 			case "d":
-				m.cursorPos.X = min(m.frame.Map.Width-1, m.cursorPos.X+1)
+				m.moveCursor(types.Pos{X: m.cursorPos.X + 1, Y: m.cursorPos.Y})
 			case "enter":
 				if m.selectedSpell != nil {
 					err := m.cl.Cast(nil, m.cursorPos, m.selectedSpell.Key, m.selectedSpell.Spec.Level, m.selectedSpell.Spec.Cost, m.selectedSpell.ClassKey)
@@ -317,6 +317,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m *Model) moveCursor(newPos types.Pos) {
+	if newPos.X < 0 || newPos.Y < 0 || newPos.X >= m.frame.Map.Width || newPos.Y >= m.frame.Map.Height {
+		return
+	}
+	if m.selectedSpell != nil && m.frame.Map.World != nil {
+		limit := m.selectedSpell.Spec.TargetingSpec.RangeNormal
+		if limit > 0 {
+			if playerPos, ok := m.cl.PlayerPos(); ok {
+				if m.frame.Map.World.Distance(playerPos, newPos) > limit {
+					return
+				}
+			}
+		}
+	}
+	m.cursorPos = newPos
+}
+
 func (m *Model) updateCamera() {
 	if m.frame == nil {
 		return
@@ -350,6 +367,16 @@ func (m Model) View() tea.View {
 
 	m.rctx.TilePickPending = m.tilePickPending
 	m.rctx.CursorPos = m.cursorPos
+	m.rctx.HighlightedTiles = nil
+	if m.tilePickPending && m.selectedSpell != nil && m.frame.Map.World != nil {
+		if playerPos, ok := m.cl.PlayerPos(); ok {
+			tiles, _ := m.frame.Map.World.TilesInArea(playerPos, m.cursorPos, m.selectedSpell.Spec.TargetingSpec.AreaSpec)
+			m.rctx.HighlightedTiles = make(map[types.Pos]struct{}, len(tiles))
+			for _, t := range tiles {
+				m.rctx.HighlightedTiles[t] = struct{}{}
+			}
+		}
+	}
 
 	body := lipgloss.JoinHorizontal(lipgloss.Top,
 		renderSidebar(m.rctx, sideW, h),

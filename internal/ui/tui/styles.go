@@ -43,6 +43,9 @@ var (
 	CursorStyle = lipgloss.NewStyle().
 			Bold(true).Foreground(Cyan)
 
+	AOEHighlightStyle = lipgloss.NewStyle().
+				Bold(true).Foreground(lipgloss.Color("202"))
+
 	FloorStyle = lipgloss.NewStyle().
 			Foreground(LightGrey)
 
