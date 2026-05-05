@@ -48,8 +48,8 @@ func (i *ArmorItem) Strength() int {
 	return i.spec.Armor.Strength
 }
 
-func (i *ArmorItem) Stealth() bool {
-	return i.spec.Armor.Stealth
+func (i *ArmorItem) StealthDisadvantage() bool {
+	return i.spec.Armor.StealthDisadvantage
 }
 
 func (i *ArmorItem) Tags() types.Tags {

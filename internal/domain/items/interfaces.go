@@ -26,7 +26,7 @@ type Armor interface {
 	Category() types.ArmorCategory
 	AC() int
 	Strength() int
-	Stealth() bool
+	StealthDisadvantage() bool
 	Tags() types.Tags
 }
 

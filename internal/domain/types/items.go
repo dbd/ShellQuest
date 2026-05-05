@@ -124,12 +124,12 @@ type WeaponSpec struct {
 }
 
 type ArmorSpec struct {
-	AC       int
-	ACBonus  int
-	Strength int
-	Stealth  bool
-	Category ArmorCategory
-	Tags     Tags
+	AC                  int
+	ACBonus             int
+	Strength            int
+	StealthDisadvantage bool
+	Category            ArmorCategory
+	Tags                Tags
 }
 
 type WeaponCategory int
