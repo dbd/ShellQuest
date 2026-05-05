@@ -20,7 +20,7 @@ func (s *StubArmorItem) Weight() int                   { return 10 }
 func (s *StubArmorItem) Category() types.ArmorCategory { return types.ArmorCategoryLight }
 func (s *StubArmorItem) AC() int                       { return s.ItemAC }
 func (s *StubArmorItem) Strength() int                 { return 0 }
-func (s *StubArmorItem) Stealth() bool                 { return false }
+func (s *StubArmorItem) StealthDisadvantage() bool     { return false }
 func (s *StubArmorItem) Tags() types.Tags              { return nil }
 func (s *StubArmorItem) ToParams() types.Params        { return nil }
 func (s *StubArmorItem) Key() types.ItemKey            { return "" }

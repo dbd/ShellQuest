@@ -46,4 +46,17 @@ const (
 	ItemKeyWeaponBlowgun       ItemKey = "item.weapon.blowgun"
 	ItemKeyWeaponHandCrossbow  ItemKey = "item.weapon.handcrossbow"
 	ItemKeyWeaponHeavyCrossbow ItemKey = "item.weapon.heavycrossbow"
+
+	ItemKeyArmorPadded         ItemKey = "item.armor.padded"
+	ItemKeyArmorLeather        ItemKey = "item.armor.leather"
+	ItemKeyArmorStuddedLeather ItemKey = "item.armor.studded_leather"
+	ItemKeyArmorHide           ItemKey = "item.armor.hide"
+	ItemKeyArmorChainShirt     ItemKey = "item.armor.chain_shirt"
+	ItemKeyArmorScaleMail      ItemKey = "item.armor.scale_mail"
+	ItemKeyArmorBreastplate    ItemKey = "item.armor.breastplate"
+	ItemKeyArmorHalfPlateArmor ItemKey = "item.armor.half_plate_armor"
+	ItemKeyArmorRingMail       ItemKey = "item.armor.ring_mail"
+	ItemKeyArmorChainMail      ItemKey = "item.armor.chain_mail"
+	ItemKeyArmorSplint         ItemKey = "item.armor.splint"
+	ItemKeyArmorPlate          ItemKey = "item.armor.plate"
 )

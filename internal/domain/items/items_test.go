@@ -26,9 +26,9 @@ var armorSpec = types.ItemTemplate{
 	Weight:   10,
 	Rarity:   types.RarityCommon,
 	Armor: &types.ArmorSpec{
-		AC:       11,
-		Category: types.ArmorCategoryLight,
-		Stealth:  false,
+		AC:                  11,
+		Category:            types.ArmorCategoryLight,
+		StealthDisadvantage: false,
 	},
 }
 
@@ -152,7 +152,7 @@ func TestNewArmor_Success(t *testing.T) {
 	if a.AC() != 11 {
 		t.Errorf("expected AC=11, got %d", a.AC())
 	}
-	if a.Stealth() {
+	if a.StealthDisadvantage() {
 		t.Error("expected Stealth=false")
 	}
 	if a.Strength() != 0 {
