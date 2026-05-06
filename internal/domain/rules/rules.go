@@ -202,7 +202,7 @@ func HasAction(actor TurnActor) bool {
 	if actor.HasAnyEffect(ActionBlockingEffects) {
 		return false
 	}
-	if MaxActions(actor) <= actor.TurnBudget().ActionsUsed+1 {
+	if MaxActions(actor) < actor.TurnBudget().ActionsUsed+1 {
 		return false
 	}
 	return true
@@ -212,7 +212,7 @@ func HasAttack(actor TurnActor) bool {
 	if actor.HasAnyEffect(ActionBlockingEffects) {
 		return false
 	}
-	if MaxAttacks(actor) <= actor.TurnBudget().AttacksUsed+1 {
+	if MaxAttacks(actor) < actor.TurnBudget().AttacksUsed+1 {
 		return false
 	}
 	return true
