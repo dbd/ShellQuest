@@ -145,9 +145,11 @@ func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error
 
 // OnRest refreshes rage uses after a rest, based on barbarian class level.
 func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
-	cl := ctx.Actor.ClassLevel(f.classKey)
-	uses := [20]int{2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}
-	f.uses = uses[cl]
+	if ctx.LongRest {
+		cl := ctx.Actor.ClassLevel(f.classKey)
+		f.uses = [20]int{2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}[cl]
+		f.used = 0
+	}
 	return nil
 }
 
