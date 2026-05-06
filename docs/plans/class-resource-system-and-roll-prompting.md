@@ -48,16 +48,24 @@ Add resource keys as constants (e.g. `ResourceSecondWind`, `ResourceRage`) along
 
 Replace the three bare interfaces with richer types. Remove `*roll.Context` from all roll hook signatures.
 
+Defined in `internal/domain/types/prompt.go` (not hooks — upstream callers need these).
+
 ```go
 type PromptCtx struct {
     Title       string
     Description string
     Options     []string
+    Choice      int
+    Boolean     bool
+    Yes         bool
 }
 
 type Prompter interface {
-    Prompt(PromptCtx) bool
+    Prompt(*PromptCtx)
 }
+```
+
+For Boolean prompts the caller checks `ctx.Yes` after the call. For multi-choice it checks `ctx.Choice`. `hooks/roll.go` drops its local definitions and the `Prompter` field on `RollContext` uses `types.Prompter`.
 
 // RollActor is the minimal actor interface available inside roll hooks.
 type RollActor interface {
