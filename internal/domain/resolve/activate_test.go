@@ -21,7 +21,7 @@ func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.
 
 	f := class.NewRage(types.ClassBarbarian)
 	rage := (*f).(*class.Rage)
-	_ = rage.OnRest(&hooks.RestCtx{Actor: actor})
+	_ = rage.OnRest(&hooks.RestCtx{Actor: actor, LongRest: true})
 
 	return actor.WithFeature(rage), rage.ID()
 }
