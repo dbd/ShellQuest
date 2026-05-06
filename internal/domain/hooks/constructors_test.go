@@ -127,14 +127,3 @@ func TestNewKillCtx(t *testing.T) {
 		t.Errorf("victim ID: expected 2, got %d", ctx.Victim.ID())
 	}
 }
-
-func TestFromCommand(t *testing.T) {
-	a := &testutil.Actor{ActorID: 7}
-	ctx := hooks.FromCommand(a, nil)
-	if ctx == nil {
-		t.Fatal("expected non-nil ActionCtx")
-	}
-	if ctx.Actor.ID() != 7 {
-		t.Errorf("actor ID: expected 7, got %d", ctx.Actor.ID())
-	}
-}

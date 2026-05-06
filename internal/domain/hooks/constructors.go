@@ -76,16 +76,3 @@ func NewKillCtx(killer, victim types.ActorIdentity) *KillCtx {
 		Victim: victim,
 	}
 }
-
-// FromCommand builds an ActionCtx from a game command
-// This centralizes the command -> context conversion logic
-func FromCommand(a types.ActorIdentity, cmd interface{}) *ActionCtx {
-	// This is a placeholder - actual implementation depends on Command structure
-	// For now, return basic context
-	actx := NewActionCtx(a, types.ActionMove) // Will be overridden
-
-	// Type assertion to get command details
-	// In real implementation, cmd would be a concrete type with Type, Target, TargetPos fields
-
-	return actx
-}
