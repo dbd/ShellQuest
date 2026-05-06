@@ -48,6 +48,7 @@ func (f *Lucky) AfterRoll(ctx *roll.Context) {
 		ctx.Reroll()
 	}
 }
+
 func (f *Lucky) ToParams() types.Params {
 	return types.Params{
 		"id": {
