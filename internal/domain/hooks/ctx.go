@@ -179,6 +179,8 @@ type ActivationResult struct {
 
 	FeatureGrantIntent []intent.IntentFeatureGrant
 
+	HealIntent []intent.IntentHeal
+
 	// Log messages for event system
 	Log []string
 

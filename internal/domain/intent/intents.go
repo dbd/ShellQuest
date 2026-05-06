@@ -1,6 +1,7 @@
 package intent
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -143,3 +144,11 @@ type IntentCast struct {
 }
 
 func (IntentCast) Name() string { return "IntentCast" }
+
+type IntentHeal struct {
+	TargetID types.ActorID
+	Dice     dice.Dice
+	Base     int
+}
+
+func (IntentHeal) Name() string { return "IntentHeal" }
