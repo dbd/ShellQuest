@@ -13,6 +13,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 	ui "github.com/dbd/ShellQuest/internal/ui/tui"
 )
@@ -96,35 +97,7 @@ func main() {
 
 		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
 
-		ac := map[string]any{
-			"name":          "Bobert",
-			"hp":            30,
-			"maxHp":         30,
-			"baseMoveSpeed": 30,
-			"groups":        []types.GroupKey{types.GroupKeyAdventurer},
-			"classes": map[types.ClassKey]types.ClassProgress{
-				types.ClassWizard: {
-					Class: types.ClassWizard,
-					Level: 3,
-					KnownSpells: []types.SpellKey{
-						types.SpellFireBolt,
-						types.SpellMagicMissile,
-						types.SpellThunderwave,
-						types.SpellBurningHands,
-					},
-					PreparedSpells: []types.SpellKey{
-						types.SpellFireBolt,
-						types.SpellMagicMissile,
-						types.SpellThunderwave,
-						types.SpellBurningHands,
-					},
-				},
-			},
-			"spell_slot_state": types.SpellSlotState{
-				SlotsCurrent: [10]int{10, 4, 2, 0, 0, 0, 0, 0, 0, 0},
-			},
-		}
-		ba, err := fac.NewActor(ac)
+		ba, err := dummies.NewWizard(fac)
 		if err != nil {
 			panic("failed to create Bobert")
 		}
@@ -138,14 +111,7 @@ func main() {
 		}
 		g.AddController(ba.ID(), controller.NewPlayer(ba.ID(), nil))
 
-		ac = map[string]any{
-			"name":          "Gorwin",
-			"hp":            30,
-			"maxHp":         30,
-			"baseMoveSpeed": 30,
-			"groups":        []types.GroupKey{types.GroupKeyGoblin},
-		}
-		ga, err := fac.NewActor(ac)
+		ga, err := dummies.NewGoblin(fac)
 		if err != nil {
 			panic("failed to create Gorwin")
 		}
