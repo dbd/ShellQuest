@@ -24,6 +24,7 @@ const (
 	EffectRaging            EffectType = "Raging"
 	EffectDisengaged        EffectType = "Disengaged"
 	EffectRecklessAttacking EffectType = "RecklessAttacking"
+	EffectActionSurging     EffectType = "ActionSurging"
 
 	// Spells
 	EffectHideousLaughter EffectType = "HideousLaughter"

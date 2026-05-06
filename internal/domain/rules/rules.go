@@ -183,19 +183,39 @@ func MaxMovement(actor Mover) types.DistanceFeet {
 }
 
 func MaxActions(actor TurnActor) int {
-	return 1
+	base := 1
+	if actor.HasAnyEffect([]types.EffectType{types.EffectActionSurging}) {
+		base++
+	}
+	return base
 }
 
 func MaxAttacks(actor TurnActor) int {
-	return 1
+	base := 1
+	if actor.HasAnyEffect([]types.EffectType{types.EffectActionSurging}) {
+		base++
+	}
+	return base
 }
 
 func HasAction(actor TurnActor) bool {
-	return !actor.HasAnyEffect(ActionBlockingEffects) && MaxActions(actor) >= actor.TurnBudget().ActionsUsed+1
+	if actor.HasAnyEffect(ActionBlockingEffects) {
+		return false
+	}
+	if MaxActions(actor) <= actor.TurnBudget().ActionsUsed+1 {
+		return false
+	}
+	return true
 }
 
 func HasAttack(actor TurnActor) bool {
-	return !actor.HasAnyEffect(ActionBlockingEffects) && MaxAttacks(actor) >= actor.TurnBudget().AttacksUsed+1
+	if actor.HasAnyEffect(ActionBlockingEffects) {
+		return false
+	}
+	if MaxAttacks(actor) <= actor.TurnBudget().AttacksUsed+1 {
+		return false
+	}
+	return true
 }
 
 func HasBonusAct(actor TurnActor) bool {
