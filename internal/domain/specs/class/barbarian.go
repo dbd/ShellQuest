@@ -11,6 +11,7 @@ func Barbarian() ClassSpec {
 		Name:           "Barbarian",
 		HitDie:         dice.D12,
 		PrimaryAbility: types.Strength,
+		Resources:      []types.ResourceKey{types.ResourceRage},
 		Progression: []LevelGrant{
 			{
 				Level: 1,
