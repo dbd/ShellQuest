@@ -58,9 +58,22 @@ type PreparedSpellEntry struct {
 	ClassKey ClassKey
 }
 
+type ResourceKey string
+
+const (
+	ResourceSecondWind ResourceKey = "resource.second_wind"
+	ResourceRage       ResourceKey = "resource.rage"
+)
+
+type Resource struct {
+	Used int
+	Uses int
+}
+
 type ClassProgress struct {
 	Class          ClassKey
 	Level          int
 	KnownSpells    []SpellKey
 	PreparedSpells []SpellKey
+	Resources      map[ResourceKey]*Resource
 }
