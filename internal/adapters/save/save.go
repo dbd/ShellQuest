@@ -170,7 +170,7 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 						cls[ck] = types.ClassProgress{Class: ck, Level: int(val)}
 					case int:
 						cls[ck] = types.ClassProgress{Class: ck, Level: val}
-					case map[string]any: // new format: {Level, KnownSpells}
+					case map[string]any: // new format: {Level, KnownSpells, PreparedSpells, Resources}
 						cp := types.ClassProgress{Class: ck}
 						if l, ok := val["Level"].(float64); ok {
 							cp.Level = int(l)
@@ -179,6 +179,28 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 							for _, s := range ks {
 								if sk, ok := s.(string); ok {
 									cp.KnownSpells = append(cp.KnownSpells, types.SpellKey(sk))
+								}
+							}
+						}
+						if ps, ok := val["PreparedSpells"].([]any); ok {
+							for _, s := range ps {
+								if sk, ok := s.(string); ok {
+									cp.PreparedSpells = append(cp.PreparedSpells, types.SpellKey(sk))
+								}
+							}
+						}
+						if res, ok := val["Resources"].(map[string]any); ok {
+							cp.Resources = make(map[types.ResourceKey]*types.Resource, len(res))
+							for rk, rv := range res {
+								if rm, ok := rv.(map[string]any); ok {
+									r := &types.Resource{}
+									if used, ok := rm["Used"].(float64); ok {
+										r.Used = int(used)
+									}
+									if uses, ok := rm["Uses"].(float64); ok {
+										r.Uses = int(uses)
+									}
+									cp.Resources[types.ResourceKey(rk)] = r
 								}
 							}
 						}
