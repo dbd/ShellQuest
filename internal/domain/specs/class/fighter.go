@@ -11,6 +11,7 @@ func Fighter() ClassSpec {
 		Name:           "Fighter",
 		HitDie:         dice.D10,
 		PrimaryAbility: types.Strength,
+		Resources:      []types.ResourceKey{types.ResourceSecondWind},
 		Progression: []LevelGrant{
 			{
 				Level: 1,

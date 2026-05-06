@@ -27,6 +27,7 @@ type ClassSpec struct {
 	Name           string
 	HitDie         dice.Die
 	PrimaryAbility types.Stat
+	Resources      []types.ResourceKey
 
 	// Deterministic level plan
 	Progression         []LevelGrant
