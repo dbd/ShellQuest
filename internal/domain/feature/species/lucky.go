@@ -2,6 +2,7 @@ package species
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -38,14 +39,24 @@ func (f *Lucky) Priority() int {
 	return 0
 }
 
-func (f *Lucky) AfterRoll(ctx *roll.Context) {
-	if ctx.RollerID != f.actorID {
-		return
-	}
-	if ctx.RawRoll == 1 && ctx.ShouldReroll("Lucky") {
-		ctx.Rerolled = true
-		ctx.RerolledTrigger = "Lucky"
-		ctx.Reroll()
+func (f *Lucky) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
+	return func(rctx *roll.Context) {
+		if ctx.Actor.ID() != f.actorID {
+			return
+		}
+		if rctx.RawRoll == 1 {
+			prompt := types.PromptCtx{
+				Title:       "Lucky",
+				Description: "Rolled a natural 1, reroll using the lucky feat?",
+				Boolean:     true,
+			}
+			ctx.Prompter.Prompt(&prompt)
+			if prompt.Yes {
+				rctx.Rerolled = true
+				rctx.RerolledTrigger = "Lucky"
+				rctx.Reroll()
+			}
+		}
 	}
 }
 

@@ -30,14 +30,14 @@ type ServerCtx struct {
 	CancelReason string
 }
 
-func (s *Server) sendReroll(actorID types.ActorID, reason string) bool {
-	s.events <- EventReroll{Trigger: reason, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
+func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
+	s.events <- EventPrompt{Prompt: *prompt, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
 	i := <-s.playerInputs[actorID]
-	if rr, ok := i.(intent.IntentReroll); ok {
-		return rr.Accepted
+	if p, ok := i.(intent.IntentPromptResponse); ok {
+		prompt = &p.Prompt
+		return
 	}
 	s.game.sink.Emit(trace.ErrorEvent("pulled the wrong event off the intent channel!", nil))
-	return false
 }
 
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
@@ -47,7 +47,7 @@ func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 			ch := make(chan intent.Intent)
 			s.playerInputs[actorID] = ch
 			id := actorID
-			pc.RerollFunc = func(reason string) bool { return s.sendReroll(id, reason) }
+			pc.PromptFunc = func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) }
 		}
 	}
 	return s

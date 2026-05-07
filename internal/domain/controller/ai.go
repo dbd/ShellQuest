@@ -20,9 +20,12 @@ func NewAI(id types.ActorID) *AIController {
 	return &AIController{actorID: id}
 }
 
-func (c AIController) ID() types.ActorID         { return c.actorID }
-func (c AIController) IsPlayer() bool            { return false }
-func (c AIController) Reroll(reason string) bool { return true }
+func (c AIController) ID() types.ActorID { return c.actorID }
+func (c AIController) IsPlayer() bool    { return false }
+func (c AIController) Prompt(prompt *types.PromptCtx) {
+	prompt.Yes = true
+	prompt.Choice = 0
+}
 
 func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 	i, err := c.nextIntent(turn)

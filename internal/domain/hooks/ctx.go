@@ -118,7 +118,7 @@ type TurnCtx struct {
 // RestCtx holds context for rest events.
 // Uses ActorIdentity (just ID) since rest only needs actor identification.
 type RestCtx struct {
-	Actor    types.Progressor // Minimal interface - only needs ID()
+	Actor    types.Classer // Minimal interface - only needs ID()
 	LongRest bool
 }
 

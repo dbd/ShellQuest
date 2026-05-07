@@ -50,7 +50,7 @@ type Reactor interface {
 }
 
 type Roller interface {
-	types.ActorIdentity
+	types.Classer
 	BeforeRollHooks() []hooks.BeforeRoll
 	ModifyRollHooks() []hooks.ModifyRoll
 	AfterRollHooks() []hooks.AfterRoll

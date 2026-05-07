@@ -13,7 +13,7 @@ type Controller interface {
 	ID() types.ActorID
 	Act(ctx ControllerCtx, turn TurnCtx) error
 	React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error
-	Reroll(reason string) bool
+	Prompt(prompt *types.PromptCtx)
 	IsPlayer() bool
 }
 

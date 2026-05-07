@@ -12,27 +12,32 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-func newRollContext(rollType types.RollType, rng roll.Rng, reroll func(string) bool, actors ...Roller) *roll.Context {
-	if reroll == nil {
-		reroll = func(string) bool { return true }
-	}
-	ctx := roll.NewContext(rollType, rng, reroll)
+func newRollContext(ctx Ctx, rollType types.RollType, rng roll.Rng, actors ...Roller) *roll.Context {
+	rctx := roll.NewContext(rollType, rng)
 	if len(actors) == 0 {
-		return ctx
+		return rctx
 	}
-	ctx.RollerID = actors[0].ID()
+	rctx.RollerID = actors[0].ID()
 	for _, a := range actors {
+		hctx := hooks.RollContext{
+			RollCtx: rctx,
+			Actor:   a,
+		}
+		ctrl, ok := ctx.ControllerLookup(a.ID())
+		if ok {
+			hctx.Prompter = ctrl
+		}
 		for _, h := range a.BeforeRollHooks() {
-			ctx.BeforeHooks = append(ctx.BeforeHooks, h.BeforeRoll)
+			rctx.BeforeHooks = append(rctx.BeforeHooks, h.BeforeRoll(&hctx))
 		}
 		for _, h := range a.ModifyRollHooks() {
-			ctx.ModifyHooks = append(ctx.ModifyHooks, h.ModifyRoll)
+			rctx.ModifyHooks = append(rctx.ModifyHooks, h.ModifyRoll(&hctx))
 		}
 		for _, h := range a.AfterRollHooks() {
-			ctx.AfterHooks = append(ctx.AfterHooks, h.AfterRoll)
+			rctx.AfterHooks = append(rctx.AfterHooks, h.AfterRoll(&hctx))
 		}
 	}
-	return ctx
+	return rctx
 }
 
 func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, error) {
@@ -61,13 +66,7 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 	}
 	defenderAC := rules.AC(target, rules.ArmorClassCtx(hactx))
 
-	// 3. Build roll context with spell attack bonus
-	ctrl, ok := ctx.ControllerLookup(attacker.ID())
-	var rerollFunc func(string) bool
-	if ok {
-		rerollFunc = ctrl.Reroll
-	}
-	rollCtx := newRollContext(types.RollTypeAttack, ctx.RNG, rerollFunc, attacker, target)
+	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, target)
 	switch rollType {
 	case types.RollTypeSpellAttack:
 		rollCtx.StatModifier = rules.SpellAttackBonus(attacker, attackerClass.SpellcastingProfile.Ability)
@@ -148,7 +147,7 @@ func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]e
 	// 8. Concentration check on target
 	if target.ConcentrationHook() != nil {
 		hook := target.ConcentrationHook()
-		ccRollCtx := newRollContext(types.RollTypeConcentrationCheck, ctx.RNG, nil, target)
+		ccRollCtx := newRollContext(ctx, types.RollTypeConcentrationCheck, ctx.RNG, target)
 		ccCtx := &hooks.ConcentrationCheckCtx{
 			ActualDamage: dctx.ActualDamage,
 			Roll:         ccRollCtx,

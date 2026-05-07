@@ -63,7 +63,7 @@ func NewTurnCtx(a TurnActor, turn int) *TurnCtx {
 	}
 }
 
-func NewRestCtx(a types.Progressor, longRest bool) *RestCtx {
+func NewRestCtx(a types.Classer, longRest bool) *RestCtx {
 	return &RestCtx{
 		Actor:    a,
 		LongRest: longRest,

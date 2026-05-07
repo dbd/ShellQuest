@@ -87,8 +87,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case tea.KeyMsg:
-		if m.frame.RerollPending {
-			return handleRerollInput(m, msg)
+		if m.frame.PromptPending {
+			return handlePromptInput(m, msg)
 		}
 		if m.frame.ReactionPending {
 			return handleReactionInput(m, msg)
@@ -206,7 +206,7 @@ func (m Model) View() tea.View {
 		modal := renderSlotPicker(m.selectedSpell, m.frame.CurrentActorFrame.SpellSlots, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
-	if m.frame != nil && m.frame.RerollPending {
+	if m.frame != nil && m.frame.PromptPending {
 		modal := renderRerollPrompt(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}

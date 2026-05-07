@@ -7,19 +7,17 @@ import (
 
 type PlayerController struct {
 	actorID    types.ActorID
-	RerollFunc func(string) bool
+	PromptFunc func(*types.PromptCtx)
 }
 
-func NewPlayer(id types.ActorID, fn func(string) bool) *PlayerController {
-	return &PlayerController{actorID: id, RerollFunc: fn}
+func NewPlayer(id types.ActorID, fn func(*types.PromptCtx)) *PlayerController {
+	return &PlayerController{actorID: id, PromptFunc: fn}
 }
 
 func (c PlayerController) ID() types.ActorID { return c.actorID }
-func (c PlayerController) Reroll(reason string) bool {
-	if c.RerollFunc == nil {
-		return false
-	}
-	return c.RerollFunc(reason)
+func (c PlayerController) Prompt(prompt *types.PromptCtx) {
+	prompt.Yes = true
+	prompt.Choice = 0
 }
 func (c PlayerController) IsPlayer() bool { return true }
 

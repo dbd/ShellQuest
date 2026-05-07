@@ -47,8 +47,8 @@ type Frame struct {
 	SpellOptions       []SpellItem
 	ReactionOptions    []game.ReactionOption
 	ReactionTrigger    types.ReactionTrigger
-	RerollTrigger      string
-	RerollPending      bool
+	PromptCtx          types.PromptCtx
+	PromptPending      bool
 	Registry           *registry.Registry
 }
 
@@ -82,10 +82,10 @@ func (c *Client) Next() *Frame {
 	switch e := evt.(type) {
 	case game.EventSnapshot:
 		c.applySnapshot(e.Snapshot)
-	case game.EventReroll:
+	case game.EventPrompt:
 		c.applySnapshot(e.Snapshot)
-		c.frame.RerollPending = true
-		c.frame.RerollTrigger = e.Trigger
+		c.frame.PromptPending = true
+		c.frame.PromptCtx = e.Prompt
 	case game.EventReaction:
 		c.applySnapshot(e.Snapshot)
 		c.frame.ReactionPending = true
@@ -139,10 +139,9 @@ func (c *Client) EndTurn() error {
 	return c.sendIntent(intent.IntentEndTurn{TargetActorID: c.currentActor})
 }
 
-func (c *Client) Reroll(accept bool) error {
-	c.frame.RerollPending = false
-	c.frame.ReactionTrigger = ""
-	return c.sendIntent(intent.IntentReroll{Accepted: accept})
+func (c *Client) PromptResponse(prompt types.PromptCtx) error {
+	c.frame.PromptPending = false
+	return c.sendIntent(intent.IntentPromptResponse{Prompt: prompt})
 }
 
 func (c *Client) Save() {

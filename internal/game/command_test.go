@@ -42,20 +42,6 @@ func TestEventReaction_Type(t *testing.T) {
 	}
 }
 
-func TestEventReroll_Type(t *testing.T) {
-	e := game.EventReroll{}
-	if e.Type() != game.EventTypeReroll {
-		t.Errorf("expected EventTypeReroll, got %v", e.Type())
-	}
-}
-
-func TestEventModifyRoll_Type(t *testing.T) {
-	e := game.EventModifyRoll{}
-	if e.Type() != game.EventTypeModifyRoll {
-		t.Errorf("expected EventTypeModifyRoll, got %v", e.Type())
-	}
-}
-
 func TestReactionOption_Accessors(t *testing.T) {
 	opt := game.ReactionOption{Name: "Opportunity Attack", Desc: "Attack on leave"}
 	if opt.Title() != "Opportunity Attack" {
