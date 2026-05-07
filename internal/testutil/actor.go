@@ -39,6 +39,7 @@ type Actor struct {
 	Weapon             items.Weapon
 	Shield             items.Shield
 	FactionGroups      []faction.Group
+	Resource           *types.Resource
 }
 
 func (a *Actor) ID() types.ActorID                      { return a.ActorID }
@@ -75,7 +76,7 @@ func (a *Actor) DispelHooks() []hooks.Dispel                   { return a.Feats.
 func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck   { return a.Feats.ConcentrationHook() }
 func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd             { return a.Feats.OnTurnEndHooks() }
 func (a *Actor) Groups() []faction.Group                       { return a.FactionGroups }
-func (a *Actor) GetResource(types.ResourceKey) *types.Resource { return nil }
+func (a *Actor) GetResource(types.ResourceKey) *types.Resource { return a.Resource }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {
@@ -168,5 +169,10 @@ func (a *Actor) WithSpellClass(key types.SpellKey, class types.ClassKey) *Actor 
 		a.SpellClasses = make(map[types.SpellKey]types.ClassKey)
 	}
 	a.SpellClasses[key] = class
+	return a
+}
+
+func (a *Actor) WithResource(r types.Resource) *Actor {
+	a.Resource = &r
 	return a
 }

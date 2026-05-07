@@ -159,7 +159,7 @@ type ActivationSpec struct {
 
 // ActivationCtx provides context for ability activation (read-only)
 type ActivationCtx struct {
-	Actor  types.Progressor // Minimal interface - only needs ID()
+	Actor  types.Classer // Minimal interface - only needs ID()
 	Turn   *TurnCtx
 	Action *ActionCtx
 	RNG    RNG

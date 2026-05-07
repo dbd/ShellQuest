@@ -63,6 +63,7 @@ func TestRage_CanActivate_NoUses(t *testing.T) {
 func TestRage_CanActivate_HasUses(t *testing.T) {
 	r := newRage()
 	a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: 1}}
+	a.WithResource(types.Resource{Uses: 1, Used: 0})
 	restCtx := &hooks.RestCtx{Actor: a, LongRest: true}
 	_ = r.OnRest(restCtx)
 
@@ -107,7 +108,10 @@ func TestRage_OnRest_SetsUses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		r := newRage()
-		a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: tc.level}}
+		a := &testutil.Actor{
+			ActorID: 1,
+			Classes: map[types.ClassKey]int{types.ClassBarbarian: tc.level}}
+		a.WithResource(types.Resource{Uses: 1, Used: 0})
 		restCtx := &hooks.RestCtx{Actor: a, LongRest: true}
 		_ = r.OnRest(restCtx)
 
@@ -121,6 +125,7 @@ func TestRage_OnRest_SetsUses(t *testing.T) {
 func TestRage_Use(t *testing.T) {
 	r := newRage()
 	a := &testutil.Actor{ActorID: 1, Classes: map[types.ClassKey]int{types.ClassBarbarian: 1}}
+	a.WithResource(types.Resource{Uses: 1, Used: 0})
 	restCtx := &hooks.RestCtx{Actor: a, LongRest: true}
 	_ = r.OnRest(restCtx)
 

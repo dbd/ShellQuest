@@ -54,6 +54,7 @@ func rageCtx(actor *testutil.Actor) Ctx {
 func TestResolveActivateIntent_Rage(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor, rageID := newRageActor(actorID, 1)
+	actor.WithResource(types.Resource{Uses: 1, Used: 0})
 
 	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
 		TargetActorID:     actorID,
@@ -118,6 +119,7 @@ func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
 func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
 	actorID := types.ActorID(10)
 	actor, rageID := newRageActor(actorID, 1)
+	actor.WithResource(types.Resource{Uses: 1, Used: 0})
 
 	reg := feature.NewRegistry()
 	if err := featureeffects.RegisterAll(reg); err != nil {

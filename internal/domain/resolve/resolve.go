@@ -31,7 +31,7 @@ type Combatant interface {
 }
 
 type Activator interface {
-	types.Progressor
+	types.Classer
 	ActivatablesHooks() []hooks.Activatable
 }
 
