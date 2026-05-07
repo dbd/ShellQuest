@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/game"
 )
 
 type TargetItem struct {
@@ -27,3 +28,11 @@ type SpellItem struct {
 func (t SpellItem) Title() string       { return t.Name }
 func (t SpellItem) Description() string { return t.Spec.Description }
 func (t SpellItem) FilterValue() string { return t.Name }
+
+type FeatureItem struct {
+	game.FeatureSnapshot
+}
+
+func (f FeatureItem) Title() string       { return f.Name }
+func (f FeatureItem) Description() string { return f.FeatureSnapshot.Description }
+func (f FeatureItem) FilterValue() string { return f.Name }
