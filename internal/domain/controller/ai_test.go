@@ -49,13 +49,6 @@ func TestAIController_ID(t *testing.T) {
 	}
 }
 
-func TestAIController_Reroll_AlwaysTrue(t *testing.T) {
-	c := NewAI(1)
-	if !c.Reroll("any reason") {
-		t.Error("expected Reroll=true")
-	}
-}
-
 func TestAIController_Act_EmitsAttackWhenAdjacent(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)

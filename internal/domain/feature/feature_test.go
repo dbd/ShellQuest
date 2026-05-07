@@ -56,12 +56,12 @@ func (f *fullFeature) CanActivate(*hooks.ActivationCtx) error { return nil }
 func (f *fullFeature) Activate(*hooks.ActivationCtx) (hooks.ActivationResult, error) {
 	return hooks.ActivationResult{}, nil
 }
-func (f *fullFeature) Use() {}
+func (f *fullFeature) Use(ctx *hooks.UseCtx) {}
 
 // Roll hooks (no Feature embedding)
-func (f *fullFeature) BeforeRoll(*roll.Context) {}
-func (f *fullFeature) ModifyRoll(*roll.Context) {}
-func (f *fullFeature) AfterRoll(*roll.Context)  {}
+func (f *fullFeature) BeforeRoll(*hooks.RollContext) roll.BeforeRoll { return nil }
+func (f *fullFeature) ModifyRoll(*hooks.RollContext) roll.ModifyRoll { return nil }
+func (f *fullFeature) AfterRoll(*hooks.RollContext) roll.AfterRoll   { return nil }
 
 // --- Registry ---
 

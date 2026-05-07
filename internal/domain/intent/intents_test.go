@@ -22,7 +22,7 @@ func TestIntentNames(t *testing.T) {
 		{IntentMove{}, "IntentMove"},
 		{IntentReact{}, "IntentReact"},
 		{IntentEndTurn{}, "IntentEndTurn"},
-		{IntentReroll{}, "IntentReroll"},
+		{IntentPromptResponse{}, "IntentPromptResponse"},
 	}
 	for _, d := range data {
 		if got := d.i.Name(); got != d.out {

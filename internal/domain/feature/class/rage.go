@@ -154,6 +154,6 @@ func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 }
 
 // Use decrements remaining rage uses after activation.
-func (f *Rage) Use() {
+func (f *Rage) Use(ctx *hooks.UseCtx) {
 	f.used += 1
 }

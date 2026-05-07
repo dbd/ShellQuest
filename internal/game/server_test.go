@@ -124,53 +124,6 @@ func TestSnapshot_Updates(t *testing.T) {
 	}
 }
 
-// --- sendReroll ---
-
-func TestSendReroll_Accepted(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, evts := newTestServer(g)
-	defer close(cmds)
-	s.snapshot()
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentReroll{Accepted: true}
-
-	got := s.sendReroll(aliceID, "need luck")
-	if !got {
-		t.Error("expected sendReroll=true for accepted reroll")
-	}
-	<-evts // drain EventReroll
-}
-
-func TestSendReroll_Rejected(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, evts := newTestServer(g)
-	defer close(cmds)
-	s.snapshot()
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentReroll{Accepted: false}
-
-	got := s.sendReroll(aliceID, "need luck")
-	if got {
-		t.Error("expected sendReroll=false for rejected reroll")
-	}
-	<-evts // drain EventReroll
-}
-
-func TestSendReroll_WrongIntent(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, evts := newTestServer(g)
-	defer close(cmds)
-	s.snapshot()
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{}
-
-	got := s.sendReroll(aliceID, "need luck")
-	if got {
-		t.Error("expected sendReroll=false for wrong intent type")
-	}
-	<-evts // drain EventReroll
-}
-
 // --- eventLoop ---
 
 func TestEventLoop_CommandJoin(t *testing.T) {

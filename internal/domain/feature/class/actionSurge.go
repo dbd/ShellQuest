@@ -155,6 +155,6 @@ func (f *ActionSurge) OnRest(ctx *hooks.RestCtx) error {
 }
 
 // Use decrements remaining action surge uses after activation.
-func (f *ActionSurge) Use() {
+func (f *ActionSurge) Use(ctx hooks.UseCtx) {
 	f.used += 1
 }

@@ -1,6 +1,9 @@
 package state
 
-import "github.com/dbd/ShellQuest/internal/domain/events"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+)
 
 func reduceGrantFeature(s *State, ev events.GrantFeature) []events.Event {
 	// TODO: construct feature from registry using ev.Key, then call a.addFeature(f)
@@ -24,7 +27,7 @@ func reduceActivateFeature(s *State, ev events.ActivateFeature) []events.Event {
 	}
 	for _, f := range a.ActivatablesHooks() {
 		if f.ID() == ev.InstanceID {
-			f.Use()
+			f.Use(&hooks.UseCtx{Actor: a})
 			break
 		}
 	}

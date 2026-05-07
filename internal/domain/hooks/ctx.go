@@ -166,6 +166,10 @@ type ActivationCtx struct {
 	Params map[string]any
 }
 
+type UseCtx struct {
+	Actor types.Classer
+}
+
 // ActivationResult contains the intents produced by an activation
 // The engine applies these intents centrally, preserving mutation boundaries
 type ActivationResult struct {
