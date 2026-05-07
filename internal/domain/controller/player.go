@@ -16,8 +16,12 @@ func NewPlayer(id types.ActorID, fn func(*types.PromptCtx)) *PlayerController {
 
 func (c PlayerController) ID() types.ActorID { return c.actorID }
 func (c PlayerController) Prompt(prompt *types.PromptCtx) {
-	prompt.Yes = true
-	prompt.Choice = 0
+	if c.PromptFunc != nil {
+		c.PromptFunc(prompt)
+	} else {
+		prompt.Yes = true
+		prompt.Choice = 0
+	}
 }
 func (c PlayerController) IsPlayer() bool { return true }
 
