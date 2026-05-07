@@ -15,10 +15,6 @@ import (
 type SecondWind struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
-
-	// State
-	used int
-	uses int
 }
 
 // NewSecondWind creates a new SecondWind feature instance
@@ -26,7 +22,6 @@ func NewSecondWind(ck types.ClassKey) *feature.Feature {
 	var f feature.Feature = &SecondWind{
 		id:       types.NewFeatureInstanceID(),
 		classKey: ck,
-		used:     0,
 	}
 	return &f
 }
@@ -77,18 +72,6 @@ func (f *SecondWind) ToParams() types.Params {
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
 		},
-		"used": {
-			Default: 0,
-			Hint:    types.HintInt,
-			Get:     func() any { return f.used },
-			Set:     func(v any) { f.used = v.(int) },
-		},
-		"uses": {
-			Default: 0,
-			Hint:    types.HintInt,
-			Get:     func() any { return f.uses },
-			Set:     func(v any) { f.uses = v.(int) },
-		},
 	}
 
 	return params
@@ -120,7 +103,11 @@ func (f *SecondWind) Cost() types.ActionCost {
 // CanActivate returns an error if no SecondWind uses remain.
 func (f *SecondWind) CanActivate(ctx *hooks.ActivationCtx) error {
 	// Check uses remaining
-	if f.used >= f.uses {
+	r := ctx.Actor.GetResource(types.ResourceSecondWind)
+	if r == nil {
+		return fmt.Errorf("second wind: resource not found")
+	}
+	if r.Used >= r.Uses {
 		return fmt.Errorf("second wind: no uses remaining")
 	}
 	return nil
@@ -146,18 +133,29 @@ func (f *SecondWind) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult,
 // OnRest refreshes second wind uses after a rest, based on barbarian class level.
 func (f *SecondWind) OnRest(ctx *hooks.RestCtx) error {
 	if !ctx.LongRest {
-		if f.used > 0 {
-			f.used--
+		r := ctx.Actor.GetResource(types.ResourceSecondWind)
+		if r == nil {
+			return fmt.Errorf("second wind: resource not found")
+		}
+		if r.Used > 0 {
+			r.Used--
 		}
 	} else {
+		r := ctx.Actor.GetResource(types.ResourceSecondWind)
+		if r == nil {
+			return fmt.Errorf("second wind: resource not found")
+		}
 		cl := ctx.Actor.ClassLevel(f.classKey)
-		f.uses = [20]int{2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}[cl]
-		f.used = 0
+		r.Uses = [20]int{2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}[cl]
+		r.Used = 0
 	}
 	return nil
 }
 
 // Use decrements remaining second wind uses after activation.
 func (f *SecondWind) Use(ctx hooks.UseCtx) {
-	f.used += 1
+	r := ctx.Actor.GetResource(types.ResourceSecondWind)
+	if r != nil {
+		r.Used++
+	}
 }
