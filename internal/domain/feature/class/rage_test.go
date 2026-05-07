@@ -124,7 +124,7 @@ func TestRage_Use(t *testing.T) {
 	restCtx := &hooks.RestCtx{Actor: a, LongRest: true}
 	_ = r.OnRest(restCtx)
 
-	r.Use()
+	r.Use(&hooks.UseCtx{Actor: a})
 
 	ctx := &hooks.ActivationCtx{Actor: a}
 	if err := r.CanActivate(ctx); err != nil {

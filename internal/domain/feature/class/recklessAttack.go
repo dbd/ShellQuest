@@ -124,4 +124,4 @@ func (f *RecklessAttack) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationRes
 	return result, nil
 }
 
-func (f *RecklessAttack) Use() {}
+func (f *RecklessAttack) Use(ctx hooks.UseCtx) {}

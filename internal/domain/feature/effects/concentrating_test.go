@@ -15,7 +15,7 @@ func newConcentratingActor(con int) *testutil.Actor {
 }
 
 func newConcentratingRollCtx(val int) *roll.Context {
-	return roll.NewContext(types.RollTypeConcentrationCheck, testutil.FixedRNGVal{Val: val}, nil)
+	return roll.NewContext(types.RollTypeConcentrationCheck, testutil.FixedRNGVal{Val: val})
 }
 
 func TestConcentrating_BasicAccessors(t *testing.T) {

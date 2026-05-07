@@ -158,6 +158,6 @@ func (f *SecondWind) OnRest(ctx *hooks.RestCtx) error {
 }
 
 // Use decrements remaining second wind uses after activation.
-func (f *SecondWind) Use() {
+func (f *SecondWind) Use(ctx hooks.UseCtx) {
 	f.used += 1
 }

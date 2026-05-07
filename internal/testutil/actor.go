@@ -67,14 +67,15 @@ func (a *Actor) ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage {
 func (a *Actor) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
 	return a.Feats.ModifyIncomingDamageHooks()
 }
-func (a *Actor) AfterDamageHooks() []hooks.AfterDamage       { return a.Feats.AfterDamageHooks() }
-func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll         { return a.Feats.BeforeRollHooks() }
-func (a *Actor) AfterRollHooks() []hooks.AfterRoll           { return a.Feats.AfterRollHooks() }
-func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll         { return a.Feats.ModifyRollHooks() }
-func (a *Actor) DispelHooks() []hooks.Dispel                 { return a.Feats.DispelHooks() }
-func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck { return a.Feats.ConcentrationHook() }
-func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd           { return a.Feats.OnTurnEndHooks() }
-func (a *Actor) Groups() []faction.Group                     { return a.FactionGroups }
+func (a *Actor) AfterDamageHooks() []hooks.AfterDamage         { return a.Feats.AfterDamageHooks() }
+func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll           { return a.Feats.BeforeRollHooks() }
+func (a *Actor) AfterRollHooks() []hooks.AfterRoll             { return a.Feats.AfterRollHooks() }
+func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll           { return a.Feats.ModifyRollHooks() }
+func (a *Actor) DispelHooks() []hooks.Dispel                   { return a.Feats.DispelHooks() }
+func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck   { return a.Feats.ConcentrationHook() }
+func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd             { return a.Feats.OnTurnEndHooks() }
+func (a *Actor) Groups() []faction.Group                       { return a.FactionGroups }
+func (a *Actor) GetResource(types.ResourceKey) *types.Resource { return nil }
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

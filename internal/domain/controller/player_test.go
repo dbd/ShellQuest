@@ -16,25 +16,6 @@ func TestPlayerController_ID(t *testing.T) {
 	}
 }
 
-func TestPlayerController_Reroll_DelegatesToCallback(t *testing.T) {
-	cTrue := NewPlayer(1, func(string) bool { return true })
-	if !cTrue.Reroll("any") {
-		t.Error("expected Reroll=true from true callback")
-	}
-
-	cFalse := NewPlayer(1, func(string) bool { return false })
-	if cFalse.Reroll("any") {
-		t.Error("expected Reroll=false from false callback")
-	}
-}
-
-func TestPlayerController_Reroll_NilCallback(t *testing.T) {
-	c := NewPlayer(1, nil)
-	if c.Reroll("any") {
-		t.Error("expected Reroll=false when callback is nil")
-	}
-}
-
 func TestPlayerController_IsPlayer(t *testing.T) {
 	c := NewPlayer(1, nil)
 	if !c.IsPlayer() {

@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/utils"
 )
@@ -116,6 +117,15 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 		a.addFeature(feat)
 		if eq, ok := w.(items.Equipable); ok {
 			eq.SetGrantedFeature(feat.ID())
+		}
+	}
+	for ck, cp := range a.classes {
+		if cspec, ok := registry.GlobalRegistry.Classes.Get(ck); ok {
+			for _, rk := range cspec.Resources {
+				if _, ok := cp.Resources[rk]; !ok {
+					a.classes[ck].Resources[rk] = &types.Resource{}
+				}
+			}
 		}
 	}
 

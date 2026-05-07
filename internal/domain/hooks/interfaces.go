@@ -87,7 +87,7 @@ type Activatable interface {
 	ActivationSpec(a types.ActorIdentity) ActivationSpec
 	CanActivate(ctx *ActivationCtx) error
 	Activate(ctx *ActivationCtx) (ActivationResult, error)
-	Use()
+	Use(ctx *UseCtx)
 }
 
 type Dispel interface {

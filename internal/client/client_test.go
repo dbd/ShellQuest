@@ -150,17 +150,14 @@ func TestNext_EventReroll_SetsPending(t *testing.T) {
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
 	<-cmds
 
-	evts <- game.EventReroll{
+	evts <- game.EventPrompt{
 		EventSnapshot: game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
-		Trigger:       "Lucky",
+		Prompt:        types.PromptCtx{Title: "test", Description: "Yup it's a test", Boolean: true},
 	}
 	frame := c.Next()
 
-	if !frame.RerollPending {
+	if !frame.PromptPending {
 		t.Error("expected RerollPending=true after EventReroll")
-	}
-	if frame.RerollTrigger != "Lucky" {
-		t.Errorf("RerollTrigger: expected Lucky, got %q", frame.RerollTrigger)
 	}
 }
 
@@ -355,15 +352,16 @@ func TestReroll_ClearsFlag(t *testing.T) {
 	cmds, evts := makeChannels()
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
 	<-cmds
+	p := types.PromptCtx{Title: "test", Description: "Yup it's a test", Boolean: true}
 
-	evts <- game.EventReroll{
+	evts <- game.EventPrompt{
 		EventSnapshot: game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
-		Trigger:       "Lucky",
+		Prompt:        p,
 	}
 	c.Next()
 
-	if err := c.Reroll(true); err != nil {
-		t.Fatalf("Reroll: %v", err)
+	if err := c.PromptResponse(p); err != nil {
+		t.Fatalf("PromptResponse: %v", err)
 	}
 	if len(cmds) == 0 {
 		t.Fatal("expected command sent after Reroll")

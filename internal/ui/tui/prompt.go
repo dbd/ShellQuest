@@ -47,7 +47,7 @@ func renderRerollPrompt(ctx RenderCtx, width, height int) string {
 		b.WriteString("y or n")
 	} else {
 		for i, opt := range p.Options {
-			b.WriteString(fmt.Sprintf("%d) %s\n", i+1, opt))
+			fmt.Fprintf(&b, "%d) %s\n", i+1, opt)
 		}
 	}
 	return PopupBorderStyle.Width(width).Height(height).Render(b.String())

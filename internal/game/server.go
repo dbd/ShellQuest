@@ -34,7 +34,8 @@ func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
 	s.events <- EventPrompt{Prompt: *prompt, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
 	i := <-s.playerInputs[actorID]
 	if p, ok := i.(intent.IntentPromptResponse); ok {
-		prompt = &p.Prompt
+		prompt.Choice = p.Prompt.Choice
+		prompt.Yes = p.Prompt.Yes
 		return
 	}
 	s.game.sink.Emit(trace.ErrorEvent("pulled the wrong event off the intent channel!", nil))
