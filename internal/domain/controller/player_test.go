@@ -16,6 +16,38 @@ func TestPlayerController_ID(t *testing.T) {
 	}
 }
 
+func TestPlayerController_Reroll_DelegatesToCallback(t *testing.T) {
+	prompt := types.PromptCtx{
+		Title:       "Lucky",
+		Description: "Rolled a natural 1, reroll using the lucky feat?",
+		Boolean:     true,
+	}
+	cTrue := NewPlayer(1, func(p *types.PromptCtx) { p.Yes = true })
+	cTrue.Prompt(&prompt)
+	if !prompt.Yes {
+		t.Error("expected Yes=true from true callback")
+	}
+
+	cFalse := NewPlayer(1, func(p *types.PromptCtx) { p.Yes = false })
+	cFalse.Prompt(&prompt)
+	if prompt.Yes {
+		t.Error("expected Yes=false from false callback")
+	}
+}
+
+func TestPlayerController_Reroll_NilCallback(t *testing.T) {
+	c := NewPlayer(1, nil)
+	prompt := types.PromptCtx{
+		Title:       "Lucky",
+		Description: "Rolled a natural 1, reroll using the lucky feat?",
+		Boolean:     true,
+	}
+	c.Prompt(&prompt)
+	if prompt.Yes {
+		t.Error("expected Yes=false when callback is nil")
+	}
+}
+
 func TestPlayerController_IsPlayer(t *testing.T) {
 	c := NewPlayer(1, nil)
 	if !c.IsPlayer() {
