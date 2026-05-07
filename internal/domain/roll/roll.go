@@ -15,6 +15,10 @@ type Rng interface {
 	Roll(sides int) int
 }
 
+type BeforeRoll func(ctx *Context)
+type ModifyRoll func(ctx *Context)
+type AfterRoll func(ctx *Context)
+
 // Context holds state during roll execution
 type Context struct {
 	// Used by hooks to determine if they should fire
@@ -52,10 +56,9 @@ type Context struct {
 	CancelReason string
 
 	// Hooks
-	BeforeHooks  []func(*Context)
-	ModifyHooks  []func(*Context)
-	AfterHooks   []func(*Context)
-	ShouldReroll func(string) bool
+	BeforeHooks []BeforeRoll
+	ModifyHooks []ModifyRoll
+	AfterHooks  []AfterRoll
 }
 
 func (c *Context) SetAdvantage()            { c.Advantage = true }
@@ -70,7 +73,7 @@ func (c *Context) Reroll() {
 }
 
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
-func NewContext(rollType types.RollType, rng Rng, reroll func(string) bool) *Context {
+func NewContext(rollType types.RollType, rng Rng) *Context {
 	return &Context{
 		Type:      rollType,
 		Tags:      make(types.Tags),
@@ -127,11 +130,11 @@ func (ctx *Context) RollD20() {
 		hook(ctx)
 	}
 
-	ctx.Success = total >= ctx.DC
+	ctx.Success = ctx.Total >= ctx.DC
 }
 
 func Initiative(a InitiativeRoller, rng Rng) int {
-	ctx := NewContext(types.RollTypeInitiative, rng, nil)
+	ctx := NewContext(types.RollTypeInitiative, rng)
 	roll := ctx.Rng.Roll(20)
 	roll += a.Stats().Modifier(types.Dexterity)
 	return roll

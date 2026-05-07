@@ -213,6 +213,18 @@ func (a *Actor) EquippedShield() items.Shield {
 	return nil
 }
 
+func (a *Actor) GetResource(key types.ResourceKey) *types.Resource {
+	for _, cp := range a.classes {
+		if cp.Resources == nil {
+			continue
+		}
+		if k, ok := cp.Resources[key]; ok {
+			return k
+		}
+	}
+	return nil
+}
+
 func (a *Actor) BeforeActionHooks() []hooks.BeforeAction { return a.features.BeforeActionHooks() }
 func (a *Actor) AfterActionHooks() []hooks.AfterAction   { return a.features.AfterActionHooks() }
 

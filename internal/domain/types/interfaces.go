@@ -11,6 +11,12 @@ type Progressor interface {
 	ClassLevel(ClassKey) int // Get level in specific class
 }
 
+type Classer interface {
+	ActorIdentity            // Composes base ID() method
+	ClassLevel(ClassKey) int // Get level in specific class
+	GetResource(ResourceKey) *Resource
+}
+
 // Defender represents an actor defending in combat.
 // Used by: AttackCtx, DamageCtx for receiving attacks/damage.
 type Combatant interface {

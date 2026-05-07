@@ -11,6 +11,7 @@ const (
 	CommandTypeJoin command = iota
 	CommandTypeIntent
 	CommandTypeSave
+	CommandTypePromptResponse
 )
 
 type event int
@@ -18,7 +19,7 @@ type event int
 const (
 	EventTypeSnapshot event = iota
 	EventTypeReaction
-	EventTypeReroll
+	EventTypePrompt
 	EventTypeModifyRoll
 )
 
@@ -43,6 +44,12 @@ type CommandJoin struct {
 }
 
 func (c CommandJoin) Type() command { return CommandTypeJoin }
+
+type CommandPromptResponse struct {
+	Prompt types.PromptCtx
+}
+
+func (c CommandPromptResponse) Type() command { return CommandTypePromptResponse }
 
 type ServerEvent interface {
 	Type() event
@@ -74,16 +81,9 @@ type EventReaction struct {
 
 func (e EventReaction) Type() event { return EventTypeReaction }
 
-type EventReroll struct {
+type EventPrompt struct {
 	EventSnapshot
-	Trigger string
+	Prompt types.PromptCtx
 }
 
-func (e EventReroll) Type() event { return EventTypeReroll }
-
-type EventModifyRoll struct {
-	EventSnapshot
-	Trigger string
-}
-
-func (e EventModifyRoll) Type() event { return EventTypeModifyRoll }
+func (e EventPrompt) Type() event { return EventTypePrompt }

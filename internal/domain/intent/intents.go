@@ -127,11 +127,11 @@ type IntentEndTurn struct {
 
 func (IntentEndTurn) Name() string { return "IntentEndTurn" }
 
-type IntentReroll struct {
-	Accepted bool
+type IntentPromptResponse struct {
+	Prompt types.PromptCtx
 }
 
-func (IntentReroll) Name() string { return "IntentReroll" }
+func (IntentPromptResponse) Name() string { return "IntentPromptResponse" }
 
 type IntentCast struct {
 	CasterID  types.ActorID

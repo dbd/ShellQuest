@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -9,6 +10,7 @@ import (
 type RecklessAttacking struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
+	actorID  types.ActorID
 }
 
 // NewRecklessAttacking creates a new RecklessAttacking feature instance
@@ -45,11 +47,12 @@ func (f *RecklessAttacking) ClassKey() types.ClassKey {
 }
 
 // BeforeRoll set advantage on attack rolls
-func (f *RecklessAttacking) BeforeRoll(ctx *roll.Context) error {
-	if ctx.RollType() == types.RollTypeAttack {
-		ctx.Advantage = true
+func (f *RecklessAttacking) BeforeRoll(ctx *hooks.RollContext) roll.BeforeRoll {
+	return func(rctx *roll.Context) {
+		if rctx.RollType() == types.RollTypeAttack && ctx.Actor.ID() == f.actorID {
+			rctx.Advantage = true
+		}
 	}
-	return nil
 
 }
 
@@ -73,6 +76,14 @@ func (f *RecklessAttacking) ToParams() types.Params {
 			Hint:    types.HintString,
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
+		},
+		"actorID": {
+			Default: uint64(0),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(f.actorID) },
+			Set: func(v any) {
+				f.actorID = types.ActorID(v.(uint64))
+			},
 		},
 	}
 
