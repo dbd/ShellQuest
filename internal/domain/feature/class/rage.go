@@ -14,10 +14,6 @@ import (
 type Rage struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
-
-	// State
-	used int
-	uses int
 }
 
 // NewRage creates a new Rage feature instance
@@ -25,7 +21,6 @@ func NewRage(ck types.ClassKey) *feature.Feature {
 	var f feature.Feature = &Rage{
 		id:       types.NewFeatureInstanceID(),
 		classKey: ck,
-		used:     0,
 	}
 	return &f
 }
