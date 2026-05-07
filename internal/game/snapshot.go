@@ -17,18 +17,19 @@ type Snapshot struct {
 }
 
 type ActorSnapshot struct {
-	ID             types.ActorID
-	Name           string
-	HP             int
-	MaxHP          int
-	Dead           bool
-	Weapon         WeaponSnapshot
-	Armor          ArmorSnapshot
-	Groups         []types.GroupKey
-	PreparedSpells []types.PreparedSpellEntry
-	Effects        []types.Effect
-	TurnBudget     types.TurnBudget
-	SpellSlots     [10]int
+	ID                   types.ActorID
+	Name                 string
+	HP                   int
+	MaxHP                int
+	Dead                 bool
+	Weapon               WeaponSnapshot
+	Armor                ArmorSnapshot
+	Groups               []types.GroupKey
+	PreparedSpells       []types.PreparedSpellEntry
+	Effects              []types.Effect
+	TurnBudget           types.TurnBudget
+	SpellSlots           [10]int
+	ActivateableFeatures []FeatureSnapshot
 }
 
 type WeaponSnapshot struct {
@@ -44,6 +45,13 @@ type WeaponSnapshot struct {
 type ArmorSnapshot struct {
 	Name string
 	AC   int
+}
+
+type FeatureSnapshot struct {
+	ID          types.FeatureInstanceID
+	Name        string
+	Key         types.FeatureKey
+	Description string
 }
 
 type WorldSnapshot struct {
@@ -102,6 +110,10 @@ func (g *Game) Snapshot() Snapshot {
 		}
 		for _, g := range a.Groups() {
 			as.Groups = append(as.Groups, g.Key())
+		}
+		for _, f := range a.ActivatablesHooks() {
+			spec := f.ActivationSpec(a)
+			as.ActivateableFeatures = append(as.ActivateableFeatures, FeatureSnapshot{ID: f.ID(), Description: spec.Description, Name: spec.Name})
 		}
 		mas[a.ID()] = as
 	}
