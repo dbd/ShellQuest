@@ -45,11 +45,13 @@ type Frame struct {
 	SpellSelectPending bool
 	TargetingOptions   []TargetItem
 	SpellOptions       []SpellItem
-	ReactionOptions    []game.ReactionOption
-	ReactionTrigger    types.ReactionTrigger
-	PromptCtx          types.PromptCtx
-	PromptPending      bool
-	Registry           *registry.Registry
+	ReactionOptions       []game.ReactionOption
+	ReactionTrigger       types.ReactionTrigger
+	PromptCtx             types.PromptCtx
+	PromptPending         bool
+	FeatureSelectPending  bool
+	FeatureOptions        []FeatureItem
+	Registry              *registry.Registry
 }
 
 type Client struct {
@@ -148,6 +150,16 @@ func (c *Client) Save() {
 	c.send(game.CommandSave{Path: "saves/save.json"})
 }
 
+func (c *Client) Activate(id types.FeatureInstanceID) error {
+	i := intent.IntentActivate{
+		TargetActorID:     c.currentActor,
+		FeatureInstanceID: id,
+	}
+	c.frame.FeatureSelectPending = false
+	c.frame.FeatureOptions = nil
+	return c.sendIntent(i)
+}
+
 func (c *Client) React(featureID types.FeatureInstanceID) error {
 	i := intent.IntentReact{
 		Trigger:           c.frame.ReactionTrigger,
@@ -211,20 +223,23 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			continue
 		}
 		_, isLocal := c.playerIds[id]
+		features := make([]game.FeatureSnapshot, len(a.ActivateableFeatures))
+		copy(features, a.ActivateableFeatures)
 		fa := ActorFrame{
-			Name:               a.Name,
-			id:                 a.ID,
-			GroupKeys:          a.Groups,
-			HP:                 a.HP,
-			MaxHP:              a.MaxHP,
-			Dead:               a.Dead,
-			IsPlayerControlled: isLocal,
-			Weapon:             a.Weapon,
-			Armor:              a.Armor,
-			PreparedSpells:     a.PreparedSpells,
-			Effects:            a.Effects,
-			Budget:             a.TurnBudget,
-			SpellSlots:         a.SpellSlots,
+			Name:                a.Name,
+			id:                  a.ID,
+			GroupKeys:           a.Groups,
+			HP:                  a.HP,
+			MaxHP:               a.MaxHP,
+			Dead:                a.Dead,
+			IsPlayerControlled:  isLocal,
+			Weapon:              a.Weapon,
+			Armor:               a.Armor,
+			PreparedSpells:      a.PreparedSpells,
+			Effects:             a.Effects,
+			Budget:              a.TurnBudget,
+			SpellSlots:          a.SpellSlots,
+			ActivatableFeatures: features,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {

@@ -17,8 +17,9 @@ type ActorFrame struct {
 	Armor              game.ArmorSnapshot
 	PreparedSpells     []types.PreparedSpellEntry
 	Effects            []types.Effect
-	Budget             types.TurnBudget
-	SpellSlots         [10]int
+	Budget              types.TurnBudget
+	SpellSlots          [10]int
+	ActivatableFeatures []game.FeatureSnapshot
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }
