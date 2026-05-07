@@ -19,7 +19,7 @@ func (c PlayerController) Prompt(prompt *types.PromptCtx) {
 	if c.PromptFunc != nil {
 		c.PromptFunc(prompt)
 	} else {
-		prompt.Yes = true
+		prompt.Yes = false
 		prompt.Choice = 0
 	}
 }
