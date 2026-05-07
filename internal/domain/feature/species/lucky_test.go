@@ -3,7 +3,10 @@ package species
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil"
 )
 
 type fixedRNG struct{ val int }
@@ -28,44 +31,59 @@ func TestLucky_Identity(t *testing.T) {
 	}
 }
 
-// func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
-// 	f := NewLucky()
-// 	lucky := (*f).(*Lucky)
-//
-// 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
-// 	rctx.ShouldReroll = func(string) bool { return true }
-// 	lucky.AfterRoll(rctx)
-//
-// 	if !rctx.Rerolled {
-// 		t.Error("expected Rerolled=true after nat 1 with accepted reroll")
-// 	}
-// 	if rctx.RerolledTrigger != "Lucky" {
-// 		t.Errorf("RerolledTrigger: expected Lucky, got %q", rctx.RerolledTrigger)
-// 	}
-// }
-//
-// func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
-// 	f := NewLucky()
-// 	lucky := (*f).(*Lucky)
-//
-// 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
-// 	rctx.ShouldReroll = func(string) bool { return false }
-// 	lucky.AfterRoll(rctx)
-//
-// 	if rctx.Rerolled {
-// 		t.Error("expected Rerolled=false when reroll declined")
-// 	}
-// }
-//
-// func TestLucky_AfterRoll_NotNat1(t *testing.T) {
-// 	f := NewLucky()
-// 	lucky := (*f).(*Lucky)
-//
-// 	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}}
-// 	rctx.ShouldReroll = func(string) bool { return true }
-// 	lucky.AfterRoll(rctx)
-//
-// 	if rctx.Rerolled {
-// 		t.Error("expected no reroll on non-nat-1 roll")
-// 	}
-// }
+func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+	lucky.actorID = 1
+
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	hctx := hooks.RollContext{
+		RollCtx:  rctx,
+		Prompter: testutil.NewPrompter().WithYes(true),
+		Actor:    testutil.NewMockActor(1),
+	}
+	lucky.AfterRoll(&hctx)(rctx)
+
+	if !rctx.Rerolled {
+		t.Error("expected Rerolled=true after nat 1 with accepted reroll")
+	}
+	if rctx.RerolledTrigger != "Lucky" {
+		t.Errorf("RerolledTrigger: expected Lucky, got %q", rctx.RerolledTrigger)
+	}
+}
+
+func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+	lucky.actorID = 1
+
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	hctx := hooks.RollContext{
+		RollCtx:  rctx,
+		Prompter: testutil.NewPrompter().WithYes(false),
+		Actor:    testutil.NewMockActor(1),
+	}
+	lucky.AfterRoll(&hctx)(rctx)
+
+	if rctx.Rerolled {
+		t.Error("expected Rerolled=false when reroll declined")
+	}
+}
+
+func TestLucky_AfterRoll_NotNat1(t *testing.T) {
+	f := NewLucky()
+	lucky := (*f).(*Lucky)
+	lucky.actorID = 1
+
+	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}}
+	hctx := hooks.RollContext{
+		RollCtx:  rctx,
+		Prompter: testutil.NewPrompter().WithYes(false),
+		Actor:    testutil.NewMockActor(1),
+	}
+	lucky.AfterRoll(&hctx)(rctx)
+
+	if rctx.Rerolled {
+		t.Error("expected no reroll on non-nat-1 roll")
+	}
+}
