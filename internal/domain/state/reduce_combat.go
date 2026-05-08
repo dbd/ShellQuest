@@ -1,6 +1,11 @@
 package state
 
-import "github.com/dbd/ShellQuest/internal/domain/events"
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/trace"
+)
 
 func reduceDealDamage(s *State, ev events.DealDamage) []events.Event {
 	a := actorFor(s, ev.DefenderID)
@@ -8,6 +13,9 @@ func reduceDealDamage(s *State, ev events.DealDamage) []events.Event {
 		return nil
 	}
 	a.applyDamage(ev.Amount)
+	s.Sink.Emit(&trace.EventRaw{
+		Name: fmt.Sprintf("%s took %d damage", a.Name(), ev.Amount),
+	})
 	return nil
 }
 

@@ -134,8 +134,8 @@ func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]e
 		finalType = dctx.ConvertTo
 	}
 
-	ctx.Sink.Emit(NewDamageEvent(target.ID(), dctx.Rolls, dctx.Dice, dctx.BaseDamage, dctx.BaseDamage+dctx.Damage, dctx.ActualDamage))
 	dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
+	ctx.Sink.Emit(NewDamageEvent(target.ID(), dctx.Rolls, dctx.Dice, dctx.BaseDamage, dctx.BaseDamage+dctx.Damage, dctx.ActualDamage))
 
 	evts = append(evts, events.DealDamage{
 		AttackerID: attacker.ID(),

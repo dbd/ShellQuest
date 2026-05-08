@@ -1,6 +1,7 @@
 package dummies
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -39,6 +40,37 @@ func NewWizard(factory *state.Factory) (*state.Actor, error) {
 		},
 	}
 
+	return NewActor(factory, ac)
+}
+
+func NewBarbarian(factory *state.Factory) (*state.Actor, error) {
+	ac := map[string]any{
+		"name":          "Bonk",
+		"hp":            34,
+		"maxHp":         34,
+		"baseMoveSpeed": 30,
+		"groups":        []types.GroupKey{types.GroupKeyAdventurer},
+		"stats": types.Stats{
+			Str: 15,
+			Dex: 10,
+			Con: 14,
+			Int: 8,
+			Wis: 10,
+			Cha: 8,
+		},
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassBarbarian: {
+				Class: types.ClassBarbarian,
+				Level: 3,
+				Resources: map[types.ResourceKey]*types.Resource{
+					types.ResourceRage: {Used: 0, Uses: 3},
+				},
+			},
+		},
+		"features": []feature.FeatureSpec{
+			{Type: types.FeatureRage},
+		},
+	}
 	return NewActor(factory, ac)
 }
 

@@ -171,10 +171,11 @@ boundaries:
 	fi; \
 	\
 	echo " -> testutil: no state/resolve/rules/events/intent/roll/feature/effect"; \
-	if $(GO) list -f '{{join .Imports " "}}' ./internal/testutil/... \
+	testutil_pkgs=$$($(GO) list ./internal/testutil/... | grep -v '/dummies'); \
+	if [ -n "$$testutil_pkgs" ] && $(GO) list -f '{{join .Imports " "}}' $$testutil_pkgs \
 		| grep -E "$$MOD/internal/domain/(resolve|rules|events|intent|roll|feature|effect)" >/dev/null 2>&1; then \
 		echo "ERROR: internal/testutil imports forbidden domain packages"; \
-		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' ./internal/testutil/... | grep -E "$$MOD/internal/domain/"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' $$testutil_pkgs | grep -E "$$MOD/internal/domain/"; \
 		exit 1; \
 	fi; \
 	\

@@ -44,6 +44,7 @@ func NewModel(cl *client.Client) Model {
 	rl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	tl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	sl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
+	fl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	v := tea.NewView("")
 	v.AltScreen = true
 	rctx := RenderCtx{
@@ -51,6 +52,7 @@ func NewModel(cl *client.Client) Model {
 		reactionsList: &rl,
 		targetList:    &tl,
 		spellList:     &sl,
+		featureList:   &fl,
 	}
 	return Model{v: v, cl: cl, rctx: rctx, sink: cl.Sink}
 }
@@ -72,6 +74,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.targetList.SetWidth((m.width - 4) / 3)
 		m.rctx.spellList.SetHeight((m.height - 6) / 2)
 		m.rctx.spellList.SetWidth((m.width - 4) / 3)
+		m.rctx.featureList.SetHeight((m.height - 6) / 2)
+		m.rctx.featureList.SetWidth((m.width - 4) / 3)
 		m.updateCamera()
 	case frameMsg:
 		m.frame = msg.frame
@@ -104,6 +108,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.frame.SpellSelectPending {
 			return handleSpellSelectInput(m, msg)
+		}
+		if m.frame.FeatureSelectPending {
+			return handleFeatureSelectInput(m, msg)
 		}
 		return handleNormalInput(m, msg)
 	}
@@ -204,6 +211,15 @@ func (m Model) View() tea.View {
 	}
 	if m.slotPickPending && m.selectedSpell != nil {
 		modal := renderSlotPicker(m.selectedSpell, m.frame.CurrentActorFrame.SpellSlots, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.frame != nil && m.frame.FeatureSelectPending {
+		var items []list.Item
+		for _, f := range m.frame.FeatureOptions {
+			items = append(items, f)
+		}
+		m.rctx.featureList.SetItems(items)
+		modal := renderFeaturePicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	if m.frame != nil && m.frame.PromptPending {
