@@ -7,16 +7,16 @@ import (
 )
 
 type ActorFrame struct {
-	id                 types.ActorID
-	Name               string
-	GroupKeys          []types.GroupKey
-	HP, MaxHP          int
-	Dead               bool
-	IsPlayerControlled bool
-	Weapon             game.WeaponSnapshot
-	Armor              game.ArmorSnapshot
-	PreparedSpells     []types.PreparedSpellEntry
-	Effects            []types.Effect
+	id                  types.ActorID
+	Name                string
+	GroupKeys           []types.GroupKey
+	HP, MaxHP           int
+	Dead                bool
+	IsPlayerControlled  bool
+	Weapon              game.WeaponSnapshot
+	Armor               game.ArmorSnapshot
+	PreparedSpells      []types.PreparedSpellEntry
+	Effects             []types.Effect
 	Budget              types.TurnBudget
 	SpellSlots          [10]int
 	ActivatableFeatures []game.FeatureSnapshot

@@ -32,26 +32,26 @@ type MapFrame struct {
 }
 
 type Frame struct {
-	Actors             []ActorFrame
-	ActorMap           map[types.ActorID]ActorFrame
-	Map                MapFrame
-	Log                []trace.Event
-	NeedsInput         bool
-	CurrentActorFrame  ActorFrame
-	Round              int
-	Mode               string
-	ReactionPending    bool
-	TargetingPending   bool
-	SpellSelectPending bool
-	TargetingOptions   []TargetItem
-	SpellOptions       []SpellItem
-	ReactionOptions       []game.ReactionOption
-	ReactionTrigger       types.ReactionTrigger
-	PromptCtx             types.PromptCtx
-	PromptPending         bool
-	FeatureSelectPending  bool
-	FeatureOptions        []FeatureItem
-	Registry              *registry.Registry
+	Actors               []ActorFrame
+	ActorMap             map[types.ActorID]ActorFrame
+	Map                  MapFrame
+	Log                  []trace.Event
+	NeedsInput           bool
+	CurrentActorFrame    ActorFrame
+	Round                int
+	Mode                 string
+	ReactionPending      bool
+	TargetingPending     bool
+	SpellSelectPending   bool
+	TargetingOptions     []TargetItem
+	SpellOptions         []SpellItem
+	ReactionOptions      []game.ReactionOption
+	ReactionTrigger      types.ReactionTrigger
+	PromptCtx            types.PromptCtx
+	PromptPending        bool
+	FeatureSelectPending bool
+	FeatureOptions       []FeatureItem
+	Registry             *registry.Registry
 }
 
 type Client struct {

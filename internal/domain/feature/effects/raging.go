@@ -73,7 +73,7 @@ func (f *Raging) ModifyIncomingDamage(ctx *hooks.DamageCtx) error {
 }
 
 // ModifyAttackDamage adds the rage damage bonus to outgoing attacks, scaled by class level.
-func (f *Raging) ModifyAttackDamage(ctx *hooks.DamageCtx) error {
+func (f *Raging) ModifyAttackingDamage(ctx *hooks.DamageCtx) error {
 	cl := ctx.Attacker.ClassLevel(f.classKey)
 	damage := (cl / 8) + 2
 	if cl == 8 {

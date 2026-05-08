@@ -124,7 +124,7 @@ func TestRaging_ModifyAttackDamage(t *testing.T) {
 				Attacker: attacker,
 				Damage:   tc.initial,
 			}
-			if err := r.ModifyAttackDamage(ctx); err != nil {
+			if err := r.ModifyAttackingDamage(ctx); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if ctx.Damage != tc.wantDamage {
