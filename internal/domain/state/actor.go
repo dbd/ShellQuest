@@ -148,12 +148,8 @@ func (a *Actor) ClassLevel(class types.ClassKey) int {
 	return a.classes[class].Level
 }
 
-func (a *Actor) Classes() map[types.ClassKey]int {
-	m := make(map[types.ClassKey]int, len(a.classes))
-	for k, c := range a.classes {
-		m[k] = c.Level
-	}
-	return m
+func (a *Actor) Classes() map[types.ClassKey]types.ClassProgress {
+	return a.classes
 }
 
 func (a *Actor) SpellSlotsRemaining() [10]int {
@@ -263,6 +259,10 @@ func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck { return a.features
 
 func (a *Actor) applyDamage(amount int) {
 	a.hp -= amount
+}
+
+func (a *Actor) applyHeal(amount int) {
+	a.hp += amount
 }
 
 func (a *Actor) addFeature(f feature.Feature) {

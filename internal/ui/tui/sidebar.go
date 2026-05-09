@@ -19,6 +19,10 @@ func renderSidebar(ctx RenderCtx, width, height int) string {
 	}
 	if found {
 		fmt.Fprintf(&b, "╒ %s ╕\n", PlayerStyle.Render(pc.Name))
+		b.WriteString("╒ Classes ╕\n")
+		for _, c := range pc.Classes {
+			fmt.Fprintf(&b, "%s - %d \n", c.Name, c.Level)
+		}
 		hpStr := hpStyle(pc.HP, pc.MaxHP).Render(fmt.Sprintf("%d/%d", pc.HP, pc.MaxHP))
 		fmt.Fprintf(&b, "HP: %s\n", hpStr)
 		weapon := pc.Weapon.Name

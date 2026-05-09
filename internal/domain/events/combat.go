@@ -31,6 +31,20 @@ func (DealDamage) EventKind() string {
 	return TypeDealDamage
 }
 
+const TypeHealDamage = "TypeHealDamage"
+
+// DealDamage records damage applied to an actor after a successful hit or
+// effect. The reducer adjusts HP and may emit ActorDied.
+type HealDamage struct {
+	SourceID types.ActorID
+	TargetID types.ActorID
+	Amount   int
+}
+
+func (HealDamage) EventKind() string {
+	return TypeHealDamage
+}
+
 const TypeActorDied = "TypeActorDied"
 
 // ActorDied signals that an actor's HP reached zero. Triggers death-save

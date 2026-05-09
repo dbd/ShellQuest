@@ -126,6 +126,8 @@ func (ctx *Context) RollD20() {
 	ctx.BonusRolled = sumSlice(ctx.BonusDice)
 	ctx.Total = total
 
+	ctx.Success = ctx.Total >= ctx.DC
+
 	for _, hook := range ctx.AfterHooks {
 		hook(ctx)
 	}

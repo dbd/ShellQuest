@@ -36,7 +36,7 @@ func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
 	lucky := (*f).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(true),
@@ -47,7 +47,7 @@ func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
 	if !rctx.Rerolled {
 		t.Error("expected Rerolled=true after nat 1 with accepted reroll")
 	}
-	if rctx.RerolledTrigger != "Lucky" {
+	if rctx.RerolledTrigger != string(lucky.Type()) {
 		t.Errorf("RerolledTrigger: expected Lucky, got %q", rctx.RerolledTrigger)
 	}
 }
@@ -57,7 +57,7 @@ func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
 	lucky := (*f).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}}
+	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(false),
@@ -75,7 +75,7 @@ func TestLucky_AfterRoll_NotNat1(t *testing.T) {
 	lucky := (*f).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}}
+	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}, RollerID: 1}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(false),

@@ -6,7 +6,7 @@ import (
 )
 
 type RollActor interface {
-	types.ActorIdentity
+	types.Classer
 	GetResource(types.ResourceKey) *types.Resource
 }
 

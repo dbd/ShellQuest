@@ -11,6 +11,8 @@ func Reduce(s *State, e events.Event) []events.Event {
 	switch ev := e.(type) {
 	case events.DealDamage:
 		return reduceDealDamage(s, ev)
+	case events.HealDamage:
+		return reduceHeal(s, ev)
 	case events.ActorDied:
 		return reduceActorDied(s, ev)
 	case events.HitPointsChanged:

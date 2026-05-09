@@ -31,7 +31,7 @@ type ServerCtx struct {
 }
 
 func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
-	s.events <- EventPrompt{Prompt: *prompt, EventSnapshot: EventSnapshot{Snapshot: s.snap}}
+	s.events <- EventPrompt{Prompt: *prompt, EventSnapshot: EventSnapshot{Snapshot: s.snap}, ActorID: actorID}
 	i := <-s.playerInputs[actorID]
 	if p, ok := i.(intent.IntentPromptResponse); ok {
 		prompt.Choice = p.Prompt.Choice

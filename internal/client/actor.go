@@ -20,6 +20,7 @@ type ActorFrame struct {
 	Budget              types.TurnBudget
 	SpellSlots          [10]int
 	ActivatableFeatures []game.FeatureSnapshot
+	Classes             []game.ClassSnapshot
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }

@@ -86,7 +86,7 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 	ctx.Sink.Emit(NewAttackRollEvent(
 		attacker.ID(), target.ID(),
 		rollCtx.RawRoll, rollCtx.StatModifier, rollCtx.DC,
-		rollCtx.Success, false, "",
+		rollCtx.Success, rollCtx.Rerolled, rollCtx.RerolledTrigger,
 	))
 
 	actx.RollTotal = rollCtx.Total

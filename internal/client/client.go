@@ -48,6 +48,7 @@ type Frame struct {
 	ReactionOptions      []game.ReactionOption
 	ReactionTrigger      types.ReactionTrigger
 	PromptCtx            types.PromptCtx
+	PromptActorID        types.ActorID
 	PromptPending        bool
 	FeatureSelectPending bool
 	FeatureOptions       []FeatureItem
@@ -88,6 +89,7 @@ func (c *Client) Next() *Frame {
 		c.applySnapshot(e.Snapshot)
 		c.frame.PromptPending = true
 		c.frame.PromptCtx = e.Prompt
+		c.frame.PromptActorID = e.ActorID
 	case game.EventReaction:
 		c.applySnapshot(e.Snapshot)
 		c.frame.ReactionPending = true
@@ -102,12 +104,16 @@ func (c *Client) send(cmd game.Command) {
 }
 
 func (c *Client) sendIntent(i intent.Intent) error {
-	if !c.IsPlayerTurn() && !c.frame.ReactionPending {
+	if !c.IsPlayerTurn() && !c.frame.ReactionPending && !c.frame.PromptPending {
 		return fmt.Errorf("it's not your turn")
+	}
+	actorID := c.currentActor
+	if c.frame.PromptPending {
+		actorID = c.frame.PromptActorID
 	}
 	c.Sink.Emit(&trace.EventRaw{Name: "sent intent",
 		Fields: map[string]any{"intent": i}})
-	c.cmds <- game.CommandIntent{ActorID: c.currentActor, Intent: i}
+	c.cmds <- game.CommandIntent{ActorID: actorID, Intent: i}
 	return nil
 }
 
@@ -142,8 +148,10 @@ func (c *Client) EndTurn() error {
 }
 
 func (c *Client) PromptResponse(prompt types.PromptCtx) error {
+	err := c.sendIntent(intent.IntentPromptResponse{Prompt: prompt})
 	c.frame.PromptPending = false
-	return c.sendIntent(intent.IntentPromptResponse{Prompt: prompt})
+	c.frame.PromptActorID = types.InvalidActorID
+	return err
 }
 
 func (c *Client) Save() {
@@ -225,6 +233,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		_, isLocal := c.playerIds[id]
 		features := make([]game.FeatureSnapshot, len(a.ActivateableFeatures))
 		copy(features, a.ActivateableFeatures)
+		classes := make([]game.ClassSnapshot, len(a.Classes))
+		copy(classes, a.Classes)
 		fa := ActorFrame{
 			Name:                a.Name,
 			id:                  a.ID,
@@ -240,6 +250,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			Budget:              a.TurnBudget,
 			SpellSlots:          a.SpellSlots,
 			ActivatableFeatures: features,
+			Classes:             classes,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {

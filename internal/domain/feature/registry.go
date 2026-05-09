@@ -55,6 +55,10 @@ func (r *Registry) NewWithParams(t types.FeatureKey, params map[string]any, ctx 
 	if !ok {
 		return nil, fmt.Errorf("unknown feature type: %v", t)
 	}
+	if params == nil {
+		params = make(map[string]any)
+	}
+	params["actorID"] = ctx.OwnerID
 
 	return factory(params, ctx)
 }

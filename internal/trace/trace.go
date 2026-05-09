@@ -176,3 +176,11 @@ func ErrorEvent(name string, err error) *EventRaw {
 		},
 	}
 }
+
+func DebugEvent(name string, fields map[string]any) *EventRaw {
+	return &EventRaw{
+		Name:   name,
+		Lvl:    Debug,
+		Fields: fields,
+	}
+}

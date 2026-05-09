@@ -83,7 +83,8 @@ func (e EventReaction) Type() event { return EventTypeReaction }
 
 type EventPrompt struct {
 	EventSnapshot
-	Prompt types.PromptCtx
+	Prompt  types.PromptCtx
+	ActorID types.ActorID
 }
 
 func (e EventPrompt) Type() event { return EventTypePrompt }

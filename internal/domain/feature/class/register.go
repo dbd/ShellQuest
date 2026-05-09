@@ -33,6 +33,21 @@ func RegisterAll(r *feature.Registry) error {
 			name: "Unarmored Defense",
 			base: &UnarmoredDefense{},
 		},
+		{
+			key:  types.FeatureSecondWind,
+			name: "Second Wind",
+			base: &SecondWind{},
+		},
+		{
+			key:  types.FeatureTacticalMind,
+			name: "Tactical Mind",
+			base: &TacticalMind{},
+		},
+		{
+			key:  types.FeatureActionSurge,
+			name: "Action Surge",
+			base: &ActionSurge{},
+		},
 	}
 	for _, spec := range specs {
 		if err := r.RegisterFactory(spec.key, func(params map[string]any, ctx feature.Ctx) (feature.Feature, error) {

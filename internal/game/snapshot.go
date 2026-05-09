@@ -2,6 +2,7 @@ package game
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -30,6 +31,7 @@ type ActorSnapshot struct {
 	TurnBudget           types.TurnBudget
 	SpellSlots           [10]int
 	ActivateableFeatures []FeatureSnapshot
+	Classes              []ClassSnapshot
 }
 
 type WeaponSnapshot struct {
@@ -52,6 +54,13 @@ type FeatureSnapshot struct {
 	Name        string
 	Key         types.FeatureKey
 	Description string
+}
+
+type ClassSnapshot struct {
+	Name      string
+	Key       types.ClassKey
+	Level     int
+	Resources map[types.ResourceKey]int
 }
 
 type WorldSnapshot struct {
@@ -110,6 +119,19 @@ func (g *Game) Snapshot() Snapshot {
 		}
 		for _, g := range a.Groups() {
 			as.Groups = append(as.Groups, g.Key())
+		}
+		for ck, cp := range a.Classes() {
+			spec, ok := registry.GlobalRegistry.Classes.Get(ck)
+			if !ok {
+				continue
+			}
+
+			cs := ClassSnapshot{
+				Name:  spec.Name,
+				Key:   ck,
+				Level: cp.Level,
+			}
+			as.Classes = append(as.Classes, cs)
 		}
 		for _, f := range a.ActivatablesHooks() {
 			spec := f.ActivationSpec(a)

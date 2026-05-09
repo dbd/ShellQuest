@@ -63,6 +63,12 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 			EffectType:      eff.EffectType,
 		})
 	}
+	for _, heal := range result.HealIntent {
+		evts = append(evts, events.HealDamage{
+			TargetID: actor.ID(),
+			Amount:   heal.Base + heal.Dice.Roll(ctx.RNG),
+		})
+	}
 
 	return evts, nil
 }

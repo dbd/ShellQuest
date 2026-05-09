@@ -5,17 +5,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func Lookup(key types.ClassKey) (ClassSpec, bool) {
-	switch key {
-	case types.ClassBarbarian:
-		return Barbarian(), true
-	case types.ClassWizard:
-		return Wizard(), true
-	default:
-		return ClassSpec{}, false
-	}
-}
-
 type LevelGrant struct {
 	Level                   int
 	GrantFeatures           []types.FeatureKey

@@ -223,7 +223,7 @@ func (m Model) View() tea.View {
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	if m.frame != nil && m.frame.PromptPending {
-		modal := renderRerollPrompt(m.rctx, w/3, h/2)
+		modal := renderPrompt(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	m.v.Content = body

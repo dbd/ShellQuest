@@ -10,15 +10,19 @@ import (
 
 func handlePromptInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	p := m.frame.PromptCtx
+	m.sink.Emit(trace.DebugEvent("sending", nil))
 	if p.Boolean {
+		m.sink.Emit(trace.DebugEvent("it's a boolean", nil))
 		switch msg.String() {
 		case "y":
 			p.Yes = true
+			m.sink.Emit(trace.DebugEvent("got y", nil))
 			if err := m.cl.PromptResponse(p); err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to respond to prompt", err))
 			}
 		case "n":
 			p.Yes = false
+			m.sink.Emit(trace.DebugEvent("got n", nil))
 			if err := m.cl.PromptResponse(p); err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to respond to prompt", err))
 			}
@@ -38,7 +42,7 @@ func handlePromptInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func renderRerollPrompt(ctx RenderCtx, width, height int) string {
+func renderPrompt(ctx RenderCtx, width, height int) string {
 	p := ctx.frame.PromptCtx
 	var b strings.Builder
 	b.WriteString(p.Title + "\n")

@@ -41,7 +41,10 @@ func (f *Lucky) Priority() int {
 
 func (f *Lucky) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
 	return func(rctx *roll.Context) {
-		if ctx.Actor.ID() != f.actorID {
+		if rctx.RollerID != f.actorID {
+			return
+		}
+		if rctx.RerolledTrigger == string(f.Type()) {
 			return
 		}
 		if rctx.RawRoll == 1 {
@@ -53,7 +56,7 @@ func (f *Lucky) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
 			ctx.Prompter.Prompt(&prompt)
 			if prompt.Yes {
 				rctx.Rerolled = true
-				rctx.RerolledTrigger = "Lucky"
+				rctx.RerolledTrigger = string(f.Type())
 				rctx.Reroll()
 			}
 		}
