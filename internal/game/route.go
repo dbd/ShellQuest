@@ -29,6 +29,10 @@ func (g *Game) Route(i intent.Intent) ([]events.Event, error) {
 		evts, err = resolve.ResolveEndTurnIntent(g.resolveCtx(), v)
 	case intent.IntentCast:
 		evts, err = resolve.ResolveCastIntent(g.resolveCtx(), v)
+	case intent.IntentUnequip:
+		evts, err = resolve.ResolveUnequipIntent(g.resolveCtx(), v)
+	case intent.IntentEquip:
+		evts, err = resolve.ResolveEquipIntent(g.resolveCtx(), v)
 	default:
 		return nil, ErrUnknownIntent
 	}
