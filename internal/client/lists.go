@@ -8,6 +8,20 @@ import (
 	"github.com/dbd/ShellQuest/internal/game"
 )
 
+type InventoryItem struct {
+	game.InventoryItem
+}
+
+func (i InventoryItem) Title() string { return i.Name }
+func (i InventoryItem) Description() string {
+	cat := i.Category.String()
+	if i.Equipped {
+		return cat + " · Equipped"
+	}
+	return cat
+}
+func (i InventoryItem) FilterValue() string { return i.Name }
+
 type TargetItem struct {
 	Name     string
 	ID       types.ActorID

@@ -13,6 +13,9 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "q", "ctrl+c":
 		return m, tea.Quit
+	case "i":
+		m.inventoryPending = true
+		return m, nil
 	}
 	if !m.frame.NeedsInput {
 		return m, nil
