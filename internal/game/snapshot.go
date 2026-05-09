@@ -32,6 +32,14 @@ type ActorSnapshot struct {
 	SpellSlots           [10]int
 	ActivateableFeatures []FeatureSnapshot
 	Classes              []ClassSnapshot
+	Inventory            []InventoryItem
+}
+
+type InventoryItem struct {
+	ID       types.ItemInstanceID
+	Name     string
+	Category types.ItemCategory
+	Equipped bool
 }
 
 type WeaponSnapshot struct {
@@ -116,6 +124,22 @@ func (g *Game) Snapshot() Snapshot {
 				AC:   armr.AC(),
 			}
 			as.Armor = ars
+		}
+		eq := a.Equipment()
+		for _, itemPtr := range a.Inventory() {
+			if itemPtr == nil {
+				continue
+			}
+			itm := *itemPtr
+			equipped := (eq.Weapon != nil && *eq.Weapon == itm.ID()) ||
+				(eq.Armor != nil && *eq.Armor == itm.ID()) ||
+				(eq.Shield != nil && *eq.Shield == itm.ID())
+			as.Inventory = append(as.Inventory, InventoryItem{
+				ID:       itm.ID(),
+				Name:     itm.Name(),
+				Category: itm.Type(),
+				Equipped: equipped,
+			})
 		}
 		for _, g := range a.Groups() {
 			as.Groups = append(as.Groups, g.Key())

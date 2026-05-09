@@ -14,6 +14,7 @@ type RenderCtx struct {
 	targetList       *list.Model
 	spellList        *list.Model
 	featureList      *list.Model
+	inventoryList    *list.Model
 	TilePickPending  bool
 	CursorPos        types.Pos
 	TargetPicksLeft  int

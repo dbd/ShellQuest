@@ -36,6 +36,7 @@ type Model struct {
 	targetPicksLeft      int
 	tilePickPending      bool
 	slotPickPending      bool
+	inventoryPending     bool
 	cursorPos            types.Pos
 }
 
@@ -45,6 +46,7 @@ func NewModel(cl *client.Client) Model {
 	tl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	sl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	fl := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
+	il := list.New([]list.Item{}, list.NewDefaultDelegate(), 0, 0)
 	v := tea.NewView("")
 	v.AltScreen = true
 	rctx := RenderCtx{
@@ -53,6 +55,7 @@ func NewModel(cl *client.Client) Model {
 		targetList:    &tl,
 		spellList:     &sl,
 		featureList:   &fl,
+		inventoryList: &il,
 	}
 	return Model{v: v, cl: cl, rctx: rctx, sink: cl.Sink}
 }
@@ -76,6 +79,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.spellList.SetWidth((m.width - 4) / 3)
 		m.rctx.featureList.SetHeight((m.height - 6) / 2)
 		m.rctx.featureList.SetWidth((m.width - 4) / 3)
+		m.rctx.inventoryList.SetHeight((m.height - 6) / 2)
+		m.rctx.inventoryList.SetWidth((m.width - 4) / 3)
 		m.updateCamera()
 	case frameMsg:
 		m.frame = msg.frame
@@ -111,6 +116,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.frame.FeatureSelectPending {
 			return handleFeatureSelectInput(m, msg)
+		}
+		if m.inventoryPending {
+			return handleInventoryInput(m, msg)
 		}
 		return handleNormalInput(m, msg)
 	}
@@ -224,6 +232,20 @@ func (m Model) View() tea.View {
 	}
 	if m.frame != nil && m.frame.PromptPending {
 		modal := renderPrompt(m.rctx, w/3, h/2)
+		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
+	}
+	if m.inventoryPending && m.frame != nil {
+		var items []list.Item
+		for _, a := range m.frame.Actors {
+			if a.IsPlayerControlled {
+				for _, inv := range a.Inventory {
+					items = append(items, client.InventoryItem{InventoryItem: inv})
+				}
+				break
+			}
+		}
+		m.rctx.inventoryList.SetItems(items)
+		modal := renderInventoryPicker(m.rctx, w/3, h/2)
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
 	m.v.Content = body

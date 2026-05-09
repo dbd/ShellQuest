@@ -168,6 +168,14 @@ func (c *Client) Activate(id types.FeatureInstanceID) error {
 	return c.sendIntent(i)
 }
 
+func (c *Client) Equip(id types.ItemInstanceID) error {
+	return c.sendIntent(intent.IntentEquip{TargetActorID: c.currentActor, ItemInstanceID: id})
+}
+
+func (c *Client) Unequip(id types.ItemInstanceID) error {
+	return c.sendIntent(intent.IntentUnequip{TargetActorID: c.currentActor, ItemInstanceID: id})
+}
+
 func (c *Client) React(featureID types.FeatureInstanceID) error {
 	i := intent.IntentReact{
 		Trigger:           c.frame.ReactionTrigger,
@@ -235,6 +243,8 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		copy(features, a.ActivateableFeatures)
 		classes := make([]game.ClassSnapshot, len(a.Classes))
 		copy(classes, a.Classes)
+		inventory := make([]game.InventoryItem, len(a.Inventory))
+		copy(inventory, a.Inventory)
 		fa := ActorFrame{
 			Name:                a.Name,
 			id:                  a.ID,
@@ -251,6 +261,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			SpellSlots:          a.SpellSlots,
 			ActivatableFeatures: features,
 			Classes:             classes,
+			Inventory:           inventory,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {

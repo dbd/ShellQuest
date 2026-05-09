@@ -21,6 +21,7 @@ type ActorFrame struct {
 	SpellSlots          [10]int
 	ActivatableFeatures []game.FeatureSnapshot
 	Classes             []game.ClassSnapshot
+	Inventory           []game.InventoryItem
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }
