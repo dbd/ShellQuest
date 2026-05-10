@@ -75,7 +75,10 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 		if w == nil {
 			return actx, fmt.Errorf("attacker has no weapon")
 		}
-		rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), true)
+		rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
+		if a := attacker.EquippedArmor(); a != nil && !rules.IsProficientWithAny(attacker, a.Tags()) {
+			rollCtx.Disadvantage = true
+		}
 	}
 
 	rollCtx.FlatBonus = actx.HitBonus

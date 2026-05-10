@@ -176,6 +176,16 @@ func IsProficient(actor Stater, prof types.Tag) bool {
 	return ok
 }
 
+func IsProficientWithAny(actor Stater, tags types.Tags) bool {
+	profs := actor.Proficiencies()
+	for tag := range tags {
+		if _, ok := profs[tag]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 func SpellAttackBonus(actor Stater, stat types.Stat) int {
 	// Dupe of SavingThrowBonus but both will later diverge when features that
 	// can modify them are implemented.

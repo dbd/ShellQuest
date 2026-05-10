@@ -58,7 +58,12 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		return evts, fmt.Errorf("out of reactions")
 	}
 
-	// 5: Check if the spell is known by the class
+	// 5: Block spellcasting in non-proficient armor
+	if a := caster.EquippedArmor(); a != nil && !rules.IsProficientWithAny(caster, a.Tags()) {
+		return evts, fmt.Errorf("cannot cast spells while wearing non-proficient armor")
+	}
+
+	// 6: Check if the spell is known by the class
 	sClasses, ok := caster.SpellClass(i.SpellKey)
 	if !ok || !slices.ContainsFunc(sClasses, func(c types.ClassKey) bool {
 		return c == i.ClassKey
@@ -66,7 +71,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		return evts, fmt.Errorf("%s is not known by %s", i.SpellKey, i.ClassKey)
 	}
 
-	// 6. Check if the spell is prepared
+	// 7. Check if the spell is prepared
 	if !slices.ContainsFunc(caster.PreparedSpells(), func(c types.SpellKey) bool {
 		return c == i.SpellKey
 	}) {
