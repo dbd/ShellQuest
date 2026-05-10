@@ -17,10 +17,10 @@ func TemplateDart() *types.ItemTemplate {
 			RangeNormal: 20,
 			RangeLong:   60,
 			Tags: types.Tags{
-				types.ItemWeapon:       struct{}{},
-				types.AttackThrown:     struct{}{},
-				types.WeaponFinesse:    struct{}{},
-				types.WeaponMasteryVex: struct{}{},
+				types.ItemWeapon:       true,
+				types.AttackThrown:     true,
+				types.WeaponFinesse:    true,
+				types.WeaponMasteryVex: true,
 			},
 		},
 	}

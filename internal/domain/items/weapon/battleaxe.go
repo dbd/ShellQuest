@@ -13,7 +13,7 @@ func TemplateBattleaxe() *types.ItemTemplate {
 			DamageDice: dice.Dice{dice.D8},
 			DamageType: types.DamageSlashing,
 			Category:   types.WeaponCategoryMartial,
-			Tags:       types.Tags{types.ItemWeapon: struct{}{}, types.AttackMelee: struct{}{}, types.WeaponMasteryTopple: struct{}{}, types.WeaponCategoryMartial: struct{}{}, types.AttackThrown: struct{}{}},
+			Tags:       types.Tags{types.ItemWeapon: true, types.AttackMelee: true, types.WeaponMasteryTopple: true, types.WeaponCategoryMartial: true, types.AttackThrown: true},
 		},
 	}
 }

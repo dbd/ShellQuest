@@ -15,10 +15,10 @@ func TemplateLongsword() *types.ItemTemplate {
 			DamageType: types.DamageSlashing,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:       struct{}{},
-				types.AttackMelee:      struct{}{},
-				types.WeaponVersatile:  struct{}{},
-				types.WeaponMasterySap: struct{}{},
+				types.ItemWeapon:       true,
+				types.AttackMelee:      true,
+				types.WeaponVersatile:  true,
+				types.WeaponMasterySap: true,
 			},
 		},
 	}

@@ -15,10 +15,10 @@ func TemplateRapier() *types.ItemTemplate {
 			DamageType: types.DamagePiercing,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:       struct{}{},
-				types.AttackMelee:      struct{}{},
-				types.WeaponFinesse:    struct{}{},
-				types.WeaponMasteryVex: struct{}{},
+				types.ItemWeapon:       true,
+				types.AttackMelee:      true,
+				types.WeaponFinesse:    true,
+				types.WeaponMasteryVex: true,
 			},
 		},
 	}

@@ -17,11 +17,11 @@ func TemplateLightHammer() *types.ItemTemplate {
 			RangeNormal: 20,
 			RangeLong:   60,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackMelee:       struct{}{},
-				types.AttackThrown:      struct{}{},
-				types.WeaponLight:       struct{}{},
-				types.WeaponMasteryNick: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackMelee:       true,
+				types.AttackThrown:      true,
+				types.WeaponLight:       true,
+				types.WeaponMasteryNick: true,
 			},
 		},
 	}

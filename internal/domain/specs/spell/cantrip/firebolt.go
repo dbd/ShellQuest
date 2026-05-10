@@ -20,7 +20,7 @@ func FireBolt() spell.SpellSpec {
 		AttackRoll:  true,
 		CastTime:    types.DurationInstaneous,
 		School:      types.SpellSchoolEvocation,
-		Tags:        types.Tags{types.DamageFire: struct{}{}, types.AttackRanged: struct{}{}},
+		Tags:        types.Tags{types.DamageFire: true, types.AttackRanged: true},
 		Scaling: types.Scaling{
 			ByCasterLevel: true,
 			DicePerCasterLevel: [21]dice.Dice{

@@ -17,10 +17,10 @@ func TemplateLightCrossbow() *types.ItemTemplate {
 			RangeNormal: 80,
 			RangeLong:   320,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackRanged:      struct{}{},
-				types.WeaponTwoHanded:   struct{}{},
-				types.WeaponMasterySlow: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackRanged:      true,
+				types.WeaponTwoHanded:   true,
+				types.WeaponMasterySlow: true,
 			},
 		},
 	}

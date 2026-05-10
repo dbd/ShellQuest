@@ -5,7 +5,7 @@ type Tag interface {
 }
 
 // Tags is a simple set of string labels for categorizing attacks and effects
-type Tags map[Tag]struct{}
+type Tags map[Tag]bool
 
 // Has checks if a tag exists
 func (t Tags) Has(tag Tag) bool {
@@ -15,7 +15,7 @@ func (t Tags) Has(tag Tag) bool {
 
 // Add adds a tag to the set
 func (t Tags) Add(tag Tag) {
-	t[tag] = struct{}{}
+	t[tag] = true
 }
 
 // Remove removes a tag from the set

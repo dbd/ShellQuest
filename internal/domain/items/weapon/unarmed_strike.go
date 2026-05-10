@@ -12,7 +12,7 @@ func TemplateUnarmedStrike() *types.ItemTemplate {
 			BaseDamage:  1,
 			DamageType:  types.DamageBludgeoning,
 			RangeNormal: types.DistanceFeet(5),
-			Tags:        types.Tags{types.ItemWeapon: struct{}{}, types.AttackMelee: struct{}{}},
+			Tags:        types.Tags{types.ItemWeapon: true, types.AttackMelee: true},
 		},
 	}
 }

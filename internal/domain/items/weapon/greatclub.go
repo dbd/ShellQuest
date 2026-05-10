@@ -15,10 +15,10 @@ func TemplateGreatclub() *types.ItemTemplate {
 			DamageType: types.DamageBludgeoning,
 			Category:   types.WeaponCategorySimple,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackMelee:       struct{}{},
-				types.WeaponTwoHanded:   struct{}{},
-				types.WeaponMasteryPush: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackMelee:       true,
+				types.WeaponTwoHanded:   true,
+				types.WeaponMasteryPush: true,
 			},
 		},
 	}

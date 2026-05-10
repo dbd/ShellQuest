@@ -15,11 +15,11 @@ func TemplateMaul() *types.ItemTemplate {
 			DamageType: types.DamageBludgeoning,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:          struct{}{},
-				types.AttackMelee:         struct{}{},
-				types.WeaponHeavy:         struct{}{},
-				types.WeaponTwoHanded:     struct{}{},
-				types.WeaponMasteryTopple: struct{}{},
+				types.ItemWeapon:          true,
+				types.AttackMelee:         true,
+				types.WeaponHeavy:         true,
+				types.WeaponTwoHanded:     true,
+				types.WeaponMasteryTopple: true,
 			},
 		},
 	}

@@ -17,11 +17,11 @@ func TemplateHeavyCrossbow() *types.ItemTemplate {
 			RangeNormal: 100,
 			RangeLong:   400,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackRanged:      struct{}{},
-				types.WeaponHeavy:       struct{}{},
-				types.WeaponTwoHanded:   struct{}{},
-				types.WeaponMasteryPush: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackRanged:      true,
+				types.WeaponHeavy:       true,
+				types.WeaponTwoHanded:   true,
+				types.WeaponMasteryPush: true,
 			},
 		},
 	}

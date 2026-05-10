@@ -28,7 +28,7 @@ func Thunderwave() spell.SpellSpec {
 		DirectDamage: true,
 		CastTime:     types.DurationInstaneous,
 		School:       types.SpellSchoolEvocation,
-		Tags:         types.Tags{types.DamageThunder: struct{}{}},
+		Tags:         types.Tags{types.DamageThunder: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
 			DicePerSpellLevel: [10]dice.Dice{

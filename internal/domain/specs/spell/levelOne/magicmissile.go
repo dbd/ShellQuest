@@ -21,7 +21,7 @@ func MagicMissile() spell.SpellSpec {
 		DirectDamage: true,
 		CastTime:     types.DurationInstaneous,
 		School:       types.SpellSchoolEvocation,
-		Tags:         types.Tags{types.DamageForce: struct{}{}, types.AttackRanged: struct{}{}},
+		Tags:         types.Tags{types.DamageForce: true, types.AttackRanged: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
 			TargetPerLevel: [10]int{

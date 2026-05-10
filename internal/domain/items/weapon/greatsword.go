@@ -15,11 +15,11 @@ func TemplateGreatsword() *types.ItemTemplate {
 			DamageType: types.DamageSlashing,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:         struct{}{},
-				types.AttackMelee:        struct{}{},
-				types.WeaponHeavy:        struct{}{},
-				types.WeaponTwoHanded:    struct{}{},
-				types.WeaponMasteryGraze: struct{}{},
+				types.ItemWeapon:         true,
+				types.AttackMelee:        true,
+				types.WeaponHeavy:        true,
+				types.WeaponTwoHanded:    true,
+				types.WeaponMasteryGraze: true,
 			},
 		},
 	}

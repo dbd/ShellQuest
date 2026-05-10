@@ -15,10 +15,10 @@ func TemplateSickle() *types.ItemTemplate {
 			DamageType: types.DamageSlashing,
 			Category:   types.WeaponCategorySimple,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackMelee:       struct{}{},
-				types.WeaponLight:       struct{}{},
-				types.WeaponMasteryNick: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackMelee:       true,
+				types.WeaponLight:       true,
+				types.WeaponMasteryNick: true,
 			},
 		},
 	}

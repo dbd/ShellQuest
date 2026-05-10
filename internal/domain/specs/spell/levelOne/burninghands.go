@@ -24,7 +24,7 @@ func BurningHands() spell.SpellSpec {
 		DirectDamage: true,
 		CastTime:     types.DurationInstaneous,
 		School:       types.SpellSchoolEvocation,
-		Tags:         types.Tags{types.DamageFire: struct{}{}},
+		Tags:         types.Tags{types.DamageFire: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
 			DicePerSpellLevel: [10]dice.Dice{

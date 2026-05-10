@@ -15,9 +15,9 @@ func TemplateFlail() *types.ItemTemplate {
 			DamageType: types.DamageBludgeoning,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:       struct{}{},
-				types.AttackMelee:      struct{}{},
-				types.WeaponMasterySap: struct{}{},
+				types.ItemWeapon:       true,
+				types.AttackMelee:      true,
+				types.WeaponMasterySap: true,
 			},
 		},
 	}

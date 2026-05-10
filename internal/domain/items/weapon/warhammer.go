@@ -15,10 +15,10 @@ func TemplateWarhammer() *types.ItemTemplate {
 			DamageType: types.DamageBludgeoning,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:        struct{}{},
-				types.AttackMelee:       struct{}{},
-				types.WeaponVersatile:   struct{}{},
-				types.WeaponMasteryPush: struct{}{},
+				types.ItemWeapon:        true,
+				types.AttackMelee:       true,
+				types.WeaponVersatile:   true,
+				types.WeaponMasteryPush: true,
 			},
 		},
 	}
