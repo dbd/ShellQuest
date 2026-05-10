@@ -15,7 +15,14 @@ func TemplateDagger() *types.ItemTemplate {
 			Category:    types.WeaponCategorySimple,
 			RangeNormal: 20, // Thrown range
 			RangeLong:   60, // Long range with disadvantage
-			Tags:        types.Tags{types.ItemWeapon: true, types.AttackMelee: true, types.WeaponFinesse: true, types.WeaponLight: true, types.AttackThrown: true},
+			Tags: types.Tags{
+				types.WeaponCategorySimple: true,
+				types.ItemWeapon:           true,
+				types.AttackMelee:          true,
+				types.WeaponFinesse:        true,
+				types.WeaponLight:          true,
+				types.AttackThrown:         true,
+			},
 		},
 	}
 }

@@ -17,7 +17,8 @@ func TemplateSpear() *types.ItemTemplate {
 			RangeNormal: 20,
 			RangeLong:   60,
 			Tags: types.Tags{
-				types.ItemWeapon:       true,
+				types.WeaponCategorySimple: true,
+				types.ItemWeapon:           true,
 				types.AttackMelee:      true,
 				types.AttackThrown:     true,
 				types.WeaponVersatile:  true,

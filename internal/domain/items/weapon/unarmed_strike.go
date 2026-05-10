@@ -11,8 +11,9 @@ func TemplateUnarmedStrike() *types.ItemTemplate {
 		Weapon: &types.WeaponSpec{
 			BaseDamage:  1,
 			DamageType:  types.DamageBludgeoning,
+			Category:    types.WeaponCategorySimple,
 			RangeNormal: types.DistanceFeet(5),
-			Tags:        types.Tags{types.ItemWeapon: true, types.AttackMelee: true},
+			Tags:        types.Tags{types.WeaponCategorySimple: true, types.ItemWeapon: true, types.AttackMelee: true},
 		},
 	}
 }

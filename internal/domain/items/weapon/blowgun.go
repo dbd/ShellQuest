@@ -16,7 +16,8 @@ func TemplateBlowgun() *types.ItemTemplate {
 			RangeNormal: 25,
 			RangeLong:   100,
 			Tags: types.Tags{
-				types.ItemWeapon:       true,
+				types.WeaponCategoryMartial: true,
+				types.ItemWeapon:            true,
 				types.AttackRanged:     true,
 				types.WeaponMasteryVex: true,
 			},

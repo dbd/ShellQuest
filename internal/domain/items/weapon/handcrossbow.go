@@ -17,7 +17,8 @@ func TemplateHandCrossbow() *types.ItemTemplate {
 			RangeNormal: 30,
 			RangeLong:   120,
 			Tags: types.Tags{
-				types.ItemWeapon:       true,
+				types.WeaponCategoryMartial: true,
+				types.ItemWeapon:            true,
 				types.AttackRanged:     true,
 				types.WeaponLight:      true,
 				types.WeaponMasteryVex: true,

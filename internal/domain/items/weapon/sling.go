@@ -17,7 +17,8 @@ func TemplateSling() *types.ItemTemplate {
 			RangeNormal: 30,
 			RangeLong:   120,
 			Tags: types.Tags{
-				types.ItemWeapon:        true,
+				types.WeaponCategorySimple: true,
+				types.ItemWeapon:           true,
 				types.AttackRanged:      true,
 				types.WeaponMasterySlow: true,
 			},

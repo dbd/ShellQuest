@@ -15,7 +15,8 @@ func TemplateGreatclub() *types.ItemTemplate {
 			DamageType: types.DamageBludgeoning,
 			Category:   types.WeaponCategorySimple,
 			Tags: types.Tags{
-				types.ItemWeapon:        true,
+				types.WeaponCategorySimple: true,
+				types.ItemWeapon:           true,
 				types.AttackMelee:       true,
 				types.WeaponTwoHanded:   true,
 				types.WeaponMasteryPush: true,

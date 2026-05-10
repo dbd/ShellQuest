@@ -15,7 +15,8 @@ func TemplateScimitar() *types.ItemTemplate {
 			DamageType: types.DamageSlashing,
 			Category:   types.WeaponCategoryMartial,
 			Tags: types.Tags{
-				types.ItemWeapon:        true,
+				types.WeaponCategoryMartial: true,
+				types.ItemWeapon:            true,
 				types.AttackMelee:       true,
 				types.WeaponFinesse:     true,
 				types.WeaponLight:       true,
