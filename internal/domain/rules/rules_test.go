@@ -164,23 +164,24 @@ func TestSavingThrowBonus(t *testing.T) {
 	data := []struct {
 		name      string
 		stats     types.Stats
+		profs     types.Tags
 		profBonus int
 		stat      types.Stat
 		want      int
 	}{
-		{"str no prof", types.Stats{Str: 14}, 2, types.Strength, 2},
-		{"str with prof", types.Stats{Str: 14, StrProf: true}, 2, types.Strength, 4},
-		{"dex no prof", types.Stats{Dex: 8}, 2, types.Dexterity, -1},
-		{"dex with prof", types.Stats{Dex: 8, DexProf: true}, 2, types.Dexterity, 1},
-		{"con with prof", types.Stats{Con: 16, ConProf: true}, 3, types.Constitution, 6},
-		{"int no prof", types.Stats{Int: 10}, 2, types.Intelligence, 0},
-		{"wis with prof", types.Stats{Wis: 12, WisProf: true}, 2, types.Wisdom, 3},
-		{"cha no prof", types.Stats{Cha: 18}, 4, types.Charisma, 4},
+		{"str no prof", types.Stats{Str: 14}, nil, 2, types.Strength, 2},
+		{"str with prof", types.Stats{Str: 14}, types.Tags{types.SavingThrowStrength: true}, 2, types.Strength, 4},
+		{"dex no prof", types.Stats{Dex: 8}, nil, 2, types.Dexterity, -1},
+		{"dex with prof", types.Stats{Dex: 8}, types.Tags{types.SavingThrowDexterity: true}, 2, types.Dexterity, 1},
+		{"con with prof", types.Stats{Con: 16}, types.Tags{types.SavingThrowConstitution: true}, 3, types.Constitution, 6},
+		{"int no prof", types.Stats{Int: 10}, nil, 2, types.Intelligence, 0},
+		{"wis with prof", types.Stats{Wis: 12}, types.Tags{types.SavingThrowWisdom: true}, 2, types.Wisdom, 3},
+		{"cha no prof", types.Stats{Cha: 18}, nil, 4, types.Charisma, 4},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			a := actor(d.stats, 30, types.TurnBudget{})
-			a.WithProfBonus(d.profBonus)
+			a.WithProfBonus(d.profBonus).WithProfs(d.profs)
 			if got := SavingThrowBonus(a, d.stat); got != d.want {
 				t.Errorf("expected %d, got %d", d.want, got)
 			}
@@ -190,23 +191,25 @@ func TestSavingThrowBonus(t *testing.T) {
 
 func TestIsProficient(t *testing.T) {
 	data := []struct {
-		name  string
-		stats types.Stats
-		stat  types.Stat
-		want  bool
+		name string
+		prof types.Tag
+		profs types.Tags
+		want bool
 	}{
-		{"str true", types.Stats{StrProf: true}, types.Strength, true},
-		{"str false", types.Stats{}, types.Strength, false},
-		{"dex true", types.Stats{DexProf: true}, types.Dexterity, true},
-		{"con true", types.Stats{ConProf: true}, types.Constitution, true},
-		{"int true", types.Stats{IntProf: true}, types.Intelligence, true},
-		{"wis true", types.Stats{WisProf: true}, types.Wisdom, true},
-		{"cha true", types.Stats{ChaProf: true}, types.Charisma, true},
-		{"unknown stat", types.Stats{StrProf: true}, types.Stat(99), false},
+		{"str true", types.SavingThrowStrength, types.Tags{types.SavingThrowStrength: true}, true},
+		{"str false", types.SavingThrowStrength, nil, false},
+		{"dex true", types.SavingThrowDexterity, types.Tags{types.SavingThrowDexterity: true}, true},
+		{"con true", types.SavingThrowConstitution, types.Tags{types.SavingThrowConstitution: true}, true},
+		{"int true", types.SavingThrowIntelligence, types.Tags{types.SavingThrowIntelligence: true}, true},
+		{"wis true", types.SavingThrowWisdom, types.Tags{types.SavingThrowWisdom: true}, true},
+		{"cha true", types.SavingThrowCharisma, types.Tags{types.SavingThrowCharisma: true}, true},
+		{"unrelated tag", types.SavingThrowStrength, types.Tags{types.SavingThrowDexterity: true}, false},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			if got := d.stats.IsProficient(d.stat); got != d.want {
+			a := actor(types.Stats{}, 30, types.TurnBudget{})
+			a.WithProfs(d.profs)
+			if got := IsProficient(a, d.prof); got != d.want {
 				t.Errorf("expected %t, got %t", d.want, got)
 			}
 		})
