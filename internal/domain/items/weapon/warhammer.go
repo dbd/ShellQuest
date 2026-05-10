@@ -17,9 +17,9 @@ func TemplateWarhammer() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:       true,
-				types.WeaponVersatile:   true,
-				types.WeaponMasteryPush: true,
+				types.AttackMelee:           true,
+				types.WeaponVersatile:       true,
+				types.WeaponMasteryPush:     true,
 			},
 		},
 	}

@@ -17,9 +17,9 @@ func TemplateWhip() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:       true,
-				types.WeaponFinesse:     true,
-				types.WeaponMasterySlow: true,
+				types.AttackMelee:           true,
+				types.WeaponFinesse:         true,
+				types.WeaponMasterySlow:     true,
 			},
 		},
 	}

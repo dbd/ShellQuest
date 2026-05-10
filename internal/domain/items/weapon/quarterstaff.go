@@ -17,9 +17,9 @@ func TemplateQuarterstaff() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:         true,
-				types.WeaponVersatile:     true,
-				types.WeaponMasteryTopple: true,
+				types.AttackMelee:          true,
+				types.WeaponVersatile:      true,
+				types.WeaponMasteryTopple:  true,
 			},
 		},
 	}

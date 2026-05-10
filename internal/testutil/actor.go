@@ -50,7 +50,7 @@ func (a *Actor) Proficiencies() types.Tags {
 	return a.Profs
 }
 
-func (a *Actor) ID() types.ActorID { return a.ActorID }
+func (a *Actor) ID() types.ActorID                      { return a.ActorID }
 func (a *Actor) IsDead() bool                           { return a.HP <= 0 }
 func (a *Actor) Stats() types.Stats                     { return a.BaseStats }
 func (a *Actor) Movement() types.DistanceFeet           { return a.BaseMoveSpd }

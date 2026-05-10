@@ -17,10 +17,10 @@ func TemplateScimitar() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:       true,
-				types.WeaponFinesse:     true,
-				types.WeaponLight:       true,
-				types.WeaponMasteryNick: true,
+				types.AttackMelee:           true,
+				types.WeaponFinesse:         true,
+				types.WeaponLight:           true,
+				types.WeaponMasteryNick:     true,
 			},
 		},
 	}
