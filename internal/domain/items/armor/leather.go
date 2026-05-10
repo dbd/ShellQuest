@@ -10,6 +10,7 @@ func TemplateLeather() *types.ItemTemplate {
 		Armor: &types.ArmorSpec{
 			AC:       11,
 			Category: types.ArmorCategoryLight,
+			Tags:     types.Tags{types.ArmorCategoryLight: true},
 		},
 	}
 }

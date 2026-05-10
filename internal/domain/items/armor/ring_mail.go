@@ -11,6 +11,7 @@ func TemplateRingMail() *types.ItemTemplate {
 			AC:                  14,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryHeavy,
+			Tags:                types.Tags{types.ArmorCategoryHeavy: true},
 		},
 	}
 }

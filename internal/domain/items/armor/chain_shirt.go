@@ -10,6 +10,7 @@ func TemplateChainShirt() *types.ItemTemplate {
 		Armor: &types.ArmorSpec{
 			AC:       13,
 			Category: types.ArmorCategoryMedium,
+			Tags:     types.Tags{types.ArmorCategoryMedium: true},
 		},
 	}
 }

@@ -12,6 +12,7 @@ func TemplateChainMail() *types.ItemTemplate {
 			Strength:            13,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryHeavy,
+			Tags:                types.Tags{types.ArmorCategoryHeavy: true},
 		},
 	}
 }
