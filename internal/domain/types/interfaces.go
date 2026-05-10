@@ -41,4 +41,5 @@ type ActorStats interface {
 	ActorIdentity
 	Stats() Stats
 	ProficiencyBonus() int
+	Proficiencies() Tags
 }

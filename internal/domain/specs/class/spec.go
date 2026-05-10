@@ -12,11 +12,12 @@ type LevelGrant struct {
 }
 
 type ClassSpec struct {
-	Key            types.ClassKey
-	Name           string
-	HitDie         dice.Die
-	PrimaryAbility types.Stat
-	Resources      []types.ResourceKey
+	Key                types.ClassKey
+	Name               string
+	HitDie             dice.Die
+	PrimaryAbility     types.Stat
+	Resources          []types.ResourceKey
+	GrantedProficiency types.Tags
 
 	// Deterministic level plan
 	Progression         []LevelGrant

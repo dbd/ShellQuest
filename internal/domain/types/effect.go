@@ -28,17 +28,21 @@ const (
 
 	// Spells
 	EffectHideousLaughter EffectType = "HideousLaughter"
+
+	// Proficiency
+	EffectGrantedProficiency EffectType = "GrantedProficiency"
 )
 
 type Effect struct {
-	Type              EffectType
-	FeatureSourceID   FeatureInstanceID
-	FeatureInstanceID FeatureInstanceID
-	CastInstanceID    CastInstanceID
-	SpellKey          SpellKey // Used only for concentration to lookup the name
-	ActorSourceID     ActorID
-	Duration          Duration
-	Ticks             Tick
+	Type               EffectType
+	FeatureSourceID    FeatureInstanceID
+	FeatureInstanceID  FeatureInstanceID
+	CastInstanceID     CastInstanceID
+	SpellKey           SpellKey // Used only for concentration to lookup the name
+	ActorSourceID      ActorID
+	Duration           Duration
+	Ticks              Tick
+	GrantedProficiency Tags
 }
 
 func (e *Effect) Tick() bool {

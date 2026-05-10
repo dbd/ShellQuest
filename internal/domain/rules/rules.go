@@ -52,6 +52,7 @@ type Equipper interface {
 type Stater interface {
 	Stats() types.Stats
 	ProficiencyBonus() int
+	Proficiencies() types.Tags
 }
 
 type Factioner interface {
@@ -163,10 +164,16 @@ func SavingThrowDC(actor Stater, stat types.Stat) int {
 
 func SavingThrowBonus(actor Stater, stat types.Stat) int {
 	base := actor.Stats().Modifier(stat)
-	if actor.Stats().IsProficient(stat) {
+	if IsProficient(actor, stat.SavingThrow()) {
 		base += actor.ProficiencyBonus()
 	}
 	return base
+}
+
+func IsProficient(actor Stater, prof types.Tag) bool {
+	profs := actor.Proficiencies()
+	_, ok := profs[prof]
+	return ok
 }
 
 func SpellAttackBonus(actor Stater, stat types.Stat) int {
