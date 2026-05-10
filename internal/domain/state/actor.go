@@ -8,6 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -130,6 +131,23 @@ func (a *Actor) Stats() types.Stats {
 	return a.baseStats
 }
 
+func (a *Actor) Proficiencies() types.Tags {
+	t := make(types.Tags)
+	for _, e := range a.effects.GetAll(types.EffectGrantedProficiency) {
+		for k := range e.GrantedProficiency {
+			t[k] = true
+		}
+	}
+	for ck := range a.classes {
+		if spec, ok := registry.GlobalRegistry.Classes.Get(ck); ok {
+			for k := range spec.GrantedProficiency {
+				t[k] = true
+			}
+
+		}
+	}
+	return t
+}
 func (a *Actor) ProficiencyBonus() int {
 	tl := 0
 	for _, c := range a.classes {

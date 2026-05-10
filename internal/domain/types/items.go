@@ -193,3 +193,16 @@ const (
 	ArmorCategoryMedium
 	ArmorCategoryHeavy
 )
+
+func (t ArmorCategory) String() string {
+	switch t {
+	case ArmorCategoryHeavy:
+		return "Heavy"
+	case ArmorCategoryMedium:
+		return "Medium"
+	case ArmorCategoryLight:
+		return "Light"
+	default:
+		return "Unknown"
+	}
+}

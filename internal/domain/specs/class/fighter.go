@@ -12,6 +12,15 @@ func Fighter() ClassSpec {
 		HitDie:         dice.D10,
 		PrimaryAbility: types.Strength,
 		Resources:      []types.ResourceKey{types.ResourceSecondWind},
+		GrantedProficiency: types.Tags{
+			types.WeaponCategorySimple:    true,
+			types.WeaponCategoryMartial:   true,
+			types.ArmorCategoryHeavy:      true,
+			types.ArmorCategoryMedium:     true,
+			types.ArmorCategoryLight:      true,
+			types.SavingThrowConstitution: true,
+			types.SavingThrowStrength:     true,
+		},
 		Progression: []LevelGrant{
 			{
 				Level: 1,

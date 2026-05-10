@@ -46,82 +46,35 @@ Unarmed strike gets `types.WeaponCategorySimple` (or whichever is correct per SR
 `IsProficient` also special-cases `types.AttackUnarmed` as universally true so no class
 declaration is required.
 
-### 2. Add `GrantedProfs` to `types.Effect` and a new effect type
+### 2. ✅ Add `GrantedProficiency` to `types.Effect` and a new effect type
 
-**File:** `internal/domain/types/effect.go`
+**File:** `internal/domain/types/effect.go` — **DONE**
 
-```go
-const (
-    // existing constants ...
-    EffectGrantedProficiency EffectType = "GrantedProficiency"
-)
-
-type Effect struct {
-    // existing fields ...
-    GrantedProfs Tags // non-nil only for EffectGrantedProficiency effects
-}
-```
+Deviations: field named `GrantedProficiency` (not `GrantedProficiency`).
 
 No effect currently uses this. It is the extension point for feats, spells, and items that
 grant temporary or permanent proficiency outside of class.
 
-### 3. Add `Profs types.Tags` to `ClassSpec`
+### 3. ✅ Add `GrantedProficiency types.Tags` to `ClassSpec` and populate classes
 
-**File:** `internal/domain/specs/class/spec.go`
+**File:** `internal/domain/specs/class/spec.go` — **DONE**
 
-```go
-type ClassSpec struct {
-    // existing fields ...
-    Profs types.Tags // weapon categories, armor categories, tool tags, etc.
-}
-```
+Deviations: field named `GrantedProficiency` (not `Profs`); `Tags` uses `bool` values (not
+`struct{}{}`); saving throw profs use new `SavingThrowProficiency` tag type
+(`SavingThrowStrength` etc.) rather than reusing `types.Stat`.
 
-Single field. Covers all proficiency types. No separate weapon vs. armor split — the tag
-values themselves distinguish them.
-
-**Fighter** (`internal/domain/specs/class/fighter.go`):
-```go
-Profs: types.Tags{
-    types.WeaponCategorySimple:  {},
-    types.WeaponCategoryMartial: {},
-    types.ArmorCategoryLight:    {},
-    types.ArmorCategoryMedium:   {},
-    types.ArmorCategoryHeavy:    {},
-},
-```
-
-**Wizard** (`internal/domain/specs/class/wizard.go`):
-```go
-Profs: types.Tags{
-    types.WeaponCategorySimple: {},
-},
-```
-
-**Barbarian** (`internal/domain/specs/class/barbarian.go`):
-```go
-Profs: types.Tags{
-    types.WeaponCategorySimple:  {},
-    types.WeaponCategoryMartial: {},
-    types.ArmorCategoryLight:    {},
-    types.ArmorCategoryMedium:   {},
-},
-```
+- **Fighter** — **DONE**: weapon categories, armor categories, `SavingThrowStrength`, `SavingThrowConstitution`.
+- **Wizard** — **DONE**: `WeaponCategorySimple`, `SavingThrowIntelligence`, `SavingThrowWisdom`.
+- **Barbarian** — **DONE**: weapon categories, armor categories, `SavingThrowStrength`, `SavingThrowConstitution`.
 
 Shield training is deferred — no `ArmorCategory` value for shields exists yet.
 
-Saving throw proficiencies are also declared in `Profs` using `types.Stat` values as tags
-(`types.Stat` has `String()` and satisfies `types.Tag`):
+### 4. ✅ Delete the old saving throw proficiency system
 
-**Fighter** also adds: `types.Strength: {}, types.Constitution: {}`
-**Wizard** also adds: `types.Intelligence: {}, types.Wisdom: {}`
-**Barbarian** also adds: `types.Strength: {}, types.Constitution: {}`
+**File:** `internal/domain/types/stats.go` — **DONE**
 
-### 4. Delete the old saving throw proficiency system
-
-**File:** `internal/domain/types/stats.go`
-
-Remove the six `XxxProf bool` fields from `types.Stats` and delete `Stats.IsProficient(stat Stat) bool`.
-These are dead code — the bool fields are never set anywhere outside `stats.go`.
+`XxxProf bool` fields and `Stats.IsProficient` removed. New `SavingThrowProficiency` tag type
+added with all six constants and `String()` method.
 
 **File:** `internal/domain/rules/rules.go`
 
@@ -139,19 +92,19 @@ func SavingThrowBonus(actor SavingThrowActor, stat types.Stat) int {
 
 Where `SavingThrowActor` composes `Stater` and `ProficiencyActor`. Any existing callers of
 `SavingThrowBonus` that already satisfy `Stater` will need to also satisfy `ProficiencyActor`
-(i.e. expose `Classes()` and `ActiveEffectProfs()`).
+(i.e. expose `Classes()` and `ActiveGrantedProficiency()`).
 
-### 5. Add `ActiveEffectProfs() types.Tags` to `state.Actor`
+### 5. Add `ActiveGrantedProficiency() types.Tags` to `state.Actor`
 
 **File:** `internal/domain/state/actor.go`
 
-Iterates `a.effects.All`, unions `GrantedProfs` from each effect:
+Iterates `a.effects.All`, unions `GrantedProficiency` from each effect:
 
 ```go
-func (a *Actor) ActiveEffectProfs() types.Tags {
+func (a *Actor) ActiveGrantedProficiency() types.Tags {
     out := types.Tags{}
     for i := range a.effects.All {
-        for tag := range a.effects.All[i].GrantedProfs {
+        for tag := range a.effects.All[i].GrantedProficiency {
             out[tag] = struct{}{}
         }
     }
@@ -166,7 +119,7 @@ func (a *Actor) ActiveEffectProfs() types.Tags {
 ```go
 type ProficiencyActor interface {
     Classer
-    ActiveEffectProfs() types.Tags
+    ActiveGrantedProficiency() types.Tags
 }
 
 func IsProficient(actor ProficiencyActor, tags types.Tags) bool {
@@ -178,13 +131,13 @@ func IsProficient(actor ProficiencyActor, tags types.Tags) bool {
         if !ok {
             continue
         }
-        for tag := range spec.Profs {
+        for tag := range spec.GrantedProficiency {
             if tags.Has(tag) {
                 return true
             }
         }
     }
-    for tag := range actor.ActiveEffectProfs() {
+    for tag := range actor.ActiveGrantedProficiency() {
         if tags.Has(tag) {
             return true
         }
@@ -196,13 +149,13 @@ func IsProficient(actor ProficiencyActor, tags types.Tags) bool {
 Single entry point. Works for weapons, armor, tools — whatever carries proficiency-relevant
 tags. Callers pass `item.Tags()` which now includes the category.
 
-### 6. Expose `ActiveEffectProfs()` on `resolve.Combatant`
+### 6. Expose `ActiveGrantedProficiency()` on `resolve.Combatant`
 
 **File:** `internal/domain/resolve/resolve.go`
 
 Add to the `Combatant` interface:
 ```go
-ActiveEffectProfs() types.Tags
+ActiveGrantedProficiency() types.Tags
 ```
 
 `state.Actor` satisfies it via step 4.
@@ -240,21 +193,21 @@ effort.
 
 ## Files Modified
 
-| File | Change |
-|------|--------|
-| `internal/domain/types/stats.go` | Remove six `XxxProf bool` fields; delete `Stats.IsProficient` |
-| `internal/domain/types/effect.go` | Add `GrantedProfs Tags` to `Effect`; add `EffectGrantedProficiency` constant |
-| `internal/domain/specs/class/spec.go` | Add `Profs types.Tags` to `ClassSpec` |
-| `internal/domain/specs/class/fighter.go` | Populate `Profs` (weapons + armor + saving throws) |
-| `internal/domain/specs/class/wizard.go` | Populate `Profs` (weapons + saving throws) |
-| `internal/domain/specs/class/barbarian.go` | Populate `Profs` (weapons + armor + saving throws) |
-| `internal/domain/items/weapon/*.go` (all specs) | Add `WeaponCategory` tag to each weapon's Tags |
-| `internal/domain/items/armor/*.go` (all specs) | Add `ArmorCategory` tag to each armor's Tags |
-| `internal/domain/state/actor.go` | Add `ActiveEffectProfs() types.Tags` |
-| `internal/domain/rules/rules.go` | Add `ProficiencyActor`, `SavingThrowActor` interfaces; add `IsProficient`; update `SavingThrowBonus` |
-| `internal/domain/resolve/resolve.go` | Add `ActiveEffectProfs()` to `Combatant` |
-| `internal/domain/resolve/utils.go` | Replace hardcoded `true`; add armor disadvantage |
-| `internal/domain/resolve/spell.go` | Block spellcasting with non-proficient armor |
+| File | Status | Change |
+|------|--------|--------|
+| `internal/domain/types/stats.go` | ✅ | Remove `XxxProf bool` fields + `Stats.IsProficient`; add `SavingThrowProficiency` tag type |
+| `internal/domain/types/effect.go` | ✅ | Add `GrantedProficiency Tags` to `Effect`; add `EffectGrantedProficiency` constant |
+| `internal/domain/specs/class/spec.go` | ✅ | Add `GrantedProficiency types.Tags` to `ClassSpec` |
+| `internal/domain/specs/class/fighter.go` | ✅ | Populate `GrantedProficiency` (weapons + armor + saving throws) |
+| `internal/domain/specs/class/wizard.go` | ✅ | Populate `GrantedProficiency` (weapons + saving throws) |
+| `internal/domain/specs/class/barbarian.go` | ✅ | Populate `GrantedProficiency` (weapons + armor + saving throws) |
+| `internal/domain/items/weapon/*.go` (all specs) | ☐ | Add `WeaponCategory` tag to each weapon's Tags |
+| `internal/domain/items/armor/*.go` (all specs) | ☐ | Add `ArmorCategory` tag to each armor's Tags |
+| `internal/domain/state/actor.go` | ☐ | Add `ActiveGrantedProficiency() types.Tags` |
+| `internal/domain/rules/rules.go` | ☐ | Add `ProficiencyActor`, `SavingThrowActor` interfaces; add `IsProficient`; update `SavingThrowBonus` |
+| `internal/domain/resolve/resolve.go` | ☐ | Add `ActiveGrantedProficiency()` to `Combatant` |
+| `internal/domain/resolve/utils.go` | ☐ | Replace hardcoded `true`; add armor disadvantage |
+| `internal/domain/resolve/spell.go` | ☐ | Block spellcasting with non-proficient armor |
 
 ---
 

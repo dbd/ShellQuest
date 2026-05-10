@@ -31,6 +31,25 @@ func (s Stat) String() string {
 	}
 }
 
+func (s Stat) SavingThrow() SavingThrowProficiency {
+	switch s {
+	case Strength:
+		return SavingThrowStrength
+	case Dexterity:
+		return SavingThrowDexterity
+	case Constitution:
+		return SavingThrowConstitution
+	case Intelligence:
+		return SavingThrowIntelligence
+	case Wisdom:
+		return SavingThrowWisdom
+	case Charisma:
+		return SavingThrowCharisma
+	default:
+		return "Unknown"
+	}
+}
+
 // Abbreviation returns the 3-letter abbreviation
 func (s Stat) Abbr() string {
 	switch s {
@@ -58,20 +77,44 @@ type SavingThrow struct {
 	HalfMove   bool // Only pushed half distance on save
 }
 
+type SavingThrowProficiency string
+
+const (
+	SavingThrowStrength     SavingThrowProficiency = "tag.saving_throw.strength"
+	SavingThrowDexterity    SavingThrowProficiency = "tag.saving_throw.dexterity"
+	SavingThrowConstitution SavingThrowProficiency = "tag.saving_throw.constitution"
+	SavingThrowIntelligence SavingThrowProficiency = "tag.saving_throw.intelligence"
+	SavingThrowWisdom       SavingThrowProficiency = "tag.saving_throw.wisdom"
+	SavingThrowCharisma     SavingThrowProficiency = "tag.saving_throw.charisma"
+)
+
+func (s SavingThrowProficiency) String() string {
+	switch s {
+	case SavingThrowStrength:
+		return "Strength"
+	case SavingThrowDexterity:
+		return "Dexterity"
+	case SavingThrowConstitution:
+		return "Constitution"
+	case SavingThrowIntelligence:
+		return "Intelligence"
+	case SavingThrowWisdom:
+		return "Wisdom"
+	case SavingThrowCharisma:
+		return "Charisma"
+	default:
+		return "Unknown"
+	}
+}
+
 // Stats holds core ability scores (D&D standard 3-20, typically 8-18)
 type Stats struct {
-	Str     int // Strength
-	StrProf bool
-	Dex     int // Dexterity
-	DexProf bool
-	Con     int // Constitution
-	ConProf bool
-	Int     int // Intelligence
-	IntProf bool
-	Wis     int // Wisdom
-	WisProf bool
-	Cha     int // Charisma
-	ChaProf bool
+	Str int // Strength
+	Dex int // Dexterity
+	Con int // Constitution
+	Int int // Intelligence
+	Wis int // Wisdom
+	Cha int // Charisma
 }
 
 func DefaultStats() Stats {
@@ -141,24 +184,4 @@ func (s Stats) Modifier(stat Stat) int {
 	default:
 		return 0 // Default to 10 (no modifier)
 	}
-}
-
-func (s Stats) IsProficient(stat Stat) bool {
-	switch stat {
-	case Strength:
-		return s.StrProf
-	case Dexterity:
-		return s.DexProf
-	case Constitution:
-		return s.ConProf
-	case Intelligence:
-		return s.IntProf
-	case Wisdom:
-		return s.WisProf
-	case Charisma:
-		return s.ChaProf
-	default:
-		return false
-	}
-
 }

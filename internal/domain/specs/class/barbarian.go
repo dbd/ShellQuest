@@ -12,6 +12,14 @@ func Barbarian() ClassSpec {
 		HitDie:         dice.D12,
 		PrimaryAbility: types.Strength,
 		Resources:      []types.ResourceKey{types.ResourceRage},
+		GrantedProficiency: types.Tags{
+			types.WeaponCategorySimple:    true,
+			types.WeaponCategoryMartial:   true,
+			types.ArmorCategoryMedium:     true,
+			types.ArmorCategoryLight:      true,
+			types.SavingThrowConstitution: true,
+			types.SavingThrowStrength:     true,
+		},
 		Progression: []LevelGrant{
 			{
 				Level: 1,

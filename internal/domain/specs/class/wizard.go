@@ -16,6 +16,11 @@ func Wizard() ClassSpec {
 			Ability:     types.Intelligence,
 			Proficiency: types.FullCaster,
 		},
+		GrantedProficiency: types.Tags{
+			types.WeaponCategorySimple:    true,
+			types.SavingThrowIntelligence: true,
+			types.SavingThrowWisdom:       true,
+		},
 		EligibleSpells: map[int][]types.SpellKey{
 			0: {
 				types.SpellAcidSplash,
