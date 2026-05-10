@@ -10,6 +10,7 @@ func TemplateHide() *types.ItemTemplate {
 		Armor: &types.ArmorSpec{
 			AC:       12,
 			Category: types.ArmorCategoryMedium,
+			Tags:     types.Tags{types.ArmorCategoryMedium: true},
 		},
 	}
 }

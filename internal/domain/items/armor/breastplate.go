@@ -10,6 +10,7 @@ func TemplateBreastplate() *types.ItemTemplate {
 		Armor: &types.ArmorSpec{
 			AC:       14,
 			Category: types.ArmorCategoryMedium,
+			Tags:     types.Tags{types.ArmorCategoryMedium: true},
 		},
 	}
 }

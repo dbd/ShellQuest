@@ -10,6 +10,7 @@ func TemplateStuddedLeather() *types.ItemTemplate {
 		Armor: &types.ArmorSpec{
 			AC:       12,
 			Category: types.ArmorCategoryLight,
+			Tags:     types.Tags{types.ArmorCategoryLight: true},
 		},
 	}
 }

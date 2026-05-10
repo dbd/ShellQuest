@@ -11,6 +11,7 @@ func TemplateScaleMail() *types.ItemTemplate {
 			AC:                  14,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryMedium,
+			Tags:                types.Tags{types.ArmorCategoryMedium: true},
 		},
 	}
 }

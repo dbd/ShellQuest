@@ -12,6 +12,7 @@ func TemplateSplint() *types.ItemTemplate {
 			Strength:            15,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryHeavy,
+			Tags:                types.Tags{types.ArmorCategoryHeavy: true},
 		},
 	}
 }

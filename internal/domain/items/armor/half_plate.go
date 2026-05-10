@@ -11,6 +11,7 @@ func TemplateHalfPlate() *types.ItemTemplate {
 			AC:                  15,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryMedium,
+			Tags:                types.Tags{types.ArmorCategoryMedium: true},
 		},
 	}
 }

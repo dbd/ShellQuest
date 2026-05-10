@@ -11,6 +11,7 @@ func TemplatePadded() *types.ItemTemplate {
 			AC:                  11,
 			StealthDisadvantage: true,
 			Category:            types.ArmorCategoryLight,
+			Tags:                types.Tags{types.ArmorCategoryLight: true},
 		},
 	}
 }
