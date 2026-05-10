@@ -17,10 +17,10 @@ func TemplatePike() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:       true,
-				types.WeaponHeavy:       true,
-				types.WeaponTwoHanded:   true,
-				types.WeaponMasteryPush: true,
+				types.AttackMelee:           true,
+				types.WeaponHeavy:           true,
+				types.WeaponTwoHanded:       true,
+				types.WeaponMasteryPush:     true,
 			},
 		},
 	}

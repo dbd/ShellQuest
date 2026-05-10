@@ -19,10 +19,10 @@ func TemplateHandaxe() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:      true,
-				types.AttackThrown:     true,
-				types.WeaponLight:      true,
-				types.WeaponMasteryVex: true,
+				types.AttackMelee:          true,
+				types.AttackThrown:         true,
+				types.WeaponLight:          true,
+				types.WeaponMasteryVex:     true,
 			},
 		},
 	}

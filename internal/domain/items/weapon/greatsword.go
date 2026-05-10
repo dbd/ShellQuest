@@ -17,10 +17,10 @@ func TemplateGreatsword() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:        true,
-				types.WeaponHeavy:        true,
-				types.WeaponTwoHanded:    true,
-				types.WeaponMasteryGraze: true,
+				types.AttackMelee:           true,
+				types.WeaponHeavy:           true,
+				types.WeaponTwoHanded:       true,
+				types.WeaponMasteryGraze:    true,
 			},
 		},
 	}

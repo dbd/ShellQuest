@@ -19,10 +19,10 @@ func TemplateSpear() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:      true,
-				types.AttackThrown:     true,
-				types.WeaponVersatile:  true,
-				types.WeaponMasterySap: true,
+				types.AttackMelee:          true,
+				types.AttackThrown:         true,
+				types.WeaponVersatile:      true,
+				types.WeaponMasterySap:     true,
 			},
 		},
 	}

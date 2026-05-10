@@ -17,8 +17,8 @@ func TemplateMace() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:      true,
-				types.WeaponMasterySap: true,
+				types.AttackMelee:          true,
+				types.WeaponMasterySap:     true,
 			},
 		},
 	}

@@ -191,10 +191,10 @@ func TestSavingThrowBonus(t *testing.T) {
 
 func TestIsProficient(t *testing.T) {
 	data := []struct {
-		name string
-		prof types.Tag
+		name  string
+		prof  types.Tag
 		profs types.Tags
-		want bool
+		want  bool
 	}{
 		{"str true", types.SavingThrowStrength, types.Tags{types.SavingThrowStrength: true}, true},
 		{"str false", types.SavingThrowStrength, nil, false},

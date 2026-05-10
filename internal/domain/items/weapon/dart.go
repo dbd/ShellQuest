@@ -19,9 +19,9 @@ func TemplateDart() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackThrown:     true,
-				types.WeaponFinesse:    true,
-				types.WeaponMasteryVex: true,
+				types.AttackThrown:         true,
+				types.WeaponFinesse:        true,
+				types.WeaponMasteryVex:     true,
 			},
 		},
 	}

@@ -17,8 +17,8 @@ func TemplateFlail() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:      true,
-				types.WeaponMasterySap: true,
+				types.AttackMelee:           true,
+				types.WeaponMasterySap:      true,
 			},
 		},
 	}

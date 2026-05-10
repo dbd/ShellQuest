@@ -19,9 +19,9 @@ func TemplateShortbow() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackRanged:     true,
-				types.WeaponTwoHanded:  true,
-				types.WeaponMasteryVex: true,
+				types.AttackRanged:         true,
+				types.WeaponTwoHanded:      true,
+				types.WeaponMasteryVex:     true,
 			},
 		},
 	}

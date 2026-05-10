@@ -17,9 +17,9 @@ func TemplateGreatclub() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:       true,
-				types.WeaponTwoHanded:   true,
-				types.WeaponMasteryPush: true,
+				types.AttackMelee:          true,
+				types.WeaponTwoHanded:      true,
+				types.WeaponMasteryPush:    true,
 			},
 		},
 	}

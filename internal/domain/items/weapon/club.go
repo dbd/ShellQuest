@@ -17,9 +17,9 @@ func TemplateClub() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:       true,
-				types.WeaponLight:       true,
-				types.WeaponMasterySlow: true,
+				types.AttackMelee:          true,
+				types.WeaponLight:          true,
+				types.WeaponMasterySlow:    true,
 			},
 		},
 	}

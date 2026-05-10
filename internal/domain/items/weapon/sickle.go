@@ -17,9 +17,9 @@ func TemplateSickle() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackMelee:       true,
-				types.WeaponLight:       true,
-				types.WeaponMasteryNick: true,
+				types.AttackMelee:          true,
+				types.WeaponLight:          true,
+				types.WeaponMasteryNick:    true,
 			},
 		},
 	}

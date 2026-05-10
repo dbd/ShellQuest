@@ -17,10 +17,10 @@ func TemplateGreataxe() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:         true,
-				types.WeaponHeavy:         true,
-				types.WeaponTwoHanded:     true,
-				types.WeaponMasteryCleave: true,
+				types.AttackMelee:           true,
+				types.WeaponHeavy:           true,
+				types.WeaponTwoHanded:       true,
+				types.WeaponMasteryCleave:   true,
 			},
 		},
 	}

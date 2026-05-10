@@ -17,10 +17,10 @@ func TemplateLance() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategoryMartial: true,
 				types.ItemWeapon:            true,
-				types.AttackMelee:         true,
-				types.WeaponHeavy:         true,
-				types.WeaponTwoHanded:     true,
-				types.WeaponMasteryTopple: true,
+				types.AttackMelee:           true,
+				types.WeaponHeavy:           true,
+				types.WeaponTwoHanded:       true,
+				types.WeaponMasteryTopple:   true,
 			},
 		},
 	}

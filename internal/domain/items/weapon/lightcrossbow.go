@@ -19,9 +19,9 @@ func TemplateLightCrossbow() *types.ItemTemplate {
 			Tags: types.Tags{
 				types.WeaponCategorySimple: true,
 				types.ItemWeapon:           true,
-				types.AttackRanged:      true,
-				types.WeaponTwoHanded:   true,
-				types.WeaponMasterySlow: true,
+				types.AttackRanged:         true,
+				types.WeaponTwoHanded:      true,
+				types.WeaponMasterySlow:    true,
 			},
 		},
 	}
