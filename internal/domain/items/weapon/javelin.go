@@ -17,7 +17,8 @@ func TemplateJavelin() *types.ItemTemplate {
 			RangeNormal: 30,
 			RangeLong:   120,
 			Tags: types.Tags{
-				types.ItemWeapon:        true,
+				types.WeaponCategorySimple: true,
+				types.ItemWeapon:           true,
 				types.AttackMelee:       true,
 				types.AttackThrown:      true,
 				types.WeaponMasterySlow: true,
