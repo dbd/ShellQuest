@@ -40,9 +40,17 @@ type Actor struct {
 	Shield             items.Shield
 	FactionGroups      []faction.Group
 	Resource           *types.Resource
+	Profs              types.Tags
 }
 
-func (a *Actor) ID() types.ActorID                      { return a.ActorID }
+func (a *Actor) Proficiencies() types.Tags {
+	if a.Profs == nil {
+		return types.Tags{}
+	}
+	return a.Profs
+}
+
+func (a *Actor) ID() types.ActorID { return a.ActorID }
 func (a *Actor) IsDead() bool                           { return a.HP <= 0 }
 func (a *Actor) Stats() types.Stats                     { return a.BaseStats }
 func (a *Actor) Movement() types.DistanceFeet           { return a.BaseMoveSpd }
@@ -156,6 +164,11 @@ func (a *Actor) WithGroups(groups ...faction.Group) *Actor {
 
 func (a *Actor) WithSpellSlots(slots [10]int) *Actor {
 	a.SpellSlots = slots
+	return a
+}
+
+func (a *Actor) WithProfs(profs types.Tags) *Actor {
+	a.Profs = profs
 	return a
 }
 
