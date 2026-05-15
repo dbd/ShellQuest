@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 const (
@@ -19,6 +20,7 @@ const (
 	testSpellAction types.SpellKey = "test.rules.spell.action"
 	testSpellBonus  types.SpellKey = "test.rules.spell.bonus"
 	testSpellReact  types.SpellKey = "test.rules.spell.reaction"
+	testSpellNoCost types.SpellKey = "test.rules.spell.nocost"
 )
 
 func init() {
@@ -41,6 +43,10 @@ func init() {
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:  testSpellReact,
 		Cost: types.CostReaction,
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key: testSpellNoCost,
+		// Cost zero — hits the fallthrough return true in CanCast
 	})
 }
 
@@ -629,6 +635,170 @@ func TestMaxSpellSlots(t *testing.T) {
 	}
 }
 
+func TestAC_PrecomputedAC(t *testing.T) {
+	a := actor(types.Stats{Dex: 10}, 30, types.TurnBudget{})
+	if got := AC(a, ArmorClassCtx{AC: 18}); got != 18 {
+		t.Errorf("precomputed AC: expected 18, got %d", got)
+	}
+}
+
+func TestAC_CustomBase(t *testing.T) {
+	a := actor(types.Stats{Dex: 10}, 30, types.TurnBudget{})
+	if got := AC(a, ArmorClassCtx{Base: 12}); got != 12 {
+		t.Errorf("custom base: expected 12, got %d", got)
+	}
+}
+
+func TestAC_WithArmor(t *testing.T) {
+	a := actor(types.Stats{Dex: 10}, 30, types.TurnBudget{})
+	a.WithArmor(&testutil.StubArmorItem{ItemAC: 16})
+	if got := AC(a, ArmorClassCtx{}); got != 16 {
+		t.Errorf("armor AC: expected 16, got %d", got)
+	}
+}
+
+func TestMaxActions_WithActionSurging(t *testing.T) {
+	a := actor(types.Stats{}, 30, types.TurnBudget{})
+	if err := a.Effs.Add(&types.Effect{Type: types.EffectActionSurging}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if got := MaxActions(a); got != 2 {
+		t.Errorf("action surging: expected 2, got %d", got)
+	}
+}
+
+func TestMaxAttacks_WithActionSurging(t *testing.T) {
+	a := actor(types.Stats{}, 30, types.TurnBudget{})
+	if err := a.Effs.Add(&types.Effect{Type: types.EffectActionSurging}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if got := MaxAttacks(a); got != 2 {
+		t.Errorf("action surging: expected 2, got %d", got)
+	}
+}
+
+func TestHasAction_BlockingEffect(t *testing.T) {
+	a := actor(types.Stats{}, 30, types.TurnBudget{})
+	if err := a.Effs.Add(&types.Effect{Type: types.EffectIncapacitated}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if HasAction(a) {
+		t.Error("expected HasAction=false with incapacitated effect")
+	}
+}
+
+func TestHasAttack_BlockingEffect(t *testing.T) {
+	a := actor(types.Stats{}, 30, types.TurnBudget{})
+	if err := a.Effs.Add(&types.Effect{Type: types.EffectIncapacitated}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if HasAttack(a) {
+		t.Error("expected HasAttack=false with incapacitated effect")
+	}
+}
+
+func TestRelationBetween_Self(t *testing.T) {
+	a := testutil.NewMockActor(1).WithGroups(faction.Adventurer)
+	rel := RelationBetween(a, a)
+	if rel != targeting.RelationSelf {
+		t.Errorf("expected RelationSelf, got %v", rel)
+	}
+}
+
+func TestRelationBetween_TargetHostileToSource(t *testing.T) {
+	source := testutil.NewMockActor(1).WithGroups(faction.Adventurer)
+	target := testutil.NewMockActor(2).WithGroups(faction.Undead)
+	rel := RelationBetween(source, target)
+	if rel != targeting.RelationHostile {
+		t.Errorf("expected RelationHostile when target is hostile to source, got %v", rel)
+	}
+}
+
+func TestCanReact_MoveAwayWithSink(t *testing.T) {
+	attacker := testutil.NewMockActor(1)
+	reactor := testutil.NewMockActor(2)
+	sink := trace.NewCaptureSink()
+	ctx := ReactionCtx{
+		Trigger:          types.TriggerAfterMove,
+		InitiatorFromPos: types.Pos{X: 1, Y: 0},
+		InitiatorPos:     types.Pos{X: 5, Y: 0},
+		ReactorPos:       types.Pos{X: 0, Y: 0},
+		Sink:             sink,
+	}
+	if !CanReact(attacker, reactor, ctx) {
+		t.Error("expected opportunity attack when moving away")
+	}
+	if sink.Count() == 0 {
+		t.Error("expected sink to receive a move-away event")
+	}
+}
+
+func TestCanReact_DisengagedWithSink(t *testing.T) {
+	attacker := testutil.NewMockActor(1)
+	reactor := testutil.NewMockActor(2)
+	if err := reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	sink := trace.NewCaptureSink()
+	ctx := ReactionCtx{
+		Trigger:          types.TriggerAfterMove,
+		InitiatorFromPos: types.Pos{X: 1, Y: 0},
+		InitiatorPos:     types.Pos{X: 5, Y: 0},
+		ReactorPos:       types.Pos{X: 0, Y: 0},
+		Sink:             sink,
+	}
+	if CanReact(attacker, reactor, ctx) {
+		t.Error("expected no opportunity attack when disengaged")
+	}
+	if sink.Count() == 0 {
+		t.Error("expected sink to receive a disengaged event")
+	}
+}
+
+func TestCanTarget_AttackerNotInWorld(t *testing.T) {
+	aID := types.ActorID(10)
+	tID := types.ActorID(11)
+	w := world.New(20, 20)
+	w.ActorPos[tID] = types.Pos{X: 3, Y: 0}
+
+	attacker := testutil.NewMockActor(aID).WithGroups(faction.Adventurer)
+	target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+	target.HP = 10
+
+	spec := targeting.TargetSpec{
+		Filter:      targeting.FilterHostile,
+		RangeNormal: 5,
+		RequiresLOS: true,
+		World:       *w,
+	}
+	ok, reason := CanTarget(attacker, target, spec)
+	if ok || reason != "don't know where attacker is in world" {
+		t.Errorf("expected false/attacker not in world, got ok=%t reason=%q", ok, reason)
+	}
+}
+
+func TestCanTarget_TargetNotInWorld(t *testing.T) {
+	aID := types.ActorID(12)
+	tID := types.ActorID(13)
+	w := world.New(20, 20)
+	w.ActorPos[aID] = types.Pos{X: 0, Y: 0}
+
+	attacker := testutil.NewMockActor(aID).WithGroups(faction.Adventurer)
+	target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+	target.HP = 10
+
+	spec := targeting.TargetSpec{
+		Filter:      targeting.FilterHostile,
+		RangeNormal: 5,
+		RequiresLOS: true,
+		World:       *w,
+	}
+	ok, reason := CanTarget(attacker, target, spec)
+	if ok || reason != "don't know where target is in world" {
+		t.Errorf("expected false/target not in world, got ok=%t reason=%q", ok, reason)
+	}
+}
+
 func TestCanCast(t *testing.T) {
 	slots := [10]int{0, 2} // 2 level-1 slots, rest empty
 
@@ -648,6 +818,7 @@ func TestCanCast(t *testing.T) {
 		{"bonus spell bonus used", types.TurnBudget{BonusActionUsed: true}, slots, 1, testSpellBonus, false},
 		{"reaction spell available", types.TurnBudget{}, slots, 1, testSpellReact, true},
 		{"reaction spell reaction used", types.TurnBudget{ReactionUsed: true}, slots, 1, testSpellReact, false},
+		{"no-cost spell available", types.TurnBudget{}, slots, 1, testSpellNoCost, true},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {

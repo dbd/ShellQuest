@@ -181,6 +181,50 @@ func TestInitiative(t *testing.T) {
 	}
 }
 
+// --- RollD20 hooks ---
+
+func TestRollD20_Hooks(t *testing.T) {
+	rng := testutil.FixedRNGVal{Val: 10}
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
+	ctx.DC = 5
+
+	var called [3]bool
+	ctx.BeforeHooks = append(ctx.BeforeHooks, func(_ *roll.Context) { called[0] = true })
+	ctx.ModifyHooks = append(ctx.ModifyHooks, func(_ *roll.Context) { called[1] = true })
+	ctx.AfterHooks = append(ctx.AfterHooks, func(_ *roll.Context) { called[2] = true })
+
+	ctx.RollD20()
+
+	for i, c := range called {
+		if !c {
+			t.Errorf("hook[%d]: expected to be called", i)
+		}
+	}
+}
+
+// --- RollType / Reroll ---
+
+func TestContext_RollType(t *testing.T) {
+	rng := testutil.FixedRNGVal{Val: 10}
+	ctx := roll.NewContext(types.RollTypeSavingThrow, rng)
+	if got := ctx.RollType(); got != types.RollTypeSavingThrow {
+		t.Errorf("RollType: expected RollTypeSavingThrow, got %v", got)
+	}
+}
+
+func TestContext_Reroll(t *testing.T) {
+	rng := testutil.FixedRNGVal{Val: 15}
+	ctx := roll.NewContext(types.RollTypeAttack, rng)
+	ctx.DC = 10
+	ctx.Reroll()
+	if !ctx.Rerolled {
+		t.Error("Reroll: expected Rerolled=true")
+	}
+	if ctx.RawRoll != 15 {
+		t.Errorf("Reroll: expected RawRoll=15, got %d", ctx.RawRoll)
+	}
+}
+
 // --- SortedInititiave ---
 
 func TestSortedInititiave_Order(t *testing.T) {
