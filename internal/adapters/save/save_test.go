@@ -1,4 +1,4 @@
-package game_test
+package save_test
 
 import (
 	"path/filepath"
@@ -117,7 +117,6 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 		}
 	}
 
-	// this is where main.go segfaults
 	snapAfter := g2.Snapshot()
 
 	if snapAfter.Mode != snapBefore.Mode {
