@@ -159,11 +159,12 @@ type ActivationSpec struct {
 
 // ActivationCtx provides context for ability activation (read-only)
 type ActivationCtx struct {
-	Actor  types.Classer // Minimal interface - only needs ID()
-	Turn   *TurnCtx
-	Action *ActionCtx
-	RNG    RNG
-	Params map[string]any
+	Actor    types.Classer // Minimal interface - only needs ID()
+	Turn     *TurnCtx
+	Action   *ActionCtx
+	RNG      RNG
+	Prompter types.Prompter
+	Params   map[string]any
 }
 
 type UseCtx struct {
@@ -184,6 +185,8 @@ type ActivationResult struct {
 	FeatureGrantIntent []intent.IntentFeatureGrant
 
 	HealIntent []intent.IntentHeal
+
+	LevelUpIntents []intent.IntentLevelUp
 
 	// Log messages for event system
 	Log []string

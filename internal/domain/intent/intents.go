@@ -51,6 +51,13 @@ type IntentFeatureGrant struct {
 
 func (IntentFeatureGrant) Name() string { return "IntentFeatureGrant" }
 
+type IntentLevelUp struct {
+	ActorID  types.ActorID
+	ClassKey types.ClassKey
+}
+
+func (IntentLevelUp) Name() string { return "IntentLevelUp" }
+
 // EffectIntent represents a request to apply an effect to an actor
 type IntentAttack struct {
 	AttackerID   types.ActorID
