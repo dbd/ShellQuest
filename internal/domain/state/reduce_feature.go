@@ -2,12 +2,20 @@ package state
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 )
 
 func reduceGrantFeature(s *State, ev events.GrantFeature) []events.Event {
-	// TODO: construct feature from registry using ev.Key, then call a.addFeature(f)
-	// Feature registry does not exist yet.
+	a := actorFor(s, ev.TargetID)
+	if a == nil {
+		return nil
+	}
+	f, err := s.Features.NewWithParams(ev.Key, ev.Params, feature.Ctx{OwnerID: ev.TargetID})
+	if err != nil {
+		return nil
+	}
+	a.addFeature(f)
 	return nil
 }
 
