@@ -2,6 +2,7 @@ package registry
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -37,6 +38,16 @@ func (r *ClassRegistry) MustRegister(spec class.ClassSpec) {
 func (r *ClassRegistry) Get(key types.ClassKey) (class.ClassSpec, bool) {
 	spec, ok := r.byKey[key]
 	return spec, ok
+}
+
+// All returns all registered class specs sorted by name.
+func (r *ClassRegistry) All() []class.ClassSpec {
+	specs := make([]class.ClassSpec, 0, len(r.byKey))
+	for _, s := range r.byKey {
+		specs = append(specs, s)
+	}
+	sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
+	return specs
 }
 
 func (r *ClassRegistry) RegisterAll() {
