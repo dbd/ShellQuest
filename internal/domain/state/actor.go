@@ -21,6 +21,8 @@ type Actor struct {
 
 	hp            int
 	maxHp         int
+	xp            int
+	cr            float64
 	baseMoveSpeed types.DistanceFeet
 
 	classes map[types.ClassKey]types.ClassProgress
@@ -54,6 +56,14 @@ func (a *Actor) HP() int {
 
 func (a *Actor) MaxHP() int {
 	return a.maxHp
+}
+
+func (a *Actor) XP() int {
+	return a.xp
+}
+
+func (a *Actor) CR() float64 {
+	return a.cr
 }
 
 func (a *Actor) HasFeature(f types.FeatureInstanceID) bool {
@@ -436,6 +446,18 @@ func (a *Actor) ToParams() types.Params {
 			Hint:    types.HintInt,
 			Get:     func() any { return a.maxHp },
 			Set:     func(v any) { a.maxHp = v.(int) },
+		},
+		"xp": {
+			Default: 0,
+			Hint:    types.HintInt,
+			Get:     func() any { return a.xp },
+			Set:     func(v any) { a.xp = v.(int) },
+		},
+		"cr": {
+			Default: 0.0,
+			Hint:    types.HintFloat,
+			Get:     func() any { return a.cr },
+			Set:     func(v any) { a.cr = v.(float64) },
 		},
 		"baseMoveSpeed": {
 			Default: 0,

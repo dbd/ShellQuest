@@ -64,6 +64,23 @@ func UInt64(params map[string]any, key string, def uint64) (uint64, error) {
 	}
 }
 
+// Float64 extracts a float64 parameter with default fallback.
+// Returns error if key exists but is wrong type.
+func Float64(params map[string]any, key string, def float64) (float64, error) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return def, nil
+	}
+	switch x := v.(type) {
+	case float64:
+		return x, nil
+	case int:
+		return float64(x), nil
+	default:
+		return 0, fmt.Errorf("param %q: expected float64, got %T", key, v)
+	}
+}
+
 // Bool extracts a bool parameter with default fallback
 // Returns error if key exists but is wrong type
 func Bool(params map[string]any, key string, def bool) (bool, error) {
