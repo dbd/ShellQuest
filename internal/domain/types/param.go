@@ -21,6 +21,7 @@ const (
 	HintEquipment
 	HintItemTemplate
 	HintTags
+	HintFloat
 )
 
 type Param struct {
@@ -169,6 +170,14 @@ func ApplyParams(schema Params, params map[string]any) {
 					}
 				}
 				param.Set(tags)
+			}
+		case HintFloat:
+			if params == nil {
+				param.Set(param.Default.(float64))
+				continue
+			}
+			if v, err := utils.Float64(params, key, param.Default.(float64)); err == nil {
+				param.Set(v)
 			}
 		case HintGroups:
 			if params == nil {
