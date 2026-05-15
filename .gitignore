@@ -4,5 +4,6 @@ logtail
 !cmd/spsq
 !cmd/logtail
 coverage/
+coverage.out
 saves/
 srd.pdf
