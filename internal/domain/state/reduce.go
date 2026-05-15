@@ -51,6 +51,10 @@ func Reduce(s *State, e events.Event) []events.Event {
 		return reducePush(s, ev)
 	case events.SpellSlotUsed:
 		return reduceSpellSlotUsed(s, ev)
+	case events.XpGained:
+		return reduceXpGained(s, ev)
+	case events.ClassLevelGained:
+		return reduceClassLevelGained(s, ev)
 	}
 	return nil
 }
