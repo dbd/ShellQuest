@@ -11,8 +11,8 @@ type GrantFeature struct {
 	TargetID      types.ActorID
 	SourceActorID types.ActorID
 
-	InstanceID types.FeatureInstanceID
-	Key        types.FeatureKey
+	Key    types.FeatureKey
+	Params map[string]any
 }
 
 func (GrantFeature) EventKind() string {
