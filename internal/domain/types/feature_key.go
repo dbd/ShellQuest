@@ -174,5 +174,8 @@ const (
 	FeatureWeapon FeatureKey = "feature.item.weapon"
 	FeatureArmor  FeatureKey = "feature.item.armor"
 
+	// Progression
+	FeatureLevelUpAvailable FeatureKey = "feature.progression.level_up_available"
+
 	FeatureLucky FeatureKey = "feature.halfling.lucky"
 )
