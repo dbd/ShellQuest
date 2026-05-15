@@ -146,7 +146,7 @@ func (f *SecondWind) OnRest(ctx *hooks.RestCtx) error {
 			return fmt.Errorf("second wind: resource not found")
 		}
 		cl := ctx.Actor.ClassLevel(f.classKey)
-		r.Uses = [20]int{2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}[cl]
+		r.Uses = [21]int{0, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}[cl]
 		r.Used = 0
 	}
 	return nil
