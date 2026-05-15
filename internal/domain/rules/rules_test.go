@@ -4,9 +4,52 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
+
+const (
+	testClassFull   types.ClassKey = "test.rules.fullcaster"
+	testClassHalf   types.ClassKey = "test.rules.halfcaster"
+	testSpellAction types.SpellKey = "test.rules.spell.action"
+	testSpellBonus  types.SpellKey = "test.rules.spell.bonus"
+	testSpellReact  types.SpellKey = "test.rules.spell.reaction"
+)
+
+func init() {
+	registry.GlobalRegistry.Classes.MustRegister(specsclass.ClassSpec{
+		Key:                 testClassFull,
+		SpellcastingProfile: types.SpellcastingProfile{Proficiency: types.FullCaster},
+	})
+	registry.GlobalRegistry.Classes.MustRegister(specsclass.ClassSpec{
+		Key:                 testClassHalf,
+		SpellcastingProfile: types.SpellcastingProfile{Proficiency: types.HalfCaster},
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:  testSpellAction,
+		Cost: types.CostAction,
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:  testSpellBonus,
+		Cost: types.CostBonusAction,
+	})
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:  testSpellReact,
+		Cost: types.CostReaction,
+	})
+}
+
+// classer is a local stub for the Classer interface used in MaxSpellSlots tests.
+type classer struct {
+	classes map[types.ClassKey]types.ClassProgress
+}
+
+func (c classer) Classes() map[types.ClassKey]types.ClassProgress { return c.classes }
 
 func actor(stats types.Stats, move types.DistanceFeet, budget types.TurnBudget) *testutil.Actor {
 	a := testutil.NewMockActor(0)
@@ -210,6 +253,405 @@ func TestIsProficient(t *testing.T) {
 			a := actor(types.Stats{}, 30, types.TurnBudget{})
 			a.WithProfs(d.profs)
 			if got := IsProficient(a, d.prof); got != d.want {
+				t.Errorf("expected %t, got %t", d.want, got)
+			}
+		})
+	}
+}
+
+func TestAttackBonus(t *testing.T) {
+	data := []struct {
+		name       string
+		stats      types.Stats
+		prof       int
+		tags       types.Tags
+		proficient bool
+		want       int
+	}{
+		// STR=16 → +3, DEX=12 → +1; melee uses STR
+		{"melee str", types.Stats{Str: 16, Dex: 12}, 2, types.Tags{types.AttackMelee: true}, false, 3},
+		{"melee str proficient", types.Stats{Str: 16, Dex: 12}, 2, types.Tags{types.AttackMelee: true}, true, 5},
+		// Finesse picks the higher of STR/DEX
+		{"finesse dex wins", types.Stats{Str: 10, Dex: 16}, 2, types.Tags{types.WeaponFinesse: true}, false, 3},
+		{"finesse str wins", types.Stats{Str: 16, Dex: 10}, 2, types.Tags{types.WeaponFinesse: true}, false, 3},
+		// Ranged always uses DEX; STR=16 (+3), DEX=14 (+2)
+		{"ranged uses dex", types.Stats{Str: 16, Dex: 14}, 2, types.Tags{types.AttackRanged: true}, false, 2},
+		{"ranged proficient", types.Stats{Str: 16, Dex: 14}, 2, types.Tags{types.AttackRanged: true}, true, 4},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			a := actor(d.stats, 30, types.TurnBudget{})
+			a.WithProfBonus(d.prof)
+			if got := AttackBonus(a, d.tags, d.proficient); got != d.want {
+				t.Errorf("expected %d, got %d", d.want, got)
+			}
+		})
+	}
+}
+
+func TestSavingThrowDC(t *testing.T) {
+	data := []struct {
+		name  string
+		stats types.Stats
+		prof  int
+		stat  types.Stat
+		want  int
+	}{
+		{"str", types.Stats{Str: 14}, 2, types.Strength, 12},     // 8+2+2
+		{"wis", types.Stats{Wis: 10}, 3, types.Wisdom, 11},       // 8+3+0
+		{"cha", types.Stats{Cha: 8}, 2, types.Charisma, 9},       // 8+2-1
+		{"int", types.Stats{Int: 20}, 4, types.Intelligence, 17}, // 8+4+5
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			a := actor(d.stats, 30, types.TurnBudget{})
+			a.WithProfBonus(d.prof)
+			if got := SavingThrowDC(a, d.stat); got != d.want {
+				t.Errorf("expected %d, got %d", d.want, got)
+			}
+		})
+	}
+}
+
+func TestIsProficientWithAny(t *testing.T) {
+	data := []struct {
+		name  string
+		profs types.Tags
+		tags  types.Tags
+		want  bool
+	}{
+		{
+			"match simple",
+			types.Tags{types.WeaponCategorySimple: true},
+			types.Tags{types.WeaponCategorySimple: true},
+			true,
+		},
+		{
+			"no match",
+			types.Tags{types.WeaponCategorySimple: true},
+			types.Tags{types.WeaponCategoryMartial: true},
+			false,
+		},
+		{
+			"multi tag one matches",
+			types.Tags{types.WeaponCategoryMartial: true},
+			types.Tags{types.WeaponCategorySimple: true, types.WeaponCategoryMartial: true},
+			true,
+		},
+		{"empty profs", nil, types.Tags{types.WeaponCategorySimple: true}, false},
+		{"empty tags", types.Tags{types.WeaponCategorySimple: true}, types.Tags{}, false},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			a := actor(types.Stats{}, 30, types.TurnBudget{})
+			a.WithProfs(d.profs)
+			if got := IsProficientWithAny(a, d.tags); got != d.want {
+				t.Errorf("expected %t, got %t", d.want, got)
+			}
+		})
+	}
+}
+
+func TestSpellAttackBonus(t *testing.T) {
+	data := []struct {
+		name  string
+		stats types.Stats
+		prof  int
+		stat  types.Stat
+		want  int
+	}{
+		{"int", types.Stats{Int: 16}, 2, types.Intelligence, 5}, // 3+2
+		{"wis", types.Stats{Wis: 14}, 3, types.Wisdom, 5},       // 2+3
+		{"cha", types.Stats{Cha: 8}, 2, types.Charisma, 1},      // -1+2
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			a := actor(d.stats, 30, types.TurnBudget{})
+			a.WithProfBonus(d.prof)
+			if got := SpellAttackBonus(a, d.stat); got != d.want {
+				t.Errorf("expected %d, got %d", d.want, got)
+			}
+		})
+	}
+}
+
+func TestCanReactOpportunity(t *testing.T) {
+	attacker := testutil.NewMockActor(1)
+	reactorPos := types.Pos{X: 0, Y: 0}
+	adjacentPos := types.Pos{X: 1, Y: 0}
+	farPos := types.Pos{X: 5, Y: 0}
+
+	t.Run("moves away from adjacent", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2)
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterMove,
+			InitiatorFromPos: adjacentPos,
+			InitiatorPos:     farPos,
+			ReactorPos:       reactorPos,
+		}
+		if !CanReact(attacker, reactor, ctx) {
+			t.Error("expected opportunity attack when moving away from adjacent position")
+		}
+	})
+
+	t.Run("was not adjacent", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2)
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterMove,
+			InitiatorFromPos: farPos,
+			InitiatorPos:     adjacentPos,
+			ReactorPos:       reactorPos,
+		}
+		if CanReact(attacker, reactor, ctx) {
+			t.Error("expected no opportunity attack when initiator was not adjacent")
+		}
+	})
+
+	t.Run("still adjacent after move", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2)
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterMove,
+			InitiatorFromPos: types.Pos{X: 1, Y: 0},
+			InitiatorPos:     types.Pos{X: 0, Y: 1}, // diagonal — still adjacent8
+			ReactorPos:       reactorPos,
+		}
+		if CanReact(attacker, reactor, ctx) {
+			t.Error("expected no opportunity attack when initiator is still adjacent after move")
+		}
+	})
+
+	t.Run("reactor is disengaged", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2)
+		reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged})
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterMove,
+			InitiatorFromPos: adjacentPos,
+			InitiatorPos:     farPos,
+			ReactorPos:       reactorPos,
+		}
+		if CanReact(attacker, reactor, ctx) {
+			t.Error("expected no opportunity attack when reactor is disengaged")
+		}
+	})
+
+	t.Run("reaction already used", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2).WithTurnBudget(types.TurnBudget{ReactionUsed: true})
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterMove,
+			InitiatorFromPos: adjacentPos,
+			InitiatorPos:     farPos,
+			ReactorPos:       reactorPos,
+		}
+		if CanReact(attacker, reactor, ctx) {
+			t.Error("expected no opportunity attack when reaction already used")
+		}
+	})
+
+	t.Run("wrong trigger", func(t *testing.T) {
+		reactor := testutil.NewMockActor(2)
+		ctx := ReactionCtx{
+			Trigger:          types.TriggerAfterAttack,
+			InitiatorFromPos: adjacentPos,
+			InitiatorPos:     farPos,
+			ReactorPos:       reactorPos,
+		}
+		if CanReact(attacker, reactor, ctx) {
+			t.Error("expected no reaction for non-move trigger")
+		}
+	})
+}
+
+func TestCanTarget(t *testing.T) {
+	aID := types.ActorID(1)
+	tID := types.ActorID(2)
+
+	w := world.New(20, 20)
+	w.ActorPos[aID] = types.Pos{X: 0, Y: 0}
+	w.ActorPos[tID] = types.Pos{X: 3, Y: 0} // Chebyshev distance = 3
+
+	attacker := testutil.NewMockActor(aID).WithGroups(faction.Adventurer)
+
+	t.Run("dead target no allow dead", func(t *testing.T) {
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin) // HP=0 → dead
+		spec := targeting.TargetSpec{
+			Filter:    targeting.FilterHostile,
+			AllowDead: false,
+			World:     *w,
+		}
+		ok, reason := CanTarget(attacker, target, spec)
+		if ok || reason != "target is dead" {
+			t.Errorf("expected false/dead, got ok=%t reason=%q", ok, reason)
+		}
+	})
+
+	t.Run("dead target allow dead", func(t *testing.T) {
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin) // HP=0 → dead
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile,
+			AllowDead:   true,
+			RangeNormal: 5,
+			World:       *w,
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if !ok {
+			t.Error("expected true when AllowDead=true regardless of target HP")
+		}
+	})
+
+	t.Run("filter blocks neutral relation", func(t *testing.T) {
+		target := testutil.NewMockActor(tID).WithGroups(faction.Adventurer)
+		target.HP = 10
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile, // neutral relation not allowed
+			RangeNormal: 5,
+			World:       *w,
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if ok {
+			t.Error("expected false when filter does not allow the relation")
+		}
+	})
+
+	t.Run("within range", func(t *testing.T) {
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+		target.HP = 10
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile,
+			RangeNormal: 5, // dist=3 ≤ 5
+			World:       *w,
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if !ok {
+			t.Error("expected true when target is within range")
+		}
+	})
+
+	t.Run("too far", func(t *testing.T) {
+		wFar := world.New(20, 20)
+		wFar.ActorPos[aID] = types.Pos{X: 0, Y: 0}
+		wFar.ActorPos[tID] = types.Pos{X: 7, Y: 0} // dist=7
+
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+		target.HP = 10
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile,
+			RangeNormal: 5, // dist=7 > RangeLong(0) && dist=7 > RangeNormal(5) → too far
+			World:       *wFar,
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if ok {
+			t.Error("expected false when target is beyond range")
+		}
+	})
+
+	t.Run("requires los clear path", func(t *testing.T) {
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+		target.HP = 10
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile,
+			RangeNormal: 5,
+			RequiresLOS: true,
+			World:       *w, // no walls → clear path
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if !ok {
+			t.Error("expected true when LOS required and path is clear")
+		}
+	})
+
+	t.Run("requires los blocked path", func(t *testing.T) {
+		wWall := world.New(20, 20)
+		wWall.ActorPos[aID] = types.Pos{X: 0, Y: 0}
+		wWall.ActorPos[tID] = types.Pos{X: 3, Y: 0}
+		wWall.SetWall(types.Pos{X: 1, Y: 0}) // blocks the (0,0)→(3,0) path
+
+		target := testutil.NewMockActor(tID).WithGroups(faction.Goblin)
+		target.HP = 10
+		spec := targeting.TargetSpec{
+			Filter:      targeting.FilterHostile,
+			RangeNormal: 5,
+			RequiresLOS: true,
+			World:       *wWall,
+		}
+		ok, _ := CanTarget(attacker, target, spec)
+		if ok {
+			t.Error("expected false when LOS required and path is blocked")
+		}
+	})
+}
+
+func TestMaxSpellSlots(t *testing.T) {
+	data := []struct {
+		name    string
+		classes map[types.ClassKey]types.ClassProgress
+		want    [10]int
+	}{
+		{
+			"full caster level 1",
+			map[types.ClassKey]types.ClassProgress{testClassFull: {Level: 1}},
+			types.SpellSlotTable[1],
+		},
+		{
+			"full caster level 5",
+			map[types.ClassKey]types.ClassProgress{testClassFull: {Level: 5}},
+			types.SpellSlotTable[5],
+		},
+		{
+			"half caster level 3",
+			// effective = (3+1)/2 = 2
+			map[types.ClassKey]types.ClassProgress{testClassHalf: {Level: 3}},
+			types.SpellSlotTable[2],
+		},
+		{
+			"unknown class key",
+			map[types.ClassKey]types.ClassProgress{"class.not.registered": {Level: 5}},
+			[10]int{},
+		},
+		{
+			"multiclass full plus half",
+			// full(3) + half(2): effective = 3 + (2+1)/2 = 4
+			map[types.ClassKey]types.ClassProgress{
+				testClassFull: {Level: 3},
+				testClassHalf: {Level: 2},
+			},
+			types.SpellSlotTable[4],
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			c := classer{classes: d.classes}
+			if got := MaxSpellSlots(c); got != d.want {
+				t.Errorf("expected %v, got %v", d.want, got)
+			}
+		})
+	}
+}
+
+func TestCanCast(t *testing.T) {
+	slots := [10]int{0, 2} // 2 level-1 slots, rest empty
+
+	data := []struct {
+		name      string
+		budget    types.TurnBudget
+		slots     [10]int
+		castLevel int
+		spellKey  types.SpellKey
+		want      bool
+	}{
+		{"unknown spell", types.TurnBudget{}, slots, 1, "test.rules.not.registered", false},
+		{"no slots remaining", types.TurnBudget{}, [10]int{}, 1, testSpellAction, false},
+		{"action spell available", types.TurnBudget{}, slots, 1, testSpellAction, true},
+		{"action spell action used", types.TurnBudget{ActionsUsed: 1}, slots, 1, testSpellAction, false},
+		{"bonus spell available", types.TurnBudget{}, slots, 1, testSpellBonus, true},
+		{"bonus spell bonus used", types.TurnBudget{BonusActionUsed: true}, slots, 1, testSpellBonus, false},
+		{"reaction spell available", types.TurnBudget{}, slots, 1, testSpellReact, true},
+		{"reaction spell reaction used", types.TurnBudget{ReactionUsed: true}, slots, 1, testSpellReact, false},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			a := actor(types.Stats{}, 30, d.budget)
+			a.WithSpellSlots(d.slots)
+			if got := CanCast(a, d.castLevel, d.spellKey); got != d.want {
 				t.Errorf("expected %t, got %t", d.want, got)
 			}
 		})
