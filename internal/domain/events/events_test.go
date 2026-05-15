@@ -28,6 +28,13 @@ func TestEvents(t *testing.T) {
 		{TurnBudgetSpent{}, TypeTurnBudgetSpent},
 		{Move{}, TypeMove},
 		{Negate{}, TypeNegate},
+		{HealDamage{}, TypeHealDamage},
+		{Targeted{}, TypeTargeted},
+		{SavingThrow{}, TypeSavingThrow},
+		{DispelEffects{}, TypeDispelEffects},
+		{Push{}, TypePush},
+		{SpellCast{}, TypeSpellCast},
+		{SpellSlotUsed{}, TypeSpellSlotUsed},
 	}
 	for _, d := range data {
 		out := d.e.EventKind()

@@ -48,6 +48,25 @@ func TestRollN(t *testing.T) {
 	}
 }
 
+func TestDiceRoll(t *testing.T) {
+	data := []struct {
+		dice   Dice
+		rolls  []int
+		output int
+	}{
+		{Dice{D4, D6}, []int{3, 5}, 8},
+		{Dice{D8, D8, D8}, []int{7, 2, 5}, 14},
+		{Dice{D10, D12}, []int{9, 11}, 20},
+	}
+	for _, d := range data {
+		rng := rand.NewFixed(d.rolls...)
+		out := d.dice.Roll(rng)
+		if out != d.output {
+			t.Errorf("expected %d, got %d", d.output, out)
+		}
+	}
+}
+
 func TestRepeatDie(t *testing.T) {
 	data := []struct {
 		die    Die
