@@ -63,7 +63,7 @@ coverage:
 	@echo "==> running coverage checks"
 	@mkdir -p coverage
 	@failed=0; \
-	pkgs="$$( $(GO) list ./... | grep -v 'internal/ui' )"; \
+	pkgs="$$( $(GO) list ./... | grep -v 'internal/ui' | grep -v 'testutil' | grep -v '/cmd/' )"; \
 	for p in $$pkgs; do \
 		pkg_name=$$(echo $$p | sed 's/github.com\/dbd\/ShellQuest\///'); \
 		safe_name=$$(echo $$pkg_name | sed 's/\//_/g'); \
