@@ -138,7 +138,7 @@ func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 			return fmt.Errorf("rage: resource not found")
 		}
 		cl := ctx.Actor.ClassLevel(f.classKey)
-		r.Uses = [20]int{2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}[cl]
+		r.Uses = [21]int{0, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}[cl]
 		r.Used = 0
 	}
 	return nil

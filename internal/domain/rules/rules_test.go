@@ -422,7 +422,9 @@ func TestCanReactOpportunity(t *testing.T) {
 
 	t.Run("reactor is disengaged", func(t *testing.T) {
 		reactor := testutil.NewMockActor(2)
-		reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged})
+		if err := reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged}); err != nil {
+			t.Fatalf("setup: %v", err)
+		}
 		ctx := ReactionCtx{
 			Trigger:          types.TriggerAfterMove,
 			InitiatorFromPos: adjacentPos,
