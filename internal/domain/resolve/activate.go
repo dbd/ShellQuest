@@ -91,6 +91,14 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 		})
 	}
 
+	if result.Dispel {
+		evts = append(evts, events.ExpireEffect{
+			TargetID:         actor.ID(),
+			SpawnedFeatureID: feat.ID(),
+		})
+
+	}
+
 	return evts, nil
 }
 

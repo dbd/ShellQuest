@@ -15,10 +15,10 @@ type LevelUpAvailable struct {
 	used bool
 }
 
-func (f *LevelUpAvailable) ID() types.FeatureInstanceID   { return f.id }
-func (f *LevelUpAvailable) Type() types.FeatureKey        { return types.FeatureLevelUpAvailable }
-func (f *LevelUpAvailable) Name() string                  { return "Level Up Available" }
-func (f *LevelUpAvailable) Priority() int                 { return 0 }
+func (f *LevelUpAvailable) ID() types.FeatureInstanceID { return f.id }
+func (f *LevelUpAvailable) Type() types.FeatureKey      { return types.FeatureLevelUpAvailable }
+func (f *LevelUpAvailable) Name() string                { return "Level Up Available" }
+func (f *LevelUpAvailable) Priority() int               { return 0 }
 
 func (f *LevelUpAvailable) ToParams() types.Params {
 	idSet := func(v any) {
@@ -81,9 +81,21 @@ func (f *LevelUpAvailable) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationR
 		LevelUpIntents: []intent.IntentLevelUp{
 			{ActorID: ctx.Actor.ID(), ClassKey: chosen.Key},
 		},
+		Dispel: true,
 	}, nil
 }
 
 func (f *LevelUpAvailable) Use(_ *hooks.UseCtx) {
 	f.used = true
+}
+
+// Dispel returns a non-zero result if the levelup was granted
+func (f *LevelUpAvailable) Dispel(ctx *hooks.TurnCtx) hooks.DispelResult {
+	if f.used {
+		return hooks.DispelResult{
+			FeatureInstanceID: f.id,
+			Reason:            "Leveled up!",
+		}
+	}
+	return hooks.DispelResult{}
 }

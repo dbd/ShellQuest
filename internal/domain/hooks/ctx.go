@@ -194,6 +194,9 @@ type ActivationResult struct {
 	// Cost for even the reduceTurnBudgetSpent
 	Cost types.ActionCost
 
+	// Dispel after activation
+	Dispel bool
+
 	// Control flags
 	Cancel       bool
 	CancelReason string
