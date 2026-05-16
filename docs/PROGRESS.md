@@ -21,7 +21,6 @@ See package docs for what is implemented in each package.
 | Item content | Limited selection; no armor variety, consumables, or magic items |
 | Class spec completion | Barbarian, Fighter, Wizard levels 4+ not defined in `Progression` table |
 | Area transitions | No multi-area support |
-| Save/load: load flow in server | `Reconstruct` implemented and `--load` flag wired; "continue" option not yet exposed in TUI startup |
 
 ---
 
