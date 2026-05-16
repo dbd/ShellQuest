@@ -27,20 +27,6 @@ func init() {
 	})
 }
 
-// stubCtrl is a minimal controller.Controller for tests that need a Prompter.
-type stubCtrl struct {
-	id       types.ActorID
-	prompter *testutil.Prompter
-}
-
-func (s *stubCtrl) ID() types.ActorID                                                     { return s.id }
-func (s *stubCtrl) Act(_ controller.ControllerCtx, _ controller.TurnCtx) error            { return nil }
-func (s *stubCtrl) React(_ controller.ControllerCtx, _ controller.TurnCtx, _ hooks.ReactionCtx) error {
-	return nil
-}
-func (s *stubCtrl) Prompt(p *types.PromptCtx) { s.prompter.Prompt(p) }
-func (s *stubCtrl) IsPlayer() bool            { return true }
-
 func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.FeatureInstanceID) {
 	actor := testutil.NewMockActor(actorID).
 		WithClasses(map[types.ClassKey]int{types.ClassBarbarian: barbLevel})
