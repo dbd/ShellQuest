@@ -32,6 +32,7 @@ type Combatant interface {
 
 type Activator interface {
 	types.Classer
+	Stats() types.Stats
 	ActivatablesHooks() []hooks.Activatable
 }
 

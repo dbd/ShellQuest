@@ -14,10 +14,14 @@ func reduceDealDamage(s *State, ev events.DealDamage) []events.Event {
 	if a == nil {
 		return nil
 	}
+	wasDead := a.IsDead()
 	a.applyDamage(ev.Amount)
 	s.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%s took %d damage", a.Name(), ev.Amount),
 	})
+	if a.IsDead() && !wasDead {
+		return []events.Event{events.ActorDied{ActorID: ev.DefenderID}}
+	}
 	return nil
 }
 

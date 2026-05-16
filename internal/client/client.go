@@ -251,6 +251,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			GroupKeys:           a.Groups,
 			HP:                  a.HP,
 			MaxHP:               a.MaxHP,
+			XP:                  a.XP,
 			Dead:                a.Dead,
 			IsPlayerControlled:  isLocal,
 			Weapon:              a.Weapon,

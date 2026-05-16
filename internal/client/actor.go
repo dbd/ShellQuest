@@ -11,6 +11,7 @@ type ActorFrame struct {
 	Name                string
 	GroupKeys           []types.GroupKey
 	HP, MaxHP           int
+	XP                  int
 	Dead                bool
 	IsPlayerControlled  bool
 	Weapon              game.WeaponSnapshot

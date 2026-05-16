@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -28,6 +29,9 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 	actx := &hooks.ActivationCtx{
 		Actor: actor,
 		RNG:   ctx.RNG,
+	}
+	if ctrl, ok := ctx.ControllerLookup(actor.ID()); ok {
+		actx.Prompter = ctrl
 	}
 
 	if err := activatable.CanActivate(actx); err != nil {
@@ -67,6 +71,23 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 		evts = append(evts, events.HealDamage{
 			TargetID: actor.ID(),
 			Amount:   heal.Base + heal.Dice.Roll(ctx.RNG),
+		})
+	}
+
+	for _, lu := range result.LevelUpIntents {
+		spec, ok := registry.GlobalRegistry.Classes.Get(lu.ClassKey)
+		if !ok {
+			return nil, fmt.Errorf("unknown class key: %s", lu.ClassKey)
+		}
+		roll := spec.HitDie.Roll(ctx.RNG)
+		hpGain := roll + actor.Stats().Modifier(types.Constitution)
+		if hpGain < 1 {
+			hpGain = 1
+		}
+		evts = append(evts, events.ClassLevelGained{
+			ActorID:  lu.ActorID,
+			ClassKey: lu.ClassKey,
+			HPGain:   hpGain,
 		})
 	}
 

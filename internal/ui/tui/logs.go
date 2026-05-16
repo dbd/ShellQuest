@@ -72,6 +72,9 @@ func renderLogs(ctx RenderCtx, width, height int) string {
 				b.WriteString(ErrorMessageStyle.Render(l.String()))
 			}
 			b.WriteRune('\n')
+		case *game.ActorDiedEvent:
+			b.WriteString(ErrorMessageStyle.Render(fmt.Sprintf("%s has died!", l.ActorName)))
+			b.WriteRune('\n')
 		case *resolve.DamageEvent:
 			cf, ok := ctx.frame.ActorMap[l.Target]
 			name := "Unknown"

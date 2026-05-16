@@ -22,6 +22,7 @@ type ActorSnapshot struct {
 	Name                 string
 	HP                   int
 	MaxHP                int
+	XP                   int
 	Dead                 bool
 	Weapon               WeaponSnapshot
 	Armor                ArmorSnapshot
@@ -100,6 +101,7 @@ func (g *Game) Snapshot() Snapshot {
 			Name:           a.Name(),
 			HP:             a.HP(),
 			MaxHP:          a.MaxHP(),
+			XP:             a.XP(),
 			Dead:           a.IsDead(),
 			Groups:         []types.GroupKey{},
 			PreparedSpells: a.PreparedSpellEntries(),

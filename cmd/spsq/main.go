@@ -97,7 +97,7 @@ func main() {
 
 		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
 
-		ba, err := dummies.NewFighter(fac)
+		ba, err := dummies.NewWizard(fac)
 		if err != nil {
 			panic("failed to create Bobert")
 		}
