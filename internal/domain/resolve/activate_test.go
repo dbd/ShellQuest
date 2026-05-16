@@ -11,10 +11,35 @@ import (
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
+
+const testActivateLevelUpClass types.ClassKey = "test.resolve.activate.levelup.class"
+
+func init() {
+	registry.GlobalRegistry.Classes.MustRegister(specsclass.ClassSpec{
+		Key:  testActivateLevelUpClass,
+		Name: "Test LevelUp Class",
+	})
+}
+
+// stubCtrl is a minimal controller.Controller for tests that need a Prompter.
+type stubCtrl struct {
+	id       types.ActorID
+	prompter *testutil.Prompter
+}
+
+func (s *stubCtrl) ID() types.ActorID                                                     { return s.id }
+func (s *stubCtrl) Act(_ controller.ControllerCtx, _ controller.TurnCtx) error            { return nil }
+func (s *stubCtrl) React(_ controller.ControllerCtx, _ controller.TurnCtx, _ hooks.ReactionCtx) error {
+	return nil
+}
+func (s *stubCtrl) Prompt(p *types.PromptCtx) { s.prompter.Prompt(p) }
+func (s *stubCtrl) IsPlayer() bool            { return true }
 
 func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.FeatureInstanceID) {
 	actor := testutil.NewMockActor(actorID).
@@ -235,6 +260,108 @@ func TestResolveActivateIntent_Activate_Error(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error from Activate")
+	}
+}
+
+// TestResolveActivateIntent_LevelUp verifies that LevelUpIntents produce ClassLevelGained
+// and that Dispel=true produces an ExpireEffect for the activating feature.
+func TestResolveActivateIntent_LevelUp(t *testing.T) {
+	actorID := types.ActorID(10)
+	featID := types.NewFeatureInstanceID()
+	actor := testutil.NewMockActor(actorID).
+		WithFeature(&testutil.StubActivatable{
+			StubFeature: testutil.StubFeature{FeatureID: featID},
+			ActivateResult: hooks.ActivationResult{
+				LevelUpIntents: []intent.IntentLevelUp{
+					{ActorID: actorID, ClassKey: testActivateLevelUpClass},
+				},
+				Dispel: true,
+			},
+		})
+
+	ctx := Ctx{
+		RNG: testutil.FixedRNGVal{Val: 5},
+		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
+			if id == actorID {
+				return actor, true
+			}
+			return nil, false
+		},
+		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
+			return nil, false
+		},
+	}
+
+	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: featID,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Expect: ActivateFeature, ClassLevelGained, ExpireEffect
+	if len(evts) != 3 {
+		t.Fatalf("want 3 events, got %d: %v", len(evts), evts)
+	}
+	if _, ok := evts[0].(events.ActivateFeature); !ok {
+		t.Errorf("evts[0]: want ActivateFeature, got %T", evts[0])
+	}
+	clg, ok := evts[1].(events.ClassLevelGained)
+	if !ok {
+		t.Fatalf("evts[1]: want ClassLevelGained, got %T", evts[1])
+	}
+	if clg.ActorID != actorID {
+		t.Errorf("ClassLevelGained.ActorID: want %d, got %d", actorID, clg.ActorID)
+	}
+	if clg.ClassKey != testActivateLevelUpClass {
+		t.Errorf("ClassLevelGained.ClassKey: want %v, got %v", testActivateLevelUpClass, clg.ClassKey)
+	}
+	if clg.HPGain < 1 {
+		t.Errorf("ClassLevelGained.HPGain: want ≥1, got %d", clg.HPGain)
+	}
+	exp, ok := evts[2].(events.ExpireEffect)
+	if !ok {
+		t.Fatalf("evts[2]: want ExpireEffect, got %T", evts[2])
+	}
+	if exp.SpawnedFeatureID != featID {
+		t.Errorf("ExpireEffect.SpawnedFeatureID: want %d, got %d", featID, exp.SpawnedFeatureID)
+	}
+}
+
+// TestResolveActivateIntent_LevelUp_UnknownClass_ReturnsError verifies error when LevelUpIntent references an unregistered class.
+func TestResolveActivateIntent_LevelUp_UnknownClass_ReturnsError(t *testing.T) {
+	actorID := types.ActorID(10)
+	featID := types.NewFeatureInstanceID()
+	actor := testutil.NewMockActor(actorID).
+		WithFeature(&testutil.StubActivatable{
+			StubFeature: testutil.StubFeature{FeatureID: featID},
+			ActivateResult: hooks.ActivationResult{
+				LevelUpIntents: []intent.IntentLevelUp{
+					{ActorID: actorID, ClassKey: "class.not.registered"},
+				},
+			},
+		})
+
+	ctx := Ctx{
+		RNG: testutil.FixedRNGVal{Val: 0},
+		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
+			if id == actorID {
+				return actor, true
+			}
+			return nil, false
+		},
+		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
+			return nil, false
+		},
+	}
+
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actorID,
+		FeatureInstanceID: featID,
+	})
+	if err == nil {
+		t.Fatal("expected error for unknown class key")
 	}
 }
 

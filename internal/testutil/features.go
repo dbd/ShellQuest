@@ -103,4 +103,4 @@ func (s *StubActivatable) CanActivate(_ *hooks.ActivationCtx) error { return s.C
 func (s *StubActivatable) Activate(_ *hooks.ActivationCtx) (hooks.ActivationResult, error) {
 	return s.ActivateResult, s.ActivateErr
 }
-func (s *StubActivatable) Use(ctx hooks.UseCtx) {}
+func (s *StubActivatable) Use(_ *hooks.UseCtx) {}
