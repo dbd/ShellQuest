@@ -1,6 +1,7 @@
 package game
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -32,5 +33,30 @@ func NewRouteError(err error) *RouteError {
 			Lvl: trace.Error,
 		},
 		Err: err,
+	}
+}
+
+type ActorDiedEvent struct {
+	trace.EventRaw
+	ActorID   types.ActorID
+	ActorName string
+}
+
+func (e *ActorDiedEvent) Scope() string      { return "" }
+func (e *ActorDiedEvent) Level() trace.Level { return trace.Info }
+func (e *ActorDiedEvent) Kind() string       { return "Actor Died" }
+func (e *ActorDiedEvent) String() string     { return e.ActorName + " has died!" }
+func (e *ActorDiedEvent) SpanID() uint64             { return e.SpanId }
+func (e *ActorDiedEvent) ParentSpanID() uint64       { return e.ParentSpanId }
+func (e *ActorDiedEvent) Type() trace.EventType      { return e.EventType }
+func (e *ActorDiedEvent) SetSpanID(id uint64)        { e.SpanId = id }
+func (e *ActorDiedEvent) SetParentSpanID(id uint64)  { e.ParentSpanId = id }
+func (e *ActorDiedEvent) SetType(et trace.EventType) { e.EventType = et }
+func (e *ActorDiedEvent) SendToBridge() bool         { return true }
+
+func NewActorDiedEvent(id types.ActorID, name string) *ActorDiedEvent {
+	return &ActorDiedEvent{
+		ActorID:   id,
+		ActorName: name,
 	}
 }

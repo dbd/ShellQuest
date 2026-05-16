@@ -20,7 +20,7 @@ func NewWizard(factory *state.Factory) (*state.Actor, error) {
 		"classes": map[types.ClassKey]types.ClassProgress{
 			types.ClassWizard: {
 				Class: types.ClassWizard,
-				Level: 3,
+				Level: 1,
 				KnownSpells: []types.SpellKey{
 					types.SpellFireBolt,
 					types.SpellMagicMissile,
@@ -49,6 +49,7 @@ func NewBarbarian(factory *state.Factory) (*state.Actor, error) {
 		"hp":            34,
 		"maxHp":         34,
 		"baseMoveSpeed": 30,
+		"cr":            10,
 		"groups":        []types.GroupKey{types.GroupKeyAdventurer},
 		"stats": types.Stats{
 			Str: 15,
@@ -113,6 +114,7 @@ func NewGoblin(factory *state.Factory) (*state.Actor, error) {
 		"hp":            30,
 		"maxHp":         30,
 		"baseMoveSpeed": 30,
+		"cr":            10,
 		"groups":        []types.GroupKey{types.GroupKeyGoblin},
 	}
 	return NewActor(factory, ac)

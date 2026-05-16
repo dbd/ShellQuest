@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
@@ -45,6 +46,9 @@ func rageCtx(actor *testutil.Actor) Ctx {
 			if id == actor.ActorID {
 				return actor, true
 			}
+			return nil, false
+		},
+		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
 			return nil, false
 		},
 	}

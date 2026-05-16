@@ -25,6 +25,7 @@ func renderSidebar(ctx RenderCtx, width, height int) string {
 		}
 		hpStr := hpStyle(pc.HP, pc.MaxHP).Render(fmt.Sprintf("%d/%d", pc.HP, pc.MaxHP))
 		fmt.Fprintf(&b, "HP: %s\n", hpStr)
+		fmt.Fprintf(&b, "XP: %d\n", pc.XP)
 		weapon := pc.Weapon.Name
 		if weapon != "" {
 			fmt.Fprintf(&b, "Weapon: %s\n", weapon)
