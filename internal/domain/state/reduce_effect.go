@@ -63,14 +63,22 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) []events.Event {
 	if a == nil {
 		return nil
 	}
+	removed := false
+	// This feature was created by an effect
 	if ev.SpawnedFeatureID != types.InvalidFeatureInstanceID {
 		for _, eff := range a.effects.All() {
 			if eff.FeatureInstanceID == ev.SpawnedFeatureID {
 				a.removeFeature(ev.SpawnedFeatureID)
 				a.removeEffect(eff.Type)
+				removed = true
 			}
 		}
+		// the feature had no effect so just remove it
+		if !removed {
+			a.removeFeature(ev.SpawnedFeatureID)
+		}
 	}
+	// passed an effect and dispel all feature
 	if ev.EffectType != "" {
 		eff := a.effects.Get(ev.EffectType)
 		if eff != nil {
@@ -80,6 +88,7 @@ func reduceExpireEffect(s *State, ev events.ExpireEffect) []events.Event {
 			a.removeEffect(eff.Type)
 		}
 	}
+	// dispel concentration
 	if ev.EffectType == types.EffectConcentrating {
 		return []events.Event{events.DispelEffects{
 			CastInstanceID: ev.CastInstanceID,
