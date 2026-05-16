@@ -42,10 +42,10 @@ type ActorDiedEvent struct {
 	ActorName string
 }
 
-func (e *ActorDiedEvent) Scope() string      { return "" }
-func (e *ActorDiedEvent) Level() trace.Level { return trace.Info }
-func (e *ActorDiedEvent) Kind() string       { return "Actor Died" }
-func (e *ActorDiedEvent) String() string     { return e.ActorName + " has died!" }
+func (e *ActorDiedEvent) Scope() string              { return "" }
+func (e *ActorDiedEvent) Level() trace.Level         { return trace.Info }
+func (e *ActorDiedEvent) Kind() string               { return "Actor Died" }
+func (e *ActorDiedEvent) String() string             { return e.ActorName + " has died!" }
 func (e *ActorDiedEvent) SpanID() uint64             { return e.SpanId }
 func (e *ActorDiedEvent) ParentSpanID() uint64       { return e.ParentSpanId }
 func (e *ActorDiedEvent) Type() trace.EventType      { return e.EventType }
