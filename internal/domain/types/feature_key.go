@@ -177,5 +177,14 @@ const (
 	// Progression
 	FeatureLevelUpAvailable FeatureKey = "feature.progression.level_up_available"
 
+	// Species
+
+	// Halfling
 	FeatureLucky FeatureKey = "feature.halfling.lucky"
+
+	// Human
+	FeatureResourceful FeatureKey = "feature.human.resourceful"
+
+	// Elf
+	FeatureFeyAncestry FeatureKey = "feature.elf.fey_ancestry"
 )

@@ -22,7 +22,7 @@ This issue builds the data infrastructure for character creation: species and ba
 
 ## Implementation Plan
 
-### 1. New Types — `internal/domain/types/`
+### ~~1. New Types — `internal/domain/types/`~~ ✅
 
 **New `types/species.go`:**
 ```go
