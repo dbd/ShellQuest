@@ -30,7 +30,8 @@ const (
 	EffectHideousLaughter EffectType = "HideousLaughter"
 
 	// Proficiency
-	EffectGrantedProficiency EffectType = "GrantedProficiency"
+	EffectGrantedProficiency  EffectType = "GrantedProficiency"
+	EffectGrantedStatModifier EffectType = "GrantedStatModifier"
 )
 
 type Effect struct {
@@ -43,6 +44,7 @@ type Effect struct {
 	Duration           Duration
 	Ticks              Tick
 	GrantedProficiency Tags
+	StatMods           Stats
 }
 
 func (e *Effect) Tick() bool {
