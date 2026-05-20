@@ -14,6 +14,7 @@ type RollContext struct {
 	RollCtx  *roll.Context
 	Prompter types.Prompter
 	Actor    RollActor
+	Against  types.EffectType // Condition being saved against; zero for non-condition saves
 }
 
 type BeforeRoll interface {

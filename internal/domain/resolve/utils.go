@@ -13,6 +13,14 @@ import (
 )
 
 func newRollContext(ctx Ctx, rollType types.RollType, rng roll.Rng, actors ...Roller) *roll.Context {
+	return newRollContextWith(ctx, rollType, rng, "", actors...)
+}
+
+func newSavingThrowRollContext(ctx Ctx, rng roll.Rng, st *types.SavingThrow, actors ...Roller) *roll.Context {
+	return newRollContextWith(ctx, types.RollTypeSavingThrow, rng, st.Against, actors...)
+}
+
+func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against types.EffectType, actors ...Roller) *roll.Context {
 	rctx := roll.NewContext(rollType, rng)
 	if len(actors) == 0 {
 		return rctx
@@ -22,6 +30,7 @@ func newRollContext(ctx Ctx, rollType types.RollType, rng roll.Rng, actors ...Ro
 		hctx := hooks.RollContext{
 			RollCtx: rctx,
 			Actor:   a,
+			Against: against,
 		}
 		ctrl, ok := ctx.ControllerLookup(a.ID())
 		if ok {

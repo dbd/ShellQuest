@@ -73,8 +73,9 @@ func (s Stat) Abbr() string {
 type SavingThrow struct {
 	Stat       Stat
 	Difficulty int
-	HalfDamage bool // Only take half damage on save
-	HalfMove   bool // Only pushed half distance on save
+	HalfDamage bool       // Only take half damage on save
+	HalfMove   bool       // Only pushed half distance on save
+	Against    EffectType // Condition being resisted; zero if save is not against a condition
 }
 
 type SavingThrowProficiency string

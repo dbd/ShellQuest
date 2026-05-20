@@ -126,61 +126,24 @@ Background `GrantFeatures` holds the feat key for future wiring — feat feature
 
 ---
 
-### 4. Species Features — `internal/domain/feature/species/`
+### ~~4. Species Features — `internal/domain/feature/species/`~~ ✅
 
-Two features with real mechanics — no stubs.
+**Design decisions made during implementation:**
+- `SavingThrow` struct gains `Against types.EffectType` — the condition being resisted; zero for non-condition saves (e.g. Thunderwave uses HalfMove, not Against)
+- `hooks.RollContext` gains `Against types.EffectType` — surfaces the saving throw source to BeforeRoll hooks without polluting `roll.Context` (roll package must not import effect types)
+- `types.Rester` — new interface composing `Classer` + `GrantHeroicInspiration()`; `RestCtx.Actor` widened to `Rester`
+- `state.Actor` gains `heroicInspiration bool` with `HeroicInspiration() bool` and `GrantHeroicInspiration()` methods
+- `OnRest` wired into feature manager with `OnRestHooks()` accessor
 
-**`fey_ancestry.go`** — implements `hooks.BeforeRoll`. Sets advantage on `RollTypeSavingThrow` rolls tagged with `EffectCharmed`:
-```go
-func (f *FeyAncestry) BeforeRoll(ctx *hooks.RollContext) roll.BeforeRoll {
-    return func(rctx *roll.Context) {
-        if rctx.RollerID != f.actorID {
-            return
-        }
-        if rctx.Type != types.RollTypeSavingThrow {
-            return
-        }
-        if rctx.Tags[string(types.EffectCharmed)] {
-            rctx.SetAdvantage()
-        }
-    }
-}
-```
+**`fey_ancestry.go`** — `hooks.BeforeRoll`; checks `ctx.Against == types.EffectCharmed` captured from outer `hooks.RollContext` (not `rctx.Tags`).
 
-**`resourceful.go`** — implements `hooks.OnRest`. Grants Heroic Inspiration on long rest:
-```go
-func (f *Resourceful) OnRest(ctx *hooks.RestCtx) error {
-    if ctx.LongRest {
-        // emit or mutate heroicInspiration — confirm RestCtx carries an event emitter
-        // or directly increments via ctx; check hooks.RestCtx fields before implementing
-    }
-    return nil
-}
-```
+**`resourceful.go`** — `hooks.OnRest`; calls `ctx.Actor.GrantHeroicInspiration()` on long rest.
 
-**Wire `OnRest` into `feature/manager.go`:** The manager has a TODO for this. Add `onRestHooks []hooks.OnRest` to the cache and index it in `Rebuild()`, alongside the existing hook slices. Add `OnRestHooks() []hooks.OnRest` accessor.
-
-**Update `feature/species/register.go`:** Add `FeyAncestry` and `Resourceful`.
+**Step 5 (spell resolver tagging) removed** — `SavingThrow.Against` replaces the roll context tag approach entirely.
 
 ---
 
-### 5. Spell Resolver — saving throw roll context tagging
-
-`internal/domain/resolve/spell.go` — when building a saving throw roll context, tag it with the effect types the spell applies. FeyAncestry's `BeforeRoll` hook depends on this.
-
-In `ResolveCastIntent`, just before `roll.RollD20()`:
-```go
-// Tag the saving throw with the effect types this spell applies
-for _, eff := range spec.Effects {   // or however SpellSpec exposes its effects
-    roll.Tags[string(eff.Type)] = true
-}
-```
-
-> First verify how `SpellSpec` exposes the effect type it applies. If it doesn't, add a `EffectType types.EffectType` field to `SpellSpec` or use the spell key as the tag — needs a quick read of `SpellSpec` before implementing.
-
----
-
-### 6. Registries — `internal/domain/registry/`
+### 5. Registries — `internal/domain/registry/`
 
 **New `registry/species_registry.go`:** Mirror `ClassRegistry` exactly:
 - `SpeciesRegistry{byKey map[SpeciesKey]species.SpeciesSpec}`
