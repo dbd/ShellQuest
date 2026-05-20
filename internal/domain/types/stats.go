@@ -148,6 +148,11 @@ func (s Stats) Get(stat Stat) int {
 	}
 }
 
+// SkillModifier returns the ability modifier for the governing stat of the given skill.
+func (s Stats) SkillModifier(skill Skill) int {
+	return s.Modifier(skill.Stat())
+}
+
 // Modifier returns the D&D ability modifier for the given stat: (score-10)/2.
 func (s Stats) Modifier(stat Stat) int {
 	switch stat {
