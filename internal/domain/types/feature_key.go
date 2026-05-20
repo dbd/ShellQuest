@@ -177,6 +177,13 @@ const (
 	// Progression
 	FeatureLevelUpAvailable FeatureKey = "feature.progression.level_up_available"
 
+	// Origin Feats
+	FeatureAlert               FeatureKey = "feature.origin.alert"
+	FeatureMagicInitiateCleric FeatureKey = "feature.origin.magic_initiate_cleric"
+	FeatureMagicInitiateWizard FeatureKey = "feature.origin.magic_initiate_wizard"
+	FeatureSavageAttacker      FeatureKey = "feature.origin.savage_attacker"
+	FeatureSkilled             FeatureKey = "feature.origin.skilled"
+
 	// Species
 
 	// Halfling
