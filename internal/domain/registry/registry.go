@@ -1,21 +1,26 @@
 package registry
 
 type Registry struct {
-	Classes *ClassRegistry
-	Spells  *SpellRegistry
+	Classes     *ClassRegistry
+	Spells      *SpellRegistry
+	Species     *SpeciesRegistry
+	Backgrounds *BackgroundRegistry
 	// Items  *ItemRegistry
 	// ...
 }
 
 func New() *Registry {
 	reg := &Registry{
-		Classes: NewClassRegistry(),
-		Spells:  NewSpellRegistry(),
+		Classes:     NewClassRegistry(),
+		Spells:      NewSpellRegistry(),
+		Species:     NewSpeciesRegistry(),
+		Backgrounds: NewBackgroundRegistry(),
 	}
 
-	// Register built-in classes
 	reg.Classes.RegisterAll()
 	reg.Spells.RegisterAll()
+	reg.Species.RegisterAll()
+	reg.Backgrounds.RegisterAll()
 
 	return reg
 }

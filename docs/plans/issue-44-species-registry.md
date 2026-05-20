@@ -143,7 +143,7 @@ Background `GrantFeatures` holds the feat key for future wiring — feat feature
 
 ---
 
-### 5. Registries — `internal/domain/registry/`
+### ~~5. Registries — `internal/domain/registry/`~~ ✅
 
 **New `registry/species_registry.go`:** Mirror `ClassRegistry` exactly:
 - `SpeciesRegistry{byKey map[SpeciesKey]species.SpeciesSpec}`
