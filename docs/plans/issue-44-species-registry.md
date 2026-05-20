@@ -102,24 +102,27 @@ Only `ElfHigh` in this file for now — Drow and Wood Elf added when those issue
 **New `specs/background/spec.go`:**
 ```go
 type BackgroundSpec struct {
-    Key                types.BackgroundKey
-    Name               string
-    EligibleStats      []types.Stat   // 3 stats eligible for ASI (+2/+1 or +1/+1/+1)
-    GrantFeatures      []types.FeatureKey  // the Origin feat
-    SkillProficiencies types.Tags     // 2 fixed skill proficiencies
+    Key                    types.BackgroundKey
+    Name                   string
+    EligibleStats          []types.Stat       // 3 stats eligible for ASI (+2/+1 or +1/+1/+1)
+    GrantFeatures          []types.FeatureKey // the specified Origin feat
+    Proficiencies          types.Tags         // fixed skill + tool proficiencies granted at creation
+    EligibleProficiencies  types.Tags         // proficiencies where player picks one (e.g. Soldier's gaming set)
 }
 ```
 
+The SRD specifies each background's feat directly — it is not a player choice. Skill/tool proficiency wiring to `EffectGrantedProficiency` is deferred until the proficiency system is built; the tags are data only for now. `EligibleProficiencies` is the pool character creation presents when a tool choice is required.
+
 **4 background functions:**
 
-| File | Key | EligibleStats | Feat | Skills |
-|---|---|---|---|---|
-| `acolyte.go` | `BackgroundAcolyte` | INT, WIS, CHA | `FeatureMagicInitiateCleric` | Insight, Religion |
-| `criminal.go` | `BackgroundCriminal` | DEX, CON, INT | `FeatureAlert` | Sleight of Hand, Stealth |
-| `sage.go` | `BackgroundSage` | CON, INT, WIS | `FeatureMagicInitiateWizard` | Arcana, History |
-| `soldier.go` | `BackgroundSoldier` | STR, DEX, CON | `FeatureSavageAttacker` | Athletics, Intimidation |
+| File | Key | EligibleStats | Feat | Proficiencies | EligibleProficiencies |
+|---|---|---|---|---|---|
+| `acolyte.go` | `BackgroundAcolyte` | INT, WIS, CHA | `FeatureMagicInitiateCleric` | Insight, Religion, Calligrapher's Supplies | — |
+| `criminal.go` | `BackgroundCriminal` | DEX, CON, INT | `FeatureAlert` | Sleight of Hand, Stealth, Thieves' Tools | — |
+| `sage.go` | `BackgroundSage` | CON, INT, WIS | `FeatureMagicInitiateWizard` | Arcana, History, Calligrapher's Supplies | — |
+| `soldier.go` | `BackgroundSoldier` | STR, DEX, CON | `FeatureSavageAttacker` | Athletics, Intimidation | Gaming Sets (all kinds) |
 
-Background `GrantFeatures` holds the feat key for future wiring — but the feat feature keys and implementations are not added in this issue.
+Background `GrantFeatures` holds the feat key for future wiring — feat feature keys and implementations are not added in this issue.
 
 ---
 
@@ -270,7 +273,7 @@ Note: `EffectGrantedStatMod` for the background ASI is NOT applied here — it r
 | `internal/domain/types/species.go` | Create — SpeciesKey + constants (no LineageKey) |
 | `internal/domain/types/background.go` | Create — BackgroundKey + constants |
 | `internal/domain/types/effect.go` | Add `EffectGrantedStatMod` + `StatMods Stats` to `Effect` |
-| `internal/domain/types/feature_key.go` | Add 7 species feature keys + 4 background feat keys |
+| `internal/domain/types/feature_key.go` | Add 2 species feature keys (FeyAncestry, Resourceful) + 3 background feat keys (Alert, MagicInitiateCleric, MagicInitiateWizard, SavageAttacker) |
 | `internal/domain/specs/species/spec.go` | Create |
 | `internal/domain/specs/species/human.go` + `_test.go` | Create |
 | `internal/domain/specs/species/elf.go` + `elf_test.go` | Create — ElfHigh registered; ElfDrow/ElfWood stub fns, unregistered |
