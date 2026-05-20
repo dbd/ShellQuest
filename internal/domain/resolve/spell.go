@@ -147,7 +147,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		)
 		var saved bool
 		if spec.SavingThrow != nil {
-			roll := newRollContext(ctx, types.RollTypeSavingThrow, ctx.RNG, caster, target)
+			roll := newSavingThrowRollContext(ctx, ctx.RNG, spec.SavingThrow, caster, target)
 			roll.DC = rules.SavingThrowDC(caster, class.SpellcastingProfile.Ability)
 			roll.StatModifier += rules.SavingThrowBonus(target, spec.SavingThrow.Stat)
 			roll.RollD20()

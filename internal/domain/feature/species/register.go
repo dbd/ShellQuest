@@ -24,6 +24,18 @@ func RegisterAll(r *feature.Registry) error {
 			base:    &Lucky{},
 			newFunc: NewLucky,
 		},
+		{
+			key:     types.FeatureFeyAncestry,
+			name:    "Fey Ancestry",
+			base:    &FeyAncestry{},
+			newFunc: NewFeyAncestry,
+		},
+		{
+			key:     types.FeatureResourceful,
+			name:    "Resourceful",
+			base:    &Resourceful{},
+			newFunc: NewResourceful,
+		},
 	}
 	for _, spec := range specs {
 		if err := r.RegisterFactory(spec.key, func(params map[string]any, ctx feature.Ctx) (feature.Feature, error) {

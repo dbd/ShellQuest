@@ -17,6 +17,11 @@ type Classer interface {
 	GetResource(ResourceKey) *Resource
 }
 
+type Rester interface {
+	Classer
+	GrantHeroicInspiration()
+}
+
 // Defender represents an actor defending in combat.
 // Used by: AttackCtx, DamageCtx for receiving attacks/damage.
 type Combatant interface {

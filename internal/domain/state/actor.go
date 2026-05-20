@@ -38,6 +38,8 @@ type Actor struct {
 
 	inventory types.Inventory
 	equipment types.ActorEquipment
+
+	heroicInspiration bool
 }
 
 // Informational
@@ -236,6 +238,9 @@ func (a *Actor) EquippedShield() items.Shield {
 	}
 	return nil
 }
+
+func (a *Actor) HeroicInspiration() bool { return a.heroicInspiration }
+func (a *Actor) GrantHeroicInspiration() { a.heroicInspiration = true }
 
 func (a *Actor) GetResource(key types.ResourceKey) *types.Resource {
 	for _, cp := range a.classes {

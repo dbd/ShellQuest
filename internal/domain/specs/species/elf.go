@@ -7,10 +7,10 @@ import (
 
 func ElfHigh() SpeciesSpec {
 	return SpeciesSpec{
-		Key:  types.SpeciesElfHigh,
-		Type: types.SpeciesTypeHumanoid,
-		Size: types.SizeMedium,
-		Name: "Elf (High Elf)",
+		Key:   types.SpeciesElfHigh,
+		Type:  types.SpeciesTypeHumanoid,
+		Size:  types.SizeMedium,
+		Name:  "Elf (High Elf)",
 		Speed: 30,
 		Languages: []types.Language{
 			types.LanaguageCommon,

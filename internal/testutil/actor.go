@@ -85,6 +85,7 @@ func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck   { return a.Feats.
 func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd             { return a.Feats.OnTurnEndHooks() }
 func (a *Actor) Groups() []faction.Group                       { return a.FactionGroups }
 func (a *Actor) GetResource(types.ResourceKey) *types.Resource { return a.Resource }
+func (a *Actor) GrantHeroicInspiration()                       {}
 
 func (a *Actor) ClassLevel(k types.ClassKey) int {
 	if a.Classes == nil {

@@ -32,6 +32,7 @@ type Manager interface {
 	OnTurnStartHooks() []hooks.OnTurnStart
 	OnTurnEndHooks() []hooks.OnTurnEnd
 	ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget
+	OnRestHooks() []hooks.OnRest
 
 	BeforeTargetHooks() []hooks.BeforeTarget
 
@@ -73,6 +74,7 @@ type manager struct {
 	OnTurnStart      []hooks.OnTurnStart
 	OnTurnEnd        []hooks.OnTurnEnd
 	ModifyTurnBudget []hooks.ModifyTurnBudget
+	OnRest           []hooks.OnRest
 
 	// Targeting hooks
 	BeforeTarget []hooks.BeforeTarget
@@ -81,7 +83,6 @@ type manager struct {
 	Activatables []hooks.Activatable
 	Reactions    []hooks.Reaction
 
-	// TODO: Add more as needed (OnRest, OnKill, etc.)
 	BeforeRoll []hooks.BeforeRoll
 	ModifyRoll []hooks.ModifyRoll
 	AfterRoll  []hooks.AfterRoll
@@ -127,6 +128,7 @@ func (m *manager) Rebuild() {
 	m.OnTurnStart = m.OnTurnStart[:0]
 	m.OnTurnEnd = m.OnTurnEnd[:0]
 	m.ModifyTurnBudget = m.ModifyTurnBudget[:0]
+	m.OnRest = m.OnRest[:0]
 	m.BeforeTarget = m.BeforeTarget[:0]
 	m.Activatables = m.Activatables[:0]
 	m.Reactions = m.Reactions[:0]
@@ -176,6 +178,9 @@ func (m *manager) Rebuild() {
 		}
 		if h, ok := f.(hooks.ModifyTurnBudget); ok {
 			m.ModifyTurnBudget = append(m.ModifyTurnBudget, h)
+		}
+		if h, ok := f.(hooks.OnRest); ok {
+			m.OnRest = append(m.OnRest, h)
 		}
 
 		// Targeting hooks
@@ -270,6 +275,7 @@ func (m *manager) AfterDamageHooks() []hooks.AfterDamage   { return m.AfterDamag
 func (m *manager) OnTurnStartHooks() []hooks.OnTurnStart           { return m.OnTurnStart }
 func (m *manager) OnTurnEndHooks() []hooks.OnTurnEnd               { return m.OnTurnEnd }
 func (m *manager) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget { return m.ModifyTurnBudget }
+func (m *manager) OnRestHooks() []hooks.OnRest                     { return m.OnRest }
 
 func (m *manager) BeforeTargetHooks() []hooks.BeforeTarget { return m.BeforeTarget }
 
