@@ -68,7 +68,7 @@ Darkvision, Trance, Keen Senses, Skillful, Versatile are not added — no mechan
 
 ---
 
-### 2. Species Spec — `internal/domain/specs/species/`
+### ~~2. Species Spec — `internal/domain/specs/species/`~~ ✅
 
 **New `specs/species/spec.go`:**
 ```go
