@@ -166,7 +166,7 @@ Initialize and `RegisterAll()` both in `New()`.
 
 ---
 
-### 7. Actor — `internal/domain/state/actor.go`
+### ~~7. Actor — `internal/domain/state/actor.go`~~ ✅
 
 **New fields on `Actor`:**
 ```go
@@ -182,29 +182,15 @@ func (a *Actor) Background() types.BackgroundKey { return a.background }
 func (a *Actor) HeroicInspiration() int          { return a.heroicInspiration }
 ```
 
-**Modify `Actor.Stats()` to aggregate `EffectGrantedStatMod`:**
-```go
-func (a *Actor) Stats() types.Stats {
-    s := a.baseStats
-    for _, e := range a.effects.GetAll(types.EffectGrantedStatMod) {
-        s.Str += e.StatMods.Str
-        s.Dex += e.StatMods.Dex
-        s.Con += e.StatMods.Con
-        s.Int += e.StatMods.Int
-        s.Wis += e.StatMods.Wis
-        s.Cha += e.StatMods.Cha
-    }
-    return s
-}
-```
+**`Actor.Stats()` is not modified** — stat mod aggregation from `EffectGrantedStatModifier` is handled in `rules.Modifier`, which iterates effects and sums `StatMods`. `types.ActorStats` gains `Effects() []*Effect`. All rules functions (`AttackBonus`, `SavingThrowBonus`, `SpellAttackBonus`) route through `rules.Modifier` instead of calling `actor.Stats().Modifier()` directly.
 
-**Add new fields to `ToParams()`** with `HintString` for species/lineage/background, `HintInt` for heroicInspiration.
+**Add new fields to `ToParams()`** with `HintString` for species and background.
 
 Verify `effect.Manager.GetAll()` exists (used by `Proficiencies()` for `EffectGrantedProficiency` — should be there already).
 
 ---
 
-### 8. Actor Factory — `internal/domain/state/actor_factory.go`
+### ~~8. Actor Factory — `internal/domain/state/actor_factory.go`~~ ✅
 
 After the class resource init block, add species feature init (idempotent):
 ```go

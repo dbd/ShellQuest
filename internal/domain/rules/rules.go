@@ -51,6 +51,7 @@ type Equipper interface {
 
 type Stater interface {
 	Stats() types.Stats
+	Effects() []*types.Effect
 	ProficiencyBonus() int
 	Proficiencies() types.Tags
 }
@@ -136,8 +137,8 @@ func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
 }
 
 func AttackBonus(actor Stater, tags types.Tags, proficient bool) int {
-	str := actor.Stats().Modifier(types.Strength)
-	dex := actor.Stats().Modifier(types.Dexterity)
+	str := Modifier(actor, types.Strength)
+	dex := Modifier(actor, types.Dexterity)
 	res := str
 	if tags.Has(types.WeaponFinesse) && dex > str {
 		res = dex
@@ -152,7 +153,14 @@ func AttackBonus(actor Stater, tags types.Tags, proficient bool) int {
 }
 
 func Modifier(actor Stater, stat types.Stat) int {
-	return actor.Stats().Modifier(stat)
+	base := actor.Stats().Modifier(stat)
+	for _, e := range actor.Effects() {
+		if e.Type != types.EffectGrantedStatModifier {
+			continue
+		}
+		base += e.StatMods.Modifier(stat)
+	}
+	return base
 }
 
 func SavingThrowDC(actor Stater, stat types.Stat) int {
@@ -163,7 +171,7 @@ func SavingThrowDC(actor Stater, stat types.Stat) int {
 }
 
 func SavingThrowBonus(actor Stater, stat types.Stat) int {
-	base := actor.Stats().Modifier(stat)
+	base := Modifier(actor, stat)
 	if IsProficient(actor, stat.SavingThrow()) {
 		base += actor.ProficiencyBonus()
 	}
@@ -189,7 +197,7 @@ func IsProficientWithAny(actor Stater, tags types.Tags) bool {
 func SpellAttackBonus(actor Stater, stat types.Stat) int {
 	// Dupe of SavingThrowBonus but both will later diverge when features that
 	// can modify them are implemented.
-	base := actor.Stats().Modifier(stat)
+	base := Modifier(actor, stat)
 	base += actor.ProficiencyBonus()
 	return base
 }

@@ -45,6 +45,7 @@ type AttackerProgressor interface {
 type ActorStats interface {
 	ActorIdentity
 	Stats() Stats
+	Effects() []*Effect
 	ProficiencyBonus() int
 	Proficiencies() Tags
 }

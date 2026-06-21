@@ -39,6 +39,9 @@ type Actor struct {
 	inventory types.Inventory
 	equipment types.ActorEquipment
 
+	species    types.SpeciesKey
+	background types.BackgroundKey
+
 	heroicInspiration bool
 }
 
@@ -239,8 +242,10 @@ func (a *Actor) EquippedShield() items.Shield {
 	return nil
 }
 
-func (a *Actor) HeroicInspiration() bool { return a.heroicInspiration }
-func (a *Actor) GrantHeroicInspiration() { a.heroicInspiration = true }
+func (a *Actor) HeroicInspiration() bool         { return a.heroicInspiration }
+func (a *Actor) GrantHeroicInspiration()         { a.heroicInspiration = true }
+func (a *Actor) Species() types.SpeciesKey       { return a.species }
+func (a *Actor) Background() types.BackgroundKey { return a.background }
 
 func (a *Actor) GetResource(key types.ResourceKey) *types.Resource {
 	for _, cp := range a.classes {
@@ -523,6 +528,18 @@ func (a *Actor) ToParams() types.Params {
 			Hint:    types.HintEquipment,
 			Get:     equipmentGet,
 			Set:     func(v any) {},
+		},
+		"species": {
+			Default: string(types.SpeciesUnknown),
+			Hint:    types.HintString,
+			Get:     func() any { return string(a.species) },
+			Set:     func(v any) { a.species = types.SpeciesKey(v.(string)) },
+		},
+		"background": {
+			Default: string(types.BackgroundUnknown),
+			Hint:    types.HintString,
+			Get:     func() any { return string(a.background) },
+			Set:     func(v any) { a.background = types.BackgroundKey(v.(string)) },
 		},
 	}
 	return params
