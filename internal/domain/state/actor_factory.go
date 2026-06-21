@@ -129,5 +129,57 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 		}
 	}
 
+	if a.species != "" && f.FeatureRegistry != nil {
+		if sspec, ok := registry.GlobalRegistry.Species.Get(a.species); ok {
+			for _, grant := range sspec.Features {
+				if grant.Level <= a.TotalLevel() {
+					for _, key := range grant.GrantFeatures {
+						if !a.features.HasType(key) {
+							if feat, er := f.FeatureRegistry.NewWithParams(key, nil, feature.Ctx{OwnerID: a.ID()}); er == nil {
+								a.addFeature(feat)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if a.background != "" {
+		if bspec, ok := registry.GlobalRegistry.Backgrounds.Get(a.background); ok {
+			existing := a.effects.GetAll(types.EffectGrantedProficiency)
+			covered := false
+			for _, e := range existing {
+				allIn := true
+				for k := range bspec.Proficiencies {
+					if !e.GrantedProficiency.Has(k) {
+						allIn = false
+						break
+					}
+				}
+				if allIn {
+					covered = true
+					break
+				}
+			}
+			if !covered && len(bspec.Proficiencies) > 0 {
+				_ = a.addEffect(&types.Effect{
+					Type:               types.EffectGrantedProficiency,
+					Duration:           types.DurationIndefinite,
+					GrantedProficiency: bspec.Proficiencies,
+				})
+			}
+			if f.FeatureRegistry != nil {
+				for _, key := range bspec.GrantFeatures {
+					if !a.features.HasType(key) {
+						if feat, er := f.FeatureRegistry.NewWithParams(key, nil, feature.Ctx{OwnerID: a.ID()}); er == nil {
+							a.addFeature(feat)
+						}
+					}
+				}
+			}
+		}
+	}
+
 	return a, err
 }
