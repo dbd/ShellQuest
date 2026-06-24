@@ -55,11 +55,11 @@ func (g *Game) Draw(screen *eb.Image) {
 	frame := g.latestFrame.Load()
 	screen.Fill(color.RGBA{R: 15, G: 15, B: 20, A: 255})
 
-	DrawSidebar(screen, frame, ScaledRect(SidebarRect, s), g.face, s)
+	renderSidebar(screen, frame, scaledRect(sidebarRect, s), g.face, s)
 	if frame != nil {
-		DrawMapView(screen, g.sheet, &frame.Map, ScaledRect(DungeonRect, s), s)
+		renderMap(screen, g.sheet, &frame.Map, scaledRect(mapRect, s), s)
 	}
-	DrawLogs(screen, frame, ScaledRect(LogRect, s), g.face, s, g.logScroll)
+	renderLogs(screen, frame, scaledRect(logRect, s), g.face, s, g.logScroll)
 }
 
 func (g *Game) Layout(outsideW, outsideH int) (int, int) {
