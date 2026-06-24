@@ -17,7 +17,9 @@ SHELL := /bin/sh
 
 GO  ?= go
 BIN := spsq
+EBIN := espsq
 CMD := ./cmd/spsq
+ECMD := ./cmd/espsq
 
 .PHONY: all test boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
 
@@ -278,6 +280,10 @@ boundaries:
 build:
 	@echo "==> building $(BIN)"
 	@$(GO) build -o $(BIN) $(CMD)
+
+builde:
+	@echo "==> building ebit $(EBIN)"
+	@$(GO) build -o $(EBIN) $(ECMD)
 
 build-logtail:
 	@echo "==> building logtail"
