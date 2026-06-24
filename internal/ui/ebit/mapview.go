@@ -9,12 +9,12 @@ import (
 	eb "github.com/hajimehoshi/ebiten/v2"
 )
 
-func DrawMapView(dst, sheet *eb.Image, frame *client.MapFrame, paneRect image.Rectangle, scale float64) {
+func renderMap(dst, sheet *eb.Image, frame *client.MapFrame, paneRect image.Rectangle, scale float64) {
 	if frame == nil || frame.World == nil {
 		return
 	}
 	world := frame.World
-	ts := int(math.Round(float64(TileSize) * scale))
+	ts := int(math.Round(float64(tileSize) * scale))
 
 	// Pass 1: terrain
 	for y := 0; y < world.Height; y++ {
@@ -25,9 +25,9 @@ func DrawMapView(dst, sheet *eb.Image, frame *client.MapFrame, paneRect image.Re
 				continue
 			}
 			if world.IsOpaque(types.Pos{X: x, Y: y}) {
-				DrawTile(dst, sheet, TileWall, px, py, scale)
+				drawTile(dst, sheet, tileWall, px, py, scale)
 			} else {
-				DrawTile(dst, sheet, TileFloor, px, py, scale)
+				drawTile(dst, sheet, tileFloor, px, py, scale)
 			}
 		}
 	}
@@ -45,11 +45,11 @@ func DrawMapView(dst, sheet *eb.Image, frame *client.MapFrame, paneRect image.Re
 			}
 			switch g {
 			case '@':
-				DrawTile(dst, sheet, TilePlayer, px, py, scale)
+				drawTile(dst, sheet, tilePlayer, px, py, scale)
 			case 'E':
-				DrawTile(dst, sheet, TileEnemy, px, py, scale)
+				drawTile(dst, sheet, tileEnemy, px, py, scale)
 			case 'x':
-				DrawTile(dst, sheet, TileDead, px, py, scale)
+				drawTile(dst, sheet, tileDead, px, py, scale)
 			}
 		}
 	}

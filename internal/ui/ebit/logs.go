@@ -32,27 +32,27 @@ func buildLogLines(frame *client.Frame) []logLine {
 			if l.Level() != trace.Error {
 				continue
 			}
-			add(l.String()+"!", ColorRed)
+			add(l.String()+"!", colorRed)
 		case *game.RouteError:
-			add(l.String()+"!", ColorRed)
+			add(l.String()+"!", colorRed)
 		case *resolve.ReactedEvent:
-			add(l.Kind(), ColorWhite)
+			add(l.Kind(), colorWhite)
 		case *state.TurnStartedEvent:
-			add(fmt.Sprintf("┫ %s turn started ┣", actorName(frame, l.Actor)), ColorCyan)
+			add(fmt.Sprintf("┫ %s turn started ┣", actorName(frame, l.Actor)), colorCyan)
 		case *resolve.AttackEvent:
-			add(l.String(), ColorWhite)
+			add(l.String(), colorWhite)
 		case *resolve.AttackRollEvent:
 			if l.Success {
-				add(l.String(), ColorBrightGreen)
+				add(l.String(), colorBrightGreen)
 			} else {
-				add(l.String(), ColorRed)
+				add(l.String(), colorRed)
 			}
 		case *game.ActorDiedEvent:
-			add(l.String(), ColorRed)
+			add(l.String(), colorRed)
 		case *resolve.DamageEvent:
-			add(l.String(), ColorRed)
+			add(l.String(), colorRed)
 		default:
-			add(evt.String(), ColorLightGrey)
+			add(evt.String(), colorLightGrey)
 		}
 	}
 	return lines
@@ -65,7 +65,7 @@ func actorName(frame *client.Frame, id types.ActorID) string {
 	return "Unknown"
 }
 
-func DrawLogs(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, face *text.GoTextFace, scale float64, scroll int) {
+func renderLogs(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, face *text.GoTextFace, scale float64, scroll int) {
 	if frame == nil {
 		return
 	}
@@ -91,6 +91,6 @@ func DrawLogs(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, face
 	}
 
 	for i, l := range lines[start:end] {
-		DrawText(dst, l.text, x, baseY+i*lineH, face, l.clr)
+		drawText(dst, l.text, x, baseY+i*lineH, face, l.clr)
 	}
 }

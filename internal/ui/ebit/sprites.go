@@ -7,14 +7,14 @@ import (
 	eb "github.com/hajimehoshi/ebiten/v2"
 )
 
-type TileID int
+type tileID int
 
 const (
-	TileFloor  TileID = 0
-	TileWall   TileID = 1
-	TilePlayer TileID = 2
-	TileEnemy  TileID = 3
-	TileDead   TileID = 4
+	tileFloor  tileID = 0
+	tileWall   tileID = 1
+	tilePlayer tileID = 2
+	tileEnemy  tileID = 3
+	tileDead   tileID = 4
 )
 
 func loadSheet() (*eb.Image, error) {
@@ -29,9 +29,9 @@ func loadSheet() (*eb.Image, error) {
 	return eb.NewImageFromImage(img), f.Close()
 }
 
-func DrawTile(dst, sheet *eb.Image, id TileID, px, py int, scale float64) {
-	x0 := int(id) * TileSize
-	sub := sheet.SubImage(image.Rect(x0, 0, x0+TileSize, TileSize)).(*eb.Image)
+func drawTile(dst, sheet *eb.Image, id tileID, px, py int, scale float64) {
+	x0 := int(id) * tileSize
+	sub := sheet.SubImage(image.Rect(x0, 0, x0+tileSize, tileSize)).(*eb.Image)
 	op := &eb.DrawImageOptions{}
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(px), float64(py))

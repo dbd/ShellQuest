@@ -8,18 +8,18 @@ import (
 )
 
 const (
-	TileSize     = 16
+	tileSize     = 16
 	ScreenWidth  = 1280
 	ScreenHeight = 720
-	SidebarW     = 240
-	DungeonW     = 800
-	LogW         = ScreenWidth - SidebarW - DungeonW
+	sidebarW     = 240
+	mapW         = 800
+	logW         = ScreenWidth - sidebarW - mapW
 )
 
 var (
-	SidebarRect = image.Rect(0, 0, SidebarW, ScreenHeight)
-	DungeonRect = image.Rect(SidebarW, 0, SidebarW+DungeonW, ScreenHeight)
-	LogRect     = image.Rect(SidebarW+DungeonW, 0, ScreenWidth, ScreenHeight)
+	sidebarRect = image.Rect(0, 0, sidebarW, ScreenHeight)
+	mapRect     = image.Rect(sidebarW, 0, sidebarW+mapW, ScreenHeight)
+	logRect     = image.Rect(sidebarW+mapW, 0, ScreenWidth, ScreenHeight)
 )
 
 func deviceScale() float64 {
@@ -29,7 +29,7 @@ func deviceScale() float64 {
 	return 1.0
 }
 
-func ScaledRect(r image.Rectangle, s float64) image.Rectangle {
+func scaledRect(r image.Rectangle, s float64) image.Rectangle {
 	return image.Rect(
 		int(math.Round(float64(r.Min.X)*s)),
 		int(math.Round(float64(r.Min.Y)*s)),

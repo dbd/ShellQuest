@@ -20,7 +20,7 @@ func loadFontFace(size float64) (*text.GoTextFace, error) {
 	return &text.GoTextFace{Source: src, Size: size}, nil
 }
 
-func DrawText(dst *eb.Image, s string, x, y int, face *text.GoTextFace, clr color.Color) {
+func drawText(dst *eb.Image, s string, x, y int, face *text.GoTextFace, clr color.Color) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(float64(x), float64(y))
 	op.ColorScale.ScaleWithColor(clr)
