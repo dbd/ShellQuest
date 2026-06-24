@@ -2,20 +2,145 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"log"
 
+	"github.com/dbd/ShellQuest/internal/adapters/save"
+	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/dbd/ShellQuest/internal/domain/controller"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/game"
+	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/trace"
 	"github.com/dbd/ShellQuest/internal/ui/ebit"
 	eb "github.com/hajimehoshi/ebiten/v2"
 )
 
 func main() {
+	loadPath := flag.String("load", "", "path to save file to load")
+	flag.Parse()
+
+	ssink, err := trace.NewFileSink("espsq_server.log")
+	if err != nil {
+		log.Fatal("failed to create server log trace")
+	}
+	csink, err := trace.NewFileSink("espsq_client.log")
+	if err != nil {
+		log.Fatal("failed to create client log trace")
+	}
+
+	reg := registry.New()
+
+	var g *game.Game
+	var playerIDs []types.ActorID
+	fac, err := state.NewFactory(nil, nil, ssink)
+	if err != nil {
+		log.Fatal("failed to create factory: " + err.Error())
+	}
+
+	if *loadPath != "" {
+		sf, err := save.Load(*loadPath)
+		if err != nil {
+			log.Fatal("failed to load save: " + err.Error())
+		}
+		s, gameParams, err := save.Reconstruct(sf, fac)
+		if err != nil {
+			log.Fatal("failed to reconstruct state: " + err.Error())
+		}
+		var seed uint64
+		switch v := gameParams["rng_seed"].(type) {
+		case uint64:
+			seed = v
+		case float64:
+			seed = uint64(v)
+		}
+		rng := rand.NewSeeded(seed)
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Params: gameParams, Sink: ssink, Registry: reg}, s)
+		playerIDs = g.PlayerIDs()
+		playerSet := make(map[types.ActorID]bool, len(playerIDs))
+		for _, id := range playerIDs {
+			playerSet[id] = true
+		}
+		for id := range s.Actors {
+			if playerSet[id] {
+				g.AddController(id, controller.NewPlayer(id, nil))
+			} else {
+				g.AddController(id, controller.NewAI(id))
+			}
+		}
+	} else {
+		seed := rand.NewUInt64()
+		rng := rand.NewSeeded(seed)
+		spec := types.WorldGenerationSpec{
+			Width:      60,
+			Height:     60,
+			FillRatio:  0.40,
+			Iterations: 6,
+			Algo:       types.WorldCellularAutomata,
+			Seed:       seed,
+		}
+		gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}
+		gw, err := gen.Generate()
+		if err != nil {
+			log.Fatal("failed to generate world: " + err.Error())
+		}
+		s, err := fac.NewState(state.StateConfig{Sink: ssink, World: gw.World, WorldSpec: spec})
+		if err != nil {
+			log.Fatal("failed to create state")
+		}
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
+
+		ba, err := dummies.NewWizard(fac)
+		if err != nil {
+			log.Fatal("failed to create Bobert")
+		}
+		if err := s.AddActor(ba); err != nil {
+			log.Fatal(err)
+		}
+		if err := s.World.PlaceActor(ba.ID(), gw.World.Spaces[0].Centers[0]); err != nil {
+			log.Fatal(err)
+		}
+		g.AddController(ba.ID(), controller.NewPlayer(ba.ID(), nil))
+
+		ga, err := dummies.NewGoblin(fac)
+		if err != nil {
+			log.Fatal("failed to create Gorwin")
+		}
+		if err := s.World.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0]); err != nil {
+			log.Fatal(err)
+		}
+		if err := s.AddActor(ga); err != nil {
+			log.Fatal(err)
+		}
+		g.AddController(ga.ID(), controller.NewAI(ga.ID()))
+		g.StartCombat([]types.ActorID{ga.ID(), ba.ID()})
+
+		playerIDs = []types.ActorID{ba.ID()}
+		g.SetPlayerIDs(playerIDs)
+	}
+
+	cmds := make(chan game.Command)
+	evts := make(chan game.ServerEvent, 1)
+	srv := game.NewServer(g, cmds, evts)
+	go func() {
+		if err := srv.Run(game.ServerCtx{}); err != nil {
+			ssink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
+		}
+	}()
+
+	cl := client.New(playerIDs, cmds, evts, csink)
+
 	eb.SetWindowSize(ebit.ScreenWidth, ebit.ScreenHeight)
 	eb.SetWindowTitle("espsq")
-	g, err := ebit.NewGame()
+	eg, err := ebit.NewGame(cl)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := eb.RunGame(g); err != nil && !errors.Is(err, eb.Termination) {
+	if err := eb.RunGame(eg); err != nil && !errors.Is(err, eb.Termination) {
 		log.Fatal(err)
 	}
 }
