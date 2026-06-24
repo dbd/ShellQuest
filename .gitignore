@@ -1,5 +1,7 @@
 spsq
 spsq*.log
+espsq
+espsq*.log
 logtail
 !cmd/spsq
 !cmd/logtail
