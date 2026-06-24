@@ -1,17 +1,30 @@
 package ebit
 
-import "image"
+import (
+	"image"
+	"math"
+)
 
 const (
 	TileSize     = 16
 	ScreenWidth  = 1280
 	ScreenHeight = 720
+	SidebarW     = 240
 	DungeonW     = 800
-	PanelH       = 360
+	LogW         = ScreenWidth - SidebarW - DungeonW
 )
 
 var (
-	DungeonRect = image.Rect(0, 0, DungeonW, ScreenHeight)
-	PanelRect   = image.Rect(DungeonW, 0, ScreenWidth, PanelH)
-	LogRect     = image.Rect(DungeonW, PanelH, ScreenWidth, ScreenHeight)
+	SidebarRect = image.Rect(0, 0, SidebarW, ScreenHeight)
+	DungeonRect = image.Rect(SidebarW, 0, SidebarW+DungeonW, ScreenHeight)
+	LogRect     = image.Rect(SidebarW+DungeonW, 0, ScreenWidth, ScreenHeight)
 )
+
+func ScaledRect(r image.Rectangle, s float64) image.Rectangle {
+	return image.Rect(
+		int(math.Round(float64(r.Min.X)*s)),
+		int(math.Round(float64(r.Min.Y)*s)),
+		int(math.Round(float64(r.Max.X)*s)),
+		int(math.Round(float64(r.Max.Y)*s)),
+	)
+}

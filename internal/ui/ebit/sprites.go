@@ -30,10 +30,11 @@ func loadSheet() (*eb.Image, error) {
 	return eb.NewImageFromImage(img), nil
 }
 
-func DrawTile(dst, sheet *eb.Image, id TileID, px, py int) {
+func DrawTile(dst, sheet *eb.Image, id TileID, px, py int, scale float64) {
 	x0 := int(id) * TileSize
 	sub := sheet.SubImage(image.Rect(x0, 0, x0+TileSize, TileSize)).(*eb.Image)
 	op := &eb.DrawImageOptions{}
+	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(px), float64(py))
 	dst.DrawImage(sub, op)
 }
