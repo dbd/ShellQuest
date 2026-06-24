@@ -11,12 +11,16 @@ import (
 )
 
 type Game struct {
-	face        *text.GoTextFace
-	sheet       *eb.Image
-	cl          *client.Client
-	latestFrame atomic.Pointer[client.Frame]
-	scale       float64
-	logScroll   int
+	face             *text.GoTextFace
+	sheet            *eb.Image
+	cl               *client.Client
+	latestFrame      atomic.Pointer[client.Frame]
+	scale            float64
+	logScroll        int
+	pendingMove      bool
+	pendingDX        int
+	pendingDY        int
+	pendingMoveTicks int
 }
 
 func NewGame(cl *client.Client) (*Game, error) {
@@ -47,7 +51,7 @@ func (g *Game) Update() error {
 	if inpututil.IsKeyJustPressed(eb.KeyPageDown) && g.logScroll > 0 {
 		g.logScroll--
 	}
-	return handleInput(g.cl, frame)
+	return g.handleInput(frame)
 }
 
 func (g *Game) Draw(screen *eb.Image) {
