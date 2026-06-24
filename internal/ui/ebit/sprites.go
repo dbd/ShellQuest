@@ -22,12 +22,11 @@ func loadSheet() (*eb.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	img, _, err := image.Decode(f)
 	if err != nil {
 		return nil, err
 	}
-	return eb.NewImageFromImage(img), nil
+	return eb.NewImageFromImage(img), f.Close()
 }
 
 func DrawTile(dst, sheet *eb.Image, id TileID, px, py int, scale float64) {
