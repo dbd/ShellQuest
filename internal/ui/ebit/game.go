@@ -8,7 +8,8 @@ import (
 )
 
 type Game struct {
-	face *text.GoTextFace
+	face  *text.GoTextFace
+	sheet *eb.Image
 }
 
 func NewGame() (*Game, error) {
@@ -16,7 +17,11 @@ func NewGame() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Game{face: face}, nil
+	sheet, err := loadSheet()
+	if err != nil {
+		return nil, err
+	}
+	return &Game{face: face, sheet: sheet}, nil
 }
 
 func (g *Game) Update() error {
@@ -28,6 +33,10 @@ func (g *Game) Update() error {
 
 func (g *Game) Draw(screen *eb.Image) {
 	screen.Fill(color.RGBA{R: 15, G: 15, B: 20, A: 255})
+
+	for i, id := range []TileID{TileFloor, TileWall, TilePlayer, TileEnemy, TileDead} {
+		DrawTile(screen, g.sheet, id, DungeonRect.Min.X+i*TileSize, DungeonRect.Min.Y+8)
+	}
 
 	for i, line := range []string{"HP: 20/20", "Class: Wizard", "Round: 1"} {
 		DrawText(screen, line, PanelRect.Min.X+8, PanelRect.Min.Y+8+i*18, g.face, color.White)
