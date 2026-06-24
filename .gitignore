@@ -7,3 +7,5 @@ coverage/
 coverage.out
 saves/
 srd.pdf
+*.aseprite
+.DS_Store
