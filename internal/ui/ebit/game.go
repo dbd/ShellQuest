@@ -20,7 +20,7 @@ type Game struct {
 }
 
 func NewGame(cl *client.Client) (*Game, error) {
-	s := eb.DeviceScaleFactor()
+	s := deviceScale()
 	face, err := loadFontFace(16 * s)
 	if err != nil {
 		return nil, err
@@ -63,6 +63,6 @@ func (g *Game) Draw(screen *eb.Image) {
 }
 
 func (g *Game) Layout(outsideW, outsideH int) (int, int) {
-	s := eb.DeviceScaleFactor()
+	s := deviceScale()
 	return int(float64(ScreenWidth) * s), int(float64(ScreenHeight) * s)
 }

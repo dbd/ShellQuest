@@ -264,7 +264,7 @@ func extractEventData(e Event) map[string]any {
 
 	v := reflect.ValueOf(e)
 	// Handle pointer types
-	if v.Kind() == reflect.Ptr {
+	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
 	}
 

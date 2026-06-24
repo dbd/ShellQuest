@@ -3,6 +3,8 @@ package ebit
 import (
 	"image"
 	"math"
+
+	eb "github.com/hajimehoshi/ebiten/v2"
 )
 
 const (
@@ -19,6 +21,13 @@ var (
 	DungeonRect = image.Rect(SidebarW, 0, SidebarW+DungeonW, ScreenHeight)
 	LogRect     = image.Rect(SidebarW+DungeonW, 0, ScreenWidth, ScreenHeight)
 )
+
+func deviceScale() float64 {
+	if m := eb.Monitor(); m != nil {
+		return m.DeviceScaleFactor()
+	}
+	return 1.0
+}
 
 func ScaledRect(r image.Rectangle, s float64) image.Rectangle {
 	return image.Rect(
