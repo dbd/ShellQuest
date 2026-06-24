@@ -3,17 +3,24 @@ package ebit
 import (
 	"image/color"
 
+	"github.com/dbd/ShellQuest/internal/client"
+	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/rand"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type Game struct {
-	face  *text.GoTextFace
-	sheet *eb.Image
+	face     *text.GoTextFace
+	sheet    *eb.Image
+	mapFrame client.MapFrame
+	scale    float64
 }
 
 func NewGame() (*Game, error) {
-	face, err := loadFontFace(14)
+	s := eb.DeviceScaleFactor()
+	face, err := loadFontFace(16 * s)
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +28,25 @@ func NewGame() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Game{face: face, sheet: sheet}, nil
+
+	seed := rand.NewUInt64()
+	rng := rand.NewSeeded(seed)
+	spec := types.WorldGenerationSpec{
+		Width:      60,
+		Height:     60,
+		FillRatio:  0.40,
+		Iterations: 6,
+		Algo:       types.WorldCellularAutomata,
+		Seed:       seed,
+	}
+	gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}
+	gw, err := gen.Generate()
+	if err != nil {
+		return nil, err
+	}
+
+	frame := client.MapFrame{World: gw.World}
+	return &Game{face: face, sheet: sheet, mapFrame: frame, scale: s}, nil
 }
 
 func (g *Game) Update() error {
@@ -32,21 +57,15 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) Draw(screen *eb.Image) {
+	s := g.scale
 	screen.Fill(color.RGBA{R: 15, G: 15, B: 20, A: 255})
 
-	for i, id := range []TileID{TileFloor, TileWall, TilePlayer, TileEnemy, TileDead} {
-		DrawTile(screen, g.sheet, id, DungeonRect.Min.X+i*TileSize, DungeonRect.Min.Y+8)
-	}
-
-	for i, line := range []string{"HP: 20/20", "Class: Wizard", "Round: 1"} {
-		DrawText(screen, line, PanelRect.Min.X+8, PanelRect.Min.Y+8+i*18, g.face, color.White)
-	}
-
-	for i, line := range []string{"Combat started.", "Bobert attacks Gorwin."} {
-		DrawText(screen, line, LogRect.Min.X+8, LogRect.Min.Y+8+i*18, g.face, color.White)
-	}
+	DrawSidebar(screen, ScaledRect(SidebarRect, s), g.face, s)
+	DrawMapView(screen, g.sheet, &g.mapFrame, ScaledRect(DungeonRect, s), s)
+	DrawLogs(screen, ScaledRect(LogRect, s), g.face, s)
 }
 
 func (g *Game) Layout(outsideW, outsideH int) (int, int) {
-	return ScreenWidth, ScreenHeight
+	s := eb.DeviceScaleFactor()
+	return int(float64(ScreenWidth) * s), int(float64(ScreenHeight) * s)
 }
