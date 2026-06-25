@@ -8,20 +8,24 @@ import (
 
 func renderMap(ctx RenderCtx) {
 	ctx.mapImg.Clear()
+	mw := ctx.mapImg.Bounds().Dx()
+	mh := ctx.mapImg.Bounds().Dy()
+	drawNineSlice(ctx.mapImg, ctx.borders, 0, 0, mw, mh, ctx.scale)
 	if !ctx.hasFrame || ctx.frame.Map.World == nil {
 		return
 	}
 
 	world := ctx.frame.Map.World
 	ts := int(math.Round(float64(tileSize) * ctx.scale))
-	w := ctx.mapImg.Bounds().Dx()
-	h := ctx.mapImg.Bounds().Dy()
+	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	innerRight := mw - cs
+	innerBottom := mh - cs
 
 	for y := 0; y < world.Height; y++ {
 		for x := 0; x < world.Width; x++ {
-			px := x * ts
-			py := y * ts
-			if px+ts > w || py+ts > h {
+			px := cs + x*ts
+			py := cs + y*ts
+			if px+ts > innerRight || py+ts > innerBottom {
 				continue
 			}
 			if world.IsOpaque(types.Pos{X: x, Y: y}) {
@@ -37,9 +41,9 @@ func renderMap(ctx RenderCtx) {
 			if g == '·' {
 				continue
 			}
-			px := x * ts
-			py := y * ts
-			if px+ts > w || py+ts > h {
+			px := cs + x*ts
+			py := cs + y*ts
+			if px+ts > innerRight || py+ts > innerBottom {
 				continue
 			}
 			switch g {
