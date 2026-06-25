@@ -4,7 +4,24 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+
+	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
+
+func renderPlayer(ctx RenderCtx, a client.ActorFrame) int {
+	row := renderLine(ctx, a.Name, colorBackground, ctx.sidebarImg, 0)
+	vector.FillRect(ctx.sidebarImg, 20, 40, 200, 2, color.RGBA{218, 200, 182, 255}, true)
+	for _, c := range a.Classes {
+		row = renderLine(ctx, fmt.Sprintf("  %s %d", c.Name, c.Level), colorBackground, ctx.sidebarImg, row)
+	}
+
+	row = renderLine(ctx, fmt.Sprintf("HP: %d/%d", a.HP, a.MaxHP), colorBackground, ctx.sidebarImg, row)
+	if a.Weapon.Name != "" {
+		row = renderLine(ctx, fmt.Sprintf("Weapon: %s", a.Weapon.Name), colorBackground, ctx.sidebarImg, row)
+	}
+	return row
+}
 
 func renderSidebar(ctx RenderCtx) {
 	ctx.sidebarImg.Clear()
@@ -30,14 +47,7 @@ func renderSidebar(ctx RenderCtx) {
 
 	for _, a := range ctx.frame.Actors {
 		if a.IsPlayerControlled {
-			line(a.Name, colorGreen)
-			for _, c := range a.Classes {
-				line(fmt.Sprintf("  %s %d", c.Name, c.Level), colorWhite)
-			}
-			line(fmt.Sprintf("HP: %d/%d", a.HP, a.MaxHP), hpColor(a.HP, a.MaxHP))
-			if a.Weapon.Name != "" {
-				line(fmt.Sprintf("Weapon: %s", a.Weapon.Name), colorWhite)
-			}
+			row = renderPlayer(ctx, a)
 			break
 		}
 	}
