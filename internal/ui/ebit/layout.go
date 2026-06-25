@@ -8,9 +8,10 @@ const (
 	tileSize     = 16
 	ScreenWidth  = 1280
 	ScreenHeight = 720
+	panelGap     = 4
 	sidebarW     = 240
-	mapW         = 800
-	logW         = ScreenWidth - sidebarW - mapW
+	logW         = 240
+	mapW         = ScreenWidth - sidebarW - logW - 4*panelGap
 )
 
 func deviceScale() float64 {

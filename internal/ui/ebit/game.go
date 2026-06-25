@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -19,6 +20,8 @@ type Game struct {
 	pendingDX        int
 	pendingDY        int
 	pendingMoveTicks int
+	camX             int
+	camY             int
 }
 
 func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
@@ -35,7 +38,7 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := int(math.Round(float64(ScreenHeight) * s))
+	h := int(math.Round(float64(ScreenHeight-2*panelGap) * s))
 	g := &Game{
 		cl:   cl,
 		sink: sink,
@@ -61,6 +64,7 @@ func (g *Game) Update() error {
 	if fp := g.latestFrame.Load(); fp != nil {
 		g.rctx.frame = *fp
 		g.rctx.hasFrame = true
+		g.updateCamera()
 	}
 	if inpututil.IsKeyJustPressed(eb.KeyPageUp) {
 		g.rctx.logScroll++
@@ -75,23 +79,48 @@ func (g *Game) Draw(screen *eb.Image) {
 	s := g.rctx.scale
 	screen.Fill(colorBackground)
 
+	gapPx := math.Round(float64(panelGap) * s)
+
 	renderSidebar(g.rctx)
-	screen.DrawImage(g.rctx.sidebarImg, nil)
+	sidebarOp := &eb.DrawImageOptions{}
+	sidebarOp.GeoM.Translate(gapPx, gapPx)
+	screen.DrawImage(g.rctx.sidebarImg, sidebarOp)
 
 	if g.rctx.hasFrame {
+		g.rctx.TilePickPending = false
+		g.rctx.CursorPos = types.Pos{}
+		g.rctx.HighlightedTiles = nil
 		renderMap(g.rctx)
-		op := &eb.DrawImageOptions{}
-		op.GeoM.Translate(math.Round(float64(sidebarW)*s), 0)
-		screen.DrawImage(g.rctx.mapImg, op)
+		mapOp := &eb.DrawImageOptions{}
+		mapOp.GeoM.Translate(math.Round(float64(panelGap+sidebarW+panelGap)*s), gapPx)
+		screen.DrawImage(g.rctx.mapImg, mapOp)
 	}
 
 	renderLogs(g.rctx)
 	logOp := &eb.DrawImageOptions{}
-	logOp.GeoM.Translate(math.Round(float64(sidebarW+mapW)*s), 0)
+	logOp.GeoM.Translate(math.Round(float64(panelGap+sidebarW+panelGap+mapW+panelGap)*s), gapPx)
 	screen.DrawImage(g.rctx.logImg, logOp)
 }
 
 func (g *Game) Layout(outsideW, outsideH int) (int, int) {
 	s := deviceScale()
 	return int(float64(ScreenWidth) * s), int(float64(ScreenHeight) * s)
+}
+
+func (g *Game) updateCamera() {
+	p, ok := g.cl.PlayerPos()
+	if !ok {
+		return
+	}
+	s := g.rctx.scale
+	ts := int(math.Round(float64(tileSize) * s))
+	cs := int(math.Round(float64(borderSlice) * s))
+	mWidth := g.rctx.mapImg.Bounds().Dx()
+	mHeight := g.rctx.mapImg.Bounds().Dy()
+	viewWidth := (mWidth - 2*cs) / ts
+	viewHeight := (mHeight - 2*cs) / ts
+	worldWidth := g.rctx.frame.Map.Width
+	worldHeight := g.rctx.frame.Map.Height
+	g.camX = max(0, min(p.X-viewWidth/2, worldWidth-viewWidth))
+	g.camX = max(0, min(p.Y-viewHeight/2, worldHeight-viewHeight))
 }
