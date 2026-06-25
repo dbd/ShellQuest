@@ -12,6 +12,7 @@ type RenderCtx struct {
 	frame            client.Frame
 	face             *text.GoTextFace
 	sheet            *eb.Image
+	dungeonSheet     *eb.Image
 	borders          *eb.Image
 	scale            float64
 	logScroll        int

@@ -38,18 +38,23 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	dungeon, err := loadDungeon()
+	if err != nil {
+		return nil, err
+	}
 	h := int(math.Round(float64(ScreenHeight-2*panelGap) * s))
 	g := &Game{
 		cl:   cl,
 		sink: sink,
 		rctx: RenderCtx{
-			face:       face,
-			sheet:      sheet,
-			borders:    borders,
-			scale:      s,
-			sidebarImg: eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
-			mapImg:     eb.NewImage(int(math.Round(float64(mapW)*s)), h),
-			logImg:     eb.NewImage(int(math.Round(float64(logW)*s)), h),
+			face:         face,
+			sheet:        sheet,
+			dungeonSheet: dungeon,
+			borders:      borders,
+			scale:        s,
+			sidebarImg:   eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
+			mapImg:       eb.NewImage(int(math.Round(float64(mapW)*s)), h),
+			logImg:       eb.NewImage(int(math.Round(float64(logW)*s)), h),
 		},
 	}
 	go func() {
@@ -90,7 +95,7 @@ func (g *Game) Draw(screen *eb.Image) {
 		g.rctx.TilePickPending = false
 		g.rctx.CursorPos = types.Pos{}
 		g.rctx.HighlightedTiles = nil
-		renderMap(g.rctx)
+		renderMap(g.rctx, g.camX, g.camY)
 		mapOp := &eb.DrawImageOptions{}
 		mapOp.GeoM.Translate(math.Round(float64(panelGap+sidebarW+panelGap)*s), gapPx)
 		screen.DrawImage(g.rctx.mapImg, mapOp)
@@ -122,5 +127,5 @@ func (g *Game) updateCamera() {
 	worldWidth := g.rctx.frame.Map.Width
 	worldHeight := g.rctx.frame.Map.Height
 	g.camX = max(0, min(p.X-viewWidth/2, worldWidth-viewWidth))
-	g.camX = max(0, min(p.Y-viewHeight/2, worldHeight-viewHeight))
+	g.camY = max(0, min(p.Y-viewHeight/2, worldHeight-viewHeight))
 }
