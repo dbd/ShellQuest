@@ -44,6 +44,18 @@ func loadBorders() (*eb.Image, error) {
 	return eb.NewImageFromImage(img), f.Close()
 }
 
+func loadDungeon() (*eb.Image, error) {
+	f, err := assetFS.Open("assets/sprites/dungeon.png")
+	if err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	return eb.NewImageFromImage(img), f.Close()
+}
+
 func drawTile(dst, sheet *eb.Image, id tileID, px, py int, scale float64) {
 	x0 := int(id) * tileSize
 	sub := sheet.SubImage(image.Rect(x0, 0, x0+tileSize, tileSize)).(*eb.Image)
@@ -52,6 +64,37 @@ func drawTile(dst, sheet *eb.Image, id tileID, px, py int, scale float64) {
 	op.GeoM.Translate(float64(px), float64(py))
 	dst.DrawImage(sub, op)
 }
+
+func drawDungeonTile(dst, sheet *eb.Image, id tileID, px, py int, scale float64) {
+	col := int(id) % 4
+	row := int(id) / 4
+	x0 := col * tileSize
+	y0 := row * tileSize
+	sub := sheet.SubImage(image.Rect(x0, y0, x0+tileSize, y0+tileSize)).(*eb.Image)
+	op := &eb.DrawImageOptions{}
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(float64(px), float64(py))
+	dst.DrawImage(sub, op)
+}
+
+const (
+	dungeonWall0    tileID = 0  // 0000 isolated
+	dungeonWallN    tileID = 1  // 0001
+	dungeonWallE    tileID = 2  // 0010
+	dungeonWallNE   tileID = 3  // 0011
+	dungeonWallS    tileID = 4  // 0100
+	dungeonWallNS   tileID = 5  // 0101 vertical
+	dungeonWallES   tileID = 6  // 0110
+	dungeonWallNES  tileID = 7  // 0111
+	dungeonWallW    tileID = 8  // 1000
+	dungeonWallNW   tileID = 9  // 1001
+	dungeonWallEW   tileID = 10 // 1010 horizontal
+	dungeonWallNEW  tileID = 11 // 1011
+	dungeonWallSW   tileID = 12 // 1100
+	dungeonWallNSW  tileID = 13 // 1101
+	dungeonWallESW  tileID = 14 // 1110
+	dungeonWallNESW tileID = 15 // 1111 cross
+)
 
 // drawNineSlice draws a 9-slice border using a 48x48 sprite sheet (3x3 grid of 16x16 slices).
 // The center slice fills the panel background.
