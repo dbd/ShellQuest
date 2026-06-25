@@ -31,6 +31,10 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	borders, err := loadBorders()
+	if err != nil {
+		return nil, err
+	}
 	h := int(math.Round(float64(ScreenHeight) * s))
 	g := &Game{
 		cl:   cl,
@@ -38,6 +42,7 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 		rctx: RenderCtx{
 			face:       face,
 			sheet:      sheet,
+			borders:    borders,
 			scale:      s,
 			sidebarImg: eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
 			mapImg:     eb.NewImage(int(math.Round(float64(mapW)*s)), h),

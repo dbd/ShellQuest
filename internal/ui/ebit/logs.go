@@ -3,6 +3,7 @@ package ebit
 import (
 	"fmt"
 	"image/color"
+	"math"
 
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
@@ -64,11 +65,15 @@ func actorName(frame client.Frame, id types.ActorID) string {
 
 func renderLogs(ctx RenderCtx) {
 	ctx.logImg.Clear()
+	lw := ctx.logImg.Bounds().Dx()
+	lh := ctx.logImg.Bounds().Dy()
+	drawNineSlice(ctx.logImg, ctx.borders, 0, 0, lw, lh, ctx.scale)
 	if !ctx.hasFrame {
 		return
 	}
 
-	pad := int(8 * ctx.scale)
+	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	pad := cs + int(math.Round(4*ctx.scale))
 	lineH := int(20 * ctx.scale)
 	x := pad
 	baseY := pad

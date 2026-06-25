@@ -3,6 +3,7 @@ package ebit
 import (
 	"image"
 	_ "image/png"
+	"math"
 
 	eb "github.com/hajimehoshi/ebiten/v2"
 )
@@ -17,8 +18,22 @@ const (
 	tileDead   tileID = 4
 )
 
+const borderSlice = 16
+
 func loadSheet() (*eb.Image, error) {
 	f, err := assetFS.Open("assets/sprites/sprites.png")
+	if err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	return eb.NewImageFromImage(img), f.Close()
+}
+
+func loadBorders() (*eb.Image, error) {
+	f, err := assetFS.Open("assets/sprites/borders.png")
 	if err != nil {
 		return nil, err
 	}
@@ -36,4 +51,35 @@ func drawTile(dst, sheet *eb.Image, id tileID, px, py int, scale float64) {
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(px), float64(py))
 	dst.DrawImage(sub, op)
+}
+
+// drawNineSlice draws a 9-slice border using a 48x48 sprite sheet (3x3 grid of 16x16 slices).
+// The center slice fills the panel background.
+func drawNineSlice(dst, borders *eb.Image, x, y, w, h int, scale float64) {
+	cs := int(math.Round(float64(borderSlice) * scale))
+	s := borderSlice
+
+	blit := func(sx, sy, sw, sh, dx, dy, dw, dh int) {
+		if dw <= 0 || dh <= 0 {
+			return
+		}
+		src := borders.SubImage(image.Rect(sx, sy, sx+sw, sy+sh)).(*eb.Image)
+		op := &eb.DrawImageOptions{}
+		op.GeoM.Scale(float64(dw)/float64(sw), float64(dh)/float64(sh))
+		op.GeoM.Translate(float64(x+dx), float64(y+dy))
+		dst.DrawImage(src, op)
+	}
+
+	// center
+	blit(s, s, s, s, cs, cs, w-2*cs, h-2*cs)
+	// top-left, top-right, bottom-left, bottom-right corners
+	blit(0, 0, s, s, 0, 0, cs, cs)
+	blit(s*2, 0, s, s, w-cs, 0, cs, cs)
+	blit(0, s*2, s, s, 0, h-cs, cs, cs)
+	blit(s*2, s*2, s, s, w-cs, h-cs, cs, cs)
+	// top, bottom, left, right edges
+	blit(s, 0, s, s, cs, 0, w-2*cs, cs)
+	blit(s, s*2, s, s, cs, h-cs, w-2*cs, cs)
+	blit(0, s, s, s, 0, cs, cs, h-2*cs)
+	blit(s*2, s, s, s, w-cs, cs, cs, h-2*cs)
 }
