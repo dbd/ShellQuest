@@ -2,32 +2,28 @@ package ebit
 
 import (
 	"fmt"
-	"image"
 	"image/color"
-
-	"github.com/dbd/ShellQuest/internal/client"
-	eb "github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-func renderSidebar(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, face *text.GoTextFace, scale float64) {
-	pad := int(8 * scale)
-	lineH := int(20 * scale)
-	x := paneRect.Min.X + pad
-	baseY := paneRect.Min.Y + pad
+func renderSidebar(ctx RenderCtx) {
+	ctx.sidebarImg.Clear()
+	pad := int(8 * ctx.scale)
+	lineH := int(20 * ctx.scale)
+	x := pad
+	baseY := pad
 
-	if frame == nil {
-		drawText(dst, "Loading...", x, baseY, face, colorLightGrey)
+	if !ctx.hasFrame {
+		drawText(ctx.sidebarImg, "Loading...", x, baseY, ctx.face, colorLightGrey)
 		return
 	}
 
 	row := 0
 	line := func(s string, clr color.Color) {
-		drawText(dst, s, x, baseY+row*lineH, face, clr)
+		drawText(ctx.sidebarImg, s, x, baseY+row*lineH, ctx.face, clr)
 		row++
 	}
 
-	for _, a := range frame.Actors {
+	for _, a := range ctx.frame.Actors {
 		if a.IsPlayerControlled {
 			line(a.Name, colorGreen)
 			for _, c := range a.Classes {
@@ -42,12 +38,12 @@ func renderSidebar(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle,
 	}
 
 	line("", colorWhite)
-	line(fmt.Sprintf("Mode:  %s", frame.Mode), colorCyan)
-	line(fmt.Sprintf("Round: %d", frame.Round), colorCyan)
+	line(fmt.Sprintf("Mode:  %s", ctx.frame.Mode), colorCyan)
+	line(fmt.Sprintf("Round: %d", ctx.frame.Round), colorCyan)
 	line("", colorWhite)
 
-	for _, a := range frame.Actors {
-		if a.ID() == frame.CurrentActorFrame.ID() {
+	for _, a := range ctx.frame.Actors {
+		if a.ID() == ctx.frame.CurrentActorFrame.ID() {
 			line(fmt.Sprintf("> %s %d/%d", a.Name, a.HP, a.MaxHP), colorCyan)
 		} else {
 			line(fmt.Sprintf("  %s %d/%d", a.Name, a.HP, a.MaxHP), hpColor(a.HP, a.MaxHP))

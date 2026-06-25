@@ -136,7 +136,7 @@ func main() {
 
 	eb.SetWindowSize(ebit.ScreenWidth, ebit.ScreenHeight)
 	eb.SetWindowTitle("espsq")
-	eg, err := ebit.NewGame(cl)
+	eg, err := ebit.NewGame(cl, csink)
 	if err != nil {
 		log.Fatal(err)
 	}

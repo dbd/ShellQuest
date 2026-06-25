@@ -2,7 +2,6 @@ package ebit
 
 import (
 	"fmt"
-	"image"
 	"image/color"
 
 	"github.com/dbd/ShellQuest/internal/client"
@@ -11,8 +10,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
-	eb "github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type logLine struct {
@@ -20,7 +17,7 @@ type logLine struct {
 	clr  color.Color
 }
 
-func buildLogLines(frame *client.Frame) []logLine {
+func buildLogLines(frame client.Frame) []logLine {
 	var lines []logLine
 	add := func(s string, clr color.Color) {
 		lines = append(lines, logLine{s, clr})
@@ -58,30 +55,33 @@ func buildLogLines(frame *client.Frame) []logLine {
 	return lines
 }
 
-func actorName(frame *client.Frame, id types.ActorID) string {
+func actorName(frame client.Frame, id types.ActorID) string {
 	if af, ok := frame.ActorMap[id]; ok {
 		return af.Name
 	}
 	return "Unknown"
 }
 
-func renderLogs(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, face *text.GoTextFace, scale float64, scroll int) {
-	if frame == nil {
+func renderLogs(ctx RenderCtx) {
+	ctx.logImg.Clear()
+	if !ctx.hasFrame {
 		return
 	}
-	pad := int(8 * scale)
-	lineH := int(20 * scale)
-	x := paneRect.Min.X + pad
-	baseY := paneRect.Min.Y + pad
 
-	maxLines := (paneRect.Max.Y - paneRect.Min.Y - 2*pad) / lineH
+	pad := int(8 * ctx.scale)
+	lineH := int(20 * ctx.scale)
+	x := pad
+	baseY := pad
+
+	h := ctx.logImg.Bounds().Dy()
+	maxLines := (h - 2*pad) / lineH
 	if maxLines < 1 {
 		maxLines = 1
 	}
 
-	lines := buildLogLines(frame)
+	lines := buildLogLines(ctx.frame)
 
-	start := len(lines) - maxLines - scroll
+	start := len(lines) - maxLines - ctx.logScroll
 	if start < 0 {
 		start = 0
 	}
@@ -91,6 +91,6 @@ func renderLogs(dst *eb.Image, frame *client.Frame, paneRect image.Rectangle, fa
 	}
 
 	for i, l := range lines[start:end] {
-		drawText(dst, l.text, x, baseY+i*lineH, face, l.clr)
+		drawText(ctx.logImg, l.text, x, baseY+i*lineH, ctx.face, l.clr)
 	}
 }
