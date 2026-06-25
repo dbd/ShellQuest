@@ -9,11 +9,11 @@ import (
 
 const chordFrames = 6 // ~100ms at 60fps
 
-func (g *Game) handleInput(frame *client.Frame) error {
+func (g *Game) handleInput(frame client.Frame) error {
 	if inpututil.IsKeyJustPressed(eb.KeyEscape) || inpututil.IsKeyJustPressed(eb.KeyQ) {
 		return eb.Termination
 	}
-	if frame == nil || !frame.NeedsInput {
+	if !frame.NeedsInput {
 		g.pendingMove = false
 		return nil
 	}
@@ -55,7 +55,7 @@ func (g *Game) handleInput(frame *client.Frame) error {
 
 	if inpututil.IsKeyJustPressed(eb.KeyPeriod) {
 		if err := g.cl.EndTurn(); err != nil {
-			g.cl.Sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
+			g.sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
 		}
 	}
 	return nil
@@ -63,6 +63,6 @@ func (g *Game) handleInput(frame *client.Frame) error {
 
 func (g *Game) move(dx, dy int) {
 	if err := g.cl.MoveXY(dx, dy); err != nil {
-		g.cl.Sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
+		g.sink.Emit(&trace.EventRaw{Lvl: trace.Error, Name: err.Error()})
 	}
 }

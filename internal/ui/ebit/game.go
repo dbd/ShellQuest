@@ -1,29 +1,27 @@
 package ebit
 
 import (
-	"image/color"
+	"math"
 	"sync/atomic"
 
 	"github.com/dbd/ShellQuest/internal/client"
+	"github.com/dbd/ShellQuest/internal/trace"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type Game struct {
-	face             *text.GoTextFace
-	sheet            *eb.Image
 	cl               *client.Client
+	sink             trace.Sink
 	latestFrame      atomic.Pointer[client.Frame]
-	scale            float64
-	logScroll        int
+	rctx             RenderCtx
 	pendingMove      bool
 	pendingDX        int
 	pendingDY        int
 	pendingMoveTicks int
 }
 
-func NewGame(cl *client.Client) (*Game, error) {
+func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	s := deviceScale()
 	face, err := loadFontFace(16 * s)
 	if err != nil {
@@ -33,37 +31,59 @@ func NewGame(cl *client.Client) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{face: face, sheet: sheet, cl: cl, scale: s}
+	h := int(math.Round(float64(ScreenHeight) * s))
+	g := &Game{
+		cl:   cl,
+		sink: sink,
+		rctx: RenderCtx{
+			face:       face,
+			sheet:      sheet,
+			scale:      s,
+			sidebarImg: eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
+			mapImg:     eb.NewImage(int(math.Round(float64(mapW)*s)), h),
+			logImg:     eb.NewImage(int(math.Round(float64(logW)*s)), h),
+		},
+	}
 	go func() {
 		for {
-			f := cl.Next()
-			g.latestFrame.Store(f)
+			g.latestFrame.Store(cl.Next())
 		}
 	}()
 	return g, nil
 }
 
 func (g *Game) Update() error {
-	frame := g.latestFrame.Load()
+	if fp := g.latestFrame.Load(); fp != nil {
+		g.rctx.frame = *fp
+		g.rctx.hasFrame = true
+	}
 	if inpututil.IsKeyJustPressed(eb.KeyPageUp) {
-		g.logScroll++
+		g.rctx.logScroll++
 	}
-	if inpututil.IsKeyJustPressed(eb.KeyPageDown) && g.logScroll > 0 {
-		g.logScroll--
+	if inpututil.IsKeyJustPressed(eb.KeyPageDown) && g.rctx.logScroll > 0 {
+		g.rctx.logScroll--
 	}
-	return g.handleInput(frame)
+	return g.handleInput(g.rctx.frame)
 }
 
 func (g *Game) Draw(screen *eb.Image) {
-	s := g.scale
-	frame := g.latestFrame.Load()
-	screen.Fill(color.RGBA{R: 15, G: 15, B: 20, A: 255})
+	s := g.rctx.scale
+	screen.Fill(colorBackground)
 
-	renderSidebar(screen, frame, scaledRect(sidebarRect, s), g.face, s)
-	if frame != nil {
-		renderMap(screen, g.sheet, &frame.Map, scaledRect(mapRect, s), s)
+	renderSidebar(g.rctx)
+	screen.DrawImage(g.rctx.sidebarImg, nil)
+
+	if g.rctx.hasFrame {
+		renderMap(g.rctx)
+		op := &eb.DrawImageOptions{}
+		op.GeoM.Translate(math.Round(float64(sidebarW)*s), 0)
+		screen.DrawImage(g.rctx.mapImg, op)
 	}
-	renderLogs(screen, frame, scaledRect(logRect, s), g.face, s, g.logScroll)
+
+	renderLogs(g.rctx)
+	logOp := &eb.DrawImageOptions{}
+	logOp.GeoM.Translate(math.Round(float64(sidebarW+mapW)*s), 0)
+	screen.DrawImage(g.rctx.logImg, logOp)
 }
 
 func (g *Game) Layout(outsideW, outsideH int) (int, int) {

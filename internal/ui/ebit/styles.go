@@ -11,6 +11,7 @@ var (
 	colorYellow      = color.RGBA{R: 0xFF, G: 0xFF, B: 0x00, A: 0xFF} // 226
 	colorCyan        = color.RGBA{R: 0x5F, G: 0xFF, B: 0xFF, A: 0xFF} // 87
 	colorLightGrey   = color.RGBA{R: 0x8A, G: 0x8A, B: 0x8A, A: 0xFF} // 245
+	colorBackground  = color.RGBA{R: 0x1A, G: 0x1D, B: 0x29, A: 0xFF} // #1A1D29
 )
 
 func hpColor(hp, maxHP int) color.Color {
