@@ -118,8 +118,8 @@ func (g *Game) updateCamera() {
 		return
 	}
 	s := g.rctx.scale
-	ts := int(math.Round(float64(tileSize) * s))
-	cs := int(math.Round(float64(borderSlice) * s))
+	ts := int(math.Round(float64(tileSize) * s * tileZoom))
+	cs := int(math.Round(float64(bordersDef.TopLeft.H) * s))
 	mWidth := g.rctx.mapImg.Bounds().Dx()
 	mHeight := g.rctx.mapImg.Bounds().Dy()
 	viewWidth := (mWidth - 2*cs) / ts

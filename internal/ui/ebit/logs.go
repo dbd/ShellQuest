@@ -67,12 +67,12 @@ func renderLogs(ctx RenderCtx) {
 	ctx.logImg.Clear()
 	lw := ctx.logImg.Bounds().Dx()
 	lh := ctx.logImg.Bounds().Dy()
-	drawNineSlice(ctx.logImg, ctx.borders, 0, 0, lw, lh, ctx.scale)
+	drawNineSlice(ctx.logImg, ctx.borders, bordersDef, 0, 0, lw, lh, ctx.scale)
 	if !ctx.hasFrame {
 		return
 	}
 
-	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
 	lineH := int(20 * ctx.scale)
 	x := pad
