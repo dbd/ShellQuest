@@ -29,7 +29,7 @@ func drawText(dst *eb.Image, s string, x, y int, face *text.GoTextFace, clr colo
 }
 
 func renderLine(ctx RenderCtx, s string, clr color.Color, img *eb.Image, row int) int {
-	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
 	lineH := int(20 * ctx.scale)
 	drawText(img, s, pad, pad+row*lineH, ctx.face, clr)

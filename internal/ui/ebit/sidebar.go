@@ -27,8 +27,8 @@ func renderSidebar(ctx RenderCtx) {
 	ctx.sidebarImg.Clear()
 	w := ctx.sidebarImg.Bounds().Dx()
 	h := ctx.sidebarImg.Bounds().Dy()
-	drawNineSlice(ctx.sidebarImg, ctx.borders, 0, 0, w, h, ctx.scale)
-	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	drawNineSlice(ctx.sidebarImg, ctx.borders, bordersDef, 0, 0, w, h, ctx.scale)
+	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
 	lineH := int(20 * ctx.scale)
 	x := pad

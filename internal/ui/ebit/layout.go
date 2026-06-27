@@ -14,6 +14,8 @@ const (
 	mapW         = ScreenWidth - sidebarW - logW - 4*panelGap
 )
 
+const tileZoom = 3.0
+
 func deviceScale() float64 {
 	if m := eb.Monitor(); m != nil {
 		return m.DeviceScaleFactor()

@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -13,14 +12,14 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 	ctx.mapImg.Clear()
 	mw := ctx.mapImg.Bounds().Dx()
 	mh := ctx.mapImg.Bounds().Dy()
-	drawNineSlice(ctx.mapImg, ctx.borders, 0, 0, mw, mh, ctx.scale)
+	drawNineSlice(ctx.mapImg, ctx.borders, bordersDef, 0, 0, mw, mh, ctx.scale)
 	if !ctx.hasFrame || ctx.frame.Map.World == nil {
 		return
 	}
 
 	world := ctx.frame.Map.World
-	ts := int(math.Round(float64(tileSize) * ctx.scale))
-	cs := int(math.Round(float64(borderSlice) * ctx.scale))
+	ts := int(math.Round(float64(tileSize) * ctx.scale * tileZoom))
+	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	innerRight := mw - cs
 	innerBottom := mh - cs
 
@@ -40,10 +39,17 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			if px+ts > innerRight || py+ts > innerBottom {
 				continue
 			}
-			if world.IsOpaque(types.Pos{X: x, Y: y}) {
-				drawDungeonTile(ctx.mapImg, ctx.dungeonSheet, wallTileID(world, x, y), px, py, ctx.scale)
-			} else {
-				drawTile(ctx.mapImg, ctx.sheet, tileFloor, px, py, ctx.scale)
+			switch {
+			case !world.IsOpaque(types.Pos{X: x, Y: y}):
+				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Floor, px, py, ctx.scale*tileZoom)
+			case !world.IsOpaque(types.Pos{X: x, Y: y + 1}):
+				if !world.IsOpaque(types.Pos{X: x, Y: y - 1}) {
+					drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.WallHalf, px, py, ctx.scale*tileZoom)
+				} else {
+					drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Wall, px, py, ctx.scale*tileZoom)
+				}
+			default:
+				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.WallTop, px, py, ctx.scale*tileZoom)
 			}
 		}
 	}
@@ -69,11 +75,11 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			}
 			switch g {
 			case '@':
-				drawTile(ctx.mapImg, ctx.sheet, tilePlayer, px, py, ctx.scale)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Player, px, py, ctx.scale*tileZoom)
 			case 'E':
-				drawTile(ctx.mapImg, ctx.sheet, tileEnemy, px, py, ctx.scale)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Enemy, px, py, ctx.scale*tileZoom)
 			case 'x':
-				drawTile(ctx.mapImg, ctx.sheet, tileDead, px, py, ctx.scale)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Dead, px, py, ctx.scale*tileZoom)
 			}
 		}
 	}
@@ -110,21 +116,4 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			}
 		}
 	}
-}
-
-func wallTileID(world *world.World, x, y int) tileID {
-	mask := 0
-	if world.IsOpaque(types.Pos{X: x, Y: y - 1}) {
-		mask |= 1
-	}
-	if world.IsOpaque(types.Pos{X: x + 1, Y: y}) {
-		mask |= 2
-	}
-	if world.IsOpaque(types.Pos{X: x, Y: y + 1}) {
-		mask |= 4
-	}
-	if world.IsOpaque(types.Pos{X: x - 1, Y: y}) {
-		mask |= 8
-	}
-	return tileID(mask)
 }
