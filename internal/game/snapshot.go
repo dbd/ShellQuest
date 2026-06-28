@@ -34,6 +34,7 @@ type ActorSnapshot struct {
 	ActivateableFeatures []FeatureSnapshot
 	Classes              []ClassSnapshot
 	Inventory            []InventoryItem
+	Stats                types.Stats
 }
 
 type InventoryItem struct {
@@ -108,6 +109,7 @@ func (g *Game) Snapshot() Snapshot {
 			Effects:        effects,
 			TurnBudget:     a.TurnBudget(),
 			SpellSlots:     a.SpellSlotsRemaining(),
+			Stats:          a.Stats(),
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
 			ws := WeaponSnapshot{

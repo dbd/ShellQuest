@@ -42,6 +42,14 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	ui, err := loadUi()
+	if err != nil {
+		return nil, err
+	}
+	statsSheet, err := loadStats()
+	if err != nil {
+		return nil, err
+	}
 	h := int(math.Round(float64(ScreenHeight-2*panelGap) * s))
 	g := &Game{
 		cl:   cl,
@@ -51,6 +59,8 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 			sheet:        sheet,
 			dungeonSheet: dungeon,
 			borders:      borders,
+			ui:           ui,
+			stats:        statsSheet,
 			scale:        s,
 			sidebarImg:   eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
 			mapImg:       eb.NewImage(int(math.Round(float64(mapW)*s)), h),

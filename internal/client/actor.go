@@ -23,6 +23,7 @@ type ActorFrame struct {
 	ActivatableFeatures []game.FeatureSnapshot
 	Classes             []game.ClassSnapshot
 	Inventory           []game.InventoryItem
+	Stats               types.Stats
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }

@@ -76,12 +76,13 @@ func main() {
 		seed := rand.NewUInt64()
 		rng := rand.NewSeeded(seed)
 		spec := types.WorldGenerationSpec{
-			Width:      60,
-			Height:     60,
-			FillRatio:  0.40,
-			Iterations: 6,
-			Algo:       types.WorldCellularAutomata,
-			Seed:       seed,
+			Width:          60,
+			Height:         60,
+			FillRatio:      0.40,
+			Iterations:     6,
+			Algo:           types.WorldCellularAutomata,
+			Seed:           seed,
+			PostProcessors: []types.WorldGenerationPostProcessor{types.ThreeSideDelete},
 		}
 		gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}
 		gw, err := gen.Generate()

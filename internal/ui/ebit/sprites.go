@@ -20,9 +20,9 @@ func (s Sprite) rect() image.Rectangle {
 // DungeonSheet defines the 3-tile dungeon sprite sheet.
 type DungeonSheet struct {
 	Floor    Sprite
+	FloorOne Sprite
 	Wall     Sprite
-	WallTop  Sprite
-	WallHalf Sprite
+	Top      Sprite
 }
 
 // NineSlice defines a 9-part border sprite sheet.
@@ -38,18 +38,45 @@ type NineSlice struct {
 	BottomRight Sprite
 }
 
-// CharSheet defines character sprites.
-type CharSheet struct {
+// CharacterSheet defines character sprites.
+type CharacterSheet struct {
 	Player Sprite
 	Enemy  Sprite
 	Dead   Sprite
 }
 
+// UiSheet defines ui element sprites
+type UiSheet struct {
+	Shield Sprite
+}
+
+// StatsSheet defines ui element sprites
+type StatsSheet struct {
+	Str Sprite
+	Con Sprite
+	Wis Sprite
+	Dex Sprite
+	Cha Sprite
+	Int Sprite
+}
+
+var statsDef = StatsSheet{
+	Wis: Sprite{X: 0, Y: 0, W: 32, H: 32},
+	Str: Sprite{X: 32, Y: 0, W: 32, H: 32},
+	Int: Sprite{X: 64, Y: 0, W: 32, H: 32},
+	Dex: Sprite{X: 96, Y: 0, W: 32, H: 32},
+	Con: Sprite{X: 0, Y: 32, W: 32, H: 32},
+	Cha: Sprite{X: 32, Y: 32, W: 32, H: 32},
+}
+
+var uiDef = UiSheet{
+	Shield: Sprite{X: 0, Y: 0, W: 16, H: 16},
+}
 var dungeonDef = DungeonSheet{
 	Floor:    Sprite{X: 0, Y: 0, W: 16, H: 16},
-	Wall:     Sprite{X: 16, Y: 0, W: 16, H: 16},
-	WallTop:  Sprite{X: 32, Y: 0, W: 16, H: 16},
-	WallHalf: Sprite{X: 48, Y: 0, W: 16, H: 16},
+	FloorOne: Sprite{X: 16, Y: 0, W: 16, H: 16},
+	Wall:     Sprite{X: 32, Y: 0, W: 16, H: 16},
+	Top:      Sprite{X: 16, Y: 32, W: 16, H: 16},
 }
 
 var bordersDef = NineSlice{
@@ -64,10 +91,10 @@ var bordersDef = NineSlice{
 	BottomRight: Sprite{X: 32, Y: 32, W: 16, H: 16},
 }
 
-var charsDef = CharSheet{
-	Player: Sprite{X: 32, Y: 0, W: 16, H: 16},
-	Enemy:  Sprite{X: 48, Y: 0, W: 16, H: 16},
-	Dead:   Sprite{X: 64, Y: 0, W: 16, H: 16},
+var charsDef = CharacterSheet{
+	Player: Sprite{X: 0, Y: 0, W: 16, H: 32},
+	Enemy:  Sprite{X: 16, Y: 0, W: 16, H: 32},
+	Dead:   Sprite{X: 32, Y: 0, W: 16, H: 32},
 }
 
 func loadSheet() (*eb.Image, error) {
@@ -96,6 +123,30 @@ func loadBorders() (*eb.Image, error) {
 
 func loadDungeon() (*eb.Image, error) {
 	f, err := assetFS.Open("assets/sprites/dungeon-double.png")
+	if err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	return eb.NewImageFromImage(img), f.Close()
+}
+
+func loadUi() (*eb.Image, error) {
+	f, err := assetFS.Open("assets/sprites/ui.png")
+	if err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	return eb.NewImageFromImage(img), f.Close()
+}
+
+func loadStats() (*eb.Image, error) {
+	f, err := assetFS.Open("assets/sprites/stats.png")
 	if err != nil {
 		return nil, err
 	}
