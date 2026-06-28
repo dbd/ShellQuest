@@ -14,6 +14,8 @@ type RenderCtx struct {
 	sheet            *eb.Image
 	dungeonSheet     *eb.Image
 	borders          *eb.Image
+	ui               *eb.Image
+	stats            *eb.Image
 	scale            float64
 	logScroll        int
 	sidebarImg       *eb.Image

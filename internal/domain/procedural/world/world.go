@@ -15,10 +15,11 @@ type WorldGenerator struct {
 }
 
 type GeneratedWorld struct {
-	Spaces       []domain_world.Space
-	World        *domain_world.World
-	WallDistance map[types.Pos]int
-	Rng          rand.RNG
+	Spaces         []domain_world.Space
+	World          *domain_world.World
+	WallDistance   map[types.Pos]int
+	Rng            rand.RNG
+	PostProcessors []types.WorldGenerationPostProcessor
 }
 
 func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
@@ -36,7 +37,8 @@ func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	for _, s := range g.Spaces {
 		maps.Copy(wd, s.WallDistances)
 	}
-	gw := GeneratedWorld{Spaces: g.Spaces, World: w, WallDistance: wd, Rng: g.Rng}
+	gw := GeneratedWorld{Spaces: g.Spaces, World: w, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
 	gw.ConnectSpaces()
+	gw.postProcessors()
 	return gw, err
 }

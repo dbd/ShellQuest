@@ -43,13 +43,9 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			case !world.IsOpaque(types.Pos{X: x, Y: y}):
 				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Floor, px, py, ctx.scale*tileZoom)
 			case !world.IsOpaque(types.Pos{X: x, Y: y + 1}):
-				if !world.IsOpaque(types.Pos{X: x, Y: y - 1}) {
-					drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.WallHalf, px, py, ctx.scale*tileZoom)
-				} else {
-					drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Wall, px, py, ctx.scale*tileZoom)
-				}
+				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Wall, px, py, ctx.scale*tileZoom)
 			default:
-				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.WallTop, px, py, ctx.scale*tileZoom)
+				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Top, px, py, ctx.scale*tileZoom)
 			}
 		}
 	}
@@ -75,11 +71,11 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			}
 			switch g {
 			case '@':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Player, px, py, ctx.scale*tileZoom)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Player, px, py-48, ctx.scale*tileZoom)
 			case 'E':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Enemy, px, py, ctx.scale*tileZoom)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Enemy, px, py-48, ctx.scale*tileZoom)
 			case 'x':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Dead, px, py, ctx.scale*tileZoom)
+				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Dead, px, py-48, ctx.scale*tileZoom)
 			}
 		}
 	}

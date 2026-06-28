@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
@@ -263,6 +264,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			ActivatableFeatures: features,
 			Classes:             classes,
 			Inventory:           inventory,
+			Stats:               a.Stats,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {
@@ -271,7 +273,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		c.frame.Actors = append(c.frame.Actors, fa)
 	}
 	w := snap.WorldSnapshot
-	if w.Spec != c.cachedWorldSpec {
+	if !reflect.DeepEqual(w.Spec, c.cachedWorldSpec) {
 		gen := pcg_world.WorldGenerator{Spec: w.Spec, Rng: rand.NewSeeded(w.Spec.Seed)}
 		gw, _ := gen.Generate()
 		c.cachedWorld = gw.World
