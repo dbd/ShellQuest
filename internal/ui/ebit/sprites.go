@@ -71,9 +71,10 @@ var statsDef = StatsSheet{
 	Cha: Sprite{X: 32, Y: 32, W: 32, H: 32},
 }
 
-var uiDef = UiSheet{
-	Shield: Sprite{X: 0, Y: 0, W: 16, H: 16},
-}
+// var uiDef = UiSheet{
+// 	Shield: Sprite{X: 0, Y: 0, W: 16, H: 16},
+// }
+
 var dungeonDef = DungeonSheet{
 	Floor:    Sprite{X: 0, Y: 0, W: 16, H: 16},
 	FloorOne: Sprite{X: 16, Y: 0, W: 16, H: 16},
