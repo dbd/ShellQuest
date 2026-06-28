@@ -9,15 +9,18 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-func renderStatLine(ctx RenderCtx, icon Sprite, label string, value int, row int) int {
+func renderStatLine(ctx RenderCtx, xStart int, icon Sprite, label string, value int, row int) {
+	lineH := int(20 * ctx.scale)
+	y := int(math.Round(float64(bordersDef.TopLeft.H)*ctx.scale)) + int(math.Round(4*ctx.scale)) + row*lineH
+	drawIconText(ctx.sidebarImg, ctx.stats, icon, fmt.Sprintf("%s %d", label, value), xStart, y, lineH, ctx.face, colorBackground)
+}
+
+func renderStatPair(ctx RenderCtx, icon0 Sprite, label0 string, val0 int, icon1 Sprite, label1 string, val1 int, row int) int {
 	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
-	lineH := int(20 * ctx.scale)
-	iconScale := float64(lineH) / float64(icon.W)
-	iconPx := int(math.Round(float64(icon.W) * iconScale))
-	y := pad + row*lineH
-	drawSprite(ctx.sidebarImg, ctx.stats, icon, pad, y, iconScale)
-	drawText(ctx.sidebarImg, fmt.Sprintf("%s %d", label, value), pad+iconPx+int(math.Round(4*ctx.scale)), y, ctx.face, colorBackground)
+	colW := (ctx.sidebarImg.Bounds().Dx() - 2*pad) / 2
+	renderStatLine(ctx, pad, icon0, label0, val0, row)
+	renderStatLine(ctx, pad+colW, icon1, label1, val1, row)
 	return row + 1
 }
 
@@ -27,12 +30,9 @@ func renderPlayerStats(ctx RenderCtx, a client.ActorFrame) int {
 	for _, c := range a.Classes {
 		row = renderLine(ctx, fmt.Sprintf("  %s %d", c.Name, c.Level), colorBackground, ctx.sidebarImg, row)
 	}
-	row = renderStatLine(ctx, statsDef.Str, "STR", a.Stats.Str, row)
-	row = renderStatLine(ctx, statsDef.Dex, "DEX", a.Stats.Dex, row)
-	row = renderStatLine(ctx, statsDef.Con, "CON", a.Stats.Con, row)
-	row = renderStatLine(ctx, statsDef.Int, "INT", a.Stats.Int, row)
-	row = renderStatLine(ctx, statsDef.Wis, "WIS", a.Stats.Wis, row)
-	row = renderStatLine(ctx, statsDef.Cha, "CHA", a.Stats.Cha, row)
+	row = renderStatPair(ctx, statsDef.Str, "STR", a.Stats.Str, statsDef.Dex, "DEX", a.Stats.Dex, row)
+	row = renderStatPair(ctx, statsDef.Con, "CON", a.Stats.Con, statsDef.Int, "INT", a.Stats.Int, row)
+	row = renderStatPair(ctx, statsDef.Wis, "WIS", a.Stats.Wis, statsDef.Cha, "CHA", a.Stats.Cha, row)
 
 	row = renderLine(ctx, fmt.Sprintf("HP: %d/%d", a.HP, a.MaxHP), colorBackground, ctx.sidebarImg, row)
 	if a.Weapon.Name != "" {

@@ -2,10 +2,12 @@ package ebit
 
 import (
 	"image"
+	"image/color"
 	_ "image/png"
 	"math"
 
 	eb "github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 // Sprite is a source region within a sprite sheet.
@@ -155,6 +157,13 @@ func loadStats() (*eb.Image, error) {
 		return nil, err
 	}
 	return eb.NewImageFromImage(img), f.Close()
+}
+
+func drawIconText(dst, sheet *eb.Image, icon Sprite, s string, x, y, iconH int, face *text.GoTextFace, clr color.Color) {
+	iconScale := float64(iconH) / float64(icon.W)
+	iconPx := int(math.Round(float64(icon.W) * iconScale))
+	drawSprite(dst, sheet, icon, x, y, iconScale)
+	drawText(dst, s, x+iconPx+4, y, face, clr)
 }
 
 func drawSprite(dst, sheet *eb.Image, s Sprite, px, py int, scale float64) {
