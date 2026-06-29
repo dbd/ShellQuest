@@ -21,7 +21,7 @@ func (w *World) Print(actorLabels map[types.ActorID]rune) string {
 				} else {
 					sb.WriteRune('@')
 				}
-			} else if _, ok := w.Blocked[p]; ok {
+			} else if w.Tiles[p].Blocked {
 				sb.WriteRune('#')
 			} else {
 				sb.WriteRune('·')

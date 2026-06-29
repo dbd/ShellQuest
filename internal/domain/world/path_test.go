@@ -49,7 +49,7 @@ func TestPath_AroundWall(t *testing.T) {
 		t.Errorf("expected path to end at %v, got %v", to, path[len(path)-1])
 	}
 	for _, p := range path {
-		if _, blocked := w.Blocked[p]; blocked {
+		if w.Tiles[p].Blocked {
 			t.Errorf("path passes through blocked tile %v", p)
 		}
 	}

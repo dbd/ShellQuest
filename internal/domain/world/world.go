@@ -13,8 +13,7 @@ type World struct {
 	ID            types.AreaID
 	Width, Height int
 
-	Opaque  map[types.Pos]struct{}
-	Blocked map[types.Pos]struct{}
+	Tiles map[types.Pos]types.Tile
 
 	ActorPos map[types.ActorID]types.Pos
 	Occupant map[types.Pos]types.ActorID
@@ -23,12 +22,18 @@ type World struct {
 }
 
 func New(width, height int) *World {
+	tiles := make(map[types.Pos]types.Tile)
+	for y := range height {
+		for x := range width {
+			p := types.Pos{X: x, Y: y}
+			tiles[p] = types.Tile{Pos: p, Type: types.TileFloor}
+		}
+	}
 	return &World{
 		ID:       types.NewAreaID(),
 		Width:    width,
 		Height:   height,
-		Opaque:   make(map[types.Pos]struct{}),
-		Blocked:  make(map[types.Pos]struct{}),
+		Tiles:    tiles,
 		ActorPos: make(map[types.ActorID]types.Pos),
 		Occupant: make(map[types.Pos]types.ActorID),
 	}
@@ -53,8 +58,12 @@ func NewSimpleWorld() *World {
 }
 
 func (w *World) SetWall(p types.Pos) {
-	w.Opaque[p] = struct{}{}
-	w.Blocked[p] = struct{}{}
+	w.Tiles[p] = types.Tile{
+		Pos:     p,
+		Type:    types.TileWall,
+		Blocked: true,
+		Opaque:  true,
+	}
 }
 
 func (w *World) Bounds() (height, width int) {
@@ -62,16 +71,28 @@ func (w *World) Bounds() (height, width int) {
 }
 
 func (w *World) SetFloor(p types.Pos) {
-	delete(w.Opaque, p)
-	delete(w.Blocked, p)
+	w.Tiles[p] = types.Tile{
+		Pos:     p,
+		Type:    types.TileFloor,
+		Blocked: false,
+		Opaque:  false,
+	}
 }
 
 func (w *World) SetVoid(p types.Pos) {
-	w.Blocked[p] = struct{}{}
-	delete(w.Blocked, p)
+	w.Tiles[p] = types.Tile{
+		Pos:     p,
+		Type:    types.TileVoid,
+		Blocked: false,
+		Opaque:  false,
+	}
 }
 
 func (w *World) ClearTile(p types.Pos) {
-	delete(w.Opaque, p)
-	delete(w.Blocked, p)
+	w.Tiles[p] = types.Tile{
+		Pos:     p,
+		Type:    types.TileUnknown,
+		Blocked: false,
+		Opaque:  false,
+	}
 }

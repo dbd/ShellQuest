@@ -12,9 +12,11 @@ type Tile struct {
 type TileType string
 
 const (
-	TileFloor  TileType = "tile.floor"
-	TileGround TileType = "tile.ground"
-	TileWall   TileType = "tile.wall"
+	TileUnknown TileType = "tile.unknown"
+	TileVoid    TileType = "tile.void"
+	TileFloor   TileType = "tile.floor"
+	TileGround  TileType = "tile.ground"
+	TileWall    TileType = "tile.wall"
 )
 
 type TileKey struct {
