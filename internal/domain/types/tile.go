@@ -25,14 +25,16 @@ type TileKey struct {
 }
 
 const (
-	// Starts in the top left corner and goes clockwise, this
+	// Starts in the top left corner and reads row by row, this
 	// is the same pattern as Pos.Adjacent8
 	MaskNW = 1 << iota
 	MaskN
 	MaskNE
-	MaskE
-	MaskSE
-	MaskS
-	MaskSW
 	MaskW
+	MaskE
+	MaskSW
+	MaskS
+	MaskSE
 )
+
+var TileMasks = [8]int{MaskNW, MaskN, MaskNE, MaskW, MaskE, MaskSW, MaskS, MaskSE}
