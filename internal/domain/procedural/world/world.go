@@ -40,5 +40,6 @@ func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	gw := GeneratedWorld{Spaces: g.Spaces, World: w, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
 	gw.ConnectSpaces()
 	gw.postProcessors()
+	w.UpdateTiles(g.Spec.Seed)
 	return gw, err
 }
