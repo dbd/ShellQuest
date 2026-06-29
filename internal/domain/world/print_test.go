@@ -59,7 +59,8 @@ func TestPrint_ActorWithoutLabel_FallsBackToAt(t *testing.T) {
 
 func TestPrint_BlockedCell(t *testing.T) {
 	w := New(3, 3)
-	w.Blocked[types.Pos{X: 1, Y: 1}] = struct{}{}
+	p := types.Pos{X: 1, Y: 1}
+	w.Tiles[p] = types.Tile{Pos: p, Blocked: true}
 	out := w.Print(nil)
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
 	if ch := runeAt(lines[1], 1); ch != '#' {

@@ -18,16 +18,14 @@ func (w *World) IsPassable(p types.Pos) bool {
 	if !w.InBounds(p) {
 		return false
 	}
-	_, ok := w.Blocked[p]
-	return !ok
+	return !w.Tiles[p].Blocked
 }
 
 func (w *World) IsOpaque(p types.Pos) bool {
 	if !w.InBounds(p) {
 		return true // Out of bounds blocks sight
 	}
-	_, ok := w.Opaque[p]
-	return ok
+	return w.Tiles[p].Opaque
 }
 
 func (w *World) PosOf(id types.ActorID) (types.Pos, bool) {
