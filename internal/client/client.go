@@ -28,7 +28,6 @@ const (
 type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
-	Glyphs        [][]rune
 	World         *domain_world.World
 }
 
@@ -265,6 +264,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			Classes:             classes,
 			Inventory:           inventory,
 			Stats:               a.Stats,
+			Species:             a.Species,
 		}
 		c.frame.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {
@@ -279,34 +279,10 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		c.cachedWorld = gw.World
 		c.cachedWorldSpec = w.Spec
 	}
-	glyphs := make([][]rune, w.Spec.Height)
-	for y := range glyphs {
-		glyphs[y] = make([]rune, w.Spec.Width)
-		for x := range glyphs[y] {
-			glyphs[y][x] = '·'
-		}
-	}
-	for id, pos := range w.ActorPos {
-		if pos.Y >= w.Spec.Height || pos.X >= w.Spec.Width {
-			// out of bounds
-			continue
-		}
-		a := snap.Actors[id]
-		_, isLocal := c.playerIds[id]
-		switch {
-		case a.Dead:
-			glyphs[pos.Y][pos.X] = 'x'
-		case isLocal:
-			glyphs[pos.Y][pos.X] = '@'
-		default:
-			glyphs[pos.Y][pos.X] = 'E'
-		}
-	}
 	c.cachedWorld.ActorPos = w.ActorPos
 	c.frame.Map = MapFrame{
 		Width:    w.Spec.Width,
 		Height:   w.Spec.Height,
-		Glyphs:   glyphs,
 		ActorPos: w.ActorPos,
 		World:    c.cachedWorld,
 	}

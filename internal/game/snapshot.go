@@ -35,6 +35,7 @@ type ActorSnapshot struct {
 	Classes              []ClassSnapshot
 	Inventory            []InventoryItem
 	Stats                types.Stats
+	Species              types.SpeciesKey
 }
 
 type InventoryItem struct {
@@ -110,6 +111,7 @@ func (g *Game) Snapshot() Snapshot {
 			TurnBudget:     a.TurnBudget(),
 			SpellSlots:     a.SpellSlotsRemaining(),
 			Stats:          a.Stats(),
+			Species:        a.Species(),
 		}
 		if wpn := a.EquippedWeapon(); wpn != nil {
 			ws := WeaponSnapshot{

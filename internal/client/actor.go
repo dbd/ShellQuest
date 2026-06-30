@@ -24,6 +24,7 @@ type ActorFrame struct {
 	Classes             []game.ClassSnapshot
 	Inventory           []game.InventoryItem
 	Stats               types.Stats
+	Species             types.SpeciesKey
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }
