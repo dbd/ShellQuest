@@ -26,7 +26,7 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 			pos := types.Pos{X: worldX, Y: worldY}
 			isCursor := ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y
 			_, isAOE := ctx.HighlightedTiles[pos]
-			actorID, hasActor := m.World.Occupant[pos]
+			actorID, hasActor := m.Occupant[pos]
 
 			if isCursor {
 				b.WriteString(CursorStyle.Render("X"))
