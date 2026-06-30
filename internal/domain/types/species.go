@@ -10,6 +10,8 @@ const (
 	SpeciesElfDrow SpeciesKey = "species.elf.drow"
 	SpeciesElfHigh SpeciesKey = "species.elf.high"
 	SpeciesElfWood SpeciesKey = "species.elf.wood"
+
+	SpeciesGoblin SpeciesKey = "species.goblin"
 )
 
 type Language string
