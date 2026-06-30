@@ -116,6 +116,7 @@ func NewGoblin(factory *state.Factory) (*state.Actor, error) {
 		"baseMoveSpeed": 30,
 		"cr":            10,
 		"groups":        []types.GroupKey{types.GroupKeyGoblin},
+		"species":       types.SpeciesGoblin,
 	}
 	return NewActor(factory, ac)
 }
