@@ -83,7 +83,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.rctx.inventoryList.SetWidth((m.width - 4) / 3)
 		m.updateCamera()
 	case frameMsg:
+		if m.frame != nil {
+			msg.frame.Log = append(m.frame.Log, msg.frame.Log...)
+		}
 		m.frame = msg.frame
+		m.cl.SetFrame(msg.frame)
 		m.rctx.frame = *m.frame
 		m.updateCamera()
 		return m, waitForFrame(m.cl)

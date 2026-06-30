@@ -28,6 +28,7 @@ const (
 type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
+	Occupant      map[types.Pos]types.ActorID
 	World         *domain_world.World
 }
 
@@ -84,19 +85,25 @@ func (c *Client) Next() *Frame {
 	evt := <-c.evts
 	switch e := evt.(type) {
 	case game.EventSnapshot:
-		c.applySnapshot(e.Snapshot)
+		return c.buildFrame(e.Snapshot)
 	case game.EventPrompt:
-		c.applySnapshot(e.Snapshot)
-		c.frame.PromptPending = true
-		c.frame.PromptCtx = e.Prompt
-		c.frame.PromptActorID = e.ActorID
+		f := c.buildFrame(e.Snapshot)
+		f.PromptPending = true
+		f.PromptCtx = e.Prompt
+		f.PromptActorID = e.ActorID
+		return f
 	case game.EventReaction:
-		c.applySnapshot(e.Snapshot)
-		c.frame.ReactionPending = true
-		c.frame.ReactionOptions = e.ReactionOptions
-		c.frame.ReactionTrigger = e.Trigger
+		f := c.buildFrame(e.Snapshot)
+		f.ReactionPending = true
+		f.ReactionOptions = e.ReactionOptions
+		f.ReactionTrigger = e.Trigger
+		return f
 	}
 	return c.frame
+}
+
+func (c *Client) SetFrame(f *Frame) {
+	c.frame = f
 }
 
 func (c *Client) send(cmd game.Command) {
@@ -215,24 +222,24 @@ func (c *Client) IsPlayerTurn() bool {
 	return ok
 }
 
-func (c *Client) applySnapshot(snap game.Snapshot) {
+func (c *Client) buildFrame(snap game.Snapshot) *Frame {
+	f := &Frame{Registry: registry.GlobalRegistry}
 	var order []types.ActorID
 	switch snap.Mode {
 	case game.CombatMode:
 		c.currentActor = snap.Combat.Current
-		c.frame.Round = snap.Combat.Round
-		c.frame.Mode = "Combat"
+		f.Round = snap.Combat.Round
+		f.Mode = "Combat"
 		order = snap.Combat.Order
 	case game.ExplorationMode:
 		c.currentActor = snap.Exploration.Current
-		c.frame.Round = 0
-		c.frame.Mode = "Exploration"
+		f.Round = 0
+		f.Mode = "Exploration"
 		order = snap.Exploration.Order
 	}
 	_, needsInput := c.playerIds[c.currentActor]
-	c.frame.NeedsInput = needsInput
-	c.frame.Actors = c.frame.Actors[:0]
-	c.frame.ActorMap = make(map[types.ActorID]ActorFrame)
+	f.NeedsInput = needsInput
+	f.ActorMap = make(map[types.ActorID]ActorFrame, len(order))
 	for _, id := range order {
 		a, ok := snap.Actors[id]
 		if !ok {
@@ -266,11 +273,11 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 			Stats:               a.Stats,
 			Species:             a.Species,
 		}
-		c.frame.ActorMap[a.ID] = fa
+		f.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {
-			c.frame.CurrentActorFrame = fa
+			f.CurrentActorFrame = fa
 		}
-		c.frame.Actors = append(c.frame.Actors, fa)
+		f.Actors = append(f.Actors, fa)
 	}
 	w := snap.WorldSnapshot
 	if !reflect.DeepEqual(w.Spec, c.cachedWorldSpec) {
@@ -280,15 +287,15 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		c.cachedWorldSpec = w.Spec
 	}
 	c.cachedWorld.ActorPos = w.ActorPos
-	c.cachedWorld.Occupant = w.Occupant
-	c.frame.Map = MapFrame{
+	f.Map = MapFrame{
 		Width:    w.Spec.Width,
 		Height:   w.Spec.Height,
 		ActorPos: w.ActorPos,
+		Occupant: w.Occupant,
 		World:    c.cachedWorld,
 	}
-
-	c.frame.Log = append(c.frame.Log, snap.LogEvents...)
+	f.Log = snap.LogEvents
+	return f
 }
 
 func (c *Client) PlayerPos() (types.Pos, bool) {
