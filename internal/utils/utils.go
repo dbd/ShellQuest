@@ -104,6 +104,10 @@ func String(params map[string]any, key string, def string) (string, error) {
 	}
 	s, ok := v.(string)
 	if !ok {
+		rv := reflect.ValueOf(v)
+		if rv.Kind() == reflect.String {
+			return rv.String(), nil
+		}
 		return "", fmt.Errorf("param %q: expected string, got %T", key, v)
 	}
 	return s, nil
