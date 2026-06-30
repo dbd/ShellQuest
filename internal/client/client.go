@@ -280,6 +280,7 @@ func (c *Client) applySnapshot(snap game.Snapshot) {
 		c.cachedWorldSpec = w.Spec
 	}
 	c.cachedWorld.ActorPos = w.ActorPos
+	c.cachedWorld.Occupant = w.Occupant
 	c.frame.Map = MapFrame{
 		Width:    w.Spec.Width,
 		Height:   w.Spec.Height,
