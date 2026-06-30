@@ -10,9 +10,9 @@ Save/load is not a concern — the world is fully regenerated from seed on load,
 
 ---
 
-## Phase 1: World Generation
+## Phase 1: World Generation ✓
 
-### 1. Update `internal/domain/types/tile.go`
+### 1. Update `internal/domain/types/tile.go` ✓
 
 Add mask bit constants and flesh out the struct:
 
@@ -38,7 +38,7 @@ type Tile struct {
 }
 ```
 
-### 2. Replace Opaque/Blocked maps on World (`internal/domain/world/world.go`)
+### 2. Replace Opaque/Blocked maps on World (`internal/domain/world/world.go`) ✓
 
 Remove `Opaque map[Pos]struct{}` and `Blocked map[Pos]struct{}`. Add `Tiles map[Pos]Tile`.
 
@@ -55,7 +55,7 @@ Update queries in `internal/domain/world/query.go`:
 Add accessor:
 - `TileAt(p Pos) Tile` → returns tile or zero-value with `Opaque: true` for out-of-bounds
 
-### 3. Add tile mask + variant computation
+### 3. Add tile mask + variant computation ✓
 
 New file `internal/domain/world/tiles.go`:
 
@@ -89,7 +89,7 @@ func computeVariant(seed uint64, p Pos) float32 {
 }
 ```
 
-### 4. Call from `Generate()` (`internal/domain/procedural/world/world.go`)
+### 4. Call from `Generate()` (`internal/domain/procedural/world/world.go`) ✓
 
 After all postprocessors have run, before returning:
 
@@ -97,7 +97,7 @@ After all postprocessors have run, before returning:
 world.ComputeAllTiles(gw.World, g.Spec.Seed)
 ```
 
-### 5. Fix compilation fallout
+### 5. Fix compilation fallout ✓
 
 Files that reference `w.Opaque` or `w.Blocked` directly (not via `IsOpaque`/`IsBlocked`):
 - `internal/domain/world/space.go` — check for direct map access
@@ -106,9 +106,9 @@ Files that reference `w.Opaque` or `w.Blocked` directly (not via `IsOpaque`/`IsB
 
 ---
 
-## Phase 2: TUI Simplification
+## Phase 2: TUI Simplification ✓
 
-### 1. Client layer — remove Glyphs, add Species (`internal/client/`)
+### 1. Client layer — remove Glyphs, add Species (`internal/client/`) ✓
 
 `MapFrame`: delete `Glyphs [][]rune`.
 
@@ -118,7 +118,7 @@ Files that reference `w.Opaque` or `w.Blocked` directly (not via `IsOpaque`/`IsB
 - Delete the glyph-building loop entirely (the `glyphs := make(...)` block and everything in it).
 - In the actor-frame-building loop, populate `Species` from `a.Species` (or equivalent snapshot field).
 
-### 2. Replace recursive wall border computation (`internal/ui/tui/mapview.go`)
+### 2. Replace recursive wall border computation (`internal/ui/tui/mapview.go`) ✓
 
 Delete entirely:
 - `borderCache` type
@@ -137,7 +137,7 @@ Add `wallCharFromMask(w *world.World, pos types.Pos) string`:
 - For the all-4-cardinal case, use diagonal bits (`mask >> 4`) for corner/cross selection.
 - No recursion. No cycle detection needed.
 
-### 3. Update `renderMap` in TUI
+### 3. Update `renderMap` in TUI ✓
 
 Replace the Glyphs iteration with two passes:
 
@@ -149,6 +149,10 @@ Replace the Glyphs iteration with two passes:
 - `actorID → frame.ActorMap[actorID]`
 - Dead actor: dead sprite/char directly
 - Live actor: look up `map[types.SpeciesKey]string`
+
+### 4. Update `cmd/printworld` ✓
+
+Replace `tui.GetWallBorderCharacter` call with `tui.WallTiles` map lookup using the tile's stored mask.
 
 ---
 

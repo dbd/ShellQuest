@@ -53,7 +53,7 @@ func main() {
 				}
 			}
 			if w.IsOpaque(pos) {
-				fmt.Print(tui.GetWallBorderCharacter(w, x, y))
+				fmt.Print(tui.WallTiles[types.TileKey{Type: types.TileWall, Mask: w.Tiles[pos].Mask}])
 			} else {
 				char := "·"
 				if op, ok := gw.WallDistance[pos]; ok {
