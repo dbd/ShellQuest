@@ -39,45 +39,24 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 			if px+ts > innerRight || py+ts > innerBottom {
 				continue
 			}
-			switch {
-			case !world.IsOpaque(types.Pos{X: x, Y: y}):
-				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Floor, px, py, ctx.scale*tileZoom)
-			case !world.IsOpaque(types.Pos{X: x, Y: y + 1}):
-				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Wall, px, py, ctx.scale*tileZoom)
-			default:
-				drawSprite(ctx.mapImg, ctx.dungeonSheet, dungeonDef.Top, px, py, ctx.scale*tileZoom)
-			}
+			pos := types.Pos{X: x, Y: y}
+			drawSprite(ctx.mapImg, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
 		}
 	}
 
-	// glyph pass
-	for y, row := range ctx.frame.Map.Glyphs {
-		vy := y - camY
-		if vy < 0 {
+	// actor pass
+	for actorID, apos := range ctx.frame.Map.ActorPos {
+		vx := apos.X - camX
+		vy := apos.Y - camY
+		if vx < 0 || vy < 0 {
 			continue
 		}
-		for x, g := range row {
-			if g == '·' {
-				continue
-			}
-			vx := x - camX
-			if vx < 0 {
-				continue
-			}
-			px := cs + vx*ts
-			py := cs + vy*ts
-			if px+ts > innerRight || py+ts > innerBottom {
-				continue
-			}
-			switch g {
-			case '@':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Player, px, py-48, ctx.scale*tileZoom)
-			case 'E':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Enemy, px, py-48, ctx.scale*tileZoom)
-			case 'x':
-				drawSprite(ctx.mapImg, ctx.sheet, charsDef.Dead, px, py-48, ctx.scale*tileZoom)
-			}
+		px := cs + vx*ts
+		py := cs + vy*ts
+		if px+ts > innerRight || py+ts > innerBottom {
+			continue
 		}
+		drawSprite(ctx.mapImg, ctx.sheet, actorTileForPos(ctx, actorID), px, py-ts, ctx.scale*tileZoom)
 	}
 
 	// AoE highlight pass

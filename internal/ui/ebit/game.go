@@ -77,6 +77,7 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 
 func (g *Game) Update() error {
 	if fp := g.latestFrame.Load(); fp != nil {
+		g.cl.SetFrame(fp)
 		g.rctx.frame = *fp
 		g.rctx.hasFrame = true
 		g.updateCamera()
