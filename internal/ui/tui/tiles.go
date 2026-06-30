@@ -50,7 +50,7 @@ var (
 		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSE}:                "╗",
 		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskSW | types.MaskSE}:                "╚",
 		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNE | types.MaskSW | types.MaskSE}:                "╝",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSW | types.MaskSE}: "╬",
+		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSW | types.MaskSE}: " ",
 	}
 
 	SpeciesTiles = map[types.SpeciesKey]string{

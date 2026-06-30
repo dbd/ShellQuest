@@ -15,30 +15,31 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 
 	for dy := 0; dy < viewH; dy++ {
 		worldY := camY + dy
-		if worldY >= len(m.Glyphs) {
+		if m.World == nil || worldY >= m.World.Height {
 			break
 		}
-		row := m.Glyphs[worldY]
 		for dx := 0; dx < viewW; dx++ {
 			worldX := camX + dx
-			if worldX >= len(row) {
+			if worldX >= m.World.Width {
 				break
 			}
 			pos := types.Pos{X: worldX, Y: worldY}
 			isCursor := ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y
 			_, isAOE := ctx.HighlightedTiles[pos]
+			actorID, hasActor := m.World.Occupant[pos]
+
 			if isCursor {
 				b.WriteString(CursorStyle.Render("X"))
 			} else if isAOE {
-				if m.World != nil && m.World.IsOpaque(pos) {
-					b.WriteString(AOEHighlightStyle.Render(GetWallBorderCharacter(m.World, worldX, worldY)))
-				} else {
-					b.WriteString(AOEHighlightStyle.Render(string(row[worldX])))
+				s := baseTileForPos(ctx, pos)
+				if hasActor {
+					s = actorTileForPos(ctx, actorID)
 				}
-			} else if m.World != nil && m.World.IsOpaque(pos) {
-				b.WriteString(GetWallBorderCharacter(m.World, worldX, worldY))
+				b.WriteString(AOEHighlightStyle.Render(s))
+			} else if hasActor {
+				b.WriteString(styledActor(ctx, actorID))
 			} else {
-				b.WriteString(getGlyphStyle(row[worldX]))
+				b.WriteString(styledTile(ctx, pos))
 			}
 		}
 		b.WriteByte('\n')
@@ -46,13 +47,19 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 	return MapBorderStyle.Width(width).Height(height).Render(b.String())
 }
 
-func getGlyphStyle(glyph rune) string {
-	switch glyph {
-	case '@':
-		return PlayerStyle.Render("@")
-	case '·':
-		return FloorStyle.Render("·")
-	default:
-		return ActorStyle.Render(string(glyph))
+func styledTile(ctx RenderCtx, pos types.Pos) string {
+	s := baseTileForPos(ctx, pos)
+	if ctx.frame.Map.World.Tiles[pos].Type == types.TileWall {
+		return s
 	}
+	return FloorStyle.Render(s)
+}
+
+func styledActor(ctx RenderCtx, actorID types.ActorID) string {
+	af, ok := ctx.frame.ActorMap[actorID]
+	s := actorTileForPos(ctx, actorID)
+	if !ok || af.IsPlayerControlled {
+		return PlayerStyle.Render(s)
+	}
+	return ActorStyle.Render(s)
 }

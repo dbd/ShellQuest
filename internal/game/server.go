@@ -343,7 +343,10 @@ func (s *Server) eventLoop() {
 				Lvl:  trace.Debug,
 				Name: "Received join",
 			})
-			s.events <- EventSnapshot{Snapshot: s.snap}
+			s.mu.Lock()
+			snap := s.snap
+			s.mu.Unlock()
+			s.events <- EventSnapshot{Snapshot: snap}
 		case CommandSave:
 			s.game.sink.Emit(&trace.EventRaw{
 				Lvl:  trace.Debug,

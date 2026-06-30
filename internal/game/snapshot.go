@@ -1,6 +1,8 @@
 package game
 
 import (
+	"maps"
+
 	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -77,6 +79,7 @@ type ClassSnapshot struct {
 type WorldSnapshot struct {
 	Spec     types.WorldGenerationSpec
 	ActorPos map[types.ActorID]types.Pos
+	Occupant map[types.Pos]types.ActorID
 }
 
 type CombatSnapshot struct {
@@ -178,7 +181,7 @@ func (g *Game) Snapshot() Snapshot {
 	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
-		WorldSnapshot: WorldSnapshot{Spec: g.state.WorldSpec, ActorPos: w.ActorPos},
+		WorldSnapshot: WorldSnapshot{Spec: g.state.WorldSpec, ActorPos: maps.Clone(w.ActorPos), Occupant: maps.Clone(w.Occupant)},
 		LogEvents:     logs,
 		Mode:          g.mode,
 	}
