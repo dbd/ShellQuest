@@ -186,9 +186,9 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 	}
 }
 
-// --- Glyph map ---
+// --- Actor map ---
 
-func TestApplySnapshot_GlyphMap_PlayerGlyph(t *testing.T) {
+func TestApplySnapshot_ActorMap_PlayerPos(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
@@ -197,12 +197,13 @@ func TestApplySnapshot_GlyphMap_PlayerGlyph(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
 	frame := c.Next()
 
-	if frame.Map.Glyphs[1][1] != '@' {
-		t.Errorf("expected '@' for player at (1,1), got %q", frame.Map.Glyphs[1][1])
+	pos, ok := frame.Map.ActorPos[playerID]
+	if !ok || pos != (types.Pos{X: 1, Y: 1}) {
+		t.Errorf("expected player at (1,1), got %v ok=%v", pos, ok)
 	}
 }
 
-func TestApplySnapshot_GlyphMap_EnemyGlyph(t *testing.T) {
+func TestApplySnapshot_ActorMap_EnemyPos(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
@@ -212,12 +213,13 @@ func TestApplySnapshot_GlyphMap_EnemyGlyph(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, aiID)}
 	frame := c.Next()
 
-	if frame.Map.Glyphs[3][3] != 'E' {
-		t.Errorf("expected 'E' for enemy at (3,3), got %q", frame.Map.Glyphs[3][3])
+	pos, ok := frame.Map.ActorPos[aiID]
+	if !ok || pos != (types.Pos{X: 3, Y: 3}) {
+		t.Errorf("expected enemy at (3,3), got %v ok=%v", pos, ok)
 	}
 }
 
-func TestApplySnapshot_GlyphMap_DeadGlyph(t *testing.T) {
+func TestApplySnapshot_ActorMap_DeadActor(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
@@ -231,12 +233,13 @@ func TestApplySnapshot_GlyphMap_DeadGlyph(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: snap}
 	frame := c.Next()
 
-	if frame.Map.Glyphs[3][3] != 'x' {
-		t.Errorf("expected 'x' for dead actor at (3,3), got %q", frame.Map.Glyphs[3][3])
+	af, ok := frame.ActorMap[aiID]
+	if !ok || !af.IsDead() {
+		t.Errorf("expected dead actor in ActorMap, ok=%v dead=%v", ok, af.IsDead())
 	}
 }
 
-func TestApplySnapshot_GlyphMap_EmptyCell(t *testing.T) {
+func TestApplySnapshot_ActorMap_EmptyCell(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
@@ -245,8 +248,9 @@ func TestApplySnapshot_GlyphMap_EmptyCell(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
 	frame := c.Next()
 
-	if frame.Map.Glyphs[0][0] != '·' {
-		t.Errorf("expected '·' for empty cell, got %q", frame.Map.Glyphs[0][0])
+	_, occupied := frame.Map.Occupant[types.Pos{X: 0, Y: 0}]
+	if occupied {
+		t.Errorf("expected (0,0) to be empty")
 	}
 }
 
@@ -300,7 +304,7 @@ func TestMove_SendsCommand(t *testing.T) {
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
-	c.Next()
+	c.SetFrame(c.Next())
 
 	if err := c.Move(Right); err != nil {
 		t.Fatalf("Move(Right): %v", err)
@@ -382,6 +386,7 @@ func TestReact_ClearsFlags(t *testing.T) {
 		Trigger:         types.TriggerAfterMove,
 	}
 	frame := c.Next()
+	c.SetFrame(frame)
 	if !frame.ReactionPending {
 		t.Fatal("expected ReactionPending before React()")
 	}
