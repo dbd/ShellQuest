@@ -108,7 +108,17 @@ Files that reference `w.Opaque` or `w.Blocked` directly (not via `IsOpaque`/`IsB
 
 ## Phase 2: TUI Simplification
 
-### 1. Replace recursive wall border computation (`internal/ui/tui/mapview.go`)
+### 1. Client layer — remove Glyphs, add Species (`internal/client/`)
+
+`MapFrame`: delete `Glyphs [][]rune`.
+
+`ActorFrame`: add `Species types.SpeciesKey`.
+
+`applySnapshot` in `client.go`:
+- Delete the glyph-building loop entirely (the `glyphs := make(...)` block and everything in it).
+- In the actor-frame-building loop, populate `Species` from `a.Species` (or equivalent snapshot field).
+
+### 2. Replace recursive wall border computation (`internal/ui/tui/mapview.go`)
 
 Delete entirely:
 - `borderCache` type
@@ -119,17 +129,64 @@ Delete entirely:
 
 Add `wallCharFromMask(w *world.World, pos types.Pos) string`:
 - Read `w.TileAt(pos).Mask` for the cardinal bits (`mask & 0xF`)
-- For 3-way T-junction cases, resolve orientation by checking the neighbor's mask directly instead of its rendered character:
+- For 3-way T-junction cases, resolve orientation by checking the neighbor's mask directly:
   - `case MaskN|MaskE|MaskS`: east neighbor horizontal? `w.TileAt(east).Mask & (MaskE|MaskW) == MaskE|MaskW` → MiddleLeft, else Left
   - `case MaskE|MaskS|MaskW`: south neighbor vertical? `w.TileAt(south).Mask & (MaskN|MaskS) == MaskN|MaskS` → MiddleTop, else Top
-  - `case MaskS|MaskW|MaskN`: west neighbor horizontal? same → MiddleRight, else Right
-  - `case MaskW|MaskN|MaskE`: north neighbor vertical? same → MiddleBottom, else Bottom
-- For the all-4-cardinal case, read diagonal bits (`mask >> 4`) for corner/cross selection — same logic as current `diagMask` switch but using `!(mask & MaskNE)` etc.
+  - `case MaskS|MaskW|MaskN`: west neighbor horizontal? → MiddleRight, else Right
+  - `case MaskW|MaskN|MaskE`: north neighbor vertical? → MiddleBottom, else Bottom
+- For the all-4-cardinal case, use diagonal bits (`mask >> 4`) for corner/cross selection.
 - No recursion. No cycle detection needed.
 
-### 2. Update `renderMap`
+### 3. Update `renderMap` in TUI
 
-Replace both call sites of `GetWallBorderCharacter(m.World, worldX, worldY)` with `wallCharFromMask(m.World, pos)`.
+Replace the Glyphs iteration with two passes:
+
+**Tile pass** — iterate `world.Tiles`:
+- Wall tiles: `wallCharFromMask(world, pos)`
+- Non-wall tiles: look up `map[types.TileType]string` (e.g. `TileFloor → "·"`, `TileGround → "."`)
+
+**Actor pass** — iterate `frame.Map.ActorPos`:
+- `actorID → frame.ActorMap[actorID]`
+- Dead actor: dead sprite/char directly
+- Live actor: look up `map[types.SpeciesKey]string`
+
+---
+
+## Phase 3: ebit Sprite Map
+
+### 1. Define sprite maps in ebit
+
+```go
+var tileSprites  map[types.TileKey]Sprite    // TileKey = {Type, Mask}
+var actorSprites map[types.SpeciesKey]Sprite
+```
+
+Populated at init/startup. Multiple `TileKey` values can point to the same `Sprite` where the sheet doesn't have a dedicated variant.
+
+### 2. Update tile pass (`internal/ui/ebit/mapview.go`)
+
+Replace the 3-way `IsOpaque` switch with:
+```go
+tile := world.TileAt(types.Pos{X: x, Y: y})
+sprite, ok := tileSprites[types.TileKey{Type: tile.Type, Mask: tile.Mask}]
+if !ok {
+    sprite = tileSprites[types.TileKey{Type: tile.Type}] // fallback: mask=0
+}
+drawSprite(ctx.mapImg, ctx.dungeonSheet, sprite, px, py, ctx.scale*tileZoom)
+```
+
+### 3. Update actor/glyph pass
+
+Replace the Glyphs iteration with `frame.Map.ActorPos`:
+- `actorID → frame.ActorMap[actorID]`
+- Dead: dead sprite
+- Live: `actorSprites[actorFrame.Species]`
+
+Keep passes separate (tile → actor → AoE → cursor). Actor sprites are 16×32 and must overdraw the tile layer.
+
+### 4. Sprite sheet mapping
+
+`dungeon.png` (the larger sheet) likely has more wall variants than `dungeon-double.png`. Phase 3 starts by mapping the existing sprites in `dungeonDef` to `TileKey` entries, then expands as new sprites are added to the sheet. The `TileKey{Type: TileWall}` (mask=0) serves as the fallback for any unrepresented mask combination.
 
 ---
 
@@ -141,6 +198,6 @@ go test ./...
 ```
 
 Manual:
-- Run TUI — wall box-drawing characters render correctly, T-junctions connect properly
-- Run ebit — world renders without regression
+- Run TUI — wall box-drawing characters render correctly, T-junctions and diagonal cases look right
+- Run ebit — world renders without regression, actors appear correctly
 - Save, reload — map layout and tile visuals identical to pre-save
