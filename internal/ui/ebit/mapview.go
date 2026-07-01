@@ -40,7 +40,7 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 				continue
 			}
 			pos := types.Pos{X: x, Y: y}
-			drawSprite(ctx.mapImg, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
+			renderTile(ctx, pos, ctx.mapImg, px, py)
 		}
 	}
 
