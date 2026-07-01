@@ -19,24 +19,33 @@ func (s Sprite) rect() image.Rectangle {
 	return image.Rect(s.X, s.Y, s.X+s.W, s.Y+s.H)
 }
 
-// DungeonSheet defines the 3-tile dungeon sprite sheet.
-type DungeonSheet struct {
-	Floor    Sprite
-	FloorOne Sprite
-	Wall     Sprite
-	Top      Sprite
-	TopNW    Sprite
-	TopN     Sprite
-	TopNE    Sprite
-	TopW     Sprite
-	TopE     Sprite
-	TopSW    Sprite
-	TopS     Sprite
-	TopSE    Sprite
-	TopINE   Sprite
-	TopINW   Sprite
-	TopISE   Sprite
-	TopISW   Sprite
+type Variant struct {
+	Sprite Sprite
+	Min    float32
+	Max    float32
+}
+
+type FloorSprites struct {
+	Default  Sprite
+	Variants []Variant
+}
+
+type CeilingSprites struct {
+	NW, N, NE Sprite
+	W, C, E   Sprite
+	SW, S, SE Sprite
+	INW, INE  Sprite
+	ISW, ISE  Sprite
+}
+
+type WallSprites struct {
+	Face Sprite
+}
+
+type TerrainSheet struct {
+	Floor   FloorSprites
+	Ceiling CeilingSprites
+	Wall    WallSprites
 }
 
 // NineSlice defines a 9-part border sprite sheet.
@@ -87,23 +96,34 @@ var statsDef = StatsSheet{
 // 	Shield: Sprite{X: 0, Y: 0, W: 16, H: 16},
 // }
 
-var dungeonDef = DungeonSheet{
-	Floor:    Sprite{X: 0, Y: 0, W: 16, H: 16},
-	FloorOne: Sprite{X: 16, Y: 0, W: 16, H: 16},
-	Wall:     Sprite{X: 32, Y: 0, W: 16, H: 16},
-	TopNW:    Sprite{X: 0, Y: 16, W: 16, H: 16},
-	TopN:     Sprite{X: 16, Y: 16, W: 16, H: 16},
-	TopNE:    Sprite{X: 32, Y: 16, W: 16, H: 16},
-	TopW:     Sprite{X: 0, Y: 32, W: 16, H: 16},
-	Top:      Sprite{X: 16, Y: 32, W: 16, H: 16},
-	TopE:     Sprite{X: 32, Y: 32, W: 16, H: 16},
-	TopSW:    Sprite{X: 0, Y: 48, W: 16, H: 16},
-	TopS:     Sprite{X: 16, Y: 48, W: 16, H: 16},
-	TopSE:    Sprite{X: 32, Y: 48, W: 16, H: 16},
-	TopISE:   Sprite{X: 0, Y: 64, W: 16, H: 16},
-	TopISW:   Sprite{X: 16, Y: 64, W: 16, H: 16},
-	TopINE:   Sprite{X: 0, Y: 80, W: 16, H: 16},
-	TopINW:   Sprite{X: 16, Y: 80, W: 16, H: 16},
+var dungeonTerrain = TerrainSheet{
+	Floor: FloorSprites{
+		Default: Sprite{X: 0, Y: 0, W: 16, H: 16},
+		Variants: []Variant{
+			Variant{
+				Sprite: Sprite{X: 16, Y: 0, W: 16, H: 16},
+				Min:    0.5,
+				Max:    1.0,
+			}},
+	},
+	Ceiling: CeilingSprites{
+		NW:  Sprite{X: 0, Y: 16, W: 16, H: 16},
+		N:   Sprite{X: 16, Y: 16, W: 16, H: 16},
+		NE:  Sprite{X: 32, Y: 16, W: 16, H: 16},
+		W:   Sprite{X: 0, Y: 32, W: 16, H: 16},
+		C:   Sprite{X: 16, Y: 32, W: 16, H: 16},
+		E:   Sprite{X: 32, Y: 32, W: 16, H: 16},
+		SW:  Sprite{X: 0, Y: 48, W: 16, H: 16},
+		S:   Sprite{X: 16, Y: 48, W: 16, H: 16},
+		SE:  Sprite{X: 32, Y: 48, W: 16, H: 16},
+		ISE: Sprite{X: 0, Y: 64, W: 16, H: 16},
+		ISW: Sprite{X: 16, Y: 64, W: 16, H: 16},
+		INE: Sprite{X: 0, Y: 80, W: 16, H: 16},
+		INW: Sprite{X: 16, Y: 80, W: 16, H: 16},
+	},
+	Wall: WallSprites{
+		Sprite{X: 32, Y: 0, W: 16, H: 16},
+	},
 }
 
 var bordersDef = NineSlice{
