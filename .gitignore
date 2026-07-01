@@ -4,6 +4,7 @@ espsq
 espsq*.log
 logtail
 !cmd/spsq
+!cmd/espsq
 !cmd/logtail
 coverage/
 coverage.out
