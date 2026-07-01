@@ -26,9 +26,11 @@ func (w *World) computeTileMask(pos types.Pos) int {
 }
 
 func (w *World) computeTileVariant(seed uint64, p types.Pos) float32 {
+	var buf []byte
+	buf = binary.LittleEndian.AppendUint64(buf, seed)
+	buf = binary.LittleEndian.AppendUint64(buf, uint64(p.X))
+	buf = binary.LittleEndian.AppendUint64(buf, uint64(p.Y))
 	h := fnv.New64a()
-	binary.Write(h, binary.LittleEndian, seed)
-	binary.Write(h, binary.LittleEndian, int64(p.X))
-	binary.Write(h, binary.LittleEndian, int64(p.Y))
+	h.Write(buf)
 	return float32(h.Sum64()>>11) / float32(1<<53)
 }
