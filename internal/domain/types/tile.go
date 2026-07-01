@@ -35,6 +35,9 @@ const (
 	MaskSW
 	MaskS
 	MaskSE
+
+	MaskC = MaskN | MaskE | MaskS | MaskW
+	MaskA = MaskC | MaskNW | MaskNE | MaskSW | MaskSE
 )
 
 var TileMasks = [8]int{MaskNW, MaskN, MaskNE, MaskW, MaskE, MaskSW, MaskS, MaskSE}
