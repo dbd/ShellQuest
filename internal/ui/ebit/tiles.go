@@ -1,7 +1,6 @@
 package ebit
 
 import (
-	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -58,9 +57,8 @@ func baseTileForPos(ctx RenderCtx, pos types.Pos) Sprite {
 }
 
 func actorTileForPos(ctx RenderCtx, actorId types.ActorID) Sprite {
-	af := client.ActorFrame{}
-	ok := false
-	if af, ok = ctx.frame.ActorMap[actorId]; !ok {
+	af, ok := ctx.frame.ActorMap[actorId]
+	if !ok {
 		return charsDef.Dead
 	}
 	if af.IsPlayerControlled {
