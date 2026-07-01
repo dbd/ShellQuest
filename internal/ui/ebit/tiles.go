@@ -19,34 +19,20 @@ var (
 	mSE = types.MaskSE
 	mSW = types.MaskSW
 
-	BaseTiles = map[types.TileType]Sprite{
-		types.TileFloor:  dungeonDef.Floor,
-		types.TileGround: dungeonDef.Floor,
-		types.TileVoid:   dungeonDef.Floor,
-	}
-
-	// WallTiles maps a TileKey{TileWall, mask} to a box-drawing character.
-	// Non-all-cardinal keys use only cardinal bits; all-4-cardinal keys use the
-	// full 8-bit mask so diagonal openings select the correct inner corner.
 	WallTiles = map[types.TileKey]Sprite{
 		// surrounded
-		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSW | mSE}: dungeonDef.Top,
-
-		// Inner corners
-		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSW}: dungeonDef.TopISE,
-		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSE}: dungeonDef.TopISW,
-		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mSW | mSE}: dungeonDef.TopINE,
-		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE | mSW | mSE}: dungeonDef.TopINW,
-
-		// edges (cardinal bits only — lookup strips diagonals before matching)
-		{Type: types.TileWall, Mask: mS | mE}:      dungeonDef.TopNW,
-		{Type: types.TileWall, Mask: mW | mE | mS}: dungeonDef.TopN,
-		{Type: types.TileWall, Mask: mS | mW}:      dungeonDef.TopNE,
-		{Type: types.TileWall, Mask: mN | mE}:      dungeonDef.TopSW,
-		{Type: types.TileWall, Mask: mW | mE | mN}: dungeonDef.TopS,
-		{Type: types.TileWall, Mask: mN | mW}:      dungeonDef.TopSE,
-		{Type: types.TileWall, Mask: mN | mE | mS}: dungeonDef.TopW,
-		{Type: types.TileWall, Mask: mN | mW | mS}: dungeonDef.TopE,
+		{Type: types.TileWall, Mask: types.MaskA}: dungeonTerrain.Ceiling.C,
+		// inner corners
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mSW | mSE}: dungeonTerrain.Ceiling.INE,
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE | mSW | mSE}: dungeonTerrain.Ceiling.INW,
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSW}: dungeonTerrain.Ceiling.ISE,
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSE}: dungeonTerrain.Ceiling.ISW,
+		// ceiling edges (cardinal bits only)
+		{Type: types.TileWall, Mask: mS | mE}:      dungeonTerrain.Ceiling.NW,
+		{Type: types.TileWall, Mask: mS | mE | mW}: dungeonTerrain.Ceiling.N,
+		{Type: types.TileWall, Mask: mS | mW}:      dungeonTerrain.Ceiling.NE,
+		{Type: types.TileWall, Mask: mN | mE | mS}: dungeonTerrain.Ceiling.W,
+		{Type: types.TileWall, Mask: mN | mW | mS}: dungeonTerrain.Ceiling.E,
 	}
 
 	SpeciesTiles = map[types.SpeciesKey]Sprite{
@@ -60,27 +46,55 @@ var (
 
 func baseTileForPos(ctx RenderCtx, pos types.Pos) Sprite {
 	tile := ctx.frame.Map.World.Tiles[pos]
+	t := dungeonTerrain
+
 	if tile.Type != types.TileWall {
-		if tile.Variant > 0.50 {
-			return dungeonDef.FloorOne
+		for _, v := range t.Floor.Variants {
+			if tile.Variant > v.Min && tile.Variant < v.Max {
+				return v.Sprite
+			}
 		}
-		if s, ok := BaseTiles[tile.Type]; ok {
+		return t.Floor.Default
+	}
+	cmask := tile.Mask & types.MaskC
+
+	if cmask&types.MaskS == 0 {
+		return t.Wall.Face
+	}
+
+	south := ctx.frame.Map.World.Tiles[pos.AddXY(0, 1)]
+	southWest := ctx.frame.Map.World.Tiles[pos.AddXY(-1, 1)]
+	southEast := ctx.frame.Map.World.Tiles[pos.AddXY(1, 1)]
+
+	if south.Mask&types.MaskS == 0 {
+		eMask := tile.Mask&types.MaskSE != 0
+		wMask := tile.Mask&types.MaskSW != 0
+		if eMask && !wMask {
+			return t.Ceiling.SW
+		} else if !eMask && wMask {
+			return t.Ceiling.SE
+		}
+		return t.Ceiling.S
+	}
+	if southWest.Mask&types.MaskS == 0 {
+		if s, ok := WallTiles[types.TileKey{Type: tile.Type, Mask: tile.Mask &^ types.MaskSW}]; ok {
 			return s
 		}
-		return dungeonDef.Floor
 	}
-	// For non-all-4-cardinal walls diagonals are irrelevant; strip them so the
-	// key matches the cardinal-only entries in WallTiles. For all-4-cardinal
-	// walls keep the full mask so diagonal openings select inner corners.
-	cmask := tile.Mask & (types.MaskN | types.MaskE | types.MaskS | types.MaskW)
-	lookupMask := cmask
-	if cmask == types.MaskN|types.MaskE|types.MaskS|types.MaskW {
-		lookupMask = tile.Mask
+	if southEast.Mask&types.MaskS == 0 {
+		if s, ok := WallTiles[types.TileKey{Type: tile.Type, Mask: tile.Mask &^ types.MaskSE}]; ok {
+			return s
+		}
+
 	}
-	if s, ok := WallTiles[types.TileKey{Type: tile.Type, Mask: lookupMask}]; ok {
+	lMask := cmask
+	if cmask == types.MaskC {
+		lMask = tile.Mask
+	}
+	if s, ok := WallTiles[types.TileKey{Type: tile.Type, Mask: lMask}]; ok {
 		return s
 	}
-	return dungeonDef.Wall
+	return t.Wall.Face
 }
 
 func actorTileForPos(ctx RenderCtx, actorId types.ActorID) Sprite {
