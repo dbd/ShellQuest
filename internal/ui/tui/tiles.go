@@ -5,6 +5,15 @@ import (
 )
 
 var (
+	mN  = types.MaskN
+	mE  = types.MaskE
+	mS  = types.MaskS
+	mW  = types.MaskW
+	mNE = types.MaskNE
+	mNW = types.MaskNW
+	mSE = types.MaskSE
+	mSW = types.MaskSW
+
 	BaseTiles = map[types.TileType]string{
 		types.TileFloor:  "·",
 		types.TileGround: "·",
@@ -16,40 +25,40 @@ var (
 	// full 8-bit mask so diagonal openings select the correct inner corner.
 	WallTiles = map[types.TileKey]string{
 		// single direction
-		{Type: types.TileWall, Mask: types.MaskN}: "║",
-		{Type: types.TileWall, Mask: types.MaskE}: "═",
-		{Type: types.TileWall, Mask: types.MaskS}: "║",
-		{Type: types.TileWall, Mask: types.MaskW}: "═",
+		{Type: types.TileWall, Mask: mN}: "║",
+		{Type: types.TileWall, Mask: mE}: "═",
+		{Type: types.TileWall, Mask: mS}: "║",
+		{Type: types.TileWall, Mask: mW}: "═",
 		// straight lines
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskS}: "║",
-		{Type: types.TileWall, Mask: types.MaskE | types.MaskW}: "═",
+		{Type: types.TileWall, Mask: mN | mS}: "║",
+		{Type: types.TileWall, Mask: mE | mW}: "═",
 		// corners
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE}: "╚",
-		{Type: types.TileWall, Mask: types.MaskE | types.MaskS}: "╔",
-		{Type: types.TileWall, Mask: types.MaskS | types.MaskW}: "╗",
-		{Type: types.TileWall, Mask: types.MaskW | types.MaskN}: "╝",
+		{Type: types.TileWall, Mask: mN | mE}: "╚",
+		{Type: types.TileWall, Mask: mE | mS}: "╔",
+		{Type: types.TileWall, Mask: mS | mW}: "╗",
+		{Type: types.TileWall, Mask: mW | mN}: "╝",
 		// T-junctions
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS}: "╠",
-		{Type: types.TileWall, Mask: types.MaskE | types.MaskS | types.MaskW}: "╦",
-		{Type: types.TileWall, Mask: types.MaskS | types.MaskW | types.MaskN}: "╣",
-		{Type: types.TileWall, Mask: types.MaskW | types.MaskN | types.MaskE}: "╩",
+		{Type: types.TileWall, Mask: mN | mE | mS}: "╠",
+		{Type: types.TileWall, Mask: mE | mS | mW}: "╦",
+		{Type: types.TileWall, Mask: mS | mW | mN}: "╣",
+		{Type: types.TileWall, Mask: mW | mN | mE}: "╩",
 		// all 4 cardinals — diagonal bits select inner corner or cross
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW}:                                                             "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW}:                                              "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNE}:                                              "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskSW}:                                              "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskSE}:                                              "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE}:                               "╦",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskSW}:                               "╠",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskSE}:                               "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNE | types.MaskSW}:                               "╬",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNE | types.MaskSE}:                               "╣",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskSW | types.MaskSE}:                               "╩",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSW}:                "╔",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSE}:                "╗",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskSW | types.MaskSE}:                "╚",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNE | types.MaskSW | types.MaskSE}:                "╝",
-		{Type: types.TileWall, Mask: types.MaskN | types.MaskE | types.MaskS | types.MaskW | types.MaskNW | types.MaskNE | types.MaskSW | types.MaskSE}: " ",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW}:                         "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW}:                   "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE}:                   "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mSW}:                   "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mSE}:                   "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE}:             "╦",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mSW}:             "╠",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mSE}:             "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE | mSW}:             "╬",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE | mSE}:             "╣",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mSW | mSE}:             "╩",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSW}:       "╔",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSE}:       "╗",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mSW | mSE}:       "╚",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNE | mSW | mSE}:       "╝",
+		{Type: types.TileWall, Mask: mN | mE | mS | mW | mNW | mNE | mSW | mSE}: " ",
 	}
 
 	SpeciesTiles = map[types.SpeciesKey]string{

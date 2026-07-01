@@ -25,6 +25,18 @@ type DungeonSheet struct {
 	FloorOne Sprite
 	Wall     Sprite
 	Top      Sprite
+	TopNW    Sprite
+	TopN     Sprite
+	TopNE    Sprite
+	TopW     Sprite
+	TopE     Sprite
+	TopSW    Sprite
+	TopS     Sprite
+	TopSE    Sprite
+	TopINE   Sprite
+	TopINW   Sprite
+	TopISE   Sprite
+	TopISW   Sprite
 }
 
 // NineSlice defines a 9-part border sprite sheet.
@@ -79,7 +91,19 @@ var dungeonDef = DungeonSheet{
 	Floor:    Sprite{X: 0, Y: 0, W: 16, H: 16},
 	FloorOne: Sprite{X: 16, Y: 0, W: 16, H: 16},
 	Wall:     Sprite{X: 32, Y: 0, W: 16, H: 16},
+	TopNW:    Sprite{X: 0, Y: 16, W: 16, H: 16},
+	TopN:     Sprite{X: 16, Y: 16, W: 16, H: 16},
+	TopNE:    Sprite{X: 32, Y: 16, W: 16, H: 16},
+	TopW:     Sprite{X: 0, Y: 32, W: 16, H: 16},
 	Top:      Sprite{X: 16, Y: 32, W: 16, H: 16},
+	TopE:     Sprite{X: 32, Y: 32, W: 16, H: 16},
+	TopSW:    Sprite{X: 0, Y: 48, W: 16, H: 16},
+	TopS:     Sprite{X: 16, Y: 48, W: 16, H: 16},
+	TopSE:    Sprite{X: 32, Y: 48, W: 16, H: 16},
+	TopISE:   Sprite{X: 0, Y: 64, W: 16, H: 16},
+	TopISW:   Sprite{X: 16, Y: 64, W: 16, H: 16},
+	TopINE:   Sprite{X: 0, Y: 80, W: 16, H: 16},
+	TopINW:   Sprite{X: 16, Y: 80, W: 16, H: 16},
 }
 
 var bordersDef = NineSlice{
