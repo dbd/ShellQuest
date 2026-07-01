@@ -39,7 +39,8 @@ type CeilingSprites struct {
 }
 
 type WallSprites struct {
-	Face Sprite
+	Face    Sprite
+	Singles []Variant
 }
 
 type TerrainSheet struct {
@@ -122,7 +123,13 @@ var dungeonTerrain = TerrainSheet{
 		INW: Sprite{X: 16, Y: 80, W: 16, H: 16},
 	},
 	Wall: WallSprites{
-		Sprite{X: 32, Y: 0, W: 16, H: 16},
+		Face: Sprite{X: 32, Y: 0, W: 16, H: 16},
+		Singles: []Variant{
+			Variant{Sprite: Sprite{X: 48, Y: 0, W: 16, H: 16},
+				Min: 0.0,
+				Max: 1.0,
+			},
+		},
 	},
 }
 
