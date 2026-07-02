@@ -99,13 +99,19 @@ var statsDef = StatsSheet{
 
 var dungeonTerrain = TerrainSheet{
 	Floor: FloorSprites{
-		Default: Sprite{X: 0, Y: 0, W: 16, H: 16},
+		Default: Sprite{X: 64, Y: 0, W: 16, H: 16},
 		Variants: []Variant{
 			Variant{
+				Sprite: Sprite{X: 0, Y: 0, W: 16, H: 16},
+				Min:    0.0,
+				Max:    0.15,
+			},
+			Variant{
 				Sprite: Sprite{X: 16, Y: 0, W: 16, H: 16},
-				Min:    0.5,
-				Max:    1.0,
-			}},
+				Min:    0.15,
+				Max:    0.3,
+			},
+		},
 	},
 	Ceiling: CeilingSprites{
 		NW:  Sprite{X: 0, Y: 16, W: 16, H: 16},
