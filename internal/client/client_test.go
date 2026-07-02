@@ -58,7 +58,7 @@ func explorationSnapshot(playerID types.ActorID) game.Snapshot {
 func TestNew_SendsCommandJoin(t *testing.T) {
 	cmds, evts := makeChannels()
 	playerID := types.ActorID(1)
-	New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	if len(cmds) == 0 {
 		t.Fatal("expected CommandJoin to be sent on construction")
 	}
@@ -73,7 +73,7 @@ func TestNew_SendsCommandJoin(t *testing.T) {
 func TestIsPlayerTurn_True(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds // drain CommandJoin
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
@@ -88,7 +88,7 @@ func TestIsPlayerTurn_False(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds // drain CommandJoin
 
 	snap := combatSnapshot(playerID, aiID)
@@ -107,7 +107,7 @@ func TestNext_EventSnapshot_CombatMode(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, aiID)}
@@ -130,7 +130,7 @@ func TestNext_EventSnapshot_CombatMode(t *testing.T) {
 func TestNext_EventSnapshot_ExplorationMode(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: explorationSnapshot(playerID)}
@@ -147,7 +147,7 @@ func TestNext_EventSnapshot_ExplorationMode(t *testing.T) {
 func TestNext_EventReroll_SetsPending(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventPrompt{
@@ -164,7 +164,7 @@ func TestNext_EventReroll_SetsPending(t *testing.T) {
 func TestNext_EventReaction_SetsPending(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	opts := []game.ReactionOption{{Name: "Opportunity Attack"}}
@@ -191,7 +191,7 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 func TestApplySnapshot_ActorMap_PlayerPos(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
@@ -207,7 +207,7 @@ func TestApplySnapshot_ActorMap_EnemyPos(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, aiID)}
@@ -223,7 +223,7 @@ func TestApplySnapshot_ActorMap_DeadActor(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	snap := combatSnapshot(playerID, aiID)
@@ -242,7 +242,7 @@ func TestApplySnapshot_ActorMap_DeadActor(t *testing.T) {
 func TestApplySnapshot_ActorMap_EmptyCell(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
@@ -260,7 +260,7 @@ func TestAttack_SendsCommand(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds // drain join
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, aiID)}
@@ -285,7 +285,7 @@ func TestAttack_SendsCommand(t *testing.T) {
 func TestEndTurn_SendsCommand(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
@@ -300,7 +300,7 @@ func TestEndTurn_SendsCommand(t *testing.T) {
 func TestMove_SendsCommand(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
@@ -318,7 +318,7 @@ func TestMove_SendsCommand(t *testing.T) {
 func TestMove_NotInWorld_ReturnsError(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	// Snapshot with no world position for player.
@@ -337,7 +337,7 @@ func TestSendIntent_NotPlayerTurn_ReturnsError(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	snap := combatSnapshot(playerID, aiID)
@@ -354,7 +354,7 @@ func TestSendIntent_NotPlayerTurn_ReturnsError(t *testing.T) {
 func TestReroll_ClearsFlag(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 	p := types.PromptCtx{Title: "test", Description: "Yup it's a test", Boolean: true}
 
@@ -376,7 +376,7 @@ func TestReroll_ClearsFlag(t *testing.T) {
 func TestReact_ClearsFlags(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
 	featID := types.NewFeatureInstanceID()
@@ -407,7 +407,7 @@ func TestReact_ClearsFlags(t *testing.T) {
 func TestSave_SendsCommand(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
-	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{})
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds // drain join
 
 	c.Save()

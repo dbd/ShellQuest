@@ -140,7 +140,7 @@ func main() {
 		}
 	}()
 
-	cl := client.New(playerIDs, cmds, evts, csink)
+	cl := client.New(playerIDs, cmds, evts, csink, false)
 	m := ui.NewModel(cl)
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		panic(err)
