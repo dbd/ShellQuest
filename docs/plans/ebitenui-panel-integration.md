@@ -22,7 +22,7 @@ explicitly out of scope.
 
 ---
 
-## Step 1 — `go.mod`: add ebitenui dependency
+## Step 1 — `go.mod`: add ebitenui dependency ✅ Done
 
 ```
 go get github.com/ebitenui/ebitenui
@@ -40,7 +40,7 @@ Tests pass: dependency-only change, nothing in the package has changed yet.
 
 ---
 
-## Step 2 — `internal/ui/ebit/widget.go` (new file): panel helpers + SpriteText widget
+## Step 2 — `internal/ui/ebit/widget.go` (new file): panel helpers + SpriteText widget ✅ Done
 
 ### `newPanelNineSlice`
 
@@ -60,7 +60,7 @@ Reusable factory for any bordered container — sidebar, log, and future popups 
 call this.
 
 ```go
-func newPanel(ns *euimage.NineSlice, layout widget.Layout, opts ...widget.ContainerOpt) *widget.Container {
+func newPanel(ns *euimage.NineSlice, layout widget.Layouter, opts ...widget.ContainerOpt) *widget.Container {
     base := []widget.ContainerOpt{
         widget.ContainerOpts.BackgroundImage(ns),
         widget.ContainerOpts.Layout(layout),
