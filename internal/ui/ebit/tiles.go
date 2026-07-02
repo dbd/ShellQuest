@@ -7,8 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-const debugMask = false
-
 var (
 	mN  = types.MaskN
 	mE  = types.MaskE
