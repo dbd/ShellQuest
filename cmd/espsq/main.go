@@ -22,6 +22,7 @@ import (
 
 func main() {
 	loadPath := flag.String("load", "", "path to save file to load")
+	debug := flag.Bool("debug", false, "enable debugging info")
 	flag.Parse()
 
 	ssink, err := trace.NewFileSink("espsq_server.log")
@@ -59,7 +60,7 @@ func main() {
 			seed = uint64(v)
 		}
 		rng := rand.NewSeeded(seed)
-		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Params: gameParams, Sink: ssink, Registry: reg}, s)
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Params: gameParams, Sink: ssink, Registry: reg, Debug: *debug}, s)
 		playerIDs = g.PlayerIDs()
 		playerSet := make(map[types.ActorID]bool, len(playerIDs))
 		for _, id := range playerIDs {
@@ -93,7 +94,7 @@ func main() {
 		if err != nil {
 			log.Fatal("failed to create state")
 		}
-		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg}, s)
+		g = game.NewGame(game.Config{RNG: rng, Seed: seed, Sink: ssink, Registry: reg, Debug: *debug}, s)
 
 		ba, err := dummies.NewWizard(fac)
 		if err != nil {
@@ -133,7 +134,7 @@ func main() {
 		}
 	}()
 
-	cl := client.New(playerIDs, cmds, evts, csink)
+	cl := client.New(playerIDs, cmds, evts, csink, *debug)
 
 	eb.SetWindowSize(ebit.ScreenWidth, ebit.ScreenHeight)
 	eb.SetWindowTitle("espsq")

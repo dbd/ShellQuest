@@ -54,6 +54,7 @@ type Frame struct {
 	FeatureSelectPending bool
 	FeatureOptions       []FeatureItem
 	Registry             *registry.Registry
+	Debug                bool
 }
 
 type Client struct {
@@ -66,17 +67,18 @@ type Client struct {
 	cachedWorldSpec types.WorldGenerationSpec
 	cachedWorld     *domain_world.World
 
-	Sink trace.Sink
+	Sink  trace.Sink
+	Debug bool
 }
 
-func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink) *Client {
+func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.ServerEvent, sink trace.Sink, debug bool) *Client {
 	ids := make(map[types.ActorID]struct{}, len(playerIDs))
 	for _, id := range playerIDs {
 		ids[id] = struct{}{}
 	}
 	f := Frame{}
 	f.Registry = registry.GlobalRegistry
-	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f}
+	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug}
 	c.send(game.CommandJoin{})
 	return &c
 }
@@ -224,6 +226,7 @@ func (c *Client) IsPlayerTurn() bool {
 
 func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 	f := &Frame{Registry: registry.GlobalRegistry}
+	f.Debug = c.Debug
 	var order []types.ActorID
 	switch snap.Mode {
 	case game.CombatMode:
