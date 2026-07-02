@@ -16,6 +16,7 @@ type Config struct {
 	Sink     trace.Sink
 	Registry *registry.Registry
 	Params   map[string]any
+	Debug    bool
 }
 
 type Game struct {
@@ -31,6 +32,7 @@ type Game struct {
 	combat      *CombatState
 	exploration *ExplorationState
 	mode        Mode
+	debug       bool
 }
 
 func NewGame(cfg Config, s *state.State) *Game {
@@ -44,7 +46,9 @@ func NewGame(cfg Config, s *state.State) *Game {
 		capture:     c,
 		reg:         cfg.Registry,
 		controllers: make(map[types.ActorID]controller.Controller),
-		turnCtxs:    make(map[types.ActorID]controller.TurnCtx)}
+		turnCtxs:    make(map[types.ActorID]controller.TurnCtx),
+		debug:       cfg.Debug,
+	}
 	types.ApplyParams(g.ToParams(), cfg.Params)
 	return g
 }

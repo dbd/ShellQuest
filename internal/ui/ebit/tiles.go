@@ -173,7 +173,7 @@ func drawTileMaskOverlay(dst *eb.Image, tile types.Tile, px, py int) {
 // overlays the neighbour-mask information.
 func renderTile(ctx RenderCtx, pos types.Pos, dst *eb.Image, px, py int) {
 	drawSprite(dst, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
-	if debugMask {
+	if ctx.frame.Debug {
 		drawTileMaskOverlay(dst, ctx.frame.Map.World.Tiles[pos], px, py)
 	}
 }
