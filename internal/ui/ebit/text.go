@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/dbd/ShellQuest/internal/ui/ebit/components"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
@@ -21,17 +22,10 @@ func loadFontFace(size float64) (*text.GoTextFace, error) {
 	return &text.GoTextFace{Source: src, Size: size}, nil
 }
 
-func drawText(dst *eb.Image, s string, x, y int, face *text.GoTextFace, clr color.Color) {
-	op := &text.DrawOptions{}
-	op.GeoM.Translate(float64(x), float64(y))
-	op.ColorScale.ScaleWithColor(clr)
-	text.Draw(dst, s, face, op)
-}
-
 func renderLine(ctx RenderCtx, s string, clr color.Color, img *eb.Image, row int) int {
 	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
 	lineH := int(20 * ctx.scale)
-	drawText(img, s, pad, pad+row*lineH, ctx.face, clr)
+	components.DrawText(img, s, pad, pad+row*lineH, ctx.face, clr)
 	return row + 1
 }

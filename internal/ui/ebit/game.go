@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -30,23 +31,23 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	sheet, err := loadSheet()
+	sheet, err := loadSheet(sprite.SheetPaths.CharacterPath)
 	if err != nil {
 		return nil, err
 	}
-	borders, err := loadBorders()
+	borders, err := loadSheet(sprite.SheetPaths.BorderPath)
 	if err != nil {
 		return nil, err
 	}
-	dungeon, err := loadDungeon()
+	dungeon, err := loadSheet(sprite.SheetPaths.DungeonTerrainPath)
 	if err != nil {
 		return nil, err
 	}
-	ui, err := loadUi()
+	ui, err := loadSheet(sprite.SheetPaths.UiPath)
 	if err != nil {
 		return nil, err
 	}
-	statsSheet, err := loadStats()
+	statsSheet, err := loadSheet(sprite.SheetPaths.StatsPath)
 	if err != nil {
 		return nil, err
 	}
@@ -62,9 +63,7 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 			ui:           ui,
 			stats:        statsSheet,
 			scale:        s,
-			sidebarImg:   eb.NewImage(int(math.Round(float64(sidebarW)*s)), h),
 			mapImg:       eb.NewImage(int(math.Round(float64(mapW)*s)), h),
-			logImg:       eb.NewImage(int(math.Round(float64(logW)*s)), h),
 		},
 	}
 	go func() {

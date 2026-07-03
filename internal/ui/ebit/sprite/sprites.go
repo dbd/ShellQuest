@@ -10,9 +10,27 @@ type Sprite struct {
 	X, Y, W, H int
 }
 
-func (s Sprite) rect() image.Rectangle {
+func (s Sprite) Rect() image.Rectangle {
 	return image.Rect(s.X, s.Y, s.X+s.W, s.Y+s.H)
 }
+
+type Sheets struct {
+	CharacterPath      string
+	BorderPath         string
+	DungeonTerrainPath string
+	UiPath             string
+	StatsPath          string
+}
+
+var (
+	SheetPaths = Sheets{
+		CharacterPath:      "assets/sprites/sprites.png",
+		BorderPath:         "assets/sprites/borders.png",
+		DungeonTerrainPath: "assets/sprites/dungeon-double.png",
+		UiPath:             "assets/sprites/ui.png",
+		StatsPath:          "assets/sprites/stats.png",
+	}
+)
 
 type Variant struct {
 	Sprite Sprite
