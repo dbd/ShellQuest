@@ -1,41 +1,28 @@
-package ebit
+package components
 
 import (
 	"image"
 	"image/color"
 	"math"
 
-	euimage "github.com/ebitenui/ebitenui/image"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
 	"github.com/ebitenui/ebitenui/widget"
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-func newPanelNineSlice(img *eb.Image) *euimage.NineSlice {
-	w, h := img.Bounds().Dx(), img.Bounds().Dy()
-	return euimage.NewNineSlice(img, [3]int{16, w - 32, 16}, [3]int{16, h - 32, 16})
-}
-
-func newPanel(ns *euimage.NineSlice, layout widget.Layouter, opts ...widget.ContainerOpt) *widget.Container {
-	base := []widget.ContainerOpt{
-		widget.ContainerOpts.BackgroundImage(ns),
-		widget.ContainerOpts.Layout(layout),
-	}
-	return widget.NewContainer(append(base, opts...)...)
-}
-
 type SpriteTextWidget struct {
 	w     *widget.Widget
 	rect  image.Rectangle
 	Sheet *eb.Image
-	Icon  Sprite
+	Icon  sprite.Sprite
 	Text  string
 	Face  *text.GoTextFace
 	Color color.Color
 	Scale float64
 }
 
-func NewSpriteTextWidget(sheet *eb.Image, icon Sprite, face *text.GoTextFace, scale float64) *SpriteTextWidget {
+func NewSpriteTextWidget(sheet *eb.Image, icon sprite.Sprite, face *text.GoTextFace, scale float64) *SpriteTextWidget {
 	iw := widget.NewWidget()
 	w := &SpriteTextWidget{w: iw, Sheet: sheet, Icon: icon, Face: face, Scale: scale}
 	return w
@@ -64,8 +51,8 @@ func (w *SpriteTextWidget) Render(screen *eb.Image) {
 		spriteH := w.rect.Dy()
 		iconScale := float64(spriteH) / float64(w.Icon.W)
 		iconPx := int(math.Round(float64(w.Icon.W) * iconScale))
-		drawSprite(screen, w.Sheet, w.Icon, x, y, iconScale)
-		drawText(screen, w.Text, x+iconPx+4, y, w.Face, w.Color)
+		DrawSprite(screen, w.Sheet, w.Icon, x, y, iconScale)
+		DrawText(screen, w.Text, x+iconPx+4, y, w.Face, w.Color)
 	}
 }
 func (w *SpriteTextWidget) Update(upd *widget.UpdateObject) { w.w.Update(upd) }

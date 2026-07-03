@@ -18,9 +18,7 @@ type RenderCtx struct {
 	stats            *eb.Image
 	scale            float64
 	logScroll        int
-	sidebarImg       *eb.Image
 	mapImg           *eb.Image
-	logImg           *eb.Image
 	TilePickPending  bool
 	CursorPos        types.Pos
 	HighlightedTiles map[types.Pos]bool
