@@ -72,42 +72,18 @@ func newPanel(ns *euimage.NineSlice, layout widget.Layouter, opts ...widget.Cont
 ### `SpriteText` widget
 
 Minimum custom widget interface: `HasWidget`, `PreferredSizer`, `Locateable`,
-`Validate`, `Renderer`, `Updater`. Reuses the existing `drawIconText` function —
-called with `dst = screen` and `x, y = s.rect.Min.X, s.rect.Min.Y`.
+`Validate`, `Renderer`, `Updater`.
 
-```go
-type SpriteText struct {
-    w     *widget.Widget
-    rect  image.Rectangle  // std image, not ebiten
-    Sheet *eb.Image
-    Icon  Sprite
-    Text  string
-    Face  *text.GoTextFace
-    Color color.Color
-    Scale float64
-}
-
-func NewSpriteText(sheet *eb.Image, icon Sprite, face *text.GoTextFace, scale float64) *SpriteText
-
-func (s *SpriteText) GetWidget() *widget.Widget         { return s.w }
-func (s *SpriteText) PreferredSize() (int, int)         { h := int(20 * s.Scale); return h * 5, h }
-func (s *SpriteText) SetLocation(r image.Rectangle)     { s.rect = r; s.w.Rect = r }
-func (s *SpriteText) Validate()                         {}
-func (s *SpriteText) Render(screen *eb.Image) {
-    s.w.Render(screen)
-    if s.Text != "" {
-        drawIconText(screen, s.Sheet, s.Icon, s.Text,
-            s.rect.Min.X, s.rect.Min.Y, s.rect.Dy(), s.Face, s.Color)
-    }
-}
-func (s *SpriteText) Update(upd *widget.UpdateObject) { s.w.Update(upd) }
-```
+Implemented as `SpriteTextWidget` / `NewSpriteTextWidget` — draws the icon and text
+inline in `Render` (icon-scale + text-offset math, equivalent to the old
+`drawIconText` helper) rather than calling a shared function, since that function is
+going away once sidebar's manual stat rendering is deleted (Step 6).
 
 Tests pass: new file, no existing code changed.
 
 ---
 
-## Step 3 — `internal/ui/ebit/render.go`: remove panel image fields from RenderCtx
+## Step 3 — `internal/ui/ebit/render.go`: remove panel image fields from RenderCtx ✅ Done
 
 Remove `sidebarImg` and `logImg`. Keep `mapImg` — it remains the intermediate tile
 buffer drawn into by `renderMap` and blitted by `MapWidget`.
@@ -136,55 +112,142 @@ fields; fix them in subsequent steps.
 
 ---
 
-## Step 4 — `internal/ui/ebit/widget.go`: MapWidget
+## Step 4 — split `sprites.go` into a pure-data package, and the ebitenui widget
+## helpers into a `components` package
 
-Add `MapWidget` to the same file as the other widget helpers.
+`sprites.go` currently mixes generic sprite-sheet primitives (the `Sprite` region
+type, nine-slice/blit drawing functions) with per-sheet data (one sprite-region
+table + loader per PNG). It's already the largest file in the package and every new
+sheet (hotbar icons, popup art, ...) makes it bigger. Splitting the data out — one
+file per sheet, into its own package — also happens to be exactly what lets the new
+widget-helpers package avoid depending on `ebit` at all: `Sprite` moves to a package
+that has zero knowledge of `ebit`, so both `ebit` and the widget helpers can depend
+on it without a cycle.
 
-`MapWidget` holds a `*RenderCtx` pointer (to `&g.rctx`) and `*int` pointers to
-`g.camX`, `g.camY`. Its `Render` method clears `rctx.mapImg`, calls the existing
-`renderMap`, then blits the buffer to screen at `m.rect.Min`.
+### `internal/ui/ebit/sprite` (new package) — ✅ Done
+
+Pure data: type defs + per-sheet region tables only. No functions (besides the
+unexported `Sprite.rect()` shape conversion), no asset loading, no drawing. No
+dependency on `ebit`, `RenderCtx`, `components`, or domain `types`.
+
+| File | Contents |
+|------|----------|
+| `sprites.go` | `Sprite` (+ `rect()`), `Variant`, `FloorSprites`, `CeilingSprites`, `WallSprites`, `TerrainSheet`, `CharacterSheet`, `StatsSheet`, `UiSheet`, `NineSliceSheet` (renamed from `NineSlice` — avoids reading as the same type as ebitenui's `euimage.NineSlice` once both appear in widget code) |
+| `border.go` | `var DefaultBorder = NineSliceSheet{...}` (was `bordersDef`) |
+| `dungeon.go` | `var DungeonTerrain = TerrainSheet{...}` (was `dungeonTerrain`) |
+| `actors.go` | `var Characters = CharacterSheet{...}` (was `charsDef`) |
+| `stats.go` | `var Stats = StatsSheet{...}` (was `statsDef`) |
+| `ui.go` | `UiSheet` var stays commented out, unchanged |
+
+Built, matches the table above: builds standalone, `go vet` clean, `gofmt` clean,
+genuinely pure data. The `DungeonTerrarin` typo is fixed (`DungeonTerrain`) and the
+stray empty `draw.go` stays deleted — draw functions belong in `components`, not
+here (see below).
+
+Asset loading (`loadSheet`, `loadBorders`, `loadDungeon`, `loadUi`, `loadStats`)
+**stays in `ebit`**, unchanged — the loaders only decode a PNG into `*eb.Image` and
+never touch `Sprite`/`NineSliceSheet`, so there's no reason to move them. The PNGs
+stay under `internal/ui/ebit/assets/sprites/`.
+
+Delete `internal/ui/ebit/sprites.go` (its type defs and per-sheet vars are now in
+`sprite`; its `drawSprite`/`drawNineSlice`/`drawIconText` funcs move to
+`components`, see below). `text.go`'s `drawText` moves the same place; `text.go`
+keeps `loadFontFace` and `renderLine` (updated to call `components.DrawText`).
+
+### `internal/ui/components` (new package)
+
+ebitenui widget glue *and* the generic `*eb.Image` drawing primitives that both
+widgets and `ebit`'s remaining manual-render code (`tiles.go`, `mapview.go`) need.
+Named `components` (not `widgets`) to avoid colliding with the imported
+`ebitenui/widget` package. No dependency on `ebit` — only on `sprite` (for the
+`Sprite`/`NineSliceSheet` types) and stdlib/ebiten/ebitenui.
+
+| File | Contents |
+|------|----------|
+| `panel.go` | `NewPanelNineSlice`, `NewPanel` (exported, moved from `widget.go`) |
+| `draw.go` | `DrawSprite`, `DrawNineSlice`, `DrawText`, `DrawIconText` (moved from `ebit/sprites.go` and `ebit/text.go`, exported, operating on `sprite.Sprite`/`sprite.NineSliceSheet`) |
+| `spritetext.go` | `SpriteTextWidget` (moved as-is — already only touches its own fields, `sprite.Sprite`, local `DrawSprite`/`DrawText`, no `RenderCtx`) |
+| `mapwidget.go` | `MapWidget` (moved, see below) |
+
+`MapWidget` currently holds a `*RenderCtx` pointer directly — that's an `ebit`-only
+type, so it can't come along unchanged. Replace the direct dependency with two
+closures supplied by `ebit`, so `components` never needs to know what a
+`RenderCtx` is:
 
 ```go
 type MapWidget struct {
     w    *widget.Widget
     rect image.Rectangle
-    rctx *RenderCtx
-    camX *int
-    camY *int
+    size func() (int, int)
+    draw func(screen *eb.Image, at image.Point)
 }
 
-func (m *MapWidget) GetWidget() *widget.Widget        { return m.w }
-func (m *MapWidget) PreferredSize() (int, int) {
-    b := m.rctx.mapImg.Bounds()
-    return b.Dx(), b.Dy()
+func NewMapWidget(size func() (int, int), draw func(screen *eb.Image, at image.Point)) *MapWidget {
+    return &MapWidget{w: widget.NewWidget(), size: size, draw: draw}
 }
-func (m *MapWidget) SetLocation(r image.Rectangle)    { m.rect = r; m.w.Rect = r }
-func (m *MapWidget) Validate()                        {}
+
+func (m *MapWidget) GetWidget() *widget.Widget     { return m.w }
+func (m *MapWidget) PreferredSize() (int, int)     { return m.size() }
+func (m *MapWidget) SetLocation(r image.Rectangle) { m.rect = r; m.w.Rect = r }
+func (m *MapWidget) Validate()                     {}
 func (m *MapWidget) Render(screen *eb.Image) {
     m.w.Render(screen)
-    if m.rctx.hasFrame {
-        m.rctx.TilePickPending = false
-        m.rctx.CursorPos = types.Pos{}
-        m.rctx.HighlightedTiles = nil
-        renderMap(*m.rctx, *m.camX, *m.camY)
-        op := &eb.DrawImageOptions{}
-        op.GeoM.Translate(float64(m.rect.Min.X), float64(m.rect.Min.Y))
-        screen.DrawImage(m.rctx.mapImg, op)
-    }
+    m.draw(screen, m.rect.Min)
 }
 func (m *MapWidget) Update(upd *widget.UpdateObject) { m.w.Update(upd) }
 ```
 
-`newMapWidget(rctx *RenderCtx, camX, camY *int) *MapWidget` — constructs with a
-bare `widget.NewWidget()` call.
+`ebit` (Step 8) constructs the closures inline in `NewGame`, capturing `&g.rctx`,
+`&g.camX`, `&g.camY` — the `hasFrame`/`TilePickPending`/`renderMap` logic that used
+to live in `MapWidget.Render` moves into that closure body, unchanged otherwise.
 
-`renderMap` in `mapview.go` is unchanged.
+Delete `internal/ui/ebit/widget.go` (fully absorbed above).
 
-Tests pass: MapWidget compiles standalone; renderMap is unchanged.
+### Update remaining callers in `ebit`
+
+Rename at every call site (package now required):
+
+| Old (`ebit`, unexported) | New |
+|---|---|
+| `Sprite` | `sprite.Sprite` |
+| `bordersDef` | `sprite.DefaultBorder` |
+| `dungeonTerrain` | `sprite.DungeonTerrain` |
+| `charsDef` | `sprite.Characters` |
+| `statsDef` | `sprite.Stats` |
+| `drawSprite` | `components.DrawSprite` |
+| `drawNineSlice` | `components.DrawNineSlice` |
+| `drawText` | `components.DrawText` |
+| `drawIconText` | `components.DrawIconText` |
+| `loadSheet`, `loadBorders`, `loadDungeon`, `loadUi`, `loadStats` | unchanged — stay in `ebit` |
+
+Affected files: `tiles.go` (`Sprite`, `charsDef`, `dungeonTerrain`, `drawSprite`),
+`mapview.go` (`bordersDef`, `drawNineSlice`, `drawSprite`), `sidebar.go`
+(`bordersDef`, `statsDef`, `drawIconText`, `drawNineSlice`, `drawText`, `Sprite`
+params on `renderStatLine`/`renderStatPair`), `logs.go` (`bordersDef`,
+`drawNineSlice`, `drawText`), `text.go` (`drawText` → `components.DrawText` inside
+`renderLine`), `game.go` (`bordersDef` in `updateCamera` only — `load*` calls are
+unaffected since the loaders didn't move).
+
+Tests pass: this step is a pure rename/relocation — behavior is unchanged, only
+package boundaries move. `go build ./...` will still fail on the pre-existing
+`sidebarImg`/`logImg` references from Step 3 until Steps 6–7 land; that failure is
+expected and unrelated to this step.
 
 ---
 
-## Step 5 — `internal/ui/ebit/sidebar.go`: replace renderSidebar / renderPlayerStats
+## Step 5 — `internal/ui/components/mapwidget.go`: MapWidget
+
+Covered above in Step 4 — `MapWidget` is defined there directly since its
+closure-based design is inseparable from the package split. This step is the
+`ebit`-side follow-up: confirm `renderMap` in `mapview.go` is unchanged (it's still
+called from inside the closure `ebit` builds in Step 8, not from `components`).
+
+Tests pass: `MapWidget` compiles standalone in `components`; `renderMap` itself is
+unchanged.
+
+---
+
+## Step 6 — `internal/ui/ebit/sidebar.go`: replace renderSidebar / renderPlayerStats
 
 ### `sidebarWidgets` struct
 
@@ -195,9 +258,9 @@ rebuilding the tree.
 type sidebarWidgets struct {
     name           *widget.Label
     classContainer *widget.Container   // children rebuilt per frame
-    str, dex       *SpriteText
-    con, int_      *SpriteText
-    wis, cha       *SpriteText
+    str, dex       *components.SpriteTextWidget
+    con, int_      *components.SpriteTextWidget
+    wis, cha       *components.SpriteTextWidget
     hp             *widget.Label
     weapon         *widget.Label
     mode           *widget.Label
@@ -217,14 +280,18 @@ func newSidebarContainer(
 ) (*widget.Container, sidebarWidgets)
 ```
 
-Layout: vertical `RowLayout` with padding equal to the border inset (16 px × scale)
-plus 4 scaled pixels, spacing 0.
+Builds the container via `components.NewPanel(ns, ...)`. Layout: vertical
+`RowLayout` with padding equal to the border inset (16 px × scale) plus 4 scaled
+pixels, spacing 0.
 
 Divider between name/classes and stats: a `Container` with a 2 px min height and
 `euimage.NewNineSliceColor(color.RGBA{218, 200, 182, 255})` as background.
 
 Stat pair rows (STR/DEX, CON/INT, WIS/CHA): each pair lives in a horizontal
-`RowLayout` container holding two `SpriteText` widgets side by side.
+`RowLayout` container holding two `components.SpriteTextWidget`s side by side,
+built via `components.NewSpriteTextWidget(statsSheet, sprite.Stats.Str, face, scale)`
+(etc.) — the icon argument is now `sprite.Stats.Str` rather than the old
+`statsDef.Str`.
 
 ### `updateSidebarWidgets`
 
@@ -235,18 +302,21 @@ func updateSidebarWidgets(sw *sidebarWidgets, frame client.Frame, face *text.GoT
 Called from `Game.Update` after the frame is stored. Updates:
 - `sw.name.Label`, `sw.hp.Label`, `sw.weapon.Label`
 - `sw.mode.Label`, `sw.round.Label`
-- Each `SpriteText.Text` for stat pairs (e.g. `fmt.Sprintf("STR %d", a.Stats.Str)`)
+- Each `SpriteTextWidget.Text` for stat pairs (e.g. `fmt.Sprintf("STR %d", a.Stats.Str)`)
 - Rebuilds `classContainer` children from `a.Classes` via `RemoveChildren` + re-add
 - Rebuilds `actorContainer` children from `frame.Actors` (preserving the `>` prefix
   for the current actor and `hpColor` for each row)
 
-Delete: `renderSidebar`, `renderPlayerStats`, `renderStatLine`, `renderStatPair`.
+Delete: `renderSidebar`, `renderPlayerStats`, `renderStatLine`, `renderStatPair`,
+and with them the last call site for `components.DrawIconText` — it can be deleted
+from `internal/ui/components/draw.go` in this step too, since nothing calls it once
+these four functions are gone.
 
 Tests pass: all deleted functions were unexported; no callers outside this file.
 
 ---
 
-## Step 6 — `internal/ui/ebit/logs.go`: replace renderLogs
+## Step 7 — `internal/ui/ebit/logs.go`: replace renderLogs
 
 ### `logWidgets` type
 
@@ -259,7 +329,8 @@ type logWidgets struct {
 ### `newLogContainer`
 
 Pre-allocates `maxLogLines = 30` hidden `widget.Label` widgets in a vertical
-`RowLayout` inside a panel container. Returns the container + `logWidgets`.
+`RowLayout` inside a panel container built via `components.NewPanel`. Returns the
+container + `logWidgets`.
 
 ```go
 func newLogContainer(ns *euimage.NineSlice, face *text.GoTextFace, maxLines int) (*widget.Container, logWidgets)
@@ -286,7 +357,7 @@ Tests pass: `buildLogLines` is unchanged; only rendering path changes.
 
 ---
 
-## Step 7 — `internal/ui/ebit/game.go`: wire ebitenui into the game loop
+## Step 8 — `internal/ui/ebit/game.go`: wire ebitenui into the game loop
 
 ### `Game` struct additions
 
@@ -304,14 +375,32 @@ type Game struct {
 Replace the per-panel `eb.NewImage` calls with the ebitenui tree build:
 
 ```go
-panelNS := newPanelNineSlice(borders)
+panelNS := components.NewPanelNineSlice(borders)
 s := deviceScale()
 h := int(math.Round(float64(ScreenHeight-2*panelGap) * s))
 
 sidebarC, sw := newSidebarContainer(panelNS, face, statsSheet, s)
-mapWidget := newMapWidget(&g.rctx, &g.camX, &g.camY)
-mapC := newPanel(panelNS, widget.NewAnchorLayout())
+
+mapSize := func() (int, int) {
+    b := g.rctx.mapImg.Bounds()
+    return b.Dx(), b.Dy()
+}
+mapDraw := func(screen *eb.Image, at image.Point) {
+    if !g.rctx.hasFrame {
+        return
+    }
+    g.rctx.TilePickPending = false
+    g.rctx.CursorPos = types.Pos{}
+    g.rctx.HighlightedTiles = nil
+    renderMap(g.rctx, g.camX, g.camY)
+    op := &eb.DrawImageOptions{}
+    op.GeoM.Translate(float64(at.X), float64(at.Y))
+    screen.DrawImage(g.rctx.mapImg, op)
+}
+mapWidget := components.NewMapWidget(mapSize, mapDraw)
+mapC := components.NewPanel(panelNS, widget.NewAnchorLayout())
 mapC.AddChild(mapWidget)
+
 logC, lw := newLogContainer(panelNS, face, 30)
 
 root := widget.NewContainer(
@@ -330,6 +419,9 @@ g.lw = lw
 
 `mapImg` is still created in `RenderCtx` at its existing size — it's the tile buffer,
 not a panel surface. `sidebarImg` and `logImg` are removed from the initializer.
+`camX`/`camY` stay plain `int` fields on `Game` (not pointers) — the closure
+captures `g` itself, so `MapWidget` no longer needs `*int`s the way the original
+direct-field design implied.
 
 ### `Update`
 
@@ -364,13 +456,13 @@ Tests pass: the manual render path is fully replaced.
 
 ---
 
-## Step 8 — `internal/ui/ebit/layout.go`: remove obsolete derived constant
+## Step 9 — `internal/ui/ebit/layout.go`: remove obsolete derived constant
 
 Remove `mapW` (it was only needed for `eb.NewImage` sizing; ebitenui fills the
 remaining horizontal space). Keep `tileSize`, `ScreenWidth`, `ScreenHeight`,
 `panelGap`, `sidebarW`, `logW`, `tileZoom`, and `deviceScale`.
 
-Tests pass: only `mapW` had no callers after Step 4 removed the last reference.
+Tests pass: only `mapW` had no callers after Step 8 removed the last reference.
 
 ---
 
@@ -379,12 +471,16 @@ Tests pass: only `mapW` had no callers after Step 4 removed the last reference.
 | Step | File | Change |
 |------|------|--------|
 | 1 | `go.mod` / `go.sum` | add ebitenui |
-| 2, 4 | `internal/ui/ebit/widget.go` | new: `newPanelNineSlice`, `newPanel`, `SpriteText`, `MapWidget` |
+| 2, 4 | `internal/ui/ebit/widget.go` | created in Step 2, moved to `internal/ui/components` in Step 4 |
 | 3 | `internal/ui/ebit/render.go` | remove `sidebarImg`, `logImg` from `RenderCtx` |
-| 5 | `internal/ui/ebit/sidebar.go` | replace render funcs with widget factory + updater |
-| 6 | `internal/ui/ebit/logs.go` | replace `renderLogs` with widget factory + updater |
-| 7 | `internal/ui/ebit/game.go` | add `ui`, `sw`, `lw` to `Game`; rewrite `NewGame`, `Update`, `Draw` |
-| 8 | `internal/ui/ebit/layout.go` | remove `mapW` |
+| 4 | `internal/ui/ebit/sprite/*.go` (new package) | `sprites.go` types/data split one-file-per-sheet, exported, pure data only |
+| 4 | `internal/ui/components/*.go` (new package) | `newPanelNineSlice`/`newPanel`/`SpriteTextWidget`/`MapWidget` + `DrawSprite`/`DrawNineSlice`/`DrawText`/`DrawIconText`, exported, no `ebit` dependency |
+| 4 | `internal/ui/ebit/{tiles,mapview,sidebar,logs,text,game}.go` | call sites updated to `sprite.*` / `components.*` |
+| 5 | `internal/ui/components/mapwidget.go` | `MapWidget` (closure-based, see Step 4) |
+| 6 | `internal/ui/ebit/sidebar.go` | replace render funcs with widget factory + updater |
+| 7 | `internal/ui/ebit/logs.go` | replace `renderLogs` with widget factory + updater |
+| 8 | `internal/ui/ebit/game.go` | add `ui`, `sw`, `lw` to `Game`; rewrite `NewGame`, `Update`, `Draw` |
+| 9 | `internal/ui/ebit/layout.go` | remove `mapW` |
 
 ---
 
