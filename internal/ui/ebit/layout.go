@@ -11,7 +11,6 @@ const (
 	panelGap     = 4
 	sidebarW     = 240
 	logW         = 240
-	mapW         = ScreenWidth - sidebarW - logW - 4*panelGap
 	tileZoom     = 3.0
 )
 
