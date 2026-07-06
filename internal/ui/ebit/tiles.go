@@ -5,6 +5,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/components"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
 )
 
 var (
@@ -17,18 +19,18 @@ var (
 	mSE = types.MaskSE
 	mSW = types.MaskSW
 
-	SpeciesTiles = map[types.SpeciesKey]Sprite{
-		types.SpeciesGoblin: charsDef.Enemy,
+	SpeciesTiles = map[types.SpeciesKey]sprite.Sprite{
+		types.SpeciesGoblin: sprite.Characters.Enemy,
 	}
-	PlayerTiles = map[string]Sprite{
-		"dead":     charsDef.Dead,
-		"isPlayer": charsDef.Player,
+	PlayerTiles = map[string]sprite.Sprite{
+		"dead":     sprite.Characters.Dead,
+		"isPlayer": sprite.Characters.Player,
 	}
 )
 
-func baseTileForPos(ctx RenderCtx, pos types.Pos) Sprite {
+func baseTileForPos(ctx RenderCtx, pos types.Pos) sprite.Sprite {
 	tile := ctx.frame.Map.World.Tiles[pos]
-	t := dungeonTerrain
+	t := sprite.DungeonTerrain
 
 	if tile.Type != types.TileWall {
 		for _, v := range t.Floor.Variants {
@@ -130,10 +132,10 @@ func baseTileForPos(ctx RenderCtx, pos types.Pos) Sprite {
 	}
 }
 
-func actorTileForPos(ctx RenderCtx, actorId types.ActorID) Sprite {
+func actorTileForPos(ctx RenderCtx, actorId types.ActorID) sprite.Sprite {
 	af, ok := ctx.frame.ActorMap[actorId]
 	if !ok {
-		return charsDef.Dead
+		return sprite.Characters.Dead
 	}
 	if af.IsPlayerControlled {
 		if af.IsDead() {
@@ -144,7 +146,7 @@ func actorTileForPos(ctx RenderCtx, actorId types.ActorID) Sprite {
 	if r, ok := SpeciesTiles[af.Species]; ok {
 		return r
 	}
-	return charsDef.Dead
+	return sprite.Characters.Dead
 }
 
 // drawTileMaskOverlay renders a 3×3 text grid showing which neighbour bits are
@@ -170,7 +172,7 @@ func drawTileMaskOverlay(dst *eb.Image, tile types.Tile, px, py int) {
 // renderTile draws the base tile sprite for pos and, when debugMask is true,
 // overlays the neighbour-mask information.
 func renderTile(ctx RenderCtx, pos types.Pos, dst *eb.Image, px, py int) {
-	drawSprite(dst, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
+	components.DrawSprite(dst, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
 	if ctx.frame.Debug {
 		drawTileMaskOverlay(dst, ctx.frame.Map.World.Tiles[pos], px, py)
 	}

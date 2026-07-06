@@ -5,6 +5,8 @@ import (
 	"math"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/components"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -12,14 +14,14 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 	ctx.mapImg.Clear()
 	mw := ctx.mapImg.Bounds().Dx()
 	mh := ctx.mapImg.Bounds().Dy()
-	drawNineSlice(ctx.mapImg, ctx.borders, bordersDef, 0, 0, mw, mh, ctx.scale)
+	components.DrawNineSlice(ctx.mapImg, ctx.borders, sprite.DefaultBorder, 0, 0, mw, mh, ctx.scale)
 	if !ctx.hasFrame || ctx.frame.Map.World == nil {
 		return
 	}
 
 	world := ctx.frame.Map.World
 	ts := int(math.Round(float64(tileSize) * ctx.scale * tileZoom))
-	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
+	cs := int(math.Round(float64(sprite.DefaultBorder.TopLeft.H) * ctx.scale))
 	innerRight := mw - cs
 	innerBottom := mh - cs
 
@@ -56,7 +58,7 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 		if px+ts > innerRight || py+ts > innerBottom {
 			continue
 		}
-		drawSprite(ctx.mapImg, ctx.sheet, actorTileForPos(ctx, actorID), px, py-ts, ctx.scale*tileZoom)
+		components.DrawSprite(ctx.mapImg, ctx.sheet, actorTileForPos(ctx, actorID), px, py-ts, ctx.scale*tileZoom)
 	}
 
 	// AoE highlight pass

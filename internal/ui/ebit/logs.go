@@ -11,7 +11,28 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/components"
+	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
+	"github.com/ebitenui/ebitenui/widget"
 )
+
+const maxLogLines = 30
+
+type logPanel struct {
+	labels []*widget.Label
+	scroll int
+}
+
+// newLogPanel pre-allocates maxLogLines hidden labels stacked vertically in
+// a bordered panel; updateLogPanel fills in the visible window each frame.
+func newLogPanel(ctx RenderCtx) (*widget.Container, logPanel) {
+	cs := int(math.Round(float64(sprite.DefaultBorder.TopLeft.H) * ctx.scale))
+	pad := cs + int(math.Round(4*ctx.scale))
+
+	root, labels := components.NewLabelStack(ctx.panelNS, ctx.face, pad, maxLogLines)
+
+	return root, logPanel{labels: labels}
+}
 
 type logLine struct {
 	text string
@@ -36,7 +57,7 @@ func buildLogLines(frame client.Frame) []logLine {
 		case *resolve.ReactedEvent:
 			add(l.Kind(), colorWhite)
 		case *state.TurnStartedEvent:
-			add(fmt.Sprintf("┫ %s turn started ┣", actorName(frame, l.Actor)), colorCyan)
+			add(fmt.Sprintf("┫ %s turn started ┣", actorName(frame, l.Actor)), colorBackground)
 		case *resolve.AttackEvent:
 			add(l.String(), colorWhite)
 		case *resolve.AttackRollEvent:
@@ -63,30 +84,15 @@ func actorName(frame client.Frame, id types.ActorID) string {
 	return "Unknown"
 }
 
-func renderLogs(ctx RenderCtx) {
-	ctx.logImg.Clear()
-	lw := ctx.logImg.Bounds().Dx()
-	lh := ctx.logImg.Bounds().Dy()
-	drawNineSlice(ctx.logImg, ctx.borders, bordersDef, 0, 0, lw, lh, ctx.scale)
-	if !ctx.hasFrame {
-		return
-	}
-
-	cs := int(math.Round(float64(bordersDef.TopLeft.H) * ctx.scale))
-	pad := cs + int(math.Round(4*ctx.scale))
-	lineH := int(20 * ctx.scale)
-	x := pad
-	baseY := pad
-
-	h := ctx.logImg.Bounds().Dy()
-	maxLines := (h - 2*pad) / lineH
-	if maxLines < 1 {
-		maxLines = 1
-	}
-
+// updateLogPanel fills the visible window of ctx.logPanel's pre-allocated
+// labels with the most recent log lines (accounting for scroll), hiding the
+// rest.
+func updateLogPanel(ctx RenderCtx) {
+	lp := &ctx.logPanel
 	lines := buildLogLines(ctx.frame)
+	maxLines := len(lp.labels)
 
-	start := len(lines) - maxLines - ctx.logScroll
+	start := len(lines) - maxLines - lp.scroll
 	if start < 0 {
 		start = 0
 	}
@@ -94,8 +100,15 @@ func renderLogs(ctx RenderCtx) {
 	if end > len(lines) {
 		end = len(lines)
 	}
+	visible := lines[start:end]
 
-	for i, l := range lines[start:end] {
-		drawText(ctx.logImg, l.text, x, baseY+i*lineH, ctx.face, l.clr)
+	for i, l := range lp.labels {
+		if i >= len(visible) {
+			components.SetLabelVisible(l, false)
+			continue
+		}
+		l.Label = visible[i].text
+		components.SetLabelColor(l, visible[i].clr)
+		components.SetLabelVisible(l, true)
 	}
 }
