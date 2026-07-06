@@ -13,15 +13,15 @@ import (
 )
 
 type sidebarPanel struct {
-	name             *widget.Label
+	name             *widget.Text
 	classContainer   *widget.Container
 	statStr, statDex *components.SpriteTextWidget
 	statCon, statInt *components.SpriteTextWidget
 	statWis, statCha *components.SpriteTextWidget
-	hp               *widget.Label
-	weapon           *widget.Label
-	mode             *widget.Label
-	round            *widget.Label
+	hp               *widget.Text
+	weapon           *widget.Text
+	mode             *widget.Text
+	round            *widget.Text
 	actorContainer   *widget.Container
 }
 
@@ -41,7 +41,8 @@ func newSidebarPanel(ctx RenderCtx) (*widget.Container, sidebarPanel) {
 		widget.RowLayoutOpts.Spacing(0),
 	))
 
-	name := components.NewLabel("Loading...", face, colorLightGrey, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(components.Stretch)))
+	name := components.NewText(face, colorLightGrey, widget.TextOpts.WidgetOpts(components.Stretch))
+	name.Label = "Loading..."
 	classContainer := components.NewVerticalContainer(widget.ContainerOpts.WidgetOpts(components.Stretch))
 
 	divider := widget.NewContainer(
@@ -70,10 +71,10 @@ func newSidebarPanel(ctx RenderCtx) (*widget.Container, sidebarPanel) {
 	wisChaRow := components.NewHorizontalContainer(widget.ContainerOpts.WidgetOpts(components.Stretch))
 	wisChaRow.AddChild(statWis, statCha)
 
-	hp := components.NewLabel("", face, colorBackground, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(components.Stretch)))
-	weapon := components.NewLabel("", face, colorBackground, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(components.Stretch)))
-	mode := components.NewLabel("", face, colorBackground, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(components.Stretch)))
-	round := components.NewLabel("", face, colorBackground, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(components.Stretch)))
+	hp := components.NewText(face, colorBackground, widget.TextOpts.WidgetOpts(components.Stretch))
+	weapon := components.NewText(face, colorBackground, widget.TextOpts.WidgetOpts(components.Stretch))
+	mode := components.NewText(face, colorBackground, widget.TextOpts.WidgetOpts(components.Stretch))
+	round := components.NewText(face, colorBackground, widget.TextOpts.WidgetOpts(components.Stretch))
 	actorContainer := components.NewVerticalContainer(widget.ContainerOpts.WidgetOpts(components.Stretch))
 
 	root.AddChild(

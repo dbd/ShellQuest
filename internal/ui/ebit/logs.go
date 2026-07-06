@@ -19,13 +19,13 @@ import (
 const maxLogLines = 30
 
 type logPanel struct {
-	labels []*widget.Label
+	rows   []*widget.Text
 	scroll int
 }
 
 // newLogPanel builds the bordered log panel and pre-allocates maxLogLines
-// hidden labels stacked vertically inside it; updateLogPanel fills in the
-// visible window each frame.
+// hidden text rows stacked vertically inside it; updateLogPanel fills in
+// the visible window each frame.
 func newLogPanel(ctx RenderCtx) (*widget.Container, logPanel) {
 	cs := int(math.Round(float64(sprite.DefaultBorder.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
@@ -36,10 +36,10 @@ func newLogPanel(ctx RenderCtx) (*widget.Container, logPanel) {
 		widget.RowLayoutOpts.Spacing(0),
 	))
 
-	list, labels := components.NewLabelStack(ctx.face, maxLogLines)
+	list, rows := components.NewLabelStack(ctx.face, maxLogLines)
 	root.AddChild(list)
 
-	return root, logPanel{labels: labels}
+	return root, logPanel{rows: rows}
 }
 
 type logLine struct {
@@ -93,12 +93,12 @@ func actorName(frame client.Frame, id types.ActorID) string {
 }
 
 // updateLogPanel fills the visible window of ctx.logPanel's pre-allocated
-// labels with the most recent log lines (accounting for scroll), hiding the
+// rows with the most recent log lines (accounting for scroll), hiding the
 // rest.
 func updateLogPanel(ctx RenderCtx) {
 	lp := &ctx.logPanel
 	lines := buildLogLines(ctx.frame)
-	maxLines := len(lp.labels)
+	maxLines := len(lp.rows)
 
 	start := len(lines) - maxLines - lp.scroll
 	if start < 0 {
@@ -110,13 +110,13 @@ func updateLogPanel(ctx RenderCtx) {
 	}
 	visible := lines[start:end]
 
-	for i, l := range lp.labels {
+	for i, row := range lp.rows {
 		if i >= len(visible) {
-			components.SetLabelVisible(l, false)
+			components.SetTextVisible(row, false)
 			continue
 		}
-		l.Label = visible[i].text
-		components.SetLabelColor(l, visible[i].clr)
-		components.SetLabelVisible(l, true)
+		row.Label = visible[i].text
+		components.SetTextColor(row, visible[i].clr)
+		components.SetTextVisible(row, true)
 	}
 }

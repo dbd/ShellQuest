@@ -8,22 +8,23 @@ import (
 )
 
 // NewLabelStack returns a vertical container holding count pre-allocated,
-// initially hidden labels. Callers reuse the returned labels each frame (set
-// text, color, and visibility) instead of rebuilding the tree — the standard
-// way to do a variable-length line list in ebitenui's retained-mode model.
-// It's a plain list: panel chrome (border, padding) is the caller's job.
-func NewLabelStack(face *text.GoTextFace, count int) (*widget.Container, []*widget.Label) {
+// initially hidden text rows. Callers reuse the returned rows each frame
+// (set text, color, and visibility) instead of rebuilding the tree — the
+// standard way to do a variable-length line list in ebitenui's retained-mode
+// model. It's a plain list: panel chrome (border, padding) is the caller's
+// job. Rows are widget.Text rather than widget.Label — see NewText.
+func NewLabelStack(face *text.GoTextFace, count int) (*widget.Container, []*widget.Text) {
 	root := NewVerticalContainer(widget.ContainerOpts.WidgetOpts(Stretch))
 
-	labels := make([]*widget.Label, count)
+	rows := make([]*widget.Text, count)
 	children := make([]widget.PreferredSizeLocateableWidget, count)
-	for i := range labels {
-		l := NewLabel("", face, color.White, widget.LabelOpts.TextOpts(widget.TextOpts.WidgetOpts(Stretch)))
-		SetLabelVisible(l, false)
-		labels[i] = l
-		children[i] = l
+	for i := range rows {
+		t := NewText(face, color.White, widget.TextOpts.WidgetOpts(Stretch))
+		SetTextVisible(t, false)
+		rows[i] = t
+		children[i] = t
 	}
 	root.AddChild(children...)
 
-	return root, labels
+	return root, rows
 }
