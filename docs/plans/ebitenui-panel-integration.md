@@ -113,7 +113,7 @@ fields; fix them in subsequent steps.
 ---
 
 ## Step 4 — split `sprites.go` into a pure-data package, and the ebitenui widget
-## helpers into a `components` package
+## helpers into a `components` package ✅ Done
 
 `sprites.go` currently mixes generic sprite-sheet primitives (the `Sprite` region
 type, nine-slice/blit drawing functions) with per-sheet data (one sprite-region
@@ -154,20 +154,26 @@ Delete `internal/ui/ebit/sprites.go` (its type defs and per-sheet vars are now i
 `components`, see below). `text.go`'s `drawText` moves the same place; `text.go`
 keeps `loadFontFace` and `renderLine` (updated to call `components.DrawText`).
 
-### `internal/ui/components` (new package)
+### `internal/ui/ebit/components` (new package) — ✅ Done
 
 ebitenui widget glue *and* the generic `*eb.Image` drawing primitives that both
 widgets and `ebit`'s remaining manual-render code (`tiles.go`, `mapview.go`) need.
 Named `components` (not `widgets`) to avoid colliding with the imported
-`ebitenui/widget` package. No dependency on `ebit` — only on `sprite` (for the
-`Sprite`/`NineSliceSheet` types) and stdlib/ebiten/ebitenui.
+`ebitenui/widget` package. No dependency on `ebit` itself — only on `sprite` (for
+the `Sprite`/`NineSliceSheet` types) and stdlib/ebiten/ebitenui. Lives under
+`internal/ui/ebit/` rather than `internal/ui/` — `internal/ui` holds one full
+client per package (`ebit`, `tui`), and `components` is ebitenui/`sprite`-specific,
+so nesting it under `ebit` correctly signals it isn't shared with `tui`.
 
 | File | Contents |
 |------|----------|
 | `panel.go` | `NewPanelNineSlice`, `NewPanel` (exported, moved from `widget.go`) |
 | `draw.go` | `DrawSprite`, `DrawNineSlice`, `DrawText`, `DrawIconText` (moved from `ebit/sprites.go` and `ebit/text.go`, exported, operating on `sprite.Sprite`/`sprite.NineSliceSheet`) |
 | `spritetext.go` | `SpriteTextWidget` (moved as-is — already only touches its own fields, `sprite.Sprite`, local `DrawSprite`/`DrawText`, no `RenderCtx`) |
-| `mapwidget.go` | `MapWidget` (moved, see below) |
+| `map.go` | `MapWidget` (moved, see below) |
+
+Builds, vets, and `gofmt`s clean standalone; matches the table and the
+closure-based `MapWidget` design below exactly.
 
 `MapWidget` currently holds a `*RenderCtx` pointer directly — that's an `ebit`-only
 type, so it can't come along unchanged. Replace the direct dependency with two
@@ -203,7 +209,7 @@ to live in `MapWidget.Render` moves into that closure body, unchanged otherwise.
 
 Delete `internal/ui/ebit/widget.go` (fully absorbed above).
 
-### Update remaining callers in `ebit`
+### Update remaining callers in `ebit` — ✅ Done
 
 Rename at every call site (package now required):
 
@@ -228,10 +234,13 @@ params on `renderStatLine`/`renderStatPair`), `logs.go` (`bordersDef`,
 `renderLine`), `game.go` (`bordersDef` in `updateCamera` only — `load*` calls are
 unaffected since the loaders didn't move).
 
-Tests pass: this step is a pure rename/relocation — behavior is unchanged, only
-package boundaries move. `go build ./...` will still fail on the pre-existing
-`sidebarImg`/`logImg` references from Step 3 until Steps 6–7 land; that failure is
-expected and unrelated to this step.
+Done: `tiles.go`, `mapview.go`, `sidebar.go`, `logs.go`, `text.go`, `game.go` all
+use qualified `sprite.*`/`components.*` now — grep confirms zero leftover
+unqualified `bordersDef`/`statsDef`/`charsDef`/`dungeonTerrain`/`drawSprite`/
+`drawNineSlice`/`drawText`/`drawIconText` anywhere in the package. `go build
+./...` still fails, but only on the pre-existing `sidebarImg`/`logImg` references
+from Step 3 (`sidebar.go`, `logs.go`, `game.go`) — that failure is expected and
+gets resolved by Steps 6–8, not this step.
 
 ---
 
@@ -474,9 +483,9 @@ Tests pass: only `mapW` had no callers after Step 8 removed the last reference.
 | 2, 4 | `internal/ui/ebit/widget.go` | created in Step 2, moved to `internal/ui/components` in Step 4 |
 | 3 | `internal/ui/ebit/render.go` | remove `sidebarImg`, `logImg` from `RenderCtx` |
 | 4 | `internal/ui/ebit/sprite/*.go` (new package) | `sprites.go` types/data split one-file-per-sheet, exported, pure data only |
-| 4 | `internal/ui/components/*.go` (new package) | `newPanelNineSlice`/`newPanel`/`SpriteTextWidget`/`MapWidget` + `DrawSprite`/`DrawNineSlice`/`DrawText`/`DrawIconText`, exported, no `ebit` dependency |
+| 4 | `internal/ui/ebit/components/*.go` (new package) | `NewPanelNineSlice`/`NewPanel`/`SpriteTextWidget`/`MapWidget` + `DrawSprite`/`DrawNineSlice`/`DrawText`/`DrawIconText`, exported, no `ebit` dependency |
 | 4 | `internal/ui/ebit/{tiles,mapview,sidebar,logs,text,game}.go` | call sites updated to `sprite.*` / `components.*` |
-| 5 | `internal/ui/components/mapwidget.go` | `MapWidget` (closure-based, see Step 4) |
+| 5 | `internal/ui/ebit/components/map.go` | `MapWidget` (closure-based, see Step 4) |
 | 6 | `internal/ui/ebit/sidebar.go` | replace render funcs with widget factory + updater |
 | 7 | `internal/ui/ebit/logs.go` | replace `renderLogs` with widget factory + updater |
 | 8 | `internal/ui/ebit/game.go` | add `ui`, `sw`, `lw` to `Game`; rewrite `NewGame`, `Update`, `Draw` |
