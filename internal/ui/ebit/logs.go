@@ -23,13 +23,21 @@ type logPanel struct {
 	scroll int
 }
 
-// newLogPanel pre-allocates maxLogLines hidden labels stacked vertically in
-// a bordered panel; updateLogPanel fills in the visible window each frame.
+// newLogPanel builds the bordered log panel and pre-allocates maxLogLines
+// hidden labels stacked vertically inside it; updateLogPanel fills in the
+// visible window each frame.
 func newLogPanel(ctx RenderCtx) (*widget.Container, logPanel) {
 	cs := int(math.Round(float64(sprite.DefaultBorder.TopLeft.H) * ctx.scale))
 	pad := cs + int(math.Round(4*ctx.scale))
 
-	root, labels := components.NewLabelStack(ctx.panelNS, ctx.face, pad, maxLogLines)
+	root := components.NewPanel(ctx.panelNS, widget.NewRowLayout(
+		widget.RowLayoutOpts.Direction(widget.DirectionVertical),
+		widget.RowLayoutOpts.Padding(widget.NewInsetsSimple(pad)),
+		widget.RowLayoutOpts.Spacing(0),
+	))
+
+	list, labels := components.NewLabelStack(ctx.face, maxLogLines)
+	root.AddChild(list)
 
 	return root, logPanel{labels: labels}
 }
