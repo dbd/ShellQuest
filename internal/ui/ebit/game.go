@@ -118,9 +118,22 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 
 	g.ui = &ebitenui.UI{Container: root}
 
+	// cl.Next() blocks on the server->client channel, which is a lossless
+	// rendezvous (the server's send blocks until the client receives), so
+	// this goroutine sees every frame in order with nothing dropped. Each
+	// frame's Log is only that snapshot's delta (the server resets its
+	// capture buffer after every snapshot), so history is accumulated here
+	// — the one place guaranteed not to skip a frame — and stamped onto
+	// each frame before publishing it. Update() only ever reads whichever
+	// frame is latest in the atomic pointer, but whichever one that is
+	// already carries the full merged history, not just its own delta.
 	go func() {
+		var log []trace.Event
 		for {
-			g.latestFrame.Store(cl.Next())
+			fp := cl.Next()
+			log = append(log, fp.Log...)
+			fp.Log = log
+			g.latestFrame.Store(fp)
 		}
 	}()
 	return g, nil
@@ -130,11 +143,7 @@ func (g *Game) Update() error {
 	if fp := g.latestFrame.Load(); fp != nil && fp != g.lastFrame {
 		g.lastFrame = fp
 		g.cl.SetFrame(fp)
-		frame := *fp
-		if g.rctx.hasFrame {
-			frame.Log = append(g.rctx.frame.Log, frame.Log...)
-		}
-		g.rctx.frame = frame
+		g.rctx.frame = *fp
 		g.rctx.hasFrame = true
 		g.updateCamera()
 		updateSidebarPanel(g.rctx)
