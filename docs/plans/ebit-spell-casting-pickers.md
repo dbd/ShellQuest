@@ -65,7 +65,7 @@ pickers are out of scope — not requested, and portable the same way later.
 
 ---
 
-## Step 1 — `internal/ui/ebit/components/popup.go` (new file): popup window helpers
+## ~~Step 1 — `internal/ui/ebit/components/popup.go`: popup window helpers~~ ✓ Done
 
 ### `NewPopup`
 
