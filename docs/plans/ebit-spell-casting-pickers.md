@@ -280,7 +280,7 @@ unreferenced (Go allows unused methods, unlike unused locals).
 
 ---
 
-## Step 4 — `internal/ui/ebit/cast.go` (new file): spell, slot, and area/tile picker
+## ~~Step 4 — `internal/ui/ebit/cast.go`: spell, slot, and area/tile picker~~ ✓ Done
 
 Mirrors `tui/cast.go` by name and scope. Methods on `*Game`.
 
