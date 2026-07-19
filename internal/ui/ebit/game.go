@@ -29,6 +29,17 @@ type Game struct {
 	pendingMoveTicks int
 	camX             int
 	camY             int
+
+	selectedSpell     *client.SpellItem
+	selectedSlotLevel int
+	selectedTargets   []types.ActorID
+	targetPicksLeft   int
+	slotPickPending   bool
+	tilePickPending   bool
+	cursorPos         types.Pos
+	targetWindow      *widget.Window
+	spellWindow       *widget.Window
+	slotWindow        *widget.Window
 }
 
 func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
@@ -93,9 +104,18 @@ func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {
 		if !g.rctx.hasFrame {
 			return
 		}
-		g.rctx.TilePickPending = false
-		g.rctx.CursorPos = types.Pos{}
+		g.rctx.TilePickPending = g.tilePickPending
+		g.rctx.CursorPos = g.cursorPos
 		g.rctx.HighlightedTiles = nil
+		if g.tilePickPending && g.selectedSpell != nil && g.rctx.frame.Map.World != nil {
+			if playerPos, ok := g.cl.PlayerPos(); ok {
+				tiles, _ := g.rctx.frame.Map.World.TilesInArea(playerPos, g.cursorPos, g.selectedSpell.Spec.TargetingSpec.AreaSpec)
+				g.rctx.HighlightedTiles = make(map[types.Pos]bool, len(tiles))
+				for _, t := range tiles {
+					g.rctx.HighlightedTiles[t] = true
+				}
+			}
+		}
 		renderMap(g.rctx, g.camX, g.camY)
 		op := &eb.DrawImageOptions{}
 		op.GeoM.Translate(float64(at.X), float64(at.Y))

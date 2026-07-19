@@ -113,7 +113,7 @@ Tests pass: new file, no existing callers.
 
 ---
 
-## Step 2 — `internal/ui/ebit/game.go`: picker flow-state on `Game`
+## ~~Step 2 — `internal/ui/ebit/game.go`: picker flow-state on `Game`~~ ✓ Done
 
 `Game` (game.go:19) gets one field per picker window, plus the flow-state
 that threads a spell selection through slot → target/tile pick — mirroring
@@ -172,7 +172,7 @@ stays false (its zero value), matching current output until Step 5 sets it.
 
 ---
 
-## Step 3 — `internal/ui/ebit/targets.go` (new file): attack/target picker
+## ~~Step 3 — `internal/ui/ebit/targets.go`: attack/target picker~~ ✓ Done
 
 Mirrors `tui/targets.go` by name and scope. Methods on `*Game`.
 
