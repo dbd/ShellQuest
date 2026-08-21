@@ -40,6 +40,7 @@ type Game struct {
 	targetWindow      *widget.Window
 	spellWindow       *widget.Window
 	slotWindow        *widget.Window
+	targetHeaderText  *widget.Text
 }
 
 func NewGame(cl *client.Client, sink trace.Sink) (*Game, error) {

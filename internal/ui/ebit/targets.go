@@ -37,6 +37,14 @@ func (g *Game) openTargetPicker(targets []client.TargetItem, header string) {
 	list := widget.NewList(
 		widget.ListOpts.Entries(entries),
 		widget.ListOpts.EntryFontFace(&f),
+		widget.ListOpts.EntryColor(listEntryColor),
+		widget.ListOpts.ScrollContainerImage(listScrollContainerImage),
+		widget.ListOpts.SliderParams(listSliderParams),
+		// Multi-target spells (e.g. Magic Missile) let the player pick the
+		// same target more than once; without this, clicking an
+		// already-selected entry a second time is silently swallowed and
+		// EntrySelectedHandler never fires again.
+		widget.ListOpts.AllowReselect(),
 		widget.ListOpts.EntryLabelFunc(func(e any) string {
 			t := e.(client.TargetItem)
 			return fmt.Sprintf("%s (%d ft.)", t.Name, t.Distance.Feet())
@@ -45,7 +53,7 @@ func (g *Game) openTargetPicker(targets []client.TargetItem, header string) {
 			g.onTargetSelected(args.Entry.(client.TargetItem))
 		}),
 	)
-	g.targetWindow = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, header, list,
+	g.targetWindow, g.targetHeaderText = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, header, list,
 		int(ScreenWidth*g.rctx.scale), int(ScreenHeight*g.rctx.scale))
 	g.ui.AddWindow(g.targetWindow)
 }
@@ -56,6 +64,7 @@ func (g *Game) onTargetSelected(t client.TargetItem) {
 		g.selectedTargets = append(g.selectedTargets, t.ID)
 		g.targetPicksLeft--
 		if g.targetPicksLeft > 0 {
+			g.targetHeaderText.Label = fmt.Sprintf("Select a target (%d remaining):", g.targetPicksLeft)
 			return
 		}
 		if err := g.cl.Cast(g.selectedTargets, types.Pos{}, sel.Key, g.selectedSlotLevel, sel.Spec.Cost, sel.ClassKey); err != nil {

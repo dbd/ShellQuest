@@ -10,11 +10,35 @@ import (
 const chordFrames = 6 // ~100ms at 60fps
 
 func (g *Game) handleInput(frame client.Frame) error {
+	if g.tilePickPending {
+		return g.handleTilePickInput()
+	}
+	if g.slotPickPending {
+		return g.handleSlotPickInput()
+	}
+	if g.rctx.frame.TargetingPending {
+		return g.handleTargetingInput()
+	}
+	if g.rctx.frame.SpellSelectPending {
+		return g.handleSpellSelectInput()
+	}
 	if inpututil.IsKeyJustPressed(eb.KeyEscape) || inpututil.IsKeyJustPressed(eb.KeyQ) {
 		return eb.Termination
 	}
 	if !frame.NeedsInput {
 		g.pendingMove = false
+		return nil
+	}
+
+	shift := eb.IsKeyPressed(eb.KeyShiftLeft) || eb.IsKeyPressed(eb.KeyShiftRight)
+	if shift && inpututil.IsKeyJustPressed(eb.KeyA) {
+		g.openAttackPicker()
+		g.rctx.frame.TargetingPending = true
+		return nil
+	}
+	if shift && inpututil.IsKeyJustPressed(eb.KeyC) {
+		g.openSpellPicker()
+		g.rctx.frame.SpellSelectPending = true
 		return nil
 	}
 

@@ -403,7 +403,7 @@ Tests pass: new file; nothing calls these methods until Step 5.
 
 ---
 
-## Step 5 — `internal/ui/ebit/input.go`: dispatch pickers ahead of movement
+## ~~Step 5 — `internal/ui/ebit/input.go`: dispatch pickers ahead of movement~~ ✓ Done
 
 Restructure `handleInput` (input.go:12-62) into a flat priority chain, the
 same shape as `tui.Model.Update` (model.go:102-127):

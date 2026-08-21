@@ -22,20 +22,26 @@ func (g *Game) openSpellPicker() {
 	}
 	var f text.Face = g.rctx.face
 	entries := make([]any, len(spells))
-	for i, s := range spells {
-		entries[i] = s
+	for i := range spells {
+		// entries are *SpellItem, not SpellItem: SpellSpec embeds a map
+		// (Tags) and a slice (DamageDice), so the value type isn't
+		// comparable and widget.List's dedup pass panics on it.
+		entries[i] = &spells[i]
 	}
 	list := widget.NewList(
 		widget.ListOpts.Entries(entries),
 		widget.ListOpts.EntryFontFace(&f),
+		widget.ListOpts.EntryColor(listEntryColor),
+		widget.ListOpts.ScrollContainerImage(listScrollContainerImage),
+		widget.ListOpts.SliderParams(listSliderParams),
 		widget.ListOpts.EntryLabelFunc(func(e any) string {
-			return e.(client.SpellItem).Title()
+			return e.(*client.SpellItem).Title()
 		}),
 		widget.ListOpts.EntrySelectedHandler(func(args *widget.ListEntrySelectedEventArgs) {
-			g.onSpellSelected(args.Entry.(client.SpellItem))
+			g.onSpellSelected(*args.Entry.(*client.SpellItem))
 		}),
 	)
-	g.spellWindow = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, "Select a spell:", list,
+	g.spellWindow, _ = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, "Select a spell:", list,
 		int(ScreenWidth*g.rctx.scale), int(ScreenHeight*g.rctx.scale))
 	g.ui.AddWindow(g.spellWindow)
 }
@@ -77,6 +83,9 @@ func (g *Game) openSlotPicker() {
 	list := widget.NewList(
 		widget.ListOpts.Entries(entries),
 		widget.ListOpts.EntryFontFace(&f),
+		widget.ListOpts.EntryColor(listEntryColor),
+		widget.ListOpts.ScrollContainerImage(listScrollContainerImage),
+		widget.ListOpts.SliderParams(listSliderParams),
 		widget.ListOpts.EntryLabelFunc(func(e any) string {
 			lvl := e.(int)
 			return fmt.Sprintf("Level %d (%d remaining)", lvl, slots[lvl])
@@ -85,7 +94,7 @@ func (g *Game) openSlotPicker() {
 			g.onSlotSelected(args.Entry.(int))
 		}),
 	)
-	g.slotWindow = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, "Cast at slot level:", list,
+	g.slotWindow, _ = components.NewHeaderedPopup(g.rctx.panelNS, g.rctx.face, colorWhite, "Cast at slot level:", list,
 		int(ScreenWidth*g.rctx.scale), int(ScreenHeight*g.rctx.scale))
 	g.ui.AddWindow(g.slotWindow)
 	g.slotPickPending = true
