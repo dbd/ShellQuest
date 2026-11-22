@@ -1,0 +1,272 @@
+# v3 Foundations
+
+## Context
+
+v3 is a **refactor of v2, not a rewrite**. The execution model stays: intent → resolve →
+events → reduce, hooks as interfaces + context structs, features = behavior, effects =
+lifecycle, prompts inside resolution, saving only at action boundaries, reaction events
+prepended to the processing stack. Save/load is implemented and enabled, and `ToParams`
+stays the single persistence mechanism for actors, features, items and `Game`. v3 fixes
+defects inside feature construction and restore, and moves content definitions to data.
+Everything else (`world`, `procedural`, `dice`, `trace`, `faction`, `targeting`, `rules`,
+most of `controller`, the UI) is untouched except at call sites.
+
+**Policy: v2 save compatibility is not a goal.** If a v3 change makes old saves load
+wrong, bump `savedata.CurrentVersion` instead of writing a migration.
+
+### Decisions already made
+
+- **Localized state, not a single central state.** State lives as close to its only user as
+  possible. A feature that is the sole reader/writer of something owns it (Action Surge
+  owns `used/uses`). State shared by more than one feature moves up to the actor (Second
+  Wind and Tactical Mind share `ResourceSecondWind`). Turn-scoped values reach hooks as
+  fields on `hooks.TurnCtx`, filled from existing state (`TurnBudget`) or the owning
+  feature (Opportunity Attack's `used`). Add fields when a feature needs them, not ahead of time.
+  Owned state is mutated directly through the owner's pointer so availability is always
+  authoritative. Shared world state (HP, position, an actor's effect and feature lists,
+  equipment, XP) still changes only through events and reducers. README "Invariant 1"
+  is wrong about this today and gets rewritten in Phase 4.
+- **Content definitions load at runtime from disk** (Phase 6), validated at startup.
+- **Events are instructions.** This matches README line 319 and the existing pipeline:
+  `processEvents` prepends reaction events, so a reaction's events apply before the
+  triggering action's remaining queued events. Fix the README glossary ("Event — fact").
+  `events.Negate` is superseded by operation interruption (Phase 5) and is deleted then.
+- **Resolution and interruption (Phase 5).**
+  - Events stay reducer-only instructions and never trigger resolver calls. A resolver may
+    return events to apply now, a reaction window to open, and a **typed continuation**: a
+    Go value, not an event.
+  - Any action with an interruption point is split into stages at that point, and nothing
+    after the split is rolled, prompted or queued until the window closes. Attack splits
+    into attack → hit; cast splits into cast → effect. New interruptible actions follow
+    the same pattern.
+  - `game` owns the pending-operation stack. It applies events, collects and fully resolves
+    reactions (nested ones before their parents), then routes the continuation back to the
+    resolver. This is the same direction as `Route(intent)` today. Resolvers never call `game`.
+  - Each pending operation has an explicit ID, and an interruption targets that operation.
+  - Committed stays committed. Interrupting stops future stages; it never removes events
+    already applied. No dropping queued events by action ID.
+  - Continuations re-check through the normal actor lookups, like any resolver: a reaction
+    may have killed or moved an actor.
+  - Prompts stay synchronous. Saving waits until the outer action and all nested reactions
+    finish (Phase 1 Step 6).
+  - Resource costs keep the "spend close to the consumer" rule. There's no general
+    reservation system.
+- **Spend resources as close to the consumer as possible.** Roll hooks such as Tactical
+  Mind spend directly when they fire. **Known, accepted limitation:** if resolution returns
+  an error after a roll hook has spent, the spend stays and the action's events are dropped.
+  Revisit only if it shows up in practice.
+
+### v2 defects that motivate the order
+
+| Defect | Where | Fixed in |
+|---|---|---|
+| Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 |
+| Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 |
+| `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 |
+| One `NewActor` path for new and loaded actors; load reruns species/background grants and default features, relying on `HasType` dedup | `state/actor_factory.go` | Phase 1, Step 4 |
+| Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `savedata` | Phase 1, Step 5 |
+| `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 |
+| Actor forwards 22 hook accessors; `testutil` mirrors them (16 + 19) | `state/actor.go`, `testutil/actor.go`, `testutil/managers.go` | Phase 2 |
+| `Raging.targeted/attacked` saved but never written; `Dispel` reads server-built flags + unsaved `LastTargeterID` | `feature/effects/raging.go`, `game/server.go:373` | Phase 4 |
+| Tactical Mind spends inside `AfterRoll`; an error later in resolution drops the events but keeps the spend | `feature/class/tactical_mind.go`, `game/server.go` (`if err != nil { continue }`) | Accepted limitation (see Decisions) |
+| Hit-dependent hooks and prompts run inside `ResolveAttackIntent` before any reaction, so a reaction can't change the hit | `resolve/attack.go`, `resolve/utils.go` | Phase 5 |
+
+---
+
+## Roadmap
+
+Each phase ends with `make test` green and gets its own detailed plan once the previous
+phase lands. Only Phase 1 is detailed below.
+
+| Phase | Review point | Goal | Exit criteria |
+|---|---|---|---|
+| 1 | 1 (structure), 2 | Fix feature construction (fresh instances, class key, level-up resources); separate create and restore paths; persist RNG state; save on the simulation thread | Two actors have independent feature instances; save → load → next action behaves identically, including RNG |
+| 2 | 3 | Resolver gets hooks from `feature.Manager` (or a dispatcher), not actor forwarding methods | Adding a hook touches the hook interface, the manager, and the dispatch site only |
+| 3 | 6 | Tests build small real states via factories; trim `testutil.Actor` / mock managers to what's still needed | Resolver tests for attack/activate/reaction use `state.Factory`; mock actor no longer mirrors hook accessors |
+| 4 | 5 | Owned-state rules written down and applied: spend close to the consumer; one mutation path per piece of state. Rage maintenance: add `UsedOpportunityAttack bool` to `hooks.TurnCtx`; in `resolve/turn.go` move the `DispelHooks` loop above the `OnTurnEndHooks` loop so `Dispel` reads turn flags before `OnTurnEnd` resets them (safe today: nothing implements `OnTurnEnd`). Opportunity Attack gets a `used bool` field (saved via its `ToParams`), set when the reaction attack is made, cleared in its `OnTurnEnd`. `ResolveEndTurnIntent` fills the field from it (via a small interface on the feature, or an actor field). `Raging.Dispel` checks `UsedAttack \|\| UsedOpportunityAttack`. Exact Rage maintenance conditions (forced save, Bonus-Action extension, being attacked) are an implementation detail settled against SRD 5.2.1 when Phase 4 is planned | Rage maintained by an attack on its own turn and by an opportunity attack on an enemy's turn; Rage ends otherwise; same results after save/load mid-rage; README Invariant 1 rewritten |
+| 5 | 4 | Staged resolution, proven with Shield (see Decisions → Resolution and interruption). The design must also cover Counterspell (5b), which exercises nesting and interruption harder than attacks do. `ResolveAttackIntent` rolls and decides the hit, then returns the attack window plus a continuation instead of running hit-dependent hooks. Move `OnHit` out of `rollAttack()`. After reactions apply, `game` routes the continuation to `ResolveHitIntent`, which re-checks the **original** roll against current defenses. Only a hit that stands runs `OnHit`, the damage hooks, the concentration check and their consequences. Shield is a +5 AC effect read by `rules.AC` until the start of the defender's next turn; it changes defenses and doesn't negate. `handleSpellAttackRoll` follows the same split. `TriggerAfterAttack` moves from post-event dispatch into the attack window. `TriggerAfterMove` (Opportunity Attack) and `TriggerAfterDamage` stay on post-event dispatch. Fix the README glossary. Nested reaction UI is out of scope | Shield prevents hit-dependent hooks and damage without rerolling the attack (total below AC+5); the hit stands when the total ≥ AC+5 or Shield is declined; no Lucky or concentration prompt fires for a hit Shield turned into a miss; Shield's AC bonus applies to later attacks until the defender's next turn; the attack window doesn't duplicate post-event dispatch |
+| 5b | 4 | Counterspell on the Phase 5 operation stack. Needs Wizard progression and spell content up to level 5 first. Beginning a cast opens a casting reaction window before spell effects run. Counterspell resolves as a nested cast and forces the target caster's CON save; on a failure the targeted cast is interrupted and its effects never run. Counterspell can target Counterspell. An interrupted Counterspell never forces its save. Split `ResolveCastIntent`: the first stage returns `TurnBudgetSpent` and `SpellCast` plus the casting window. The continuation returns the per-target saves and effects (`resolve/spell.go:155-172`), so nothing is rolled or prompted for a countered spell. Slot timing is then just where `SpellSlotUsed` sits: in the first stage (slot lost on interrupt) or in the continuation (slot kept). Pick the side that matches the SRD 5.2.1 text | A counterspelled cast has no effect and its action is spent; slot outcome matches the SRD 5.2.1 text; a successful save lets the cast continue; Counterspell targeting Counterspell interrupts only the identified cast; nested operations resolve before their parents |
+| 6 | 1 (content) | Balance values, weapons, species, spell parameters, progression and resource tables load from validated files on disk, referencing Go mechanics by key | Adding a weapon or adjusting a resource table requires no rebuild |
+
+### Proof slice (must pass before porting the rest of the catalog)
+
+Built up across Phases 1–5:
+
+- Optional reroll accepted and declined (Lucky / Tactical Mind with scripted prompts).
+- A reaction (Shield) changes a pending attack outcome without hit-dependent hooks running.
+- Counterspell interrupts a cast, and Counterspell against Counterspell interrupts only the identified cast (Phase 5b).
+- Second Wind and Tactical Mind share and recover `ResourceSecondWind`.
+- Rage modifies damage and expires using its own saved activity.
+- Save/load between actions preserves subsequent behavior, including the next dice rolls.
+- Two actors with the same feature keep independent instances.
+
+If hook discovery or event timing is still awkward after this slice, that is the evidence
+for a deeper `resolve` / `game/server` redesign, scoped to those packages only.
+
+---
+
+## Phase 1 — Construction fixes and separate create / restore paths
+
+Save and load already work end to end (`CommandSave`, `save.SaveState`, `--load` →
+`save.Load` → `save.Reconstruct`, covered by `TestLoadRoundtrip_Snapshot`). `ToParams` stays
+the persistence mechanism for actors, features, items and `Game`. Phase 1 fixes the defects
+inside that model; it does not replace it.
+
+## Step 1 — `internal/domain/feature/class/register.go`, `internal/domain/feature/species/register.go`: fresh instance per call
+
+Replace `spec.base any` and `newFunc func() *feature.Feature` with a single
+`newFunc func() feature.Feature` that returns a new zero struct (`func() feature.Feature { return &Rage{} }`).
+The factory calls `spec.newFunc()`, then `ApplyParams` as today. Mirror
+`feature/effects/register.go`, which already constructs a fresh value per call.
+
+Add `TestRegistryReturnsDistinctInstances` to `internal/domain/feature/register_test.go`:
+register all class, species and effect factories, call `NewWithParams(key, nil, Ctx{OwnerID: 1})`
+twice per key, and assert distinct pointers and distinct `ID()`s.
+
+Tests pass: behavior-preserving except for removing the aliasing; the new test fails before this change.
+
+## Step 2 — `feature/registry.go`, feature `ToParams`, `events/feature.go`, `state/reduce_*.go`: creation context carries the class key
+
+- `feature.Ctx` gains `ClassKey types.ClassKey` (zero unless granted by a class).
+- Factories set owner and class from `ctx` first, then call `ApplyParams`. Saved params
+  therefore win on load, and `ctx` supplies the values on a fresh grant. Replace the
+  `params["actorID"]` injection (`registry.go:61`, `reduce_effect.go:29`) with `ctx.OwnerID`.
+- Fix the bogus `ToParams` defaults: `"class"` defaults to `""` (zero `ClassKey`) in
+  `SecondWind`, `TacticalMind`, and any other class feature that has a placeholder default.
+- `events.GrantFeature` and `events.ApplyEffect` gain `ClassKey types.ClassKey`. The
+  existing `Params` / `FeatureParams` maps stay. `intent.IntentEffect` gets `ClassKey`;
+  `Rage.Activate` sets it from `f.classKey`.
+- `reduceGrantFeature` / `reduceApplyEffect` pass `feature.Ctx{OwnerID, ClassKey}`.
+
+Test: a Fighter granted Second Wind through `ClassLevelGained` has `ClassKey() == ClassFighter`
+and `ClassLevel()` > 0.
+
+Tests pass: params still apply on top of ctx; saved games keep their stored class value.
+
+## Step 3 — `internal/domain/state/reduce_progression.go`: grants and resources on level-up
+
+Add `func grantClassLevel(a *Actor, spec class.ClassSpec, level int) []events.Event`. It
+returns `GrantFeature{ClassKey: spec.Key}` for that level's grants, and both
+`reduceClassLevelGained` and `NewActor` use it. Resource handling moves here from
+`actor_factory.go:118-126`:
+- Create any missing pool listed in `spec.Resources` with `Used = 0`.
+- Update `Uses` (capacity) for the new level. Capacity tables currently live in each
+  feature's `OnRest`; move them to a per-resource capacity function keyed by `ResourceKey`
+  and class level, which Phase 6 later turns into data.
+- **Never reset `Used` on an existing pool.** Leveling up must not replenish resources.
+
+Tests: a Fighter who levels into the class has an initialized `ResourceSecondWind`. A
+Fighter at level 1 with one Second Wind spent levels to 2, and `Used` is still 1.
+
+Tests pass: new actors get the same resources as before; level-up gains pools it was missing.
+
+## Step 4 — `internal/domain/state/actor_factory.go`, `internal/adapters/save/save.go`: separate create and restore
+
+Both entry points keep taking `map[string]any` and applying `Actor.ToParams()`. Only the
+behavior after `ApplyParams` differs.
+
+```go
+// NewActor creates a new actor: applies params, then grants and defaults.
+func (f *Factory) NewActor(params map[string]any) (*Actor, error)
+
+// RestoreActor rebuilds a saved actor: applies params only.
+func (f *Factory) RestoreActor(params map[string]any) (*Actor, error)
+```
+
+- Extract the shared part of today's `NewActor` (ApplyParams, then building effects,
+  features, inventory and equipment from params) into `func (f *Factory) applyActorParams(a *Actor, params map[string]any) error`.
+- `NewActor` = `applyActorParams` + everything that runs after it today: Opportunity Attack,
+  Unarmed Strike and its weapon feature, `grantClassLevel` for levels 1..n, species and
+  background grants, proficiency.
+- `RestoreActor` = `applyActorParams` + re-deriving `Weapon`/`Armor` features for the
+  equipped items, using the same helper `reduceEquipItem` uses. Every registry-built
+  feature with state is already saved through `ToParams` (collected by `Manager.Saveables()`).
+  `feature.Weapon` and `feature.Armor` have no state of their own and are correctly not
+  saved; they're derived from the equipped item. The gap is on the load side: today's
+  `NewActor` only recreates a weapon feature when nothing is equipped
+  (`actor_factory.go:113`) and never recreates armor. Being derived, they get new IDs on restore, and the helper updates the
+  item's granted-feature reference (`SetGrantedFeature`). Nothing may hold a weapon or
+  armor feature ID across an action boundary. `RestoreActor` does **not** run grants, add
+  default features, or touch resources.
+- `save.Reconstruct` calls `RestoreActor` instead of `NewActor`.
+
+Tests: `TestRestoreDoesNotRerunGrants`: save and reconstruct a Halfling Fighter with one
+Second Wind spent. Assert the same saved feature IDs, `Used == 1`, exactly one Lucky, and
+an equipped weapon whose granted-feature reference points at the re-derived weapon feature.
+
+Tests pass: new-actor behavior is unchanged; load no longer depends on `HasType` dedup.
+
+## Step 5 — `internal/rand/rand.go`, `internal/savedata`, `internal/adapters/save`: persist RNG state
+
+Today only `rng_seed` is saved, so the dice sequence restarts from the seed after a load.
+
+- `rand.Standard`: keep the `*random.PCG` alongside `src`. Add `MarshalState() ([]byte, error)`
+  and `RestoreState([]byte) error`, delegating to `PCG.MarshalBinary` / `UnmarshalBinary`.
+  Add both to the `rand.RNG` interface used by `game` (`Fixed` returns its index).
+- `savedata.SaveFile`: add `RNG []byte \`json:"rng,omitempty"\``.
+- `save.SaveState` takes the RNG state; the caller in `game/server.go` passes it.
+  `cmd/spsq` and `cmd/espsq` call `RestoreState` after `game.NewGame` when `sf.RNG` is set.
+
+Test: extend `TestLoadRoundtrip_Snapshot` (or add `TestSaveLoadPreservesBehavior`): after
+reconstructing, run the same next intent on the original and restored games and assert
+identical event slices.
+
+Tests pass: additive field; a save without `rng` falls back to the seed as today.
+
+## Step 6 — `internal/game/server.go`: take saves on the simulation thread at action boundaries
+
+Today `eventLoop` handles `CommandSave` on its own goroutine and reads live `s.game.state`
+while the turn loop may be in the middle of `processEvents`. Params and RNG state read that
+way can be inconsistent.
+
+- Add `saveReqs chan CommandSave` to `Server`. `eventLoop` forwards `CommandSave` onto it instead of saving.
+- The turn loop handles saves only at action boundaries, which means one of these:
+  - Before calling `ctrl.Act` for the next step.
+  - While a player controller waits for its next **action** intent. Make `NextIntent` in
+    `runCombatTurn` / `runExplorationTurn` `select` on both `s.playerInputs[actor]` and
+    `s.saveReqs`; on a save request, save and keep waiting.
+- Reaction and prompt waits (`collectReactions`' `NextIntent`, `sendPrompt` / `sendReroll`)
+  are **not** boundaries. They don't read `saveReqs`, so a request made during one is
+  handled at the next boundary.
+- Move the existing save body (ID counters, `game.ToParams` flattening, `SaveState`) into
+  `func (s *Server) saveNow(path string)`, called only from the turn-loop goroutine.
+
+Tests: a `Server` test that sends `CommandSave` while a reaction prompt is pending, and
+asserts the save happens only after the reaction resolves.
+
+Tests pass: the save output is unchanged; only the thread and timing change.
+
+## Step 7 — docs
+
+- Update `docs/README.md` "Save / Load" and "Feature Instance Data", plus `docs/pkg-save.md`,
+  `docs/pkg-feature.md` and `docs/pkg-state.md`: `Ctx.ClassKey`, `NewActor` vs
+  `RestoreActor`, RNG state persistence, saves at action boundaries.
+
+---
+
+## Critical Files
+
+| Step | File | Change |
+|------|------|--------|
+| 1 | `internal/domain/feature/class/register.go`, `feature/species/register.go` | fresh instance per factory call |
+| 2 | `internal/domain/feature/registry.go` | `Ctx.ClassKey`; ctx applied before params |
+| 2 | `internal/domain/feature/class/*.go` | fix placeholder `"class"` defaults |
+| 2 | `internal/domain/events/feature.go`, `effects.go` | add `ClassKey` |
+| 2 | `internal/domain/state/reduce_feature.go`, `reduce_effect.go` | pass `Ctx{OwnerID, ClassKey}` |
+| 3 | `internal/domain/state/reduce_progression.go` | `grantClassLevel` (grants + resource init) |
+| 4 | `internal/domain/state/actor_factory.go` | `applyActorParams`, `NewActor`, `RestoreActor` |
+| 4 | `internal/adapters/save/save.go` | `Reconstruct` uses `RestoreActor` |
+| 5 | `internal/rand/rand.go`, `internal/savedata/savedata.go`, `cmd/{spsq,espsq}/main.go` | RNG state saved and restored |
+| 6 | `internal/game/server.go` | queue `CommandSave`; `saveNow` on the turn loop |
+| 7 | `docs/README.md`, `docs/pkg-{save,feature,state}.md` | document the changes |
+
+## Verification
+
+- `make test` passes after every step.
+- `make build` compiles clean.
+- New tests: distinct instances (Step 1), class key (Step 2), resources on level-up (Step 3),
+  restore does not rerun grants (Step 4), next action identical after load (Step 5), save
+  deferred past a pending reaction (Step 6).
+- Manual smoke test: start `spsq` with a Fighter and a Barbarian, use Second Wind once and
+  Rage once, save, then restart with `--load`. Second Wind and Rage each show one use spent,
+  saved features keep their IDs, and the Halfling has one Lucky.
