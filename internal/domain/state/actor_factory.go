@@ -120,10 +120,17 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 		}
 	}
 	for ck, cp := range a.classes {
-		if cspec, ok := registry.GlobalRegistry.Classes.Get(ck); ok {
-			for _, rk := range cspec.Resources {
-				if _, ok := cp.Resources[rk]; !ok {
-					a.classes[ck].Resources[rk] = &types.Resource{}
+		cspec, ok := registry.GlobalRegistry.Classes.Get(ck)
+		if !ok {
+			continue
+		}
+		for level := 1; level <= cp.Level; level++ {
+			for _, gf := range grantClassLevel(a, cspec, level) {
+				if f.FeatureRegistry == nil || a.features.HasType(gf.Key) {
+					continue
+				}
+				if feat, er := f.FeatureRegistry.NewWithParams(gf.Key, gf.Params, feature.Ctx{OwnerID: a.ID(), ClassKey: gf.ClassKey}); er == nil {
+					a.addFeature(feat)
 				}
 			}
 		}

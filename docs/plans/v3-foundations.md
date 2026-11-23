@@ -62,7 +62,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 |---|---|---|
 | Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 ✅ |
 | Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 ✅ |
-| `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 |
+| `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 ✅ |
 | One `NewActor` path for new and loaded actors; load reruns species/background grants and default features, relying on `HasType` dedup | `state/actor_factory.go` | Phase 1, Step 4 |
 | Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `savedata` | Phase 1, Step 5 |
 | `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 |
@@ -152,9 +152,10 @@ and `ClassLevel()` > 0.
 
 Tests pass: params still apply on top of ctx; saved games keep their stored class value.
 
-## Step 3 — `internal/domain/state/reduce_progression.go`: grants and resources on level-up
+## Step 3 — `internal/domain/state/reduce_progression.go`: grants and resources on level-up ✅ Done
 
-Add `func grantClassLevel(a *Actor, spec class.ClassSpec, level int) []events.Event`. It
+Add `func grantClassLevel(a *Actor, spec class.ClassSpec, level int) []events.GrantFeature`
+(typed so `NewActor` can apply grants without a type assertion; the reducer converts). It
 returns `GrantFeature{ClassKey: spec.Key}` for that level's grants, and both
 `reduceClassLevelGained` and `NewActor` use it. Resource handling moves here from
 `actor_factory.go:118-126`:

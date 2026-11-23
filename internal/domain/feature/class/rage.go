@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -137,8 +138,7 @@ func (f *Rage) OnRest(ctx *hooks.RestCtx) error {
 		if r == nil {
 			return fmt.Errorf("rage: resource not found")
 		}
-		cl := ctx.Actor.ClassLevel(f.classKey)
-		r.Uses = [21]int{0, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6}[cl]
+		r.Uses = rules.ResourceCapacity(types.ResourceRage, ctx.Actor.ClassLevel(f.classKey))
 		r.Used = 0
 	}
 	return nil
