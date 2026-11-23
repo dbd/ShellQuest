@@ -19,7 +19,7 @@ type Raging struct {
 }
 
 // NewRaging creates a new Raging feature instance
-func NewRaging(ctx feature.Ctx) feature.SaveableFeature {
+func NewRaging(ctx feature.Ctx) feature.Feature {
 	return &Raging{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

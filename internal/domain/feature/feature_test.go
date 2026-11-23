@@ -18,6 +18,7 @@ func (f *minFeature) Type() types.FeatureKey      { return types.FeatureRaging }
 func (f *minFeature) ID() types.FeatureInstanceID { return f.id }
 func (f *minFeature) Name() string                { return "min" }
 func (f *minFeature) Priority() int               { return 0 }
+func (f *minFeature) ToParams() types.Params      { return nil }
 
 // fullFeature satisfies Feature and every hook interface tracked by Manager.Rebuild.
 type fullFeature struct{ id types.FeatureInstanceID }
@@ -26,6 +27,7 @@ func (f *fullFeature) Type() types.FeatureKey      { return types.FeatureRaging 
 func (f *fullFeature) ID() types.FeatureInstanceID { return f.id }
 func (f *fullFeature) Name() string                { return "full" }
 func (f *fullFeature) Priority() int               { return 0 }
+func (f *fullFeature) ToParams() types.Params      { return nil }
 
 // hooks.Feature (embedded in action/combat hooks)
 // Action

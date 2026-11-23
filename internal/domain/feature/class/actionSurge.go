@@ -21,7 +21,7 @@ type ActionSurge struct {
 }
 
 // NewActionSurge creates a new ActionSurge feature instance
-func NewActionSurge(ctx feature.Ctx) feature.SaveableFeature {
+func NewActionSurge(ctx feature.Ctx) feature.Feature {
 	return &ActionSurge{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

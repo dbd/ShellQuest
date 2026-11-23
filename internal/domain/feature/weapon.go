@@ -43,6 +43,19 @@ func (f *Weapon) Priority() int {
 	return 0
 }
 
+// ToParams exposes only the id; weapon features are re-derived from the
+// actor's equipment rather than saved.
+func (f *Weapon) ToParams() types.Params {
+	return types.Params{
+		"id": {
+			Default: uint64(f.id),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(f.id) },
+			Set:     func(v any) { f.id = types.FeatureInstanceID(v.(uint64)) },
+		},
+	}
+}
+
 func (f *Weapon) BeforeAttack(actx *hooks.AttackCtx) error {
 	actx.HitBonus += f.weapon.ToHit()
 	return nil

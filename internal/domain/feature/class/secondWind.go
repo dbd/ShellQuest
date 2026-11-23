@@ -19,7 +19,7 @@ type SecondWind struct {
 }
 
 // NewSecondWind creates a new SecondWind feature instance
-func NewSecondWind(ctx feature.Ctx) feature.SaveableFeature {
+func NewSecondWind(ctx feature.Ctx) feature.Feature {
 	return &SecondWind{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

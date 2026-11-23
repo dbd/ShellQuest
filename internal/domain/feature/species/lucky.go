@@ -14,7 +14,7 @@ type Lucky struct {
 }
 
 // NewLucky creates a new Lucky feature instance
-func NewLucky(ctx feature.Ctx) feature.SaveableFeature {
+func NewLucky(ctx feature.Ctx) feature.Feature {
 	return &Lucky{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 

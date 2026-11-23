@@ -18,7 +18,7 @@ type Rage struct {
 }
 
 // NewRage creates a new Rage feature instance
-func NewRage(ctx feature.Ctx) feature.SaveableFeature {
+func NewRage(ctx feature.Ctx) feature.Feature {
 	return &Rage{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

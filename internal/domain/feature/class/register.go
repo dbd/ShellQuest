@@ -10,7 +10,7 @@ import (
 type spec struct {
 	key     types.FeatureKey
 	name    string
-	newFunc func(ctx feature.Ctx) feature.SaveableFeature
+	newFunc func(ctx feature.Ctx) feature.Feature
 }
 
 // RegisterAll registers all class feature factories
@@ -22,6 +22,7 @@ func RegisterAll(r *feature.Registry) error {
 		{key: types.FeatureSecondWind, name: "Second Wind", newFunc: NewSecondWind},
 		{key: types.FeatureTacticalMind, name: "Tactical Mind", newFunc: NewTacticalMind},
 		{key: types.FeatureActionSurge, name: "Action Surge", newFunc: NewActionSurge},
+		{key: types.FeatureUnarmoredDefense, name: "Unarmored Defense", newFunc: NewUnarmoredDefense},
 	}
 	for _, spec := range specs {
 		if err := r.RegisterFactory(spec.key, func(params map[string]any, ctx feature.Ctx) (feature.Feature, error) {
@@ -31,14 +32,6 @@ func RegisterAll(r *feature.Registry) error {
 		}); err != nil {
 			return fmt.Errorf("failed to register %s factory: %w", spec.name, err)
 		}
-
-	}
-
-	// Stateless features have no params to apply.
-	if err := r.RegisterFactory(types.FeatureUnarmoredDefense, func(_ map[string]any, ctx feature.Ctx) (feature.Feature, error) {
-		return NewUnarmoredDefense(ctx), nil
-	}); err != nil {
-		return fmt.Errorf("failed to register Unarmored Defense factory: %w", err)
 	}
 
 	return nil

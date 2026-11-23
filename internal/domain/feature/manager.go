@@ -47,8 +47,6 @@ type Manager interface {
 
 	DispelHooks() []hooks.Dispel
 
-	Saveables() []types.Saveable
-
 	ConcentrationHook() hooks.ConcentrationCheck
 }
 
@@ -90,8 +88,6 @@ type manager struct {
 	ModifyAC []hooks.ModifyAC
 
 	Dispel []hooks.Dispel
-
-	Saveable []types.Saveable
 
 	Concentrating hooks.ConcentrationCheck
 }
@@ -137,7 +133,6 @@ func (m *manager) Rebuild() {
 	m.AfterRoll = m.AfterRoll[:0]
 	m.ModifyAC = m.ModifyAC[:0]
 	m.Dispel = m.Dispel[:0]
-	m.Saveable = m.Saveable[:0]
 
 	// Rebuild all indices via type assertions
 	for _, f := range m.all {
@@ -216,10 +211,6 @@ func (m *manager) Rebuild() {
 			m.Dispel = append(m.Dispel, h)
 		}
 
-		if h, ok := f.(types.Saveable); ok {
-			m.Saveable = append(m.Saveable, h)
-		}
-
 		if h, ok := f.(hooks.ConcentrationCheck); ok {
 			m.Concentrating = h
 		}
@@ -289,7 +280,5 @@ func (m *manager) AfterRollHooks() []hooks.AfterRoll   { return m.AfterRoll }
 func (m *manager) ModifyACHooks() []hooks.ModifyAC { return m.ModifyAC }
 
 func (m *manager) DispelHooks() []hooks.Dispel { return m.Dispel }
-
-func (m *manager) Saveables() []types.Saveable { return m.Saveable }
 
 func (m *manager) ConcentrationHook() hooks.ConcentrationCheck { return m.Concentrating }

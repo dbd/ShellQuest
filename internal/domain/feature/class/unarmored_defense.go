@@ -45,6 +45,30 @@ func (f *UnarmoredDefense) ClassKey() types.ClassKey {
 	return f.classKey
 }
 
+func (f *UnarmoredDefense) ToParams() types.Params {
+	idSet := func(v any) {
+		id := types.FeatureInstanceID(v.(uint64))
+		if id == types.InvalidFeatureInstanceID {
+			id = types.NewFeatureInstanceID()
+		}
+		f.id = id
+	}
+	return types.Params{
+		"id": {
+			Default: uint64(f.id),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(f.id) },
+			Set:     idSet,
+		},
+		"class": {
+			Default: string(f.classKey),
+			Hint:    types.HintString,
+			Get:     func() any { return f.classKey },
+			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
+		},
+	}
+}
+
 func (f *UnarmoredDefense) ModifyAC(actx *hooks.ArmorClassCtx) error {
 	switch f.classKey {
 	case types.ClassBarbarian:

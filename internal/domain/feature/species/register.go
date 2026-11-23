@@ -10,7 +10,7 @@ import (
 type spec struct {
 	key     types.FeatureKey
 	name    string
-	newFunc func(ctx feature.Ctx) feature.SaveableFeature
+	newFunc func(ctx feature.Ctx) feature.Feature
 }
 
 // RegisterAll registers all species feature factories

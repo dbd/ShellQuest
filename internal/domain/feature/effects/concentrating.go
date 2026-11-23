@@ -14,7 +14,7 @@ type Concentrating struct {
 }
 
 // NewConcentrating creates a new Concentrating feature instance
-func NewConcentrating(ctx feature.Ctx) feature.SaveableFeature {
+func NewConcentrating(ctx feature.Ctx) feature.Feature {
 	return &Concentrating{id: ctx.InstanceID()}
 }
 

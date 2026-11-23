@@ -7,11 +7,6 @@ type Feature interface {
 	ID() types.FeatureInstanceID
 	Name() string
 	Priority() int // higher runs first, default 0
-}
-
-// SaveableFeature is a feature whose state is persisted through ToParams.
-type SaveableFeature interface {
-	Feature
 	types.Saveable
 }
 
