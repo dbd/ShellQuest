@@ -14,6 +14,7 @@ type ApplyEffect struct {
 	CastInstanceID  types.CastInstanceID
 	EffectType      types.EffectType
 	Duration        types.Duration
+	ClassKey        types.ClassKey
 	FeatureParams   map[string]any
 }
 

@@ -17,12 +17,11 @@ type RecklessAttack struct {
 }
 
 // NewRecklessAttack creates a new RecklessAttack feature instance
-func NewRecklessAttack(ck types.ClassKey) *feature.Feature {
-	var f feature.Feature = &RecklessAttack{
-		id:       types.NewFeatureInstanceID(),
-		classKey: ck,
+func NewRecklessAttack(ctx feature.Ctx) feature.SaveableFeature {
+	return &RecklessAttack{
+		id:       ctx.InstanceID(),
+		classKey: ctx.ClassKey,
 	}
-	return &f
 }
 
 // Type returns the feature type
@@ -60,13 +59,13 @@ func (f *RecklessAttack) ToParams() types.Params {
 	}
 	params := types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {
-			Default: "class.barbarian",
+			Default: string(f.classKey),
 			Hint:    types.HintString,
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
@@ -116,6 +115,7 @@ func (f *RecklessAttack) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationRes
 				EffectType:    types.EffectRecklessAttacking,
 				Duration:      1,
 				Source:        f.id,
+				ClassKey:      f.classKey,
 				Params:        nil,
 			},
 		},

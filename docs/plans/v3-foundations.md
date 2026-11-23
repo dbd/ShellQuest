@@ -61,7 +61,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 | Defect | Where | Fixed in |
 |---|---|---|
 | Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 ✅ |
-| Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 |
+| Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 ✅ |
 | `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 |
 | One `NewActor` path for new and loaded actors; load reruns species/background grants and default features, relying on `HasType` dedup | `state/actor_factory.go` | Phase 1, Step 4 |
 | Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `savedata` | Phase 1, Step 5 |
@@ -120,6 +120,7 @@ The factory calls `spec.newFunc()`, then `ApplyParams` only if the feature is `S
 Stateless features (e.g. `UnarmoredDefense`) are valid and assign their own ID in
 `newFunc`. Mirror
 `feature/effects/register.go`, which already constructs a fresh value per call.
+(Step 2 replaces these closures with each feature's `NewX(ctx)` constructor.)
 
 Add `TestRegistryReturnsDistinctInstances` to `internal/domain/feature/register_test.go`:
 register all class, species and effect factories, call `NewWithParams(key, nil, Ctx{OwnerID: 1})`
@@ -127,14 +128,20 @@ twice per key, and assert distinct pointers and distinct `ID()`s.
 
 Tests pass: behavior-preserving except for removing the aliasing; the new test fails before this change.
 
-## Step 2 — `feature/registry.go`, feature `ToParams`, `events/feature.go`, `state/reduce_*.go`: creation context carries the class key
+## Step 2 — `feature/registry.go`, feature `ToParams`, `events/feature.go`, `state/reduce_*.go`: creation context carries the class key ✅ Done
 
-- `feature.Ctx` gains `ClassKey types.ClassKey` (zero unless granted by a class).
-- Factories set owner and class from `ctx` first, then call `ApplyParams`. Saved params
-  therefore win on load, and `ctx` supplies the values on a fresh grant. Replace the
-  `params["actorID"]` injection (`registry.go:61`, `reduce_effect.go:29`) with `ctx.OwnerID`.
-- Fix the bogus `ToParams` defaults: `"class"` defaults to `""` (zero `ClassKey`) in
-  `SecondWind`, `TacticalMind`, and any other class feature that has a placeholder default.
+- `feature.Ctx` gains `ClassKey types.ClassKey` (zero unless granted by a class) and
+  `ID types.FeatureInstanceID` (the saved ID on restore, zero on a fresh grant);
+  `Ctx.InstanceID()` returns `ID` or allocates a new one.
+- Each feature's `NewX(ctx feature.Ctx) feature.Feature` constructor is the spec's
+  `newFunc`. It sets ID, owner and class from `ctx`; the factory then calls `ApplyParams`
+  if the feature is `Saveable`. Saved params therefore win on load, and `ctx` supplies
+  the values on a fresh grant. Replace the `params["actorID"]` injection
+  (`registry.go:61`, `reduce_effect.go:29`) with `ctx.OwnerID`.
+- Fix the bogus `ToParams` defaults: `"id"`, `"class"` and `"actorID"` default to the
+  field's current value (set by the constructor), so a missing param keeps the `ctx` value.
+- `FeatureSpec.ID` is written on save and read back by `save.Reconstruct`;
+  `applyActorParams` passes it as `Ctx.ID`, so restore allocates no throwaway IDs.
 - `events.GrantFeature` and `events.ApplyEffect` gain `ClassKey types.ClassKey`. The
   existing `Params` / `FeatureParams` maps stay. `intent.IntentEffect` gets `ClassKey`;
   `Rage.Activate` sets it from `f.classKey`.
@@ -200,9 +207,7 @@ func (f *Factory) RestoreActor(params map[string]any) (*Actor, error)
 - `feature.FeatureSpec` gains `ClassKey types.ClassKey`, filled from the feature's
   `ClassKey()` when it has one. `applyActorParams` passes `Ctx{OwnerID, ClassKey, ID}` to
   the registry, so a stateless feature is restored with its saved class key and ID
-  through the same factory path as a fresh grant (`feature.Ctx` gains
-  `ID types.FeatureInstanceID`; zero means allocate a new one). Saveable features keep
-  taking their ID from params.
+  through the same factory path as a fresh grant (`Ctx.ID` already exists from Step 2).
 - `RestoreActor` does **not** run grants, add default features, or touch resources.
 - `save.Reconstruct` calls `RestoreActor` instead of `NewActor`.
 
@@ -269,13 +274,15 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 | Step | File | Change |
 |------|------|--------|
 | 1 | `internal/domain/feature/class/register.go`, `feature/species/register.go` | fresh instance per factory call |
-| 2 | `internal/domain/feature/registry.go` | `Ctx.ClassKey`; ctx applied before params |
+| 2 | `internal/domain/feature/registry.go` | `Ctx.ClassKey`, `Ctx.ID`; ctx applied before params |
+| 2 | `internal/domain/feature/{class,species,effects}/*.go` | `NewX(ctx)` constructors used as `newFunc` |
+| 2 | `internal/domain/state/actor.go`, `actor_factory.go`, `internal/adapters/save/save.go` | `FeatureSpec.ID` saved and passed as `Ctx.ID` |
 | 2 | `internal/domain/feature/class/*.go` | fix placeholder `"class"` defaults |
 | 2 | `internal/domain/events/feature.go`, `effects.go` | add `ClassKey` |
 | 2 | `internal/domain/state/reduce_feature.go`, `reduce_effect.go` | pass `Ctx{OwnerID, ClassKey}` |
 | 3 | `internal/domain/state/reduce_progression.go` | `grantClassLevel` (grants + resource init) |
 | 4 | `internal/domain/state/actor_factory.go` | `applyActorParams`, `NewActor`, `RestoreActor` |
-| 4 | `internal/domain/state/actor.go`, `feature/manager.go`, `feature/feature.go` | save stateless features (`FeatureSpec.ClassKey`, `Derived` marker, `Ctx.ID`) |
+| 4 | `internal/domain/state/actor.go`, `feature/manager.go`, `feature/feature.go` | save stateless features (`FeatureSpec.ClassKey`, `Derived` marker) |
 | 4 | `internal/adapters/save/save.go` | `Reconstruct` uses `RestoreActor` |
 | 5 | `internal/rand/rand.go`, `internal/savedata/savedata.go`, `cmd/{spsq,espsq}/main.go` | RNG state saved and restored |
 | 6 | `internal/game/server.go` | queue `CommandSave`; `saveNow` on the turn loop |

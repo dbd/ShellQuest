@@ -10,8 +10,7 @@ import (
 )
 
 func newRage() *Rage {
-	f := NewRage(types.ClassBarbarian)
-	return (*f).(*Rage)
+	return NewRage(feature.Ctx{ClassKey: types.ClassBarbarian}).(*Rage)
 }
 
 func TestRage_BasicAccessors(t *testing.T) {

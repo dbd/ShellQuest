@@ -11,7 +11,7 @@ func reduceGrantFeature(s *State, ev events.GrantFeature) []events.Event {
 	if a == nil {
 		return nil
 	}
-	f, err := s.Features.NewWithParams(ev.Key, ev.Params, feature.Ctx{OwnerID: ev.TargetID})
+	f, err := s.Features.NewWithParams(ev.Key, ev.Params, feature.Ctx{OwnerID: ev.TargetID, ClassKey: ev.ClassKey})
 	if err != nil {
 		return nil
 	}

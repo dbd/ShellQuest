@@ -57,6 +57,7 @@ func reduceClassLevelGained(s *State, ev events.ClassLevelGained) []events.Event
 				evts = append(evts, events.GrantFeature{
 					TargetID: ev.ActorID,
 					Key:      key,
+					ClassKey: ev.ClassKey,
 				})
 			}
 			break

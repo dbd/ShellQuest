@@ -10,34 +10,20 @@ import (
 type spec struct {
 	key     types.FeatureKey
 	name    string
-	newFunc func() feature.Feature
+	newFunc func(ctx feature.Ctx) feature.SaveableFeature
 }
 
 // RegisterAll registers all species feature factories
 func RegisterAll(r *feature.Registry) error {
 	specs := []spec{
-		{
-			key:     types.FeatureLucky,
-			name:    "Lucky",
-			newFunc: func() feature.Feature { return &Lucky{} },
-		},
-		{
-			key:     types.FeatureFeyAncestry,
-			name:    "Fey Ancestry",
-			newFunc: func() feature.Feature { return &FeyAncestry{} },
-		},
-		{
-			key:     types.FeatureResourceful,
-			name:    "Resourceful",
-			newFunc: func() feature.Feature { return &Resourceful{} },
-		},
+		{key: types.FeatureLucky, name: "Lucky", newFunc: NewLucky},
+		{key: types.FeatureFeyAncestry, name: "Fey Ancestry", newFunc: NewFeyAncestry},
+		{key: types.FeatureResourceful, name: "Resourceful", newFunc: NewResourceful},
 	}
 	for _, spec := range specs {
 		if err := r.RegisterFactory(spec.key, func(params map[string]any, ctx feature.Ctx) (feature.Feature, error) {
-			f := spec.newFunc()
-			if s, ok := f.(types.Saveable); ok {
-				types.ApplyParams(s.ToParams(), params)
-			}
+			f := spec.newFunc(ctx)
+			types.ApplyParams(f.ToParams(), params)
 			return f, nil
 		}); err != nil {
 			return fmt.Errorf("failed to register %s factory: %w", spec.name, err)

@@ -10,43 +10,21 @@ import (
 type spec struct {
 	key     types.FeatureKey
 	name    string
-	feature func() (feature.Feature, types.Saveable)
+	newFunc func(ctx feature.Ctx) feature.SaveableFeature
 }
 
-// RegisterAll registers all class feature factories
+// RegisterAll registers all effect feature factories
 func RegisterAll(r *feature.Registry) error {
 	specs := []spec{
-		{
-			key:  types.FeatureRaging,
-			name: "Raging",
-			feature: func() (feature.Feature, types.Saveable) {
-				f := &Raging{}
-				return f, f
-			},
-		},
-		{
-			key:  types.FeatureRecklessAttacking,
-			name: "Reckless Attack",
-			feature: func() (feature.Feature, types.Saveable) {
-				f := &RecklessAttacking{}
-				return f, f
-			},
-		},
-		{
-			key:  types.FeatureConcentrating,
-			name: "Concentrating",
-			feature: func() (feature.Feature, types.Saveable) {
-				f := &Concentrating{}
-				return f, f
-			},
-		},
+		{key: types.FeatureRaging, name: "Raging", newFunc: NewRaging},
+		{key: types.FeatureRecklessAttacking, name: "Reckless Attack", newFunc: NewRecklessAttacking},
+		{key: types.FeatureConcentrating, name: "Concentrating", newFunc: NewConcentrating},
 	}
 
 	for _, spec := range specs {
 		if err := r.RegisterFactory(spec.key, func(params map[string]any, ctx feature.Ctx) (feature.Feature, error) {
-			f, sc := spec.feature()
-			bp := sc.ToParams()
-			types.ApplyParams(bp, params)
+			f := spec.newFunc(ctx)
+			types.ApplyParams(f.ToParams(), params)
 			return f, nil
 		}); err != nil {
 			return fmt.Errorf("failed to register %s factory: %w", spec.name, err)

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -58,8 +59,7 @@ func TestReduceActivateFeature_UsesFeature(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 20)
 
 	rageID := types.NewFeatureInstanceID()
-	f := class.NewRage(types.ClassBarbarian)
-	rage := (*f).(*class.Rage)
+	rage := class.NewRage(feature.Ctx{ClassKey: types.ClassBarbarian}).(*class.Rage)
 	// OnRest grants uses so the feature is in an activated state.
 	_ = rage.OnRest(&hooks.RestCtx{Actor: &testutil.Actor{
 		ActorID: actorID,

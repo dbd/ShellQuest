@@ -3,6 +3,7 @@ package species
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -14,8 +15,7 @@ type fixedRNG struct{ val int }
 func (r fixedRNG) Roll(sides int) int { return r.val }
 
 func TestLucky_Identity(t *testing.T) {
-	f := NewLucky()
-	lucky := (*f).(*Lucky)
+	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 
 	if lucky.Type() != types.FeatureLucky {
 		t.Errorf("Type: expected FeatureLucky, got %v", lucky.Type())
@@ -32,8 +32,7 @@ func TestLucky_Identity(t *testing.T) {
 }
 
 func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
-	f := NewLucky()
-	lucky := (*f).(*Lucky)
+	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
@@ -53,8 +52,7 @@ func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
 }
 
 func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
-	f := NewLucky()
-	lucky := (*f).(*Lucky)
+	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
 	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
@@ -71,8 +69,7 @@ func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
 }
 
 func TestLucky_AfterRoll_NotNat1(t *testing.T) {
-	f := NewLucky()
-	lucky := (*f).(*Lucky)
+	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
 	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}, RollerID: 1}

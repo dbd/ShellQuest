@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -13,10 +14,8 @@ type Concentrating struct {
 }
 
 // NewConcentrating creates a new Concentrating feature instance
-func NewConcentrating(id types.FeatureInstanceID) *Concentrating {
-	return &Concentrating{
-		id: id,
-	}
+func NewConcentrating(ctx feature.Ctx) feature.SaveableFeature {
+	return &Concentrating{id: ctx.InstanceID()}
 }
 
 // Type returns the feature type
@@ -50,7 +49,7 @@ func (f *Concentrating) ConcentrationCheck(ctx *hooks.ConcentrationCheckCtx) {
 func (f *Concentrating) ToParams() types.Params {
 	params := types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set: func(v any) {

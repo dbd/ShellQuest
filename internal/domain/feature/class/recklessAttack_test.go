@@ -3,6 +3,7 @@ package class
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -10,7 +11,7 @@ import (
 )
 
 func newRecklessAttack() *RecklessAttack {
-	return (*NewRecklessAttack(types.ClassBarbarian)).(*RecklessAttack)
+	return NewRecklessAttack(feature.Ctx{ClassKey: types.ClassBarbarian}).(*RecklessAttack)
 }
 
 func TestRecklessAttack_Accessors(t *testing.T) {

@@ -19,10 +19,22 @@ type GrantSpec struct {
 	Unique bool           // If true, only one instance of this type per actor
 }
 
-// Ctx provides context for feature instantiation
+// Ctx provides context for feature instantiation. Factories set owner and class
+// from Ctx first, then apply params, so saved params win on load and Ctx supplies
+// the values on a fresh grant. ClassKey is zero unless granted by a class. ID is
+// the saved instance ID on restore and zero on a fresh grant.
 type Ctx struct {
-	OwnerID types.ActorID
-	// Future: class keys, species keys, seed, etc.
+	OwnerID  types.ActorID
+	ClassKey types.ClassKey
+	ID       types.FeatureInstanceID
+}
+
+// InstanceID returns ctx.ID if set, otherwise a newly allocated instance ID.
+func (c Ctx) InstanceID() types.FeatureInstanceID {
+	if c.ID != types.InvalidFeatureInstanceID {
+		return c.ID
+	}
+	return types.NewFeatureInstanceID()
 }
 
 // Factory creates a feature instance from parameters and context
@@ -55,10 +67,5 @@ func (r *Registry) NewWithParams(t types.FeatureKey, params map[string]any, ctx 
 	if !ok {
 		return nil, fmt.Errorf("unknown feature type: %v", t)
 	}
-	if params == nil {
-		params = make(map[string]any)
-	}
-	params["actorID"] = ctx.OwnerID
-
 	return factory(params, ctx)
 }

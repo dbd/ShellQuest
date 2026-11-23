@@ -13,10 +13,9 @@ type Lucky struct {
 	actorID types.ActorID
 }
 
-// NewRage creates a new Rage feature instance
-func NewLucky() *feature.Feature {
-	var f feature.Feature = &Lucky{id: types.NewFeatureInstanceID()}
-	return &f
+// NewLucky creates a new Lucky feature instance
+func NewLucky(ctx feature.Ctx) feature.SaveableFeature {
+	return &Lucky{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 
 // Type returns the feature type
@@ -66,7 +65,7 @@ func (f *Lucky) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
 func (f *Lucky) ToParams() types.Params {
 	return types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set: func(v any) {
@@ -78,7 +77,7 @@ func (f *Lucky) ToParams() types.Params {
 			},
 		},
 		"actorID": {
-			Default: uint64(0),
+			Default: uint64(f.actorID),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.actorID) },
 			Set: func(v any) {

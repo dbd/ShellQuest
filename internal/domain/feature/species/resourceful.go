@@ -11,9 +11,8 @@ type Resourceful struct {
 	actorID types.ActorID
 }
 
-func NewResourceful() *feature.Feature {
-	var f feature.Feature = &Resourceful{id: types.NewFeatureInstanceID()}
-	return &f
+func NewResourceful(ctx feature.Ctx) feature.SaveableFeature {
+	return &Resourceful{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 
 func (f *Resourceful) Type() types.FeatureKey      { return types.FeatureResourceful }
@@ -31,7 +30,7 @@ func (f *Resourceful) OnRest(ctx *hooks.RestCtx) error {
 func (f *Resourceful) ToParams() types.Params {
 	return types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set: func(v any) {
@@ -43,7 +42,7 @@ func (f *Resourceful) ToParams() types.Params {
 			},
 		},
 		"actorID": {
-			Default: uint64(0),
+			Default: uint64(f.actorID),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.actorID) },
 			Set: func(v any) {
