@@ -60,7 +60,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 
 | Defect | Where | Fixed in |
 |---|---|---|
-| Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 |
+| Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 ✅ |
 | Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 |
 | `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 |
 | One `NewActor` path for new and loaded actors; load reruns species/background grants and default features, relying on `HasType` dedup | `state/actor_factory.go` | Phase 1, Step 4 |
@@ -112,7 +112,7 @@ Save and load already work end to end (`CommandSave`, `save.SaveState`, `--load`
 the persistence mechanism for actors, features, items and `Game`. Phase 1 fixes the defects
 inside that model; it does not replace it.
 
-## Step 1 — `internal/domain/feature/class/register.go`, `internal/domain/feature/species/register.go`: fresh instance per call
+## Step 1 — `internal/domain/feature/class/register.go`, `internal/domain/feature/species/register.go`: fresh instance per call ✅ Done
 
 Replace `spec.base any` and `newFunc func() *feature.Feature` with a single
 `newFunc func() feature.Feature` that returns a new zero struct (`func() feature.Feature { return &Rage{} }`).
