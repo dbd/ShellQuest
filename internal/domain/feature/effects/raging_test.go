@@ -10,7 +10,7 @@ import (
 )
 
 func newRaging() *Raging {
-	return NewRaging(types.NewFeatureInstanceID(), types.ClassBarbarian)
+	return NewRaging(feature.Ctx{ClassKey: types.ClassBarbarian}).(*Raging)
 }
 
 func TestRaging_BasicAccessors(t *testing.T) {

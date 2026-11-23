@@ -19,7 +19,7 @@ func newConcentratingRollCtx(val int) *roll.Context {
 }
 
 func TestConcentrating_BasicAccessors(t *testing.T) {
-	f := NewConcentrating(types.NewFeatureInstanceID())
+	f := NewConcentrating(feature.Ctx{}).(*Concentrating)
 	if f.Type() != types.FeatureConcentrating {
 		t.Errorf("type: expected FeatureConcentrating, got %v", f.Type())
 	}
@@ -35,7 +35,7 @@ func TestConcentrating_BasicAccessors(t *testing.T) {
 }
 
 func TestConcentrating_SavePass(t *testing.T) {
-	f := NewConcentrating(types.NewFeatureInstanceID())
+	f := NewConcentrating(feature.Ctx{}).(*Concentrating)
 	ctx := &hooks.ConcentrationCheckCtx{
 		ActualDamage: 20, // DC = max(10, 10) = 10
 		Roll:         newConcentratingRollCtx(15),
@@ -74,7 +74,7 @@ func TestConcentrating_SaveFail(t *testing.T) {
 }
 
 func TestConcentrating_DC_MinIsTen(t *testing.T) {
-	f := NewConcentrating(types.NewFeatureInstanceID())
+	f := NewConcentrating(feature.Ctx{}).(*Concentrating)
 	ctx := &hooks.ConcentrationCheckCtx{
 		ActualDamage: 0,
 		Roll:         newConcentratingRollCtx(20),
@@ -87,7 +87,7 @@ func TestConcentrating_DC_MinIsTen(t *testing.T) {
 }
 
 func TestConcentrating_DC_MaxIsThirty(t *testing.T) {
-	f := NewConcentrating(types.NewFeatureInstanceID())
+	f := NewConcentrating(feature.Ctx{}).(*Concentrating)
 	ctx := &hooks.ConcentrationCheckCtx{
 		ActualDamage: 100,
 		Roll:         newConcentratingRollCtx(20),

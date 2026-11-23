@@ -9,6 +9,12 @@ type Feature interface {
 	Priority() int // higher runs first, default 0
 }
 
+// SaveableFeature is a feature whose state is persisted through ToParams.
+type SaveableFeature interface {
+	Feature
+	types.Saveable
+}
+
 type FeatureSpec struct {
 	Type   types.FeatureKey
 	ID     types.FeatureInstanceID

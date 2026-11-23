@@ -12,9 +12,8 @@ type FeyAncestry struct {
 	actorID types.ActorID
 }
 
-func NewFeyAncestry() *feature.Feature {
-	var f feature.Feature = &FeyAncestry{id: types.NewFeatureInstanceID()}
-	return &f
+func NewFeyAncestry(ctx feature.Ctx) feature.SaveableFeature {
+	return &FeyAncestry{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 
 func (f *FeyAncestry) Type() types.FeatureKey      { return types.FeatureFeyAncestry }
@@ -39,7 +38,7 @@ func (f *FeyAncestry) BeforeRoll(ctx *hooks.RollContext) roll.BeforeRoll {
 func (f *FeyAncestry) ToParams() types.Params {
 	return types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set: func(v any) {
@@ -51,7 +50,7 @@ func (f *FeyAncestry) ToParams() types.Params {
 			},
 		},
 		"actorID": {
-			Default: uint64(0),
+			Default: uint64(f.actorID),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.actorID) },
 			Set: func(v any) {

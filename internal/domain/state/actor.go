@@ -380,7 +380,7 @@ func (a *Actor) ToParams() types.Params {
 		}
 		for _, s := range a.features.Saveables() {
 			f := s.(feature.Feature)
-			fs = append(fs, feature.FeatureSpec{Type: f.Type(), Params: types.FlattenParams(s.ToParams())})
+			fs = append(fs, feature.FeatureSpec{Type: f.Type(), ID: f.ID(), Params: types.FlattenParams(s.ToParams())})
 		}
 		return fs
 	}

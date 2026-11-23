@@ -31,7 +31,23 @@ func TestRegisterAll_FactoryWorks(t *testing.T) {
 	}
 }
 
-func TestRegistryReturnsDistinctInstances(t *testing.T) {
+var registeredKeys = []types.FeatureKey{
+	types.FeatureRage,
+	types.FeatureRecklessAttack,
+	types.FeatureUnarmoredDefense,
+	types.FeatureSecondWind,
+	types.FeatureTacticalMind,
+	types.FeatureActionSurge,
+	types.FeatureLucky,
+	types.FeatureFeyAncestry,
+	types.FeatureResourceful,
+	types.FeatureRaging,
+	types.FeatureRecklessAttacking,
+	types.FeatureConcentrating,
+}
+
+func newFullRegistry(t *testing.T) *feature.Registry {
+	t.Helper()
 	r := feature.NewRegistry()
 	for name, register := range map[string]func(*feature.Registry) error{
 		"class":   class.RegisterAll,
@@ -42,23 +58,13 @@ func TestRegistryReturnsDistinctInstances(t *testing.T) {
 			t.Fatalf("%s.RegisterAll: %v", name, err)
 		}
 	}
+	return r
+}
 
-	keys := []types.FeatureKey{
-		types.FeatureRage,
-		types.FeatureRecklessAttack,
-		types.FeatureUnarmoredDefense,
-		types.FeatureSecondWind,
-		types.FeatureTacticalMind,
-		types.FeatureActionSurge,
-		types.FeatureLucky,
-		types.FeatureFeyAncestry,
-		types.FeatureResourceful,
-		types.FeatureRaging,
-		types.FeatureRecklessAttacking,
-		types.FeatureConcentrating,
-	}
+func TestRegistryReturnsDistinctInstances(t *testing.T) {
+	r := newFullRegistry(t)
 	ctx := feature.Ctx{OwnerID: 1}
-	for _, key := range keys {
+	for _, key := range registeredKeys {
 		a, err := r.NewWithParams(key, nil, ctx)
 		if err != nil {
 			t.Fatalf("NewWithParams(%v) first: %v", key, err)
@@ -72,6 +78,20 @@ func TestRegistryReturnsDistinctInstances(t *testing.T) {
 		}
 		if a.ID() == b.ID() {
 			t.Errorf("%v: instances share ID %v", key, a.ID())
+		}
+	}
+}
+
+func TestRegistryUsesCtxID(t *testing.T) {
+	r := newFullRegistry(t)
+	const id types.FeatureInstanceID = 4242
+	for _, key := range registeredKeys {
+		f, err := r.NewWithParams(key, nil, feature.Ctx{OwnerID: 1, ID: id})
+		if err != nil {
+			t.Fatalf("NewWithParams(%v): %v", key, err)
+		}
+		if f.ID() != id {
+			t.Errorf("%v: ID want %v, got %v", key, id, f.ID())
 		}
 	}
 }

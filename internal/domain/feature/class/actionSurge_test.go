@@ -3,6 +3,7 @@ package class
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -10,7 +11,7 @@ import (
 )
 
 func newActionSurge() *ActionSurge {
-	return (*NewActionSurge(types.ClassFighter)).(*ActionSurge)
+	return NewActionSurge(feature.Ctx{ClassKey: types.ClassFighter}).(*ActionSurge)
 }
 
 func TestActionSurge_Accessors(t *testing.T) {

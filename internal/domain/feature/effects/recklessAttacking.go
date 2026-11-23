@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -14,10 +15,11 @@ type RecklessAttacking struct {
 }
 
 // NewRecklessAttacking creates a new RecklessAttacking feature instance
-func NewRecklessAttacking(id types.FeatureInstanceID, ck types.ClassKey) *RecklessAttacking {
+func NewRecklessAttacking(ctx feature.Ctx) feature.SaveableFeature {
 	return &RecklessAttacking{
-		id:       id,
-		classKey: ck,
+		id:       ctx.InstanceID(),
+		classKey: ctx.ClassKey,
+		actorID:  ctx.OwnerID,
 	}
 }
 
@@ -66,19 +68,19 @@ func (f *RecklessAttacking) ToParams() types.Params {
 	}
 	params := types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {
-			Default: "class.barbarian",
+			Default: string(f.classKey),
 			Hint:    types.HintString,
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
 		},
 		"actorID": {
-			Default: uint64(0),
+			Default: uint64(f.actorID),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.actorID) },
 			Set: func(v any) {

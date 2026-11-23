@@ -13,12 +13,11 @@ type UnarmoredDefense struct {
 }
 
 // NewUnarmoredDefense creates a new UnarmoredDefense feature instance
-func NewUnarmoredDefense(ck types.ClassKey) *feature.Feature {
-	var f feature.Feature = &UnarmoredDefense{
-		id:       types.NewFeatureInstanceID(),
-		classKey: ck,
+func NewUnarmoredDefense(ctx feature.Ctx) feature.Feature {
+	return &UnarmoredDefense{
+		id:       ctx.InstanceID(),
+		classKey: ctx.ClassKey,
 	}
-	return &f
 }
 
 // Type returns the feature type

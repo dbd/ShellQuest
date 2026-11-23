@@ -123,6 +123,43 @@ func TestReduceClassLevelGained_FansOutGrantFeatures(t *testing.T) {
 	}
 }
 
+func TestReduceClassLevelGained_GrantedFeatureCarriesClassKey(t *testing.T) {
+	f, err := NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := f.NewState(StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	actorID := types.ActorID(1)
+	a, err := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	s.Actors[actorID] = a
+
+	for _, ev := range Reduce(s, events.ClassLevelGained{ActorID: actorID, ClassKey: types.ClassFighter}) {
+		Reduce(s, ev)
+	}
+
+	var sw interface{ ClassKey() types.ClassKey }
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureSecondWind {
+			sw = feat.(interface{ ClassKey() types.ClassKey })
+		}
+	}
+	if sw == nil {
+		t.Fatal("Second Wind not granted")
+	}
+	if sw.ClassKey() != types.ClassFighter {
+		t.Errorf("ClassKey: want %v, got %v", types.ClassFighter, sw.ClassKey())
+	}
+	if a.ClassLevel(sw.ClassKey()) == 0 {
+		t.Error("ClassLevel(ClassKey()): want > 0, got 0")
+	}
+}
+
 func TestReduceClassLevelGained_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})

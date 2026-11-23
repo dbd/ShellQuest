@@ -18,12 +18,11 @@ type SecondWind struct {
 }
 
 // NewSecondWind creates a new SecondWind feature instance
-func NewSecondWind(ck types.ClassKey) *feature.Feature {
-	var f feature.Feature = &SecondWind{
-		id:       types.NewFeatureInstanceID(),
-		classKey: ck,
+func NewSecondWind(ctx feature.Ctx) feature.SaveableFeature {
+	return &SecondWind{
+		id:       ctx.InstanceID(),
+		classKey: ctx.ClassKey,
 	}
-	return &f
 }
 
 // Type returns the feature type
@@ -61,13 +60,13 @@ func (f *SecondWind) ToParams() types.Params {
 	}
 	params := types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {
-			Default: "class.SecondWind",
+			Default: string(f.classKey),
 			Hint:    types.HintString,
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },

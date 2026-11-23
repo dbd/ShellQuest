@@ -17,12 +17,11 @@ type Rage struct {
 }
 
 // NewRage creates a new Rage feature instance
-func NewRage(ck types.ClassKey) *feature.Feature {
-	var f feature.Feature = &Rage{
-		id:       types.NewFeatureInstanceID(),
-		classKey: ck,
+func NewRage(ctx feature.Ctx) feature.SaveableFeature {
+	return &Rage{
+		id:       ctx.InstanceID(),
+		classKey: ctx.ClassKey,
 	}
-	return &f
 }
 
 // Type returns the feature type
@@ -60,13 +59,13 @@ func (f *Rage) ToParams() types.Params {
 	}
 	params := types.Params{
 		"id": {
-			Default: uint64(0),
+			Default: uint64(f.id),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.id) },
 			Set:     idSet,
 		},
 		"class": {
-			Default: "class.barbarian",
+			Default: string(f.classKey),
 			Hint:    types.HintString,
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
@@ -122,6 +121,7 @@ func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error
 				EffectType:    types.EffectRaging,
 				Duration:      1,
 				Source:        f.id,
+				ClassKey:      f.classKey,
 				Params:        nil,
 			},
 		},

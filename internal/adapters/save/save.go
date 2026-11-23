@@ -212,7 +212,7 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	// features: []any{map{Type,Params}} → []feature.FeatureSpec
+	// features: []any{map{Type,ID,Params}} → []feature.FeatureSpec
 	// FeatureSpec has no JSON tags so Go marshals field names as-is (capitalized).
 	if v, ok := result["features"]; ok {
 		if _, already := v.([]feature.FeatureSpec); !already {
@@ -224,9 +224,11 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 						continue
 					}
 					typeStr, _ := fm["Type"].(string)
+					id, _ := fm["ID"].(float64)
 					paramsRaw, _ := fm["Params"].(map[string]any)
 					feats = append(feats, feature.FeatureSpec{
 						Type:   types.FeatureKey(typeStr),
+						ID:     types.FeatureInstanceID(id),
 						Params: paramsRaw,
 					})
 				}

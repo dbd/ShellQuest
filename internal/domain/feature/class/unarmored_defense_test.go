@@ -3,12 +3,13 @@ package class
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 func newUnarmoredDefense(ck types.ClassKey) *UnarmoredDefense {
-	return (*NewUnarmoredDefense(ck)).(*UnarmoredDefense)
+	return NewUnarmoredDefense(feature.Ctx{ClassKey: ck}).(*UnarmoredDefense)
 }
 
 func TestUnarmoredDefense_Accessors(t *testing.T) {

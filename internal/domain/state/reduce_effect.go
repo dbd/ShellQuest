@@ -23,12 +23,7 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) []events.Event {
 	var f feature.Feature
 	var err error
 	if ok {
-		params := ev.FeatureParams
-		if params == nil {
-			params = make(map[string]any)
-		}
-		params["actorID"] = uint64(a.ID())
-		f, err = s.Features.NewWithParams(featureKey, params, feature.Ctx{OwnerID: ev.TargetID})
+		f, err = s.Features.NewWithParams(featureKey, ev.FeatureParams, feature.Ctx{OwnerID: ev.TargetID, ClassKey: ev.ClassKey})
 		if err != nil {
 			//trace log the error eventually
 			return nil

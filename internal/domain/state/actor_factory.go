@@ -53,7 +53,7 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 				continue
 			}
 			for _, fs := range feats {
-				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID()})
+				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID(), ID: fs.ID})
 				if er != nil {
 					err = utils.WrapError(err, er)
 				} else {
