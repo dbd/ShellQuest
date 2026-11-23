@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -123,7 +124,10 @@ func TestReduceClassLevelGained_FansOutGrantFeatures(t *testing.T) {
 	}
 }
 
-func TestReduceClassLevelGained_GrantedFeatureCarriesClassKey(t *testing.T) {
+// newRegisteredActorInState builds a state whose feature registry has every
+// class, species and effect factory, and adds one actor with the given params.
+func newRegisteredActorInState(t *testing.T, params map[string]any) (*State, *Actor) {
+	t.Helper()
 	f, err := NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
@@ -132,16 +136,26 @@ func TestReduceClassLevelGained_GrantedFeatureCarriesClassKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	actorID := types.ActorID(1)
-	a, err := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+	a, err := f.NewActor(params)
 	if err != nil {
 		t.Fatalf("NewActor: %v", err)
 	}
-	s.Actors[actorID] = a
+	s.Actors[a.ID()] = a
+	return s, a
+}
 
-	for _, ev := range Reduce(s, events.ClassLevelGained{ActorID: actorID, ClassKey: types.ClassFighter}) {
+// gainClassLevel reduces a ClassLevelGained and the events it derives.
+func gainClassLevel(s *State, actorID types.ActorID, ck types.ClassKey) {
+	for _, ev := range Reduce(s, events.ClassLevelGained{ActorID: actorID, ClassKey: ck}) {
 		Reduce(s, ev)
 	}
+}
+
+func TestReduceClassLevelGained_GrantedFeatureCarriesClassKey(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, a := newRegisteredActorInState(t, map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+
+	gainClassLevel(s, actorID, types.ClassFighter)
 
 	var sw interface{ ClassKey() types.ClassKey }
 	for _, feat := range a.Features() {
@@ -157,6 +171,70 @@ func TestReduceClassLevelGained_GrantedFeatureCarriesClassKey(t *testing.T) {
 	}
 	if a.ClassLevel(sw.ClassKey()) == 0 {
 		t.Error("ClassLevel(ClassKey()): want > 0, got 0")
+	}
+}
+
+func TestReduceClassLevelGained_InitializesClassResources(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, a := newRegisteredActorInState(t, map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+
+	gainClassLevel(s, actorID, types.ClassFighter)
+
+	r := a.GetResource(types.ResourceSecondWind)
+	if r == nil {
+		t.Fatal("ResourceSecondWind not initialized")
+	}
+	if r.Used != 0 {
+		t.Errorf("Used: want 0, got %d", r.Used)
+	}
+	if want := rules.ResourceCapacity(types.ResourceSecondWind, 1); r.Uses != want {
+		t.Errorf("Uses: want %d, got %d", want, r.Uses)
+	}
+}
+
+func TestReduceClassLevelGained_DoesNotReplenishResources(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, a := newRegisteredActorInState(t, map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+
+	gainClassLevel(s, actorID, types.ClassFighter)
+	a.GetResource(types.ResourceSecondWind).Used = 1
+	gainClassLevel(s, actorID, types.ClassFighter)
+
+	r := a.GetResource(types.ResourceSecondWind)
+	if r.Used != 1 {
+		t.Errorf("Used: want 1, got %d", r.Used)
+	}
+	if want := rules.ResourceCapacity(types.ResourceSecondWind, 2); r.Uses != want {
+		t.Errorf("Uses: want %d, got %d", want, r.Uses)
+	}
+}
+
+func TestNewActor_GrantsClassFeaturesAndResources(t *testing.T) {
+	_, a := newRegisteredActorInState(t, map[string]any{
+		"id": uint64(1), "hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassBarbarian: {Class: types.ClassBarbarian, Level: 3},
+		},
+	})
+
+	var rage interface{ ClassKey() types.ClassKey }
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureRage {
+			rage = feat.(interface{ ClassKey() types.ClassKey })
+		}
+	}
+	if rage == nil {
+		t.Fatal("Rage not granted")
+	}
+	if rage.ClassKey() != types.ClassBarbarian {
+		t.Errorf("Rage ClassKey: want %v, got %v", types.ClassBarbarian, rage.ClassKey())
+	}
+	r := a.GetResource(types.ResourceRage)
+	if r == nil {
+		t.Fatal("ResourceRage not initialized")
+	}
+	if want := rules.ResourceCapacity(types.ResourceRage, 3); r.Uses != want {
+		t.Errorf("Rage Uses: want %d, got %d", want, r.Uses)
 	}
 }
 

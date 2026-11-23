@@ -1,7 +1,6 @@
 package dummies
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -60,16 +59,7 @@ func NewBarbarian(factory *state.Factory) (*state.Actor, error) {
 			Cha: 8,
 		},
 		"classes": map[types.ClassKey]types.ClassProgress{
-			types.ClassBarbarian: {
-				Class: types.ClassBarbarian,
-				Level: 3,
-				Resources: map[types.ResourceKey]*types.Resource{
-					types.ResourceRage: {Used: 0, Uses: 3},
-				},
-			},
-		},
-		"features": []feature.FeatureSpec{
-			{Type: types.FeatureRage},
+			types.ClassBarbarian: {Class: types.ClassBarbarian, Level: 3},
 		},
 	}
 	return NewActor(factory, ac)
@@ -91,18 +81,7 @@ func NewFighter(factory *state.Factory) (*state.Actor, error) {
 			Cha: 8,
 		},
 		"classes": map[types.ClassKey]types.ClassProgress{
-			types.ClassFighter: {
-				Class: types.ClassFighter,
-				Level: 3,
-				Resources: map[types.ResourceKey]*types.Resource{
-					types.ResourceSecondWind: {Used: 0, Uses: 3},
-				},
-			},
-		},
-		"features": []feature.FeatureSpec{
-			{Type: types.FeatureTacticalMind},
-			{Type: types.FeatureSecondWind},
-			{Type: types.FeatureActionSurge, Params: map[string]any{"used": 0, "uses": 10}},
+			types.ClassFighter: {Class: types.ClassFighter, Level: 3},
 		},
 	}
 	return NewActor(factory, ac)

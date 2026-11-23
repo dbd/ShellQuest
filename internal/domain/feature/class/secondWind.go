@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -144,8 +145,7 @@ func (f *SecondWind) OnRest(ctx *hooks.RestCtx) error {
 		if r == nil {
 			return fmt.Errorf("second wind: resource not found")
 		}
-		cl := ctx.Actor.ClassLevel(f.classKey)
-		r.Uses = [21]int{0, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}[cl]
+		r.Uses = rules.ResourceCapacity(types.ResourceSecondWind, ctx.Actor.ClassLevel(f.classKey))
 		r.Used = 0
 	}
 	return nil
