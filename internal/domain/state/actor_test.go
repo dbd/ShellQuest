@@ -16,6 +16,7 @@ func (f *hookFeature) ID() types.FeatureInstanceID           { return f.id }
 func (f *hookFeature) Type() types.FeatureKey                { return "test.hook" }
 func (f *hookFeature) Name() string                          { return "TestHook" }
 func (f *hookFeature) Priority() int                         { return 0 }
+func (f *hookFeature) ToParams() types.Params                { return nil }
 func (f *hookFeature) BeforeAttack(_ *hooks.AttackCtx) error { return nil }
 
 func TestActor_Accessors(t *testing.T) {

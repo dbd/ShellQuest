@@ -17,7 +17,7 @@ type RecklessAttack struct {
 }
 
 // NewRecklessAttack creates a new RecklessAttack feature instance
-func NewRecklessAttack(ctx feature.Ctx) feature.SaveableFeature {
+func NewRecklessAttack(ctx feature.Ctx) feature.Feature {
 	return &RecklessAttack{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

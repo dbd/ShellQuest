@@ -16,7 +16,7 @@ type TacticalMind struct {
 }
 
 // NewTacticalMind creates a new TacticalMind feature instance
-func NewTacticalMind(ctx feature.Ctx) feature.SaveableFeature {
+func NewTacticalMind(ctx feature.Ctx) feature.Feature {
 	return &TacticalMind{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,

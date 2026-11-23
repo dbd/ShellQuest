@@ -378,9 +378,12 @@ func (a *Actor) ToParams() types.Params {
 		if a.features == nil {
 			a.features = feature.NewManager()
 		}
-		for _, s := range a.features.Saveables() {
-			f := s.(feature.Feature)
-			fs = append(fs, feature.FeatureSpec{Type: f.Type(), ID: f.ID(), Params: types.FlattenParams(s.ToParams())})
+		for _, f := range a.features.All() {
+			switch f.Type() {
+			case types.FeatureWeapon, types.FeatureArmor:
+				continue
+			}
+			fs = append(fs, feature.FeatureSpec{Type: f.Type(), ID: f.ID(), Params: types.FlattenParams(f.ToParams())})
 		}
 		return fs
 	}

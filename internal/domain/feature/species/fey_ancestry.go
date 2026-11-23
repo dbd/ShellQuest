@@ -12,7 +12,7 @@ type FeyAncestry struct {
 	actorID types.ActorID
 }
 
-func NewFeyAncestry(ctx feature.Ctx) feature.SaveableFeature {
+func NewFeyAncestry(ctx feature.Ctx) feature.Feature {
 	return &FeyAncestry{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 

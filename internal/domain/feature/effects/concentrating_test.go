@@ -110,7 +110,7 @@ func TestConcentrating_ToParams_RoundTrip(t *testing.T) {
 		t.Fatalf("NewWithParams: %v", err)
 	}
 
-	flat := types.FlattenParams(feat.(types.Saveable).ToParams())
+	flat := types.FlattenParams(feat.ToParams())
 	feat2, err := reg.NewWithParams(types.FeatureConcentrating, flat, feature.Ctx{})
 	if err != nil {
 		t.Fatalf("NewWithParams (round-trip): %v", err)

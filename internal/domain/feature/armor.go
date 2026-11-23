@@ -41,6 +41,19 @@ func (f *Armor) Priority() int {
 	return 0
 }
 
+// ToParams exposes only the id; armor features are re-derived from the
+// actor's equipment rather than saved.
+func (f *Armor) ToParams() types.Params {
+	return types.Params{
+		"id": {
+			Default: uint64(f.id),
+			Hint:    types.HintID,
+			Get:     func() any { return uint64(f.id) },
+			Set:     func(v any) { f.id = types.FeatureInstanceID(v.(uint64)) },
+		},
+	}
+}
+
 // Fictional stub for later when armor can modify
 // AC in a non flat bonus way
 // func (f *Armor) ModifyAC(actx *hooks.??) error {

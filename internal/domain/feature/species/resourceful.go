@@ -11,7 +11,7 @@ type Resourceful struct {
 	actorID types.ActorID
 }
 
-func NewResourceful(ctx feature.Ctx) feature.SaveableFeature {
+func NewResourceful(ctx feature.Ctx) feature.Feature {
 	return &Resourceful{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }
 
