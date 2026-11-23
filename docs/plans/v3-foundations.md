@@ -116,7 +116,9 @@ inside that model; it does not replace it.
 
 Replace `spec.base any` and `newFunc func() *feature.Feature` with a single
 `newFunc func() feature.Feature` that returns a new zero struct (`func() feature.Feature { return &Rage{} }`).
-The factory calls `spec.newFunc()`, then `ApplyParams` as today. Mirror
+The factory calls `spec.newFunc()`, then `ApplyParams` only if the feature is `Saveable`.
+Stateless features (e.g. `UnarmoredDefense`) are valid and assign their own ID in
+`newFunc`. Mirror
 `feature/effects/register.go`, which already constructs a fresh value per call.
 
 Add `TestRegistryReturnsDistinctInstances` to `internal/domain/feature/register_test.go`:
@@ -186,13 +188,31 @@ func (f *Factory) RestoreActor(params map[string]any) (*Actor, error)
   `NewActor` only recreates a weapon feature when nothing is equipped
   (`actor_factory.go:113`) and never recreates armor. Being derived, they get new IDs on restore, and the helper updates the
   item's granted-feature reference (`SetGrantedFeature`). Nothing may hold a weapon or
-  armor feature ID across an action boundary. `RestoreActor` does **not** run grants, add
-  default features, or touch resources.
+  armor feature ID across an action boundary.
+- **Stateless features are saved too.** Today `Actor.ToParams` saves only
+  `Manager.Saveables()`, so a registry feature without `ToParams` (e.g. `UnarmoredDefense`)
+  is dropped from the save and only reappears because load reruns grants. Change the
+  `features` getter to save every feature except the derived ones: `Saveable` features
+  save `Type`, `ID` and `Params` as today; stateless features save `Type`, `ID` and
+  `ClassKey` with no params. `feature.Weapon` and `feature.Armor` implement a small
+  marker interface (`feature.Derived`) so the getter skips them; the manager exposes the
+  persisted list in place of `Saveables()`.
+- `feature.FeatureSpec` gains `ClassKey types.ClassKey`, filled from the feature's
+  `ClassKey()` when it has one. `applyActorParams` passes `Ctx{OwnerID, ClassKey, ID}` to
+  the registry, so a stateless feature is restored with its saved class key and ID
+  through the same factory path as a fresh grant (`feature.Ctx` gains
+  `ID types.FeatureInstanceID`; zero means allocate a new one). Saveable features keep
+  taking their ID from params.
+- `RestoreActor` does **not** run grants, add default features, or touch resources.
 - `save.Reconstruct` calls `RestoreActor` instead of `NewActor`.
 
 Tests: `TestRestoreDoesNotRerunGrants`: save and reconstruct a Halfling Fighter with one
 Second Wind spent. Assert the same saved feature IDs, `Used == 1`, exactly one Lucky, and
 an equipped weapon whose granted-feature reference points at the re-derived weapon feature.
+`TestRestoreKeepsStatelessFeatures`: save and reconstruct a Barbarian; assert the save
+file contains `UnarmoredDefense` with no params, and the restored actor has exactly one
+`UnarmoredDefense` with the same ID, `ClassKey() == ClassBarbarian`, and unchanged
+unarmored AC.
 
 Tests pass: new-actor behavior is unchanged; load no longer depends on `HasType` dedup.
 
@@ -255,6 +275,7 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 | 2 | `internal/domain/state/reduce_feature.go`, `reduce_effect.go` | pass `Ctx{OwnerID, ClassKey}` |
 | 3 | `internal/domain/state/reduce_progression.go` | `grantClassLevel` (grants + resource init) |
 | 4 | `internal/domain/state/actor_factory.go` | `applyActorParams`, `NewActor`, `RestoreActor` |
+| 4 | `internal/domain/state/actor.go`, `feature/manager.go`, `feature/feature.go` | save stateless features (`FeatureSpec.ClassKey`, `Derived` marker, `Ctx.ID`) |
 | 4 | `internal/adapters/save/save.go` | `Reconstruct` uses `RestoreActor` |
 | 5 | `internal/rand/rand.go`, `internal/savedata/savedata.go`, `cmd/{spsq,espsq}/main.go` | RNG state saved and restored |
 | 6 | `internal/game/server.go` | queue `CommandSave`; `saveNow` on the turn loop |
