@@ -111,7 +111,7 @@ func Wizard() ClassSpec {
 		},
 		Progression: []LevelGrant{
 			{
-				Level: 1,
+				Level:         1,
 				GrantFeatures: []types.FeatureKey{
 					// types.FeatureArcaneRecovery,
 				},
@@ -121,7 +121,7 @@ func Wizard() ClassSpec {
 				},
 			},
 			{
-				Level: 2,
+				Level:         2,
 				GrantFeatures: []types.FeatureKey{
 					// types.FeatureScholar,
 				},
@@ -131,7 +131,7 @@ func Wizard() ClassSpec {
 				},
 			},
 			{
-				Level: 3,
+				Level:         3,
 				GrantFeatures: []types.FeatureKey{
 					// types.FeatureWizardSubclass,
 				},
