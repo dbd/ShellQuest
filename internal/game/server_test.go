@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -161,7 +162,12 @@ func TestEventLoop_CommandIntent(t *testing.T) {
 	}
 }
 
-func TestEventLoop_CommandSave(t *testing.T) {
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func TestEventLoop_CommandSave_QueuesForTurnLoop(t *testing.T) {
 	g, _, _ := newModeGame(t)
 	s, cmds, _ := newTestServer(g)
 
@@ -170,8 +176,85 @@ func TestEventLoop_CommandSave(t *testing.T) {
 	close(cmds)
 	s.eventLoop()
 
-	if _, err := os.Stat(path); err != nil {
-		t.Errorf("expected save file to exist at %s: %v", path, err)
+	if fileExists(path) {
+		t.Fatal("eventLoop saved directly; want the save queued for the turn loop")
+	}
+	s.handleSaves()
+	if !fileExists(path) {
+		t.Errorf("expected save file at %s after handleSaves", path)
+	}
+}
+
+func TestEventLoop_CommandSave_FullQueueDoesNotBlock(t *testing.T) {
+	g, _, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	dir := t.TempDir()
+	go func() {
+		for i := range saveQueueSize + 2 {
+			cmds <- CommandSave{Path: filepath.Join(dir, fmt.Sprintf("save%d.json", i))}
+		}
+		close(cmds)
+	}()
+	done := make(chan struct{})
+	go func() {
+		s.eventLoop()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("eventLoop blocked on a full save queue")
+	}
+	if len(s.saveReqs) != saveQueueSize {
+		t.Errorf("queued saves: want %d, got %d", saveQueueSize, len(s.saveReqs))
+	}
+}
+
+func TestRunCombatTurn_SavesBeforeAct(t *testing.T) {
+	g, _, bobID := newModeGame(t)
+	g.combat.index = combatIdx(g, bobID)
+	s, _, evts := newTestServer(g)
+	s.events = evts
+	path := filepath.Join(t.TempDir(), "save.json")
+	s.saveReqs <- CommandSave{Path: path}
+
+	if err := s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn (AI): %v", err)
+	}
+	if !fileExists(path) {
+		t.Error("expected save taken before the AI acted")
+	}
+}
+
+func TestRunCombatTurn_SavesWhileWaitingForPlayerAction(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	g.combat.index = combatIdx(g, aliceID)
+	s, _, evts := newTestServer(g)
+	s.events = evts
+	s.playerInputs[aliceID] = make(chan intent.Intent)
+
+	done := make(chan error, 1)
+	go func() { done <- s.runCombatTurn(ServerCtx{}) }()
+
+	path := filepath.Join(t.TempDir(), "save.json")
+	s.saveReqs <- CommandSave{Path: path}
+	deadline := time.After(2 * time.Second)
+	for !fileExists(path) {
+		select {
+		case <-deadline:
+			t.Fatal("save not taken while waiting for the player's action")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+
+	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runCombatTurn: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("turn did not end after the player's intent")
 	}
 }
 
@@ -463,6 +546,64 @@ func TestCollectReactions_PlayerReacts(t *testing.T) {
 	}}
 	if err := s.processEvents(evts2); err != nil {
 		t.Fatalf("processEvents(Move→player OA): %v", err)
+	}
+}
+
+// TestSaveDeferredPastPendingReaction requests a save while Alice's OA prompt is
+// pending. A reaction wait is not an action boundary, so the save must stay
+// queued until the reaction resolves and the turn loop reaches a boundary.
+func TestSaveDeferredPastPendingReaction(t *testing.T) {
+	g, aliceID, bobID := newModeGame(t)
+	if err := g.state.World.PlaceActor(bobID, types.Pos{X: 2, Y: 1}); err != nil {
+		t.Fatalf("setup PlaceActor Bob: %v", err)
+	}
+	s, cmds, evts := newTestServer(g)
+	defer close(cmds)
+	s.events = evts
+	s.snapshot()
+	s.playerInputs[aliceID] = make(chan intent.Intent)
+
+	done := make(chan error, 1)
+	go func() {
+		done <- s.processEvents([]events.Event{events.Move{
+			TargetActorID: bobID,
+			TargetPos:     types.Pos{X: 2, Y: 3},
+			FromPos:       types.Pos{X: 2, Y: 1},
+		}})
+	}()
+
+	deadline := time.After(2 * time.Second)
+	for prompted := false; !prompted; {
+		select {
+		case ev := <-evts:
+			_, prompted = ev.(EventReaction)
+		case <-deadline:
+			t.Fatal("reaction prompt never sent")
+		}
+	}
+
+	path := filepath.Join(t.TempDir(), "save.json")
+	s.saveReqs <- CommandSave{Path: path}
+	if fileExists(path) {
+		t.Fatal("saved while the reaction was pending")
+	}
+
+	s.playerInputs[aliceID] <- intent.IntentReact{ReactorActorID: aliceID, InitiatorActorID: bobID}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("processEvents: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reaction did not resolve")
+	}
+	if fileExists(path) || len(s.saveReqs) != 1 {
+		t.Fatal("save taken during event processing; want it queued for the next boundary")
+	}
+
+	s.handleSaves()
+	if !fileExists(path) {
+		t.Error("expected save at the next boundary")
 	}
 }
 
