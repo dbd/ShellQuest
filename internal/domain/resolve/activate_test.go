@@ -108,6 +108,56 @@ func TestResolveActivateIntent_Rage(t *testing.T) {
 	if eff.TargetID != actorID {
 		t.Errorf("ApplyEffect.TargetID: want %d, got %d", actorID, eff.TargetID)
 	}
+	if eff.Duration != types.DurationIndefinite {
+		t.Errorf("ApplyEffect.Duration: want %v, got %v", types.DurationIndefinite, eff.Duration)
+	}
+}
+
+// TestResolveActivateIntent_RecklessAttack verifies the resolver fills ActivationCtx.Turn
+// from the actor's turn budget, so Reckless Attack is allowed before the first attack
+// and refused after it.
+func TestResolveActivateIntent_RecklessAttack(t *testing.T) {
+	data := []struct {
+		name        string
+		attacksUsed int
+		wantErr     bool
+	}{
+		{"before first attack", 0, false},
+		{"after an attack", 1, true},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			actorID := types.ActorID(10)
+			reckless := class.NewRecklessAttack(feature.Ctx{ClassKey: types.ClassBarbarian})
+			actor := testutil.NewMockActor(actorID).
+				WithClasses(map[types.ClassKey]int{types.ClassBarbarian: 2}).
+				WithTurnBudget(types.TurnBudget{AttacksUsed: d.attacksUsed}).
+				WithFeature(reckless)
+
+			evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
+				TargetActorID:     actorID,
+				FeatureInstanceID: reckless.ID(),
+			})
+			if d.wantErr {
+				if err == nil {
+					t.Fatalf("want error, got events %v", evts)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			var applied bool
+			for _, e := range evts {
+				if eff, ok := e.(events.ApplyEffect); ok && eff.EffectType == types.EffectRecklessAttacking {
+					applied = true
+				}
+			}
+			if !applied {
+				t.Errorf("want ApplyEffect{RecklessAttacking}, got %v", evts)
+			}
+		})
+	}
 }
 
 // TestResolveActivateIntent_Rage_NoUses verifies CanActivate blocks when no uses remain.
