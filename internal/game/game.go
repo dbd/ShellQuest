@@ -1,6 +1,8 @@
 package game
 
 import (
+	"encoding/hex"
+
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/resolve"
@@ -190,6 +192,36 @@ func (g *Game) ToParams() types.Params {
 			Hint:    types.HintID,
 			Get:     func() any { return g.seed },
 			Set:     func(v any) { g.seed = v.(uint64) },
+		},
+		// Hex-encoded RNG position so a load continues the dice sequence instead of
+		// restarting from rng_seed. Empty (e.g. an older save) keeps the seeded RNG.
+		"rng_state": {
+			Default: "",
+			Hint:    types.HintString,
+			Get: func() any {
+				if g.rng == nil {
+					return ""
+				}
+				data, err := g.rng.MarshalState()
+				if err != nil {
+					g.sink.Emit(trace.ErrorEvent("failed to marshal rng state", err))
+					return ""
+				}
+				return hex.EncodeToString(data)
+			},
+			Set: func(v any) {
+				str := v.(string)
+				if str == "" || g.rng == nil {
+					return
+				}
+				data, err := hex.DecodeString(str)
+				if err == nil {
+					err = g.rng.RestoreState(data)
+				}
+				if err != nil {
+					g.sink.Emit(trace.ErrorEvent("failed to restore rng state", err))
+				}
+			},
 		},
 		"player_ids": {
 			Default: []uint64{},
