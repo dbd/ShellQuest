@@ -279,6 +279,26 @@ func TestRestoreDoesNotRerunGrants(t *testing.T) {
 	}
 }
 
+func TestRestoreKeepsSpentActionSurge(t *testing.T) {
+	s, a := newSavedActor(t, map[string]any{
+		"hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassFighter: {Class: types.ClassFighter, Level: 2},
+		},
+	})
+	a.GetResource(types.ResourceActionSurge).Used = 1
+
+	r := roundTrip(t, s, a.ID())
+
+	res := r.GetResource(types.ResourceActionSurge)
+	if res == nil {
+		t.Fatal("ResourceActionSurge not restored")
+	}
+	if res.Used != 1 || res.Uses != 1 {
+		t.Errorf("Action Surge: want Used=1 Uses=1, got Used=%d Uses=%d", res.Used, res.Uses)
+	}
+}
+
 func TestRestoreKeepsEmptyWeaponSlot(t *testing.T) {
 	s, a := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10})
 	state.Reduce(s, events.UnequipItem{TargetID: a.ID(), ItemID: a.EquippedWeapon().ID()})

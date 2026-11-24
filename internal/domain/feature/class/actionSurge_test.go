@@ -14,6 +14,13 @@ func newActionSurge() *ActionSurge {
 	return NewActionSurge(feature.Ctx{ClassKey: types.ClassFighter}).(*ActionSurge)
 }
 
+func actorWithActionSurge(id types.ActorID, level, uses, used int) *testutil.Actor {
+	a := testutil.NewMockActor(id)
+	a.Classes = map[types.ClassKey]int{types.ClassFighter: level}
+	a.WithResource(types.Resource{Uses: uses, Used: used})
+	return a
+}
+
 func TestActionSurge_Accessors(t *testing.T) {
 	f := newActionSurge()
 	if f.Type() != types.FeatureActionSurge {
@@ -39,7 +46,7 @@ func TestActionSurge_Accessors(t *testing.T) {
 func TestActionSurge_ToParams(t *testing.T) {
 	f := newActionSurge()
 	p := f.ToParams()
-	for _, key := range []string{"id", "class", "used", "uses"} {
+	for _, key := range []string{"id", "class"} {
 		if _, ok := p[key]; !ok {
 			t.Errorf("ToParams: missing key %q", key)
 		}
@@ -64,29 +71,33 @@ func TestActionSurge_ActivationSpec(t *testing.T) {
 	}
 }
 
-func TestActionSurge_CanActivate_NoUses(t *testing.T) {
+func TestActionSurge_CanActivate_NoResource(t *testing.T) {
 	f := newActionSurge()
 	ctx := &hooks.ActivationCtx{Actor: testutil.NewMockActor(1)}
 	if err := f.CanActivate(ctx); err == nil {
-		t.Error("CanActivate: want error when no uses remain")
+		t.Error("CanActivate: want error when resource is nil")
+	}
+}
+
+func TestActionSurge_CanActivate_NoUses(t *testing.T) {
+	f := newActionSurge()
+	a := actorWithActionSurge(1, 2, 1, 1)
+	if err := f.CanActivate(&hooks.ActivationCtx{Actor: a}); err == nil {
+		t.Error("CanActivate: want error when used >= uses")
 	}
 }
 
 func TestActionSurge_CanActivate_HasUses(t *testing.T) {
 	f := newActionSurge()
-	a := testutil.NewMockActor(1)
-	a.Classes = map[types.ClassKey]int{types.ClassFighter: 1}
-	_ = f.OnRest(&hooks.RestCtx{Actor: a})
+	a := actorWithActionSurge(1, 2, 1, 0)
 	if err := f.CanActivate(&hooks.ActivationCtx{Actor: a}); err != nil {
-		t.Errorf("CanActivate: want nil after rest, got %v", err)
+		t.Errorf("CanActivate: want nil, got %v", err)
 	}
 }
 
 func TestActionSurge_Activate(t *testing.T) {
 	f := newActionSurge()
-	a := testutil.NewMockActor(42)
-	a.Classes = map[types.ClassKey]int{types.ClassFighter: 1}
-	_ = f.OnRest(&hooks.RestCtx{Actor: a})
+	a := actorWithActionSurge(42, 2, 1, 0)
 
 	result, err := f.Activate(&hooks.ActivationCtx{Actor: a})
 	if err != nil {
@@ -108,15 +119,15 @@ func TestActionSurge_OnRest(t *testing.T) {
 		level    int
 		wantUses int
 	}{
-		{1, 1},
+		{1, 0},
+		{2, 1},
 		{16, 1},
 		{17, 2},
 		{20, 2},
 	}
 	for _, d := range data {
 		f := newActionSurge()
-		a := testutil.NewMockActor(1)
-		a.Classes = map[types.ClassKey]int{types.ClassFighter: d.level}
+		a := actorWithActionSurge(1, d.level, 0, 1)
 		if err := f.OnRest(&hooks.RestCtx{Actor: a}); err != nil {
 			t.Fatalf("level %d: OnRest error: %v", d.level, err)
 		}
@@ -135,9 +146,7 @@ func TestActionSurge_OnRest(t *testing.T) {
 
 func TestActionSurge_Use(t *testing.T) {
 	f := newActionSurge()
-	a := testutil.NewMockActor(1)
-	a.Classes = map[types.ClassKey]int{types.ClassFighter: 1}
-	_ = f.OnRest(&hooks.RestCtx{Actor: a})
+	a := actorWithActionSurge(1, 2, 1, 0)
 
 	if err := f.CanActivate(&hooks.ActivationCtx{Actor: a}); err != nil {
 		t.Fatalf("pre-Use CanActivate: %v", err)

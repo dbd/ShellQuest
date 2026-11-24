@@ -11,7 +11,7 @@ func Soldier() BackgroundSpec {
 			types.Dexterity,
 			types.Constitution,
 		},
-		GrantFeatures: []types.FeatureKey{types.FeatureSavageAttacker},
+		// GrantFeatures: []types.FeatureKey{types.FeatureSavageAttacker},
 		Proficiencies: types.Tags{
 			types.SkillAthletics:    true,
 			types.SkillIntimidation: true,

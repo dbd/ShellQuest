@@ -1,9 +1,12 @@
 package state
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
@@ -235,6 +238,86 @@ func TestNewActor_GrantsClassFeaturesAndResources(t *testing.T) {
 	}
 	if want := rules.ResourceCapacity(types.ResourceRage, 3); r.Uses != want {
 		t.Errorf("Rage Uses: want %d, got %d", want, r.Uses)
+	}
+}
+
+// canActivateFeature returns CanActivate for the actor's feature of the given type.
+func canActivateFeature(t *testing.T, a *Actor, key types.FeatureKey) error {
+	t.Helper()
+	for _, feat := range a.Features() {
+		if feat.Type() == key {
+			act, ok := feat.(hooks.Activatable)
+			if !ok {
+				t.Fatalf("%v is not Activatable", key)
+			}
+			return act.CanActivate(&hooks.ActivationCtx{Actor: a})
+		}
+	}
+	t.Fatalf("%v not granted", key)
+	return nil
+}
+
+func TestNewActor_Level2FighterCanActionSurge(t *testing.T) {
+	_, a := newRegisteredActorInState(t, map[string]any{
+		"id": uint64(1), "hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassFighter: {Class: types.ClassFighter, Level: 2},
+		},
+	})
+	if err := canActivateFeature(t, a, types.FeatureActionSurge); err != nil {
+		t.Errorf("CanActivate: want nil, got %v", err)
+	}
+}
+
+func TestReduceClassLevelGained_FighterLevel2CanActionSurge(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, a := newRegisteredActorInState(t, map[string]any{"id": uint64(actorID), "hp": 10, "maxHp": 10})
+
+	gainClassLevel(s, actorID, types.ClassFighter)
+	gainClassLevel(s, actorID, types.ClassFighter)
+
+	if err := canActivateFeature(t, a, types.FeatureActionSurge); err != nil {
+		t.Errorf("CanActivate: want nil, got %v", err)
+	}
+	if want := rules.ResourceCapacity(types.ResourceActionSurge, 2); a.GetResource(types.ResourceActionSurge).Uses != want {
+		t.Errorf("Uses: want %d, got %d", want, a.GetResource(types.ResourceActionSurge).Uses)
+	}
+}
+
+func TestNewActor_ClassGrantFactoryError(t *testing.T) {
+	fr := feature.NewRegistry()
+	factoryErr := errors.New("factory failed")
+	if err := fr.RegisterFactory(testProgressionFeature, func(map[string]any, feature.Ctx) (feature.Feature, error) {
+		return nil, factoryErr
+	}); err != nil {
+		t.Fatalf("RegisterFactory: %v", err)
+	}
+	f, err := NewFactory(fr, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+
+	_, err = f.NewActor(map[string]any{
+		"hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			testProgressionClass: {Class: testProgressionClass, Level: 1},
+		},
+	})
+	if !errors.Is(err, factoryErr) {
+		t.Errorf("NewActor: want %v, got %v", factoryErr, err)
+	}
+}
+
+func TestNewActor_ClassGrantMissingRegistry(t *testing.T) {
+	f := &Factory{}
+	_, err := f.NewActor(map[string]any{
+		"hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			testProgressionClass: {Class: testProgressionClass, Level: 1},
+		},
+	})
+	if err == nil {
+		t.Error("NewActor: want error when a class grant has no feature registry")
 	}
 }
 

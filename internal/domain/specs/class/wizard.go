@@ -113,7 +113,7 @@ func Wizard() ClassSpec {
 			{
 				Level: 1,
 				GrantFeatures: []types.FeatureKey{
-					types.FeatureArcaneRecovery,
+					// types.FeatureArcaneRecovery,
 				},
 				SpellcastingProgression: types.SpellcastingProgression{
 					Cantrips:       3,
@@ -123,7 +123,7 @@ func Wizard() ClassSpec {
 			{
 				Level: 2,
 				GrantFeatures: []types.FeatureKey{
-					types.FeatureScholar,
+					// types.FeatureScholar,
 				},
 				SpellcastingProgression: types.SpellcastingProgression{
 					Cantrips:       3,
@@ -133,7 +133,7 @@ func Wizard() ClassSpec {
 			{
 				Level: 3,
 				GrantFeatures: []types.FeatureKey{
-					types.FeatureWizardSubclass,
+					// types.FeatureWizardSubclass,
 				},
 				SpellcastingProgression: types.SpellcastingProgression{
 					Cantrips:       3,

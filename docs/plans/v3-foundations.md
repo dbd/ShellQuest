@@ -80,7 +80,7 @@ phase lands. Only Phase 1 is detailed below.
 
 | Phase | Review point | Goal | Exit criteria |
 |---|---|---|---|
-| 1 | 1 (structure), 2 | Fix feature construction (fresh instances, class key, level-up resources); save every feature and equipment so loading needs no special path; persist RNG state; save on the simulation thread | Two actors have independent feature instances; save → load → next action behaves identically, including RNG |
+| 1 ✅ | 1 (structure), 2 | Fix feature construction (fresh instances, class key, level-up resources); save every feature and equipment so loading needs no special path; persist RNG state; save on the simulation thread | Two actors have independent feature instances; save → load → next action behaves identically, including RNG |
 | 2 | 3 | Resolver gets hooks from `feature.Manager` (or a dispatcher), not actor forwarding methods | Adding a hook touches the hook interface, the manager, and the dispatch site only |
 | 3 | 6 | Tests build small real states via factories; trim `testutil.Actor` / mock managers to what's still needed | Resolver tests for attack/activate/reaction use `state.Factory`; mock actor no longer mirrors hook accessors |
 | 4 | 5 | Owned-state rules written down and applied: spend close to the consumer; one mutation path per piece of state. Rage maintenance: add `UsedOpportunityAttack bool` to `hooks.TurnCtx`; in `resolve/turn.go` move the `DispelHooks` loop above the `OnTurnEndHooks` loop so `Dispel` reads turn flags before `OnTurnEnd` resets them (safe today: nothing implements `OnTurnEnd`). Opportunity Attack gets a `used bool` field (saved via its `ToParams`), set when the reaction attack is made, cleared in its `OnTurnEnd`. `ResolveEndTurnIntent` fills the field from it (via a small interface on the feature, or an actor field). `Raging.Dispel` checks `UsedAttack \|\| UsedOpportunityAttack`. Exact Rage maintenance conditions (forced save, Bonus-Action extension, being attacked) are an implementation detail settled against SRD 5.2.1 when Phase 4 is planned | Rage maintained by an attack on its own turn and by an opportunity attack on an enemy's turn; Rage ends otherwise; same results after save/load mid-rage; README Invariant 1 rewritten |
@@ -105,7 +105,7 @@ for a deeper `resolve` / `game/server` redesign, scoped to those packages only.
 
 ---
 
-## Phase 1 — Construction fixes and separate create / restore paths
+## Phase 1 — Construction fixes and complete saves ✅ Done
 
 Save and load already work end to end (`CommandSave`, `save.SaveState`, `--load` →
 `save.Load` → `save.Reconstruct`, covered by `TestLoadRoundtrip_Snapshot`). `ToParams` stays
@@ -271,11 +271,17 @@ Tests (`game/server_test.go`):
 
 The save output is unchanged; only the thread and timing change.
 
-## Step 7 — docs
+## Step 7 — docs ✅ Done
 
-- Update `docs/README.md` "Save / Load" and "Feature Instance Data", plus `docs/pkg-save.md`,
-  `docs/pkg-feature.md` and `docs/pkg-state.md`: `Ctx.ClassKey`, one `NewActor` entry
-  point with idempotent defaults and grants, RNG state persistence, saves at action boundaries.
+- Updated `docs/README.md` "Save / Load" and "Feature Instance Data", plus `docs/pkg-save.md`,
+  `docs/pkg-feature.md` and `docs/pkg-state.md`: `Feature` embeds `Saveable`,
+  `Ctx{OwnerID, ClassKey, ID}` and `NewX(ctx)` constructors, resource pools via
+  `grantClassLevel` / `rules.ResourceCapacity`, one `NewActor` entry point with idempotent
+  defaults and grants, weapon/armor derived from equipment, RNG state persistence, saves at
+  action boundaries.
+- Also updated `docs/pkg-game.md` (save queue, action boundaries, `rng_state`). Removed two
+  stale "What Is Missing" entries from `pkg-save.md` (load flow and inventory reconstruction
+  both exist) and added the unsaved shield slot.
 
 ---
 

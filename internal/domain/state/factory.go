@@ -22,7 +22,7 @@ type Factory struct {
 }
 
 func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Factory, error) {
-	f := Factory{Sink: sink}
+	f := Factory{FeatureRegistry: fr, ItemRegistry: ir, Sink: sink}
 	var err error
 	if fr == nil {
 		// register all the various features, not the actual classes as those in Registry
