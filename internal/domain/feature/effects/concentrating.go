@@ -13,6 +13,8 @@ type Concentrating struct {
 	castInstanceID types.CastInstanceID
 }
 
+var _ hooks.ConcentrationCheck = (*Concentrating)(nil)
+
 // NewConcentrating creates a new Concentrating feature instance
 func NewConcentrating(ctx feature.Ctx) feature.Feature {
 	return &Concentrating{id: ctx.InstanceID()}

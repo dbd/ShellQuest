@@ -18,6 +18,11 @@ type ActionSurge struct {
 	classKey types.ClassKey
 }
 
+var (
+	_ hooks.Activatable = (*ActionSurge)(nil)
+	_ hooks.OnRest      = (*ActionSurge)(nil)
+)
+
 // NewActionSurge creates a new ActionSurge feature instance
 func NewActionSurge(ctx feature.Ctx) feature.Feature {
 	return &ActionSurge{

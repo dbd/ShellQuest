@@ -16,6 +16,8 @@ type RecklessAttack struct {
 	classKey types.ClassKey
 }
 
+var _ hooks.Activatable = (*RecklessAttack)(nil)
+
 // NewRecklessAttack creates a new RecklessAttack feature instance
 func NewRecklessAttack(ctx feature.Ctx) feature.Feature {
 	return &RecklessAttack{
@@ -119,4 +121,4 @@ func (f *RecklessAttack) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationRes
 	return result, nil
 }
 
-func (f *RecklessAttack) Use(ctx hooks.UseCtx) {}
+func (f *RecklessAttack) Use(_ *hooks.UseCtx) {}

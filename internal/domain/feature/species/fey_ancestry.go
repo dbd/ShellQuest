@@ -12,6 +12,8 @@ type FeyAncestry struct {
 	actorID types.ActorID
 }
 
+var _ hooks.BeforeRoll = (*FeyAncestry)(nil)
+
 func NewFeyAncestry(ctx feature.Ctx) feature.Feature {
 	return &FeyAncestry{id: ctx.InstanceID(), actorID: ctx.OwnerID}
 }

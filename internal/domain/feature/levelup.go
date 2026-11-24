@@ -15,6 +15,11 @@ type LevelUpAvailable struct {
 	used bool
 }
 
+var (
+	_ hooks.Activatable = (*LevelUpAvailable)(nil)
+	_ hooks.Dispel      = (*LevelUpAvailable)(nil)
+)
+
 func (f *LevelUpAvailable) ID() types.FeatureInstanceID { return f.id }
 func (f *LevelUpAvailable) Type() types.FeatureKey      { return types.FeatureLevelUpAvailable }
 func (f *LevelUpAvailable) Name() string                { return "Level Up Available" }

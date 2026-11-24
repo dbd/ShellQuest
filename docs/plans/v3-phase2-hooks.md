@@ -35,8 +35,8 @@ dispatch site. Nothing on the actor, the manager or the mocks changes.
 - **`H` is constrained to `hooks.Feature`.** This rejects unrelated types such as `int`.
   It does not guarantee that `H` is a hook interface.
 - **Only `Of`. No `First` or `One`.** Several features may implement the same hook. The
-  limit of one concentration lives in gameplay rules: `effect.Manager.Add` refuses a
-  second `Concentrating` effect (`domain/effect/manager.go:41`). So looping over
+  limit of one concentration lives in gameplay rules: `effect.Manager.Add` removes any
+  existing concentration effect before adding a new one (`domain/effect/manager.go:41`). So looping over
   `Of[hooks.ConcentrationCheck]` makes at most one concentration check.
 - **Compile-time assertions.** Next to each implementation, add one line per hook the
   feature is meant to implement, for example `var _ hooks.ModifyIncomingDamage = (*Raging)(nil)`.
@@ -150,7 +150,13 @@ passes it down; the helpers take `[]hooks.Feature` instead of the actor.
 
 Tests pass: behavior is unchanged. Hooks run in the same order, which is feature insertion order.
 
-## Step 3 — feature files, docs: compile-time assertions and documentation
+## Step 3 — feature files, docs: compile-time assertions and documentation ✅ Done
+
+Found during implementation: the `RecklessAttack` assertion failed to compile.
+`RecklessAttack.Use` took `hooks.UseCtx` by value instead of `*hooks.UseCtx`, so it never
+implemented `Activatable`. The old `Rebuild` and the new `Of` both silently skipped it,
+and Reckless Attack was never offered as an action. The signature is fixed. `Armor`
+implements no hooks and has no assertion.
 
 - For each feature in `feature/`, `feature/class/`, `feature/effects/` and `feature/species/`,
   add one `var _ hooks.X = (*F)(nil)` per hook it is meant to implement, placed beside the type.

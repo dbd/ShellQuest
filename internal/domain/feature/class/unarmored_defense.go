@@ -12,6 +12,8 @@ type UnarmoredDefense struct {
 	classKey types.ClassKey
 }
 
+var _ hooks.ModifyAC = (*UnarmoredDefense)(nil)
+
 // NewUnarmoredDefense creates a new UnarmoredDefense feature instance
 func NewUnarmoredDefense(ctx feature.Ctx) feature.Feature {
 	return &UnarmoredDefense{

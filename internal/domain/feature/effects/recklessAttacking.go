@@ -14,6 +14,8 @@ type RecklessAttacking struct {
 	actorID  types.ActorID
 }
 
+var _ hooks.BeforeRoll = (*RecklessAttacking)(nil)
+
 // NewRecklessAttacking creates a new RecklessAttacking feature instance
 func NewRecklessAttacking(ctx feature.Ctx) feature.Feature {
 	return &RecklessAttacking{
