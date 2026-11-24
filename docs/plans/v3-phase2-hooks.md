@@ -60,7 +60,7 @@ dispatch site. Nothing on the actor, the manager or the mocks changes.
 
 ---
 
-## Step 1 — `internal/domain/hooks/of.go`, `internal/domain/state/actor.go`: add `Of` and `Hooks()`
+## Step 1 — `internal/domain/hooks/of.go`, `internal/domain/state/actor.go`: add `Of` and `Hooks()` ✅ Done
 
 ```go
 // hooks/of.go
