@@ -7,16 +7,15 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
 func TestResolveEndTurnIntent(t *testing.T) {
-	actorID := types.ActorID(1)
+	fac, s := newTestState(t)
+	actor := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 1, Y: 1})
+	actorID := actor.ID()
 
-	ctx := makeCtx(testutil.FixedRNGVal{Val: 20}, map[types.ActorID]*testutil.Actor{
-		actorID: newActor(actorID, types.Stats{Str: 10}),
-	})
-
-	evts, err := ResolveEndTurnIntent(ctx, intent.IntentEndTurn{TargetActorID: actorID})
+	evts, err := ResolveEndTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentEndTurn{TargetActorID: actorID})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

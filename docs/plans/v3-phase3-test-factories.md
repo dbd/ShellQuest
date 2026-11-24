@@ -148,7 +148,39 @@ func route(t *testing.T, s *state.State, ctx Ctx, i intent.Intent) []events.Even
   `newRageActor` (activate), `makeReactCtx` (reaction), `makeSpellCtx` / `newSpellCaster` /
   `newSpellTarget` (spell). `makeMoveCtx` stays: move tests only use positions.
 
-## Step 4 — migrate resolver tests
+## Step 4 — migrate resolver tests ✅ Done
+
+As built:
+- **Three tests were passing for the wrong reason.** The real-state versions now check
+  that each one fails at the step it is named for:
+  - `Rage_NoUses` activated a random feature ID, so its error was "feature not found".
+    It now activates the real Rage with every use spent and checks for the no-uses error.
+  - `ItemNotEquipable` ignored the `NewActor` error, and the rope never reached the
+    inventory, so the error was "not in inventory". The test now asserts the rope is
+    present first.
+  - Hook-error tests (attack, activate, reaction) now require `errors.Is(err, errHook)`
+    via `wantHookErr` in `helpers_test.go`.
+- **Production fix in `items`** (the rope couldn't be in a real inventory):
+  - `Item.Key()` returns the item's own `key` when set and falls back to `spec.Key`.
+    Templates are constants, so a generated item may carry its own key. `NewItem` used to
+    leave the key empty, so `Key()` returned `""`.
+  - The `"key"` param stays. Its default is now `""` instead of `item.invalid`, so params
+    without a key leave the fallback in place.
+  - New `items.Registry.RegisterTemplate(tmpl)` registers a factory for a plain item
+    template. The test registers its rope with it. Production has no plain-item content
+    to register yet, and `reduceGrantItem` is still a no-op.
+- **Added:**
+  - `TestResolveReactIntent_OpportunityAttack`: the reactor's real OA fires when the
+    initiator leaves its reach.
+  - `NoHooks_ReturnsEmpty` became `NoReactionApplies`.
+  - The lethal-damage case lives in `route_test.go` (`TestRouteDriver_AppliesFollowUps`).
+- **Shared helpers** added to `helpers_test.go`: `featureID`, `newTestStateIn` (custom
+  world), `errHook` / `wantHookErr`.
+- **Expected values that changed:**
+  - Attack damage is +1 from the real Unarmed Strike.
+  - Spell save DC is 13, from the level 1 Wizard's +2 proficiency.
+  - Default targets have CON 10.
+- The commented-out `ReplacesArmor` test in `equip_test.go` is kept unchanged.
 
 One file at a time, `make test` green after each. Assertions stay event-shaped. Where a
 test noted "→ Reduce" below, it also goes through `route` and checks state.

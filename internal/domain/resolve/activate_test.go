@@ -1,77 +1,45 @@
 package resolve
 
 import (
-	"errors"
+	"strings"
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
-	"github.com/dbd/ShellQuest/internal/domain/feature/class"
-	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
-	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
 const testActivateLevelUpClass types.ClassKey = "test.resolve.activate.levelup.class"
 
 func init() {
-	registry.GlobalRegistry.Classes.MustRegister(specsclass.ClassSpec{
+	registry.GlobalRegistry.Classes.MustRegister(class.ClassSpec{
 		Key:  testActivateLevelUpClass,
 		Name: "Test LevelUp Class",
 	})
 }
 
-func newRageActor(actorID types.ActorID, barbLevel int) (*testutil.Actor, types.FeatureInstanceID) {
-	actor := testutil.NewMockActor(actorID).
-		WithClasses(map[types.ClassKey]int{types.ClassBarbarian: barbLevel})
-
-	rage := class.NewRage(feature.Ctx{ClassKey: types.ClassBarbarian}).(*class.Rage)
-	_ = rage.OnRest(&hooks.RestCtx{Actor: actor, LongRest: true})
-
-	return actor.WithFeature(rage), rage.ID()
-}
-
-func rageCtx(actor *testutil.Actor) Ctx {
-	return Ctx{
-		RNG: testutil.FixedRNGVal{Val: 0},
-		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
-			if id == actor.ActorID {
-				return actor, true
-			}
-			return nil, false
-		},
-		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
-			if id == actor.ActorID {
-				return actor, true
-			}
-			return nil, false
-		},
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			if id == actor.ActorID {
-				return actor, true
-			}
-			return nil, false
-		},
-		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
-			return nil, false
-		},
-	}
+// activateWith builds one actor from b and returns it with a state-backed Ctx.
+func activateWith(t *testing.T, b *dummies.ActorBuilder) (*state.State, *state.Actor, Ctx) {
+	t.Helper()
+	fac, s := newTestState(t)
+	a := addActor(t, fac, s, b.HP(20), types.Pos{X: 1, Y: 1})
+	return s, a, stateCtx(s, testutil.FixedRNGVal{Val: 0})
 }
 
 // TestResolveActivateIntent_Rage verifies activation produces TurnBudgetSpent + ActivateFeature + ApplyEffect{EffectRaging}.
 func TestResolveActivateIntent_Rage(t *testing.T) {
-	actorID := types.ActorID(10)
-	actor, rageID := newRageActor(actorID, 1)
-	actor.WithResource(types.Resource{Uses: 1, Used: 0})
+	_, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassBarbarian, 1))
+	rageID := featureID(t, actor, types.FeatureRage)
 
-	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
+	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
 		FeatureInstanceID: rageID,
 	})
 	if err != nil {
@@ -105,8 +73,8 @@ func TestResolveActivateIntent_Rage(t *testing.T) {
 	if eff.EffectType != types.EffectRaging {
 		t.Errorf("ApplyEffect.EffectType: want %v, got %v", types.EffectRaging, eff.EffectType)
 	}
-	if eff.TargetID != actorID {
-		t.Errorf("ApplyEffect.TargetID: want %d, got %d", actorID, eff.TargetID)
+	if eff.TargetID != actor.ID() {
+		t.Errorf("ApplyEffect.TargetID: want %d, got %d", actor.ID(), eff.TargetID)
 	}
 	if eff.Duration != types.DurationIndefinite {
 		t.Errorf("ApplyEffect.Duration: want %v, got %v", types.DurationIndefinite, eff.Duration)
@@ -127,16 +95,13 @@ func TestResolveActivateIntent_RecklessAttack(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			actorID := types.ActorID(10)
-			reckless := class.NewRecklessAttack(feature.Ctx{ClassKey: types.ClassBarbarian})
-			actor := testutil.NewMockActor(actorID).
-				WithClasses(map[types.ClassKey]int{types.ClassBarbarian: 2}).
-				WithTurnBudget(types.TurnBudget{AttacksUsed: d.attacksUsed}).
-				WithFeature(reckless)
+			_, actor, ctx := activateWith(t, dummies.Actor().
+				Class(types.ClassBarbarian, 2).
+				Budget(types.TurnBudget{AttacksUsed: d.attacksUsed}))
 
-			evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-				TargetActorID:     actorID,
-				FeatureInstanceID: reckless.ID(),
+			evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+				TargetActorID:     actor.ID(),
+				FeatureInstanceID: featureID(t, actor, types.FeatureRecklessAttack),
 			})
 			if d.wantErr {
 				if err == nil {
@@ -160,65 +125,47 @@ func TestResolveActivateIntent_RecklessAttack(t *testing.T) {
 	}
 }
 
-// TestResolveActivateIntent_Rage_NoUses verifies CanActivate blocks when no uses remain.
+// TestResolveActivateIntent_Rage_NoUses verifies CanActivate blocks when every use is spent.
 func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
-	actorID := types.ActorID(10)
-	// Skip OnRest: uses=0 — CanActivate returns error immediately.
-	rageID := types.NewFeatureInstanceID()
-	rage := class.NewRage(feature.Ctx{ClassKey: types.ClassBarbarian}).(*class.Rage)
-	actor := testutil.NewMockActor(actorID).WithFeature(rage)
+	uses := rules.ResourceCapacity(types.ResourceRage, 1)
+	_, actor, ctx := activateWith(t, dummies.Actor().
+		Class(types.ClassBarbarian, 1).
+		ResourceUsed(types.ClassBarbarian, types.ResourceRage, uses))
 
-	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
-		FeatureInstanceID: rageID,
+	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRage),
 	})
 	if err == nil {
-		t.Fatal("expected error when no uses remain, got nil")
+		t.Fatalf("expected error when no uses remain, got events %v", evts)
+	}
+	if !strings.Contains(err.Error(), "no uses remaining") {
+		t.Errorf("want Rage's no-uses error, got %v", err)
 	}
 }
 
-// TestResolveActivateIntent_Rage_ReduceEffect is the end-to-end smoke test:
-// resolve → []events.Event → state.Reduce → actor has EffectRaging + FeatureRaging.
+// TestResolveActivateIntent_Rage_ReduceEffect is the end-to-end test:
+// resolve → reduce → actor is raging and one Rage use is spent.
 func TestResolveActivateIntent_Rage_ReduceEffect(t *testing.T) {
-	actorID := types.ActorID(10)
-	actor, rageID := newRageActor(actorID, 1)
-	actor.WithResource(types.Resource{Uses: 1, Used: 0})
+	s, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassBarbarian, 1))
 
-	reg := feature.NewRegistry()
-	if err := featureeffects.RegisterAll(reg); err != nil {
-		t.Fatalf("RegisterAll: %v", err)
-	}
-	sf := state.Factory{FeatureRegistry: reg}
-	s, _ := sf.NewState(state.StateConfig{})
-	stateActor, _ := sf.NewActor(map[string]any{"id": actorID, "hp": 20, "maxHp": 20})
-	s.Actors[actorID] = stateActor
-
-	evts, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
-		FeatureInstanceID: rageID,
+	route(t, s, ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRage),
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	for _, e := range evts {
-		state.Reduce(s, e)
-	}
 
-	a, _ := s.Actor(actorID)
-	if !a.HasEffect(types.EffectRaging) {
+	if !actor.HasEffect(types.EffectRaging) {
 		t.Error("actor should have EffectRaging after rage activation")
+	}
+	if used := actor.GetResource(types.ResourceRage).Used; used != 1 {
+		t.Errorf("Rage Used: want 1, got %d", used)
 	}
 }
 
 // TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
-	ctx := Ctx{
-		RNG: testutil.FixedRNGVal{Val: 0},
-		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
-			return nil, false
-		},
-	}
-	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	_, s := newTestState(t)
+	_, err := ResolveActivateIntent(stateCtx(s, testutil.FixedRNGVal{Val: 0}), intent.IntentActivate{
 		TargetActorID:     99,
 		FeatureInstanceID: 1,
 	})
@@ -227,7 +174,7 @@ func TestResolveActivateIntent_ActorNotFound(t *testing.T) {
 	}
 }
 
-// TestResolveActivateIntent_ActorNotFound verifies error when actor is not in lookup.
+// TestResolveActivateIntent_MissingActivatorLookup verifies error when Ctx has no ActivatorLookup.
 func TestResolveActivateIntent_MissingActivatorLookup(t *testing.T) {
 	ctx := Ctx{
 		RNG: testutil.FixedRNGVal{Val: 0},
@@ -245,15 +192,11 @@ func TestResolveActivateIntent_MissingActivatorLookup(t *testing.T) {
 }
 
 // TestResolveActivateIntent_FeatureNotFound verifies error when feature ID is not on actor.
-// The actor has a feature with a different ID, exercising the continue branch in findActivatable.
+// The actor has other features, exercising the continue branch in findActivatable.
 func TestResolveActivateIntent_FeatureNotFound(t *testing.T) {
-	actorID := types.ActorID(10)
-	otherID := types.NewFeatureInstanceID()
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubFeature{FeatureID: otherID})
-	// Search for a different ID — loop iterates over otherID, continues, then returns "not found".
-	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
+	_, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassBarbarian, 1))
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
 		FeatureInstanceID: types.NewFeatureInstanceID(),
 	})
 	if err == nil {
@@ -263,15 +206,12 @@ func TestResolveActivateIntent_FeatureNotFound(t *testing.T) {
 
 // TestResolveActivateIntent_FeatureNotActivatable verifies error when feature exists but is not activatable.
 func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
-	actorID := types.ActorID(10)
-	featID := types.NewFeatureInstanceID()
-	// StubFeature does not implement hooks.Activatable.
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubFeature{FeatureID: featID})
+	_, actor, ctx := activateWith(t, dummies.Actor())
 
-	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
-		FeatureInstanceID: featID,
+	// Opportunity Attack is a reaction, not an activatable feature.
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureOpportunityAttack),
 	})
 	if err == nil {
 		t.Fatal("expected error when feature is not activatable")
@@ -280,55 +220,38 @@ func TestResolveActivateIntent_FeatureNotActivatable(t *testing.T) {
 
 // TestResolveActivateIntent_Activate_Error verifies Activate error propagates.
 func TestResolveActivateIntent_Activate_Error(t *testing.T) {
-	actorID := types.ActorID(10)
-	featID := types.NewFeatureInstanceID()
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubActivatable{
-			StubFeature: testutil.StubFeature{FeatureID: featID},
-			ActivateErr: errors.New("activation error"),
-		})
-
-	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
-		FeatureInstanceID: featID,
-	})
-	if err == nil {
-		t.Fatal("expected error from Activate")
+	stub := &testutil.StubActivatable{
+		StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.activate.error"},
+		ActivateErr: errHook,
 	}
+	_, actor, ctx := activateWith(t, dummies.Actor().Feature(stub))
+
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: stub.ID(),
+	})
+	wantHookErr(t, err)
 }
 
 // TestResolveActivateIntent_LevelUp verifies that LevelUpIntents produce ClassLevelGained
 // and that Dispel=true produces an ExpireEffect for the activating feature.
 func TestResolveActivateIntent_LevelUp(t *testing.T) {
 	actorID := types.ActorID(10)
-	featID := types.NewFeatureInstanceID()
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubActivatable{
-			StubFeature: testutil.StubFeature{FeatureID: featID},
-			ActivateResult: hooks.ActivationResult{
-				LevelUpIntents: []intent.IntentLevelUp{
-					{ActorID: actorID, ClassKey: testActivateLevelUpClass},
-				},
-				Dispel: true,
+	stub := &testutil.StubActivatable{
+		StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.activate.levelup"},
+		ActivateResult: hooks.ActivationResult{
+			LevelUpIntents: []intent.IntentLevelUp{
+				{ActorID: actorID, ClassKey: testActivateLevelUpClass},
 			},
-		})
-
-	ctx := Ctx{
-		RNG: testutil.FixedRNGVal{Val: 5},
-		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
-			return nil, false
+			Dispel: true,
 		},
 	}
+	fac, s := newTestState(t)
+	addActor(t, fac, s, dummies.Actor().ID(actorID).HP(20).Feature(stub), types.Pos{X: 1, Y: 1})
 
-	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	evts, err := ResolveActivateIntent(stateCtx(s, testutil.FixedRNGVal{Val: 5}), intent.IntentActivate{
 		TargetActorID:     actorID,
-		FeatureInstanceID: featID,
+		FeatureInstanceID: stub.ID(),
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -358,41 +281,28 @@ func TestResolveActivateIntent_LevelUp(t *testing.T) {
 	if !ok {
 		t.Fatalf("evts[2]: want ExpireEffect, got %T", evts[2])
 	}
-	if exp.SpawnedFeatureID != featID {
-		t.Errorf("ExpireEffect.SpawnedFeatureID: want %d, got %d", featID, exp.SpawnedFeatureID)
+	if exp.SpawnedFeatureID != stub.ID() {
+		t.Errorf("ExpireEffect.SpawnedFeatureID: want %d, got %d", stub.ID(), exp.SpawnedFeatureID)
 	}
 }
 
 // TestResolveActivateIntent_LevelUp_UnknownClass_ReturnsError verifies error when LevelUpIntent references an unregistered class.
 func TestResolveActivateIntent_LevelUp_UnknownClass_ReturnsError(t *testing.T) {
 	actorID := types.ActorID(10)
-	featID := types.NewFeatureInstanceID()
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubActivatable{
-			StubFeature: testutil.StubFeature{FeatureID: featID},
-			ActivateResult: hooks.ActivationResult{
-				LevelUpIntents: []intent.IntentLevelUp{
-					{ActorID: actorID, ClassKey: "class.not.registered"},
-				},
+	stub := &testutil.StubActivatable{
+		StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.activate.levelup.unknown"},
+		ActivateResult: hooks.ActivationResult{
+			LevelUpIntents: []intent.IntentLevelUp{
+				{ActorID: actorID, ClassKey: "class.not.registered"},
 			},
-		})
-
-	ctx := Ctx{
-		RNG: testutil.FixedRNGVal{Val: 0},
-		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-		ControllerLookup: func(id types.ActorID) (controller.Controller, bool) {
-			return nil, false
 		},
 	}
+	fac, s := newTestState(t)
+	addActor(t, fac, s, dummies.Actor().ID(actorID).HP(20).Feature(stub), types.Pos{X: 1, Y: 1})
 
-	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	_, err := ResolveActivateIntent(stateCtx(s, testutil.FixedRNGVal{Val: 0}), intent.IntentActivate{
 		TargetActorID:     actorID,
-		FeatureInstanceID: featID,
+		FeatureInstanceID: stub.ID(),
 	})
 	if err == nil {
 		t.Fatal("expected error for unknown class key")
@@ -401,20 +311,18 @@ func TestResolveActivateIntent_LevelUp_UnknownClass_ReturnsError(t *testing.T) {
 
 // TestResolveActivateIntent_Activate_Cancel verifies result.Cancel returns error.
 func TestResolveActivateIntent_Activate_Cancel(t *testing.T) {
-	actorID := types.ActorID(10)
-	featID := types.NewFeatureInstanceID()
-	actor := testutil.NewMockActor(actorID).
-		WithFeature(&testutil.StubActivatable{
-			StubFeature: testutil.StubFeature{FeatureID: featID},
-			ActivateResult: hooks.ActivationResult{
-				Cancel:       true,
-				CancelReason: "test cancel",
-			},
-		})
+	stub := &testutil.StubActivatable{
+		StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.activate.cancel"},
+		ActivateResult: hooks.ActivationResult{
+			Cancel:       true,
+			CancelReason: "test cancel",
+		},
+	}
+	_, actor, ctx := activateWith(t, dummies.Actor().Feature(stub))
 
-	_, err := ResolveActivateIntent(rageCtx(actor), intent.IntentActivate{
-		TargetActorID:     actorID,
-		FeatureInstanceID: featID,
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: stub.ID(),
 	})
 	if err == nil {
 		t.Fatal("expected error when activation is cancelled")

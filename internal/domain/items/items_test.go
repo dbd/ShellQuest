@@ -43,6 +43,9 @@ func TestNewItem(t *testing.T) {
 	if item.Name() != "Rope" {
 		t.Errorf("expected Name=Rope, got %q", item.Name())
 	}
+	if item.Key() != "item.rope" {
+		t.Errorf("expected Key=item.rope, got %q", item.Key())
+	}
 	if item.Type() != types.ItemItem {
 		t.Errorf("expected ItemItem, got %v", item.Type())
 	}
