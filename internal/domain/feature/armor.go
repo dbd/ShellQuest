@@ -36,11 +36,6 @@ func (f *Armor) Name() string {
 	return f.armor.Name()
 }
 
-// Priority returns execution priority (default)
-func (f *Armor) Priority() int {
-	return 0
-}
-
 // ToParams exposes only the id; armor features are re-derived from the
 // actor's equipment rather than saved.
 func (f *Armor) ToParams() types.Params {

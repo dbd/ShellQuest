@@ -39,11 +39,6 @@ func (f *TacticalMind) Name() string {
 	return "Tactical Mind"
 }
 
-// Priority returns execution priority (default)
-func (f *TacticalMind) Priority() int {
-	return 0
-}
-
 // ClassKey returns the class key
 func (f *TacticalMind) ClassKey() types.ClassKey {
 	return f.classKey

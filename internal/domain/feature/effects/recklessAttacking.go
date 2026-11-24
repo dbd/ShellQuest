@@ -38,11 +38,6 @@ func (f *RecklessAttacking) Name() string {
 	return "RecklessAttacking"
 }
 
-// Priority returns execution priority (default)
-func (f *RecklessAttacking) Priority() int {
-	return 0
-}
-
 // ClassKey returns the class key
 func (f *RecklessAttacking) ClassKey() types.ClassKey {
 	return f.classKey

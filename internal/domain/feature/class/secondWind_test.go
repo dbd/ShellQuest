@@ -32,9 +32,6 @@ func TestSecondWind_Accessors(t *testing.T) {
 	if f.Name() != "Second Wind" {
 		t.Errorf("Name: want %q, got %q", "Second Wind", f.Name())
 	}
-	if f.Priority() != 0 {
-		t.Errorf("Priority: want 0, got %d", f.Priority())
-	}
 	if f.ClassKey() != types.ClassFighter {
 		t.Errorf("ClassKey: want ClassFighter, got %v", f.ClassKey())
 	}

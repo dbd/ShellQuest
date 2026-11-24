@@ -16,9 +16,6 @@ func TestOpportunityAttack_Identity(t *testing.T) {
 	if oa.Name() != "Opportunity Attack" {
 		t.Errorf("Name: expected 'Opportunity Attack', got %q", oa.Name())
 	}
-	if oa.Priority() != 0 {
-		t.Errorf("Priority: expected 0, got %d", oa.Priority())
-	}
 	if oa.ID() == types.InvalidFeatureInstanceID {
 		t.Error("ID: expected non-zero instance ID")
 	}

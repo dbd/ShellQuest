@@ -24,9 +24,6 @@ func TestRaging_BasicAccessors(t *testing.T) {
 	if r.Name() != "Raging" {
 		t.Errorf("name: expected Raging, got %q", r.Name())
 	}
-	if r.Priority() != 0 {
-		t.Errorf("priority: expected 0, got %d", r.Priority())
-	}
 	if r.ClassKey() != types.ClassBarbarian {
 		t.Errorf("class key: expected ClassBarbarian, got %v", r.ClassKey())
 	}

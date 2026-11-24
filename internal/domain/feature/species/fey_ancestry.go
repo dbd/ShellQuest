@@ -19,7 +19,6 @@ func NewFeyAncestry(ctx feature.Ctx) feature.Feature {
 func (f *FeyAncestry) Type() types.FeatureKey      { return types.FeatureFeyAncestry }
 func (f *FeyAncestry) ID() types.FeatureInstanceID { return f.id }
 func (f *FeyAncestry) Name() string                { return "Fey Ancestry" }
-func (f *FeyAncestry) Priority() int               { return 0 }
 
 func (f *FeyAncestry) BeforeRoll(ctx *hooks.RollContext) roll.BeforeRoll {
 	return func(rctx *roll.Context) {

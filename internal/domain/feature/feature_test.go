@@ -17,16 +17,14 @@ type minFeature struct{ id types.FeatureInstanceID }
 func (f *minFeature) Type() types.FeatureKey      { return types.FeatureRaging }
 func (f *minFeature) ID() types.FeatureInstanceID { return f.id }
 func (f *minFeature) Name() string                { return "min" }
-func (f *minFeature) Priority() int               { return 0 }
 func (f *minFeature) ToParams() types.Params      { return nil }
 
-// fullFeature satisfies Feature and every hook interface tracked by Manager.Rebuild.
+// fullFeature satisfies Feature and every hook interface.
 type fullFeature struct{ id types.FeatureInstanceID }
 
 func (f *fullFeature) Type() types.FeatureKey      { return types.FeatureRaging }
 func (f *fullFeature) ID() types.FeatureInstanceID { return f.id }
 func (f *fullFeature) Name() string                { return "full" }
-func (f *fullFeature) Priority() int               { return 0 }
 func (f *fullFeature) ToParams() types.Params      { return nil }
 
 // hooks.Feature (embedded in action/combat hooks)
@@ -60,7 +58,7 @@ func (f *fullFeature) Activate(*hooks.ActivationCtx) (hooks.ActivationResult, er
 }
 func (f *fullFeature) Use(ctx *hooks.UseCtx) {}
 
-// Roll hooks (no Feature embedding)
+// Roll hooks
 func (f *fullFeature) BeforeRoll(*hooks.RollContext) roll.BeforeRoll { return nil }
 func (f *fullFeature) ModifyRoll(*hooks.RollContext) roll.ModifyRoll { return nil }
 func (f *fullFeature) AfterRoll(*hooks.RollContext) roll.AfterRoll   { return nil }

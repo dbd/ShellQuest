@@ -40,11 +40,6 @@ func (f *Rage) Name() string {
 	return "Rage"
 }
 
-// Priority returns execution priority (default)
-func (f *Rage) Priority() int {
-	return 0
-}
-
 // ClassKey returns the class key
 func (f *Rage) ClassKey() types.ClassKey {
 	return f.classKey
