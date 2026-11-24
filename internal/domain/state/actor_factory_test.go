@@ -175,11 +175,18 @@ func TestNewActor_Classes_KnownSpells_RoundTrip(t *testing.T) {
 }
 
 func TestNewActor_WithEquipment(t *testing.T) {
-	f := &Factory{}
+	itemReg := items.NewRegistry()
+	if err := weapon.RegisterWeapons(itemReg); err != nil {
+		t.Fatalf("RegisterWeapons: %v", err)
+	}
+	f := &Factory{ItemRegistry: itemReg}
 	itemID := types.NewItemInstanceID()
 	actor, err := f.NewActor(map[string]any{
 		"hp":    10,
 		"maxHp": 10,
+		"inventory": []types.ItemSpec{
+			{Key: types.ItemKeyWeaponDagger, Params: map[string]any{"id": uint64(itemID)}},
+		},
 		"equipment": types.ActorEquipmentSpec{
 			Weapon: itemID,
 		},
@@ -189,6 +196,47 @@ func TestNewActor_WithEquipment(t *testing.T) {
 	}
 	eq := actor.Equipment()
 	if eq.Weapon == nil || *eq.Weapon != itemID {
-		t.Errorf("expected weapon slot = %d, got %v", itemID, eq.Weapon)
+		t.Fatalf("expected weapon slot = %d, got %v", itemID, eq.Weapon)
+	}
+	assertEquippedWeaponFeature(t, actor)
+}
+
+func TestNewActor_EquipmentNotInInventory_LeavesSlotEmpty(t *testing.T) {
+	f := &Factory{}
+	actor, err := f.NewActor(map[string]any{
+		"hp":    10,
+		"maxHp": 10,
+		"equipment": types.ActorEquipmentSpec{
+			Weapon: types.NewItemInstanceID(),
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	w := actor.EquippedWeapon()
+	if w == nil || w.Key() != types.ItemKeyWeaponUnarmedStrike {
+		t.Errorf("expected unarmed strike equipped, got %v", w)
+	}
+}
+
+// assertEquippedWeaponFeature checks the actor has exactly one weapon feature
+// and that the equipped weapon's granted-feature reference points at it.
+func assertEquippedWeaponFeature(t *testing.T, a *Actor) {
+	t.Helper()
+	var weaponFeats []feature.Feature
+	for _, feat := range a.Features() {
+		if feat.Type() == types.FeatureWeapon {
+			weaponFeats = append(weaponFeats, feat)
+		}
+	}
+	if len(weaponFeats) != 1 {
+		t.Fatalf("weapon features: want 1, got %d", len(weaponFeats))
+	}
+	eq, ok := a.EquippedWeapon().(items.Equipable)
+	if !ok {
+		t.Fatal("equipped weapon is not Equipable")
+	}
+	if g := eq.GrantedFeature(); g == nil || *g != weaponFeats[0].ID() {
+		t.Errorf("granted feature: want %d, got %v", weaponFeats[0].ID(), g)
 	}
 }

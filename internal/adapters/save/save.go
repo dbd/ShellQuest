@@ -260,15 +260,16 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	// equipment: map[string]any → types.ActorEquipmentSpec
+	// equipment: map{Weapon,Armor} → types.ActorEquipmentSpec
+	// ActorEquipmentSpec has no JSON tags so Go marshals field names as-is (capitalized).
 	if v, ok := result["equipment"]; ok {
 		if _, already := v.(types.ActorEquipmentSpec); !already {
 			if eqRaw, ok := v.(map[string]any); ok {
 				eq := types.ActorEquipmentSpec{}
-				if w, ok := eqRaw["weapon"].(float64); ok {
+				if w, ok := eqRaw["Weapon"].(float64); ok {
 					eq.Weapon = types.ItemInstanceID(uint64(w))
 				}
-				if a, ok := eqRaw["armor"].(float64); ok {
+				if a, ok := eqRaw["Armor"].(float64); ok {
 					eq.Armor = types.ItemInstanceID(uint64(a))
 				}
 				result["equipment"] = eq

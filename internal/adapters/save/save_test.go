@@ -6,6 +6,9 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
@@ -128,5 +131,165 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 	}
 	if snapAfter.Combat.Round != snapBefore.Combat.Round {
 		t.Errorf("round mismatch: before=%d after=%d", snapBefore.Combat.Round, snapAfter.Combat.Round)
+	}
+}
+
+// newSavedActor creates an actor through a fresh factory and adds it to a new state.
+func newSavedActor(t *testing.T, params map[string]any) (*state.State, *state.Actor) {
+	t.Helper()
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	a, err := fac.NewActor(params)
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	if err := s.AddActor(a); err != nil {
+		t.Fatalf("AddActor: %v", err)
+	}
+	return s, a
+}
+
+// roundTrip saves the state to disk, loads it, and returns the restored actor.
+func roundTrip(t *testing.T, s *state.State, id types.ActorID) *state.Actor {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
+		t.Fatalf("SaveState: %v", err)
+	}
+	sf, err := save.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s2, _, err := save.Reconstruct(sf, fac)
+	if err != nil {
+		t.Fatalf("Reconstruct: %v", err)
+	}
+	a, ok := s2.Actor(id)
+	if !ok {
+		t.Fatalf("actor %d not restored", id)
+	}
+	return a
+}
+
+func featuresOfType(a *state.Actor, key types.FeatureKey) []feature.Feature {
+	var out []feature.Feature
+	for _, f := range a.Features() {
+		if f.Type() == key {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func TestRestoreDoesNotRerunGrants(t *testing.T) {
+	s, a := newSavedActor(t, map[string]any{
+		"hp": 10, "maxHp": 10,
+		"species": string(types.SpeciesHuman),
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassFighter: {Class: types.ClassFighter, Level: 1},
+		},
+	})
+	a.GetResource(types.ResourceSecondWind).Used = 1
+
+	savedIDs := map[types.FeatureInstanceID]types.FeatureKey{}
+	for _, f := range a.Features() {
+		if f.Type() != types.FeatureWeapon && f.Type() != types.FeatureArmor {
+			savedIDs[f.ID()] = f.Type()
+		}
+	}
+
+	r := roundTrip(t, s, a.ID())
+
+	restoredIDs := map[types.FeatureInstanceID]types.FeatureKey{}
+	for _, f := range r.Features() {
+		if f.Type() != types.FeatureWeapon && f.Type() != types.FeatureArmor {
+			restoredIDs[f.ID()] = f.Type()
+		}
+	}
+	if len(restoredIDs) != len(savedIDs) {
+		t.Errorf("feature count: want %d, got %d", len(savedIDs), len(restoredIDs))
+	}
+	for id, key := range savedIDs {
+		if restoredIDs[id] != key {
+			t.Errorf("feature %d: want %v, got %v", id, key, restoredIDs[id])
+		}
+	}
+	if got := r.GetResource(types.ResourceSecondWind).Used; got != 1 {
+		t.Errorf("Second Wind Used: want 1, got %d", got)
+	}
+	if n := len(featuresOfType(r, types.FeatureResourceful)); n != 1 {
+		t.Errorf("Resourceful: want 1, got %d", n)
+	}
+
+	weapons := featuresOfType(r, types.FeatureWeapon)
+	if len(weapons) != 1 {
+		t.Fatalf("weapon features: want 1, got %d", len(weapons))
+	}
+	eq, ok := r.EquippedWeapon().(items.Equipable)
+	if !ok {
+		t.Fatal("equipped weapon is not Equipable")
+	}
+	if g := eq.GrantedFeature(); g == nil || *g != weapons[0].ID() {
+		t.Errorf("granted feature: want %d, got %v", weapons[0].ID(), g)
+	}
+}
+
+func TestRestoreKeepsEmptyWeaponSlot(t *testing.T) {
+	s, a := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10})
+	state.Reduce(s, events.UnequipItem{TargetID: a.ID(), ItemID: a.EquippedWeapon().ID()})
+	if a.EquippedWeapon() != nil {
+		t.Fatal("weapon still equipped before save")
+	}
+
+	r := roundTrip(t, s, a.ID())
+
+	if w := r.EquippedWeapon(); w != nil {
+		t.Errorf("weapon slot: want empty, got %v", w.Key())
+	}
+	if n := len(featuresOfType(r, types.FeatureWeapon)); n != 0 {
+		t.Errorf("weapon features: want 0, got %d", n)
+	}
+	if r.Inventory().GetKey(types.ItemKeyWeaponUnarmedStrike) == nil {
+		t.Error("Unarmed Strike missing from inventory")
+	}
+}
+
+func TestRestoreKeepsStatelessFeatures(t *testing.T) {
+	s, a := newSavedActor(t, map[string]any{
+		"hp": 10, "maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassBarbarian: {Class: types.ClassBarbarian, Level: 1},
+		},
+	})
+	before := featuresOfType(a, types.FeatureUnarmoredDefense)
+	if len(before) != 1 {
+		t.Fatalf("UnarmoredDefense before save: want 1, got %d", len(before))
+	}
+
+	r := roundTrip(t, s, a.ID())
+
+	after := featuresOfType(r, types.FeatureUnarmoredDefense)
+	if len(after) != 1 {
+		t.Fatalf("UnarmoredDefense after restore: want 1, got %d", len(after))
+	}
+	if after[0].ID() != before[0].ID() {
+		t.Errorf("ID: want %d, got %d", before[0].ID(), after[0].ID())
+	}
+	ck, ok := after[0].(interface{ ClassKey() types.ClassKey })
+	if !ok || ck.ClassKey() != types.ClassBarbarian {
+		t.Errorf("ClassKey: want %v", types.ClassBarbarian)
+	}
+	if len(r.ModifyACHooks()) != len(a.ModifyACHooks()) {
+		t.Errorf("ModifyAC hooks: want %d, got %d", len(a.ModifyACHooks()), len(r.ModifyACHooks()))
 	}
 }

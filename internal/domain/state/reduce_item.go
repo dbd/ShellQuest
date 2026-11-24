@@ -14,14 +14,21 @@ func reduceEquipItem(s *State, ev events.EquipItem) []events.Event {
 	if a == nil {
 		return nil
 	}
-	item := a.inventory.GetItem(ev.ItemID)
+	equipItem(a, ev.ItemID)
+	return nil
+}
+
+// equipItem puts an inventory item in its equipment slot and adds the weapon or
+// armor feature it grants. Weapon and armor features are never saved; restore
+// re-derives them through this helper.
+func equipItem(a *Actor, itemID types.ItemInstanceID) {
+	item := a.inventory.GetItem(itemID)
 	if item == nil {
-		return nil
+		return
 	}
-	var equipment items.Equipable
-	var ok bool
-	if equipment, ok = item.(items.Equipable); !ok {
-		return nil
+	equipment, ok := item.(items.Equipable)
+	if !ok {
+		return
 	}
 	switch equipment.Type() {
 	case types.ItemWeapon:
@@ -29,17 +36,16 @@ func reduceEquipItem(s *State, ev events.EquipItem) []events.Event {
 			feat := feature.NewWeapon(equipment.ID(), weapon)
 			a.addFeature(feat)
 			equipment.SetGrantedFeature(feat.ID())
-			a.equipment.Weapon = &ev.ItemID
+			a.equipment.Weapon = &itemID
 		}
 	case types.ItemArmor:
 		if armor, ok := item.(items.Armor); ok {
 			feat := feature.NewArmor(equipment.ID(), armor)
 			a.addFeature(feat)
 			equipment.SetGrantedFeature(feat.ID())
-			a.equipment.Armor = &ev.ItemID
+			a.equipment.Armor = &itemID
 		}
 	}
-	return nil
 }
 
 // reduceTurnEnded is a skeleton.
