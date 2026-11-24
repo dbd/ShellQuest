@@ -5,8 +5,8 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/game"
 )
 
 func TestRoute_Attack(t *testing.T) {
@@ -61,7 +61,7 @@ func TestRoute_UnknownIntent(t *testing.T) {
 	if err == nil {
 		t.Error("expected error for unknown intent")
 	}
-	if err != game.ErrUnknownIntent {
+	if err != resolve.ErrUnknownIntent {
 		t.Errorf("expected ErrUnknownIntent, got %v", err)
 	}
 }
