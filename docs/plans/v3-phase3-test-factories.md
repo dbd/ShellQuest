@@ -120,7 +120,12 @@ Tests (`dummies/actors_test.go`):
 - A stub passed to `Feature` shows up in `hooks.Of` over `Hooks()`.
 - Each preset builds without error.
 
-## Step 3 — `internal/domain/resolve/helpers_test.go`: state-backed `Ctx` and driver
+## Step 3 — `internal/domain/resolve/helpers_test.go`: state-backed `Ctx` and driver ✅ Done
+
+As built: the old per-file helpers are deleted as each file migrates in Step 4, not here,
+because unmigrated tests still use them. `route_test.go` covers the helpers:
+`TestStateCtx_UnknownActor`, and `TestRouteDriver_AppliesFollowUps` (lethal attack →
+`ActorDied` → XP for the hostile attacker, proving follow-ups of follow-ups apply).
 
 ```go
 func newTestState(t *testing.T) (*state.Factory, *state.State)
@@ -139,7 +144,7 @@ func route(t *testing.T, s *state.State, ctx Ctx, i intent.Intent) []events.Even
 - `applyEvents`: copy of `game.Apply` without the sink. Reduce each event and prepend the
   follow-ups `state.Reduce` returns.
 - `route`: `Route(ctx, i)`, `t.Fatal` on error, `applyEvents`, return the events.
-- Delete the per-file helpers this replaces: `makeCtx` / `newActor` (attack), `rageCtx` /
+- Step 4 deletes the per-file helpers this replaces, each with its file's migration: `makeCtx` / `newActor` (attack), `rageCtx` /
   `newRageActor` (activate), `makeReactCtx` (reaction), `makeSpellCtx` / `newSpellCaster` /
   `newSpellTarget` (spell). `makeMoveCtx` stays: move tests only use positions.
 

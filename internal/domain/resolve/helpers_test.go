@@ -1,0 +1,104 @@
+package resolve
+
+import (
+	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/controller"
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/trace"
+)
+
+// newTestState returns a fresh factory and state. Each test gets its own
+// factory so stub feature registrations don't leak between tests.
+func newTestState(t *testing.T) (*state.Factory, *state.State) {
+	t.Helper()
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	return fac, s
+}
+
+// addActor builds an actor, adds it to s and places it at pos.
+func addActor(t *testing.T, fac *state.Factory, s *state.State, b *dummies.ActorBuilder, pos types.Pos) *state.Actor {
+	t.Helper()
+	a, err := b.Build(fac)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if err := s.AddActor(a); err != nil {
+		t.Fatalf("AddActor: %v", err)
+	}
+	if err := s.World.PlaceActor(a.ID(), pos); err != nil {
+		t.Fatalf("PlaceActor: %v", err)
+	}
+	return a
+}
+
+// stateCtx wires every actor lookup to s.Actors, as game.Game does. No actor
+// has a controller; tests that need one override ControllerLookup.
+func stateCtx(s *state.State, rng RNG) Ctx {
+	return Ctx{
+		RNG:   rng,
+		Sink:  trace.NopSink{},
+		World: s.World,
+		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+		ActivatorLookup: func(id types.ActorID) (Activator, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+		ReactorLookup: func(id types.ActorID) (Reactor, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+		ControllerLookup: func(types.ActorID) (controller.Controller, bool) {
+			return nil, false
+		},
+		TurnEnderLookup: func(id types.ActorID) (TurnEnder, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+		CasterLookup: func(id types.ActorID) (Caster, bool) {
+			a, ok := s.Actors[id]
+			return a, ok
+		},
+	}
+}
+
+// applyEvents reduces evts into s the way game.Apply does: each event's
+// follow-ups are applied before the next queued event. Reactions are not
+// collected; that needs turn order and controllers, which live in game.
+func applyEvents(s *state.State, evts []events.Event) {
+	queue := append([]events.Event{}, evts...)
+	for len(queue) > 0 {
+		ev := queue[0]
+		queue = queue[1:]
+		queue = append(state.Reduce(s, ev), queue...)
+	}
+}
+
+// route resolves i, applies the events to s and returns them.
+func route(t *testing.T, s *state.State, ctx Ctx, i intent.Intent) []events.Event {
+	t.Helper()
+	evts, err := Route(ctx, i)
+	if err != nil {
+		t.Fatalf("Route(%T): %v", i, err)
+	}
+	applyEvents(s, evts)
+	return evts
+}
