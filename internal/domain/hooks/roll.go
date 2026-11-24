@@ -18,13 +18,16 @@ type RollContext struct {
 }
 
 type BeforeRoll interface {
+	Feature
 	BeforeRoll(ctx *RollContext) roll.BeforeRoll
 }
 
 type ModifyRoll interface {
+	Feature
 	ModifyRoll(ctx *RollContext) roll.ModifyRoll
 }
 
 type AfterRoll interface {
+	Feature
 	AfterRoll(result *RollContext) roll.AfterRoll
 }

@@ -172,32 +172,39 @@ func TestManager_Get(t *testing.T) {
 	}
 }
 
-func TestManager_Rebuild_AllHooks(t *testing.T) {
-	// fullFeature implements every hook — Rebuild should index it into every slice.
+func hookProviders(m Manager) []hooks.Feature {
+	var out []hooks.Feature
+	for _, f := range m.All() {
+		out = append(out, f)
+	}
+	return out
+}
+
+func TestManager_HooksOf_AllHooks(t *testing.T) {
 	m := NewManager()
-	f := &fullFeature{id: 1}
-	m.Add(f) // triggers Rebuild
+	m.Add(&fullFeature{id: 1})
+	hs := hookProviders(m)
 
 	checks := []struct {
 		name string
 		got  int
 	}{
-		{"BeforeAction", len(m.BeforeActionHooks())},
-		{"AfterAction", len(m.AfterActionHooks())},
-		{"BeforeAttack", len(m.BeforeAttackHooks())},
-		{"OnHit", len(m.OnHitHooks())},
-		{"ModifyAttackingDamage", len(m.ModifyAttackingDamageHooks())},
-		{"ModifyIncomingDamage", len(m.ModifyIncomingDamageHooks())},
-		{"BeforeDamage", len(m.BeforeDamageHooks())},
-		{"AfterDamage", len(m.AfterDamageHooks())},
-		{"OnTurnStart", len(m.OnTurnStartHooks())},
-		{"OnTurnEnd", len(m.OnTurnEndHooks())},
-		{"ModifyTurnBudget", len(m.ModifyTurnBudgetHooks())},
-		{"BeforeTarget", len(m.BeforeTargetHooks())},
-		{"Activatables", len(m.ActivatablesHooks())},
-		{"BeforeRoll", len(m.BeforeRollHooks())},
-		{"ModifyRoll", len(m.ModifyRollHooks())},
-		{"AfterRoll", len(m.AfterRollHooks())},
+		{"BeforeAction", len(hooks.Of[hooks.BeforeAction](hs))},
+		{"AfterAction", len(hooks.Of[hooks.AfterAction](hs))},
+		{"BeforeAttack", len(hooks.Of[hooks.BeforeAttack](hs))},
+		{"OnHit", len(hooks.Of[hooks.OnHit](hs))},
+		{"ModifyAttackingDamage", len(hooks.Of[hooks.ModifyAttackingDamage](hs))},
+		{"ModifyIncomingDamage", len(hooks.Of[hooks.ModifyIncomingDamage](hs))},
+		{"BeforeDamage", len(hooks.Of[hooks.BeforeDamage](hs))},
+		{"AfterDamage", len(hooks.Of[hooks.AfterDamage](hs))},
+		{"OnTurnStart", len(hooks.Of[hooks.OnTurnStart](hs))},
+		{"OnTurnEnd", len(hooks.Of[hooks.OnTurnEnd](hs))},
+		{"ModifyTurnBudget", len(hooks.Of[hooks.ModifyTurnBudget](hs))},
+		{"BeforeTarget", len(hooks.Of[hooks.BeforeTarget](hs))},
+		{"Activatable", len(hooks.Of[hooks.Activatable](hs))},
+		{"BeforeRoll", len(hooks.Of[hooks.BeforeRoll](hs))},
+		{"ModifyRoll", len(hooks.Of[hooks.ModifyRoll](hs))},
+		{"AfterRoll", len(hooks.Of[hooks.AfterRoll](hs))},
 	}
 	for _, c := range checks {
 		if c.got != 1 {
@@ -206,13 +213,12 @@ func TestManager_Rebuild_AllHooks(t *testing.T) {
 	}
 }
 
-func TestManager_Rebuild_ClearsOnRemove(t *testing.T) {
+func TestManager_HooksOf_AfterRemove(t *testing.T) {
 	m := NewManager()
-	f := &fullFeature{id: 1}
-	m.Add(f)
+	m.Add(&fullFeature{id: 1})
 	m.Remove(1)
-	if len(m.BeforeActionHooks()) != 0 {
-		t.Errorf("expected BeforeAction cleared after remove, got %d", len(m.BeforeActionHooks()))
+	if got := len(hooks.Of[hooks.BeforeAction](hookProviders(m))); got != 0 {
+		t.Errorf("expected no BeforeAction hooks after remove, got %d", got)
 	}
 }
 
