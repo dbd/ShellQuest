@@ -112,7 +112,7 @@ func (f *ActionSurge) CanActivate(ctx *hooks.ActivationCtx) error {
 	return nil
 }
 
-// Activate returns an intent to apply EffectRaging to the actor.
+// Activate returns an intent to apply EffectActionSurging to the actor.
 func (f *ActionSurge) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error) {
 	result := hooks.ActivationResult{
 		Cost: f.Cost(),
@@ -120,7 +120,7 @@ func (f *ActionSurge) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult
 			{
 				TargetActorID: ctx.Actor.ID(),
 				EffectType:    types.EffectActionSurging,
-				Duration:      1,
+				Duration:      types.DurationInstaneous,
 				Source:        f.id,
 				Params:        nil,
 			},
