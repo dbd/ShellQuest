@@ -12,92 +12,22 @@ import (
 	"github.com/dbd/ShellQuest/internal/utils"
 )
 
-// NewActor creates a new actor from configuration
+// NewActor creates an actor from params, for both new and saved actors. After
+// applying params it adds default features and class, species and background
+// grants; each skips anything already present, so a saved actor is unchanged.
 func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	a := &Actor{
 		features: feature.NewManager(),
 		effects:  effect.NewManager(),
 	}
-	bp := a.ToParams()
-	types.ApplyParams(bp, params)
-	var err error
-	for _, key := range []string{"effects", "features", "inventory", "equipment"} {
-		v, ok := params[key]
-		if !ok {
-			p, ok := bp[key]
-			if !ok {
-				continue
-			}
-			v = p.Get()
-		}
-		switch key {
-		case "effects":
-			effs, ok := v.([]types.Effect)
-			if !ok {
-				continue
-			}
-			for _, eff := range effs {
-				err = utils.WrapError(err, a.addEffect(&eff))
+	err := f.applyActorParams(a, params)
 
-			}
-		case "features":
-			feats, ok := v.([]feature.FeatureSpec)
-			if !ok {
-				continue
-			}
-			if len(feats) == 0 {
-				continue
-			}
-			if f.FeatureRegistry == nil {
-				err = utils.WrapError(err, fmt.Errorf("factory missing feature registry"))
-				continue
-			}
-			for _, fs := range feats {
-				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID(), ID: fs.ID})
-				if er != nil {
-					err = utils.WrapError(err, er)
-				} else {
-					a.addFeature(feat)
-				}
-			}
-		case "inventory":
-			itms, ok := v.([]types.ItemSpec)
-			if !ok {
-				continue
-			}
-			if len(itms) == 0 {
-				continue
-			}
-			if f.ItemRegistry == nil {
-				err = utils.WrapError(err, fmt.Errorf("factory missing item registry"))
-				continue
-			}
-			for _, fs := range itms {
-				i, er := f.ItemRegistry.NewWithParams(fs.Key, fs.Params, items.Ctx{OwnerID: a.ID()})
-				if er != nil {
-					err = utils.WrapError(err, er)
-				} else {
-					a.inventory = append(a.inventory, &i)
-				}
-			}
-		case "equipment":
-			e, ok := v.(types.ActorEquipmentSpec)
-			if !ok {
-				continue
-			}
-			if e.Armor != types.InvalidItemInstanceID {
-				a.equipment.Armor = &e.Armor
-			}
-			if e.Weapon != types.InvalidItemInstanceID {
-				a.equipment.Weapon = &e.Weapon
-			}
-		}
-	}
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
 	}
 	var w items.Weapon
-	if i := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike); i == nil {
+	missingUnarmedStrike := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike) == nil
+	if missingUnarmedStrike {
 		t := weapon.TemplateUnarmedStrike()
 		var er error
 		w, er = items.NewWeapon(*t)
@@ -107,17 +37,9 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 			var itm types.Item = w
 			a.inventory = append(a.inventory, &itm)
 		}
-	} else {
-		w = i.(items.Weapon)
 	}
-	if a.equipment.Weapon == nil && w != nil {
-		feat := feature.NewWeapon(w.ID(), w)
-		id := w.ID()
-		a.equipment.Weapon = &id
-		a.addFeature(feat)
-		if eq, ok := w.(items.Equipable); ok {
-			eq.SetGrantedFeature(feat.ID())
-		}
+	if missingUnarmedStrike && a.equipment.Weapon == nil && w != nil {
+		equipItem(a, w.ID())
 	}
 	for ck, cp := range a.classes {
 		cspec, ok := registry.GlobalRegistry.Classes.Get(ck)
@@ -189,4 +111,85 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	}
 
 	return a, err
+}
+
+// applyActorParams applies params to the actor and builds its effects,
+// features, inventory and equipment from them. Equipment is applied after
+// inventory so equipped items can be looked up.
+func (f *Factory) applyActorParams(a *Actor, params map[string]any) error {
+	bp := a.ToParams()
+	types.ApplyParams(bp, params)
+	var err error
+	for _, key := range []string{"effects", "features", "inventory", "equipment"} {
+		v, ok := params[key]
+		if !ok {
+			p, ok := bp[key]
+			if !ok {
+				continue
+			}
+			v = p.Get()
+		}
+		switch key {
+		case "effects":
+			effs, ok := v.([]types.Effect)
+			if !ok {
+				continue
+			}
+			for _, eff := range effs {
+				err = utils.WrapError(err, a.addEffect(&eff))
+			}
+		case "features":
+			feats, ok := v.([]feature.FeatureSpec)
+			if !ok {
+				continue
+			}
+			if len(feats) == 0 {
+				continue
+			}
+			if f.FeatureRegistry == nil {
+				err = utils.WrapError(err, fmt.Errorf("factory missing feature registry"))
+				continue
+			}
+			for _, fs := range feats {
+				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID(), ID: fs.ID})
+				if er != nil {
+					err = utils.WrapError(err, er)
+				} else {
+					a.addFeature(feat)
+				}
+			}
+		case "inventory":
+			itms, ok := v.([]types.ItemSpec)
+			if !ok {
+				continue
+			}
+			if len(itms) == 0 {
+				continue
+			}
+			if f.ItemRegistry == nil {
+				err = utils.WrapError(err, fmt.Errorf("factory missing item registry"))
+				continue
+			}
+			for _, fs := range itms {
+				i, er := f.ItemRegistry.NewWithParams(fs.Key, fs.Params, items.Ctx{OwnerID: a.ID()})
+				if er != nil {
+					err = utils.WrapError(err, er)
+				} else {
+					a.inventory = append(a.inventory, &i)
+				}
+			}
+		case "equipment":
+			e, ok := v.(types.ActorEquipmentSpec)
+			if !ok {
+				continue
+			}
+			if e.Armor != types.InvalidItemInstanceID {
+				equipItem(a, e.Armor)
+			}
+			if e.Weapon != types.InvalidItemInstanceID {
+				equipItem(a, e.Weapon)
+			}
+		}
+	}
+	return err
 }

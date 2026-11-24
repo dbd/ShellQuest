@@ -63,7 +63,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 | Factory returns one shared `spec.base` instance; every actor's Rage is the same pointer | `feature/class/register.go:52`, `feature/species/register.go:41` | Phase 1, Step 1 ✅ |
 | Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 ✅ |
 | `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 ✅ |
-| One `NewActor` path for new and loaded actors; load reruns species/background grants and default features, relying on `HasType` dedup | `state/actor_factory.go` | Phase 1, Step 4 |
+| Load relied on rerunning grants because stateless features and equipment weren't saved or restored | `state/actor_factory.go`, `state/actor.go`, `adapters/save/save.go` | Phase 1, Step 4 ✅ |
 | Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `savedata` | Phase 1, Step 5 |
 | `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 |
 | Actor forwards 22 hook accessors; `testutil` mirrors them (16 + 19) | `state/actor.go`, `testutil/actor.go`, `testutil/managers.go` | Phase 2 |
@@ -170,57 +170,53 @@ Fighter at level 1 with one Second Wind spent levels to 2, and `Used` is still 1
 
 Tests pass: new actors get the same resources as before; level-up gains pools it was missing.
 
-## Step 4 — `internal/domain/state/actor_factory.go`, `internal/adapters/save/save.go`: separate create and restore
+## Step 4 — `internal/domain/state/actor_factory.go`, `internal/adapters/save/save.go`: save everything, one entry point ✅ Done
 
-Both entry points keep taking `map[string]any` and applying `Actor.ToParams()`. Only the
-behavior after `ApplyParams` differs.
+`NewActor` stays the single entry point for new and saved actors; `save.Reconstruct`
+keeps calling it. A separate `RestoreActor` was tried and dropped: once every feature
+and the equipment are saved, the only thing it skipped was the grants, and those
+already skip what's present.
 
-```go
-// NewActor creates a new actor: applies params, then grants and defaults.
-func (f *Factory) NewActor(params map[string]any) (*Actor, error)
+- Applying params (ApplyParams, then building effects, features, inventory and equipment
+  from params) is split into `func (f *Factory) applyActorParams(a *Actor, params map[string]any) error`.
+- `NewActor` = `applyActorParams` + Opportunity Attack, Unarmed Strike and its weapon
+  feature, `grantClassLevel` for levels 1..n, species and background grants, proficiency.
+- **Rule:** loading runs these defaults and grants too, so each must skip what's already
+  present (`HasType` for features, inventory key for Unarmed Strike, existing
+  proficiency effects for backgrounds). Unarmed Strike is equipped only when it was just
+  added, so an actor saved with an empty weapon slot loads with an empty slot. `grantClassLevel` sets `Uses` to the level's
+  capacity and never touches `Used`. Dedup is by feature type only; checking the class
+  key too would need `ClassKey()` on `Feature` or the manager tracking the granting class,
+  and isn't needed until a feature can legitimately be granted twice.
+- **Every feature is saveable.** `feature.Feature` embeds `types.Saveable`, so a feature
+  without `ToParams` is a compile error. `SaveableFeature` and `Manager.Saveables()` are
+  gone. Stateless features (e.g. `UnarmoredDefense`) save `id` and `class` like any other
+  and restore through the same factory path as a fresh grant, with `Ctx.ID` from Step 2.
+- **Weapon and armor features are derived, not saved.** The `features` getter skips
+  `FeatureWeapon` and `FeatureArmor` by type key, consistent with the item-type switch in
+  `ResolveEquipIntent`. They implement an `id`-only `ToParams` to satisfy the interface.
+  Saving them would not simplify load: the factory can't resolve `itemID` to the live
+  item, and the equipment slots would become a second source of truth.
+- Equipment goes through `equipItem(a, itemID)`, extracted from `reduceEquipItem`.
+  `applyActorParams` calls it for each equipped slot after inventory is built, so both
+  create and restore re-derive the weapon/armor feature and update the item's
+  granted-feature reference (`SetGrantedFeature`). Derived features get new IDs on
+  restore; nothing may hold a weapon or armor feature ID across an action boundary. An
+  equipment ID not found in inventory leaves the slot empty.
+- Fixed while here: `entryToParams` decoded equipment with lowercase `weapon`/`armor`
+  keys, but `ActorEquipmentSpec` has no JSON tags, so equipment was never restored. Old
+  `NewActor` masked this by re-equipping Unarmed Strike.
 
-// RestoreActor rebuilds a saved actor: applies params only.
-func (f *Factory) RestoreActor(params map[string]any) (*Actor, error)
-```
-
-- Extract the shared part of today's `NewActor` (ApplyParams, then building effects,
-  features, inventory and equipment from params) into `func (f *Factory) applyActorParams(a *Actor, params map[string]any) error`.
-- `NewActor` = `applyActorParams` + everything that runs after it today: Opportunity Attack,
-  Unarmed Strike and its weapon feature, `grantClassLevel` for levels 1..n, species and
-  background grants, proficiency.
-- `RestoreActor` = `applyActorParams` + re-deriving `Weapon`/`Armor` features for the
-  equipped items, using the same helper `reduceEquipItem` uses. Every registry-built
-  feature with state is already saved through `ToParams` (collected by `Manager.Saveables()`).
-  `feature.Weapon` and `feature.Armor` have no state of their own and are correctly not
-  saved; they're derived from the equipped item. The gap is on the load side: today's
-  `NewActor` only recreates a weapon feature when nothing is equipped
-  (`actor_factory.go:113`) and never recreates armor. Being derived, they get new IDs on restore, and the helper updates the
-  item's granted-feature reference (`SetGrantedFeature`). Nothing may hold a weapon or
-  armor feature ID across an action boundary.
-- **Stateless features are saved too.** Today `Actor.ToParams` saves only
-  `Manager.Saveables()`, so a registry feature without `ToParams` (e.g. `UnarmoredDefense`)
-  is dropped from the save and only reappears because load reruns grants. Change the
-  `features` getter to save every feature except the derived ones: `Saveable` features
-  save `Type`, `ID` and `Params` as today; stateless features save `Type`, `ID` and
-  `ClassKey` with no params. `feature.Weapon` and `feature.Armor` implement a small
-  marker interface (`feature.Derived`) so the getter skips them; the manager exposes the
-  persisted list in place of `Saveables()`.
-- `feature.FeatureSpec` gains `ClassKey types.ClassKey`, filled from the feature's
-  `ClassKey()` when it has one. `applyActorParams` passes `Ctx{OwnerID, ClassKey, ID}` to
-  the registry, so a stateless feature is restored with its saved class key and ID
-  through the same factory path as a fresh grant (`Ctx.ID` already exists from Step 2).
-- `RestoreActor` does **not** run grants, add default features, or touch resources.
-- `save.Reconstruct` calls `RestoreActor` instead of `NewActor`.
-
-Tests: `TestRestoreDoesNotRerunGrants`: save and reconstruct a Halfling Fighter with one
-Second Wind spent. Assert the same saved feature IDs, `Used == 1`, exactly one Lucky, and
-an equipped weapon whose granted-feature reference points at the re-derived weapon feature.
-`TestRestoreKeepsStatelessFeatures`: save and reconstruct a Barbarian; assert the save
-file contains `UnarmoredDefense` with no params, and the restored actor has exactly one
-`UnarmoredDefense` with the same ID, `ClassKey() == ClassBarbarian`, and unchanged
-unarmored AC.
-
-Tests pass: new-actor behavior is unchanged; load no longer depends on `HasType` dedup.
+Tests: `TestRestoreDoesNotRerunGrants` (grants rerun on load but must change nothing): save and reconstruct a Human Fighter with one
+Second Wind spent. Asserts the same saved feature IDs, `Used == 1`, exactly one
+Resourceful, and an equipped weapon whose granted-feature reference points at the
+re-derived weapon feature. `TestRestoreKeepsStatelessFeatures`: save and reconstruct a
+Barbarian; asserts exactly one `UnarmoredDefense` with the same ID,
+`ClassKey() == ClassBarbarian`, and the same `ModifyAC` hooks.
+`TestRestoreKeepsEmptyWeaponSlot`: unequip Unarmed Strike, save and reconstruct; asserts
+the weapon slot stays empty, no weapon feature, and Unarmed Strike still in inventory.
+`TestNewActor_WithEquipment` now asserts the weapon feature and granted-feature reference;
+`TestNewActor_EquipmentNotInInventory_LeavesSlotEmpty` covers a dangling equipment ID.
 
 ## Step 5 — `internal/rand/rand.go`, `internal/savedata`, `internal/adapters/save`: persist RNG state
 
@@ -265,8 +261,8 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 ## Step 7 — docs
 
 - Update `docs/README.md` "Save / Load" and "Feature Instance Data", plus `docs/pkg-save.md`,
-  `docs/pkg-feature.md` and `docs/pkg-state.md`: `Ctx.ClassKey`, `NewActor` vs
-  `RestoreActor`, RNG state persistence, saves at action boundaries.
+  `docs/pkg-feature.md` and `docs/pkg-state.md`: `Ctx.ClassKey`, one `NewActor` entry
+  point with idempotent defaults and grants, RNG state persistence, saves at action boundaries.
 
 ---
 
@@ -282,9 +278,10 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 | 2 | `internal/domain/events/feature.go`, `effects.go` | add `ClassKey` |
 | 2 | `internal/domain/state/reduce_feature.go`, `reduce_effect.go` | pass `Ctx{OwnerID, ClassKey}` |
 | 3 | `internal/domain/state/reduce_progression.go` | `grantClassLevel` (grants + resource init) |
-| 4 | `internal/domain/state/actor_factory.go` | `applyActorParams`, `NewActor`, `RestoreActor` |
-| 4 | `internal/domain/state/actor.go`, `feature/manager.go`, `feature/feature.go` | save stateless features (`FeatureSpec.ClassKey`, `Derived` marker) |
-| 4 | `internal/adapters/save/save.go` | `Reconstruct` uses `RestoreActor` |
+| 4 | `internal/domain/state/actor_factory.go` | split `applyActorParams` out of `NewActor`; equip via `equipItem` |
+| 4 | `internal/domain/state/reduce_item.go` | `equipItem` extracted from `reduceEquipItem` |
+| 4 | `internal/domain/feature/feature.go`, `manager.go`, `actor.go` | `Feature` embeds `Saveable`; save all features except weapon/armor |
+| 4 | `internal/adapters/save/save.go` | fix `Weapon`/`Armor` equipment decode keys |
 | 5 | `internal/rand/rand.go`, `internal/savedata/savedata.go`, `cmd/{spsq,espsq}/main.go` | RNG state saved and restored |
 | 6 | `internal/game/server.go` | queue `CommandSave`; `saveNow` on the turn loop |
 | 7 | `docs/README.md`, `docs/pkg-{save,feature,state}.md` | document the changes |
