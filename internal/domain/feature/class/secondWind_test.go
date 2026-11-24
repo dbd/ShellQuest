@@ -17,7 +17,7 @@ func newSecondWind() *SecondWind {
 func actorWithSecondWind(id types.ActorID, level, uses, used int) *testutil.Actor {
 	a := testutil.NewMockActor(id)
 	a.Classes = map[types.ClassKey]int{types.ClassFighter: level}
-	a.WithResource(types.Resource{Uses: uses, Used: used})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: uses, Used: used})
 	return a
 }
 

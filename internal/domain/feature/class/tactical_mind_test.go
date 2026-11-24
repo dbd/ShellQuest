@@ -44,7 +44,7 @@ func TestTacticalMind_ToParams(t *testing.T) {
 func TestTacticalMind_Use(t *testing.T) {
 	f := newTacticalMind()
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	f.Use(&hooks.UseCtx{Actor: a})
 
@@ -71,7 +71,7 @@ func TestTacticalMind_AfterRoll_WrongActor(t *testing.T) {
 	setActorID(f, 99)
 
 	a := testutil.NewMockActor(1) // actor 1 ≠ tracked actor 99
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(5))
 	rctx.RollerID = 1
@@ -90,7 +90,7 @@ func TestTacticalMind_AfterRoll_AlreadyRerolled(t *testing.T) {
 	setActorID(f, 1)
 
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(5))
 	rctx.RollerID = 1
@@ -110,7 +110,7 @@ func TestTacticalMind_AfterRoll_NoUses(t *testing.T) {
 	setActorID(f, 1)
 
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 1, Used: 1}) // exhausted
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 1, Used: 1}) // exhausted
 
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(5))
 	rctx.RollerID = 1
@@ -129,7 +129,7 @@ func TestTacticalMind_AfterRoll_Success(t *testing.T) {
 	setActorID(f, 1)
 
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(15))
 	rctx.RollerID = 1
@@ -151,7 +151,7 @@ func TestTacticalMind_AfterRoll_FailDeclined(t *testing.T) {
 	setActorID(f, 1)
 
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(15))
 	rctx.RollerID = 1
@@ -170,7 +170,7 @@ func TestTacticalMind_AfterRoll_FailAcceptedSuccess(t *testing.T) {
 	setActorID(f, 1)
 
 	a := testutil.NewMockActor(1)
-	a.WithResource(types.Resource{Uses: 2, Used: 0})
+	a.WithResource(types.ResourceSecondWind, types.Resource{Uses: 2, Used: 0})
 
 	// RNG returns 15 → Total=15 >= DC=12 → reroll succeeds → resource consumed
 	rctx := roll.NewContext(types.RollTypeAbilityCheck, rand.NewFixed(15))

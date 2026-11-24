@@ -220,7 +220,23 @@ test noted "→ Reduce" below, it also goes through `route` and checks state.
 After this step `grep -n testutil.Actor internal/domain/resolve` finds nothing, and neither does
 `grep -n NewMockActor internal/domain/resolve`.
 
-## Step 5 — `internal/testutil`: trim the mock
+## Step 5 — `internal/testutil`: trim the mock ✅ Done
+
+As built:
+- **Deleted:**
+  - fields `SpellClasses`, `PreparedSpellsList`, `Equip`, `Inv`
+  - builders `WithWeapon`, `WithClasses`, `WithPreparedSpells`, `WithSpellClass`
+  - methods `SpellClass`, `PreparedSpells`, `TotalLevel`, `Equipment`, `Inventory`
+    (no remaining interface needs them)
+- **Kept:**
+  - `Weapon` / `EquippedWeapon`, because `rules.Equipper` requires them.
+  - `WithFeature` and `MockFeatureManager`, though no test calls `WithFeature` now:
+    they are how a `feature/*` or `rules` test would put a hook on the mock.
+- **`GetResource` is per key:** `Resources map[ResourceKey]*Resource`, with
+  `WithResource(key, r)`. The `feature/class` tests pass `ResourceRage`,
+  `ResourceSecondWind` (Second Wind and Tactical Mind) and `ResourceActionSurge`.
+  All still pass, so the shared-pool mock wasn't hiding a wrong key.
+- The type's doc comment now says when to use the mock and when to use `dummies.Actor()`.
 
 - Delete the `testutil.Actor` fields and `With*` builders that only resolve used. Confirm
   each with grep at step time. Expected: `Weapon` / `WithWeapon`, `PreparedSpellsList` /
