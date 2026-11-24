@@ -20,10 +20,16 @@ type Server struct {
 	cmds         <-chan Command
 	events       chan<- ServerEvent
 	playerInputs map[types.ActorID]chan intent.Intent
+	saveReqs     chan CommandSave
 
 	mu   sync.RWMutex
 	snap Snapshot
 }
+
+// saveQueueSize bounds pending save requests. eventLoop must never block on
+// saveReqs: it also forwards the player intents a pending prompt or reaction
+// waits on, and saves are only taken at action boundaries.
+const saveQueueSize = 8
 
 type ServerCtx struct {
 	Cancel       bool
@@ -42,7 +48,13 @@ func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
 }
 
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
-	s := &Server{game: g, cmds: cmds, events: evs, playerInputs: make(map[types.ActorID]chan intent.Intent)}
+	s := &Server{
+		game:         g,
+		cmds:         cmds,
+		events:       evs,
+		playerInputs: make(map[types.ActorID]chan intent.Intent),
+		saveReqs:     make(chan CommandSave, saveQueueSize),
+	}
 	for actorID, ctrl := range g.controllers {
 		if pc, ok := ctrl.(*controller.PlayerController); ok {
 			ch := make(chan intent.Intent)
@@ -227,13 +239,14 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	}
 
 	for {
+		s.handleSaves()
 		tctx := s.game.turnCtxs[actor]
 		var emitted intent.Intent
 		cctx := controller.ControllerCtx{
 			Sink:       s.game.sink,
 			Emit:       func(i intent.Intent) { emitted = i },
 			Done:       func() {},
-			NextIntent: func() intent.Intent { return <-s.playerInputs[actor] },
+			NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
 		}
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
@@ -277,13 +290,14 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 	}
 
 	for {
+		s.handleSaves()
 		tctx := s.game.turnCtxs[actor]
 		var emitted intent.Intent
 		cctx := controller.ControllerCtx{
 			Sink:       s.game.sink,
 			Emit:       func(i intent.Intent) { emitted = i },
 			Done:       func() {},
-			NextIntent: func() intent.Intent { return <-s.playerInputs[actor] },
+			NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
 		}
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
@@ -348,18 +362,10 @@ func (s *Server) eventLoop() {
 			s.mu.Unlock()
 			s.events <- EventSnapshot{Snapshot: snap}
 		case CommandSave:
-			s.game.sink.Emit(&trace.EventRaw{
-				Lvl:  trace.Debug,
-				Name: fmt.Sprintf("Saving to %s", c.Path),
-			})
-			a, fi, ci, sp, ii, ar := types.CurrentIDCounters()
-			gameParams := make(map[string]any)
-			for k, p := range s.game.ToParams() {
-				gameParams[k] = p.Get()
-			}
-			counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
-			if err := save.SaveState(s.game.state.Actors, s.game.state.World, s.game.state.WorldSpec, gameParams, counters, c.Path); err != nil {
-				s.game.sink.Emit(trace.ErrorEvent("failed to save game", err))
+			select {
+			case s.saveReqs <- c:
+			default:
+				s.game.sink.Emit(trace.ErrorEvent(fmt.Sprintf("save to %s dropped: save queue full", c.Path), nil))
 			}
 		}
 	}
@@ -368,6 +374,51 @@ func (s *Server) eventLoop() {
 		Scp:  "Server.eventLoop",
 		Name: "done?",
 	})
+}
+
+// handleSaves takes every queued save without blocking. Called from the turn
+// loop only, at an action boundary.
+func (s *Server) handleSaves() {
+	for {
+		select {
+		case c := <-s.saveReqs:
+			s.saveNow(c.Path)
+		default:
+			return
+		}
+	}
+}
+
+// nextActionIntent waits for the actor's next action intent, taking any save
+// requested meanwhile. Waiting for an action is a boundary; reaction and
+// prompt waits are not, and read playerInputs directly.
+func (s *Server) nextActionIntent(actorID types.ActorID) intent.Intent {
+	for {
+		select {
+		case i := <-s.playerInputs[actorID]:
+			return i
+		case c := <-s.saveReqs:
+			s.saveNow(c.Path)
+		}
+	}
+}
+
+// saveNow writes the game to path. It reads live state, so it must run on the
+// turn-loop goroutine.
+func (s *Server) saveNow(path string) {
+	s.game.sink.Emit(&trace.EventRaw{
+		Lvl:  trace.Debug,
+		Name: fmt.Sprintf("Saving to %s", path),
+	})
+	a, fi, ci, sp, ii, ar := types.CurrentIDCounters()
+	gameParams := make(map[string]any)
+	for k, p := range s.game.ToParams() {
+		gameParams[k] = p.Get()
+	}
+	counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
+	if err := save.SaveState(s.game.state.Actors, s.game.state.World, s.game.state.WorldSpec, gameParams, counters, path); err != nil {
+		s.game.sink.Emit(trace.ErrorEvent("failed to save game", err))
+	}
 }
 
 func (s *Server) newEndTurnIntent(actorID types.ActorID) intent.IntentEndTurn {

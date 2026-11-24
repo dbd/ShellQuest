@@ -65,7 +65,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 | `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 ✅ |
 | Load relied on rerunning grants because stateless features and equipment weren't saved or restored | `state/actor_factory.go`, `state/actor.go`, `adapters/save/save.go` | Phase 1, Step 4 ✅ |
 | Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `game/game.go` | Phase 1, Step 5 ✅ |
-| `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 |
+| `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 ✅ |
 | Actor forwards 22 hook accessors; `testutil` mirrors them (16 + 19) | `state/actor.go`, `testutil/actor.go`, `testutil/managers.go` | Phase 2 |
 | `Raging.targeted/attacked` saved but never written; `Dispel` reads server-built flags + unsaved `LastTargeterID` | `feature/effects/raging.go`, `game/server.go:373` | Phase 4 |
 | Tactical Mind spends inside `AfterRoll`; an error later in resolution drops the events but keeps the spend | `feature/class/tactical_mind.go`, `game/server.go` (`if err != nil { continue }`) | Accepted limitation (see Decisions) |
@@ -237,28 +237,39 @@ Test: `TestSaveLoadPreservesRNG`: advance a seeded RNG, save and reconstruct, bu
 with a fresh RNG from the same seed plus the loaded params, and assert the next 10 rolls
 match the original.
 
-## Step 6 — `internal/game/server.go`: take saves on the simulation thread at action boundaries
+## Step 6 — `internal/game/server.go`: take saves on the simulation thread at action boundaries ✅ Done
 
-Today `eventLoop` handles `CommandSave` on its own goroutine and reads live `s.game.state`
-while the turn loop may be in the middle of `processEvents`. Params and RNG state read that
-way can be inconsistent.
+Before this step `eventLoop` handled `CommandSave` on its own goroutine and read live
+`s.game.state` while the turn loop could be in the middle of `processEvents`. Params and
+RNG state read that way could be inconsistent.
 
-- Add `saveReqs chan CommandSave` to `Server`. `eventLoop` forwards `CommandSave` onto it instead of saving.
+- `Server` has `saveReqs chan CommandSave`, buffered to `saveQueueSize` (8). `eventLoop`
+  forwards `CommandSave` onto it with a non-blocking send instead of saving; a full queue
+  drops the request with an error event. It must never block: `eventLoop` also forwards
+  the player intents a pending reaction or prompt waits on, so blocking on a save the turn
+  loop won't take until the next boundary would deadlock.
 - The turn loop handles saves only at action boundaries, which means one of these:
-  - Before calling `ctrl.Act` for the next step.
-  - While a player controller waits for its next **action** intent. Make `NextIntent` in
-    `runCombatTurn` / `runExplorationTurn` `select` on both `s.playerInputs[actor]` and
-    `s.saveReqs`; on a save request, save and keep waiting.
+  - Before calling `ctrl.Act` for the next step: `handleSaves()` drains the queue
+    without blocking.
+  - While a player controller waits for its next **action** intent: `NextIntent` in
+    `runCombatTurn` / `runExplorationTurn` is `nextActionIntent(actor)`, which `select`s on
+    both `s.playerInputs[actor]` and `s.saveReqs`; on a save request it saves and keeps
+    waiting.
 - Reaction and prompt waits (`collectReactions`' `NextIntent`, `sendPrompt` / `sendReroll`)
   are **not** boundaries. They don't read `saveReqs`, so a request made during one is
   handled at the next boundary.
-- Move the existing save body (ID counters, `game.ToParams` flattening, `SaveState`) into
+- The save body (ID counters, `game.ToParams` flattening, `SaveState`) is
   `func (s *Server) saveNow(path string)`, called only from the turn-loop goroutine.
 
-Tests: a `Server` test that sends `CommandSave` while a reaction prompt is pending, and
-asserts the save happens only after the reaction resolves.
+Tests (`game/server_test.go`):
+- `TestSaveDeferredPastPendingReaction`: request a save while Alice's OA prompt is pending;
+  asserts nothing is saved until the reaction resolves, the request is still queued after
+  `processEvents`, and the next boundary takes it.
+- `TestRunCombatTurn_SavesBeforeAct`, `TestRunCombatTurn_SavesWhileWaitingForPlayerAction`.
+- `TestEventLoop_CommandSave_QueuesForTurnLoop` (replaces `TestEventLoop_CommandSave`),
+  `TestEventLoop_CommandSave_FullQueueDoesNotBlock`.
 
-Tests pass: the save output is unchanged; only the thread and timing change.
+The save output is unchanged; only the thread and timing change.
 
 ## Step 7 — docs
 
