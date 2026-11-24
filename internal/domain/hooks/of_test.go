@@ -17,7 +17,7 @@ func (f *onHitFeature) OnHit(*hooks.AttackCtx) error { return nil }
 
 type onHitACFeature struct{ plainFeature }
 
-func (f *onHitACFeature) OnHit(*hooks.AttackCtx) error         { return nil }
+func (f *onHitACFeature) OnHit(*hooks.AttackCtx) error        { return nil }
 func (f *onHitACFeature) ModifyAC(*hooks.ArmorClassCtx) error { return nil }
 
 func ids[H hooks.Feature](hs []H) []types.FeatureInstanceID {
