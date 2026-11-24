@@ -252,7 +252,15 @@ As built:
 
 Tests pass: the `feature/class` tests get the same pools under their real keys.
 
-## Step 6 — docs
+## Step 6 — docs ✅ Done
+
+As built:
+- `pkg-testutil.md` was rewritten. The old one described helpers that no longer existed
+  (`NoopFeature`, `HookFeature`, `TestWeapon`).
+- `pkg-resolve.md`:
+  - New Route and Testing sections.
+  - Dropped the claim that `testutil.Actor` satisfies the resolve interfaces.
+- `pkg-items.md` documents the item key fallback and `RegisterTemplate`.
 
 - `docs/pkg-testutil.md`:
   - When to use `dummies.Actor()` vs `testutil.Actor`: resolve and anything above it
