@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -166,7 +167,7 @@ func (g *Game) Snapshot() Snapshot {
 			}
 			as.Classes = append(as.Classes, cs)
 		}
-		for _, f := range a.ActivatablesHooks() {
+		for _, f := range hooks.Of[hooks.Activatable](a.Hooks()) {
 			spec := f.ActivationSpec(a)
 			as.ActivateableFeatures = append(as.ActivateableFeatures, FeatureSnapshot{ID: f.ID(), Description: spec.Description, Name: spec.Name})
 		}

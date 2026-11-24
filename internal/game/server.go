@@ -148,7 +148,7 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			continue
 		}
 		var available []ReactionOption
-		for _, h := range actor.ReactionHooks() {
+		for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
 			spec := h.ReactionSpec()
 			if spec.Trigger != rctx.Trigger {
 				continue

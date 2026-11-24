@@ -36,13 +36,14 @@ func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against 
 		if ok {
 			hctx.Prompter = ctrl
 		}
-		for _, h := range a.BeforeRollHooks() {
+		hs := a.Hooks()
+		for _, h := range hooks.Of[hooks.BeforeRoll](hs) {
 			rctx.BeforeHooks = append(rctx.BeforeHooks, h.BeforeRoll(&hctx))
 		}
-		for _, h := range a.ModifyRollHooks() {
+		for _, h := range hooks.Of[hooks.ModifyRoll](hs) {
 			rctx.ModifyHooks = append(rctx.ModifyHooks, h.ModifyRoll(&hctx))
 		}
-		for _, h := range a.AfterRollHooks() {
+		for _, h := range hooks.Of[hooks.AfterRoll](hs) {
 			rctx.AfterHooks = append(rctx.AfterHooks, h.AfterRoll(&hctx))
 		}
 	}
@@ -51,8 +52,10 @@ func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against 
 
 func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, error) {
 	// 1. Create attack context and run BeforeAttack hooks
+	attackerHooks := attacker.Hooks()
+	targetHooks := target.Hooks()
 	actx := hooks.NewAttackCtx(attacker, target, ctx.RNG)
-	if err := executeBeforeAttack(ctx, actx, attacker); err != nil {
+	if err := executeBeforeAttack(ctx, actx, attacker, attackerHooks); err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: BeforeAttack hook failed", err))
 		return actx, err
 	}
@@ -67,7 +70,7 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 		HasShield: target.EquippedShield() != nil,
 		Stats:     target.Stats(),
 	}
-	for _, h := range target.ModifyACHooks() {
+	for _, h := range hooks.Of[hooks.ModifyAC](targetHooks) {
 		if err := h.ModifyAC(&hactx); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: ModifyAC hook failed", err))
 			return actx, err
@@ -107,7 +110,7 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 	actx.Natural20 = rollCtx.Natural20
 
 	if actx.Hit {
-		if err := executeOnHit(ctx, actx, attacker); err != nil {
+		if err := executeOnHit(ctx, actx, attacker, attackerHooks); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("onHit hook failed", err))
 			return actx, err
 		}
@@ -119,8 +122,10 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 
 func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]events.Event, error) {
 	var evts []events.Event
+	attackerHooks := attacker.Hooks()
+	targetHooks := target.Hooks()
 
-	if err := executeBeforeDamage(ctx, dctx, attacker); err != nil {
+	if err := executeBeforeDamage(ctx, dctx, attacker, attackerHooks); err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("beforeDamage hook failed", err))
 		return evts, err
 	}
@@ -132,11 +137,11 @@ func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]e
 
 	dctx.ActualDamage = dctx.BaseDamage + dctx.Damage
 
-	if err := executeModifyDamage(ctx, dctx, attacker, target); err != nil {
+	if err := executeModifyDamage(ctx, dctx, attacker, attackerHooks, targetHooks); err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("modifyDamage hook failed", err))
 		return evts, err
 	}
-	if err := executeAfterDamage(ctx, dctx, attacker); err != nil {
+	if err := executeAfterDamage(dctx, attackerHooks); err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("afterDamage hook failed", err))
 		return evts, err
 	}
@@ -157,8 +162,7 @@ func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]e
 	})
 
 	// 8. Concentration check on target
-	if target.ConcentrationHook() != nil {
-		hook := target.ConcentrationHook()
+	for _, hook := range hooks.Of[hooks.ConcentrationCheck](targetHooks) {
 		ccRollCtx := newRollContext(ctx, types.RollTypeConcentrationCheck, ctx.RNG, target)
 		ccCtx := &hooks.ConcentrationCheckCtx{
 			ActualDamage: dctx.ActualDamage,
@@ -177,9 +181,9 @@ func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]e
 	return evts, nil
 }
 
-// executeBeforeAttack runs BeforeAttack hooks from cached slice
-func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
-	for _, h := range attacker.BeforeAttackHooks() {
+// executeBeforeAttack runs the attacker's BeforeAttack hooks.
+func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant, attackerHooks []hooks.Feature) error {
+	for _, h := range hooks.Of[hooks.BeforeAttack](attackerHooks) {
 		if err := h.BeforeAttack(actx); err != nil {
 			return err
 		}
@@ -198,9 +202,9 @@ func executeBeforeAttack(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) err
 	return nil
 }
 
-// executeOnHit runs OnHit hooks from cached slice
-func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
-	for _, h := range attacker.OnHitHooks() {
+// executeOnHit runs the attacker's OnHit hooks.
+func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant, attackerHooks []hooks.Feature) error {
+	for _, h := range hooks.Of[hooks.OnHit](attackerHooks) {
 		if err := h.OnHit(actx); err != nil {
 			return err
 		}
@@ -216,9 +220,9 @@ func executeOnHit(ctx Ctx, actx *hooks.AttackCtx, attacker Combatant) error {
 	return nil
 }
 
-// executeOnHit runs OnHit hooks from cached slice
-func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
-	for _, h := range attacker.BeforeDamageHooks() {
+// executeBeforeDamage runs the attacker's BeforeDamage hooks.
+func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant, attackerHooks []hooks.Feature) error {
+	for _, h := range hooks.Of[hooks.BeforeDamage](attackerHooks) {
 		if err := h.BeforeDamage(dctx); err != nil {
 			return err
 		}
@@ -233,9 +237,10 @@ func executeBeforeDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) err
 	return nil
 }
 
-// executeOnHit runs OnHit hooks from cached slice
-func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Combatant) error {
-	for _, h := range attacker.ModifyAttackingDamageHooks() {
+// executeModifyDamage runs the attacker's ModifyAttackingDamage hooks, then the
+// defender's ModifyIncomingDamage hooks.
+func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant, attackerHooks, defenderHooks []hooks.Feature) error {
+	for _, h := range hooks.Of[hooks.ModifyAttackingDamage](attackerHooks) {
 		if err := h.ModifyAttackingDamage(dctx); err != nil {
 			return err
 		}
@@ -248,7 +253,7 @@ func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Comb
 			},
 		})
 	}
-	for _, h := range defender.ModifyIncomingDamageHooks() {
+	for _, h := range hooks.Of[hooks.ModifyIncomingDamage](defenderHooks) {
 		if err := h.ModifyIncomingDamage(dctx); err != nil {
 			return err
 		}
@@ -264,9 +269,9 @@ func executeModifyDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker, defender Comb
 	return nil
 }
 
-// executeOnHit runs OnHit hooks from cached slice
-func executeAfterDamage(ctx Ctx, dctx *hooks.DamageCtx, attacker Combatant) error {
-	for _, h := range attacker.AfterDamageHooks() {
+// executeAfterDamage runs the attacker's AfterDamage hooks.
+func executeAfterDamage(dctx *hooks.DamageCtx, attackerHooks []hooks.Feature) error {
+	for _, h := range hooks.Of[hooks.AfterDamage](attackerHooks) {
 		if err := h.AfterDamage(dctx); err != nil {
 			return err
 		}

@@ -706,7 +706,7 @@ func TestCollectReactions_PlayerAcceptsReaction(t *testing.T) {
 	s.events = evts
 	s.snapshot()
 
-	oaHooks := g.state.Actors[aliceID].ReactionHooks()
+	oaHooks := hooks.Of[hooks.Reaction](g.state.Actors[aliceID].Hooks())
 	if len(oaHooks) == 0 {
 		t.Fatal("Alice has no reaction hooks")
 	}

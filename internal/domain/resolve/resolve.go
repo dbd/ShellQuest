@@ -19,21 +19,13 @@ type Combatant interface {
 	Roller
 	Equipment() types.ActorEquipment
 	Inventory() types.Inventory
-	BeforeAttackHooks() []hooks.BeforeAttack
-	OnHitHooks() []hooks.OnHit
-	BeforeDamageHooks() []hooks.BeforeDamage
-	ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage
-	ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage
-	AfterDamageHooks() []hooks.AfterDamage
 	HasAnyEffect(e []types.EffectType) bool
-	ModifyACHooks() []hooks.ModifyAC
-	ConcentrationHook() hooks.ConcentrationCheck
 }
 
 type Activator interface {
 	types.Classer
 	Stats() types.Stats
-	ActivatablesHooks() []hooks.Activatable
+	Hooks() []hooks.Feature
 }
 
 type Hoarder interface {
@@ -44,7 +36,7 @@ type Hoarder interface {
 
 type Reactor interface {
 	types.ActorIdentity
-	ReactionHooks() []hooks.Reaction
+	Hooks() []hooks.Feature
 	HasEffect(e types.EffectType) bool
 	HasAnyEffect(e []types.EffectType) bool
 	TurnBudget() types.TurnBudget
@@ -52,16 +44,13 @@ type Reactor interface {
 
 type Roller interface {
 	types.Classer
-	BeforeRollHooks() []hooks.BeforeRoll
-	ModifyRollHooks() []hooks.ModifyRoll
-	AfterRollHooks() []hooks.AfterRoll
+	Hooks() []hooks.Feature
 }
 
 type TurnEnder interface {
 	types.ActorIdentity
 	hooks.TurnActor
-	OnTurnEndHooks() []hooks.OnTurnEnd
-	DispelHooks() []hooks.Dispel
+	Hooks() []hooks.Feature
 }
 
 type Caster interface {

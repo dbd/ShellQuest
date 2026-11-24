@@ -26,12 +26,13 @@ func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, erro
 		events.TurnEnded{ActorID: i.TargetActorID},
 		events.TickEffects{ActorID: i.TargetActorID},
 	}
-	for _, h := range actor.OnTurnEndHooks() {
+	hs := actor.Hooks()
+	for _, h := range hooks.Of[hooks.OnTurnEnd](hs) {
 		if er := h.OnTurnEnd(&tctx); er != nil {
 			err = utils.WrapError(err, er)
 		}
 	}
-	for _, h := range actor.DispelHooks() {
+	for _, h := range hooks.Of[hooks.Dispel](hs) {
 		res := h.Dispel(&tctx)
 		if res.FeatureInstanceID != types.InvalidFeatureInstanceID {
 			evts = append(evts, events.ExpireEffect{

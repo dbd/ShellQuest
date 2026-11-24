@@ -15,7 +15,6 @@ type StubFeature struct {
 func (s *StubFeature) ID() types.FeatureInstanceID { return s.FeatureID }
 func (s *StubFeature) Type() types.FeatureKey      { return s.FeatureKey }
 func (s *StubFeature) Name() string                { return string(s.FeatureKey) }
-func (s *StubFeature) Priority() int               { return 0 }
 func (s *StubFeature) ToParams() types.Params      { return nil }
 
 // StubBeforeAttack implements hooks.BeforeAttack.
