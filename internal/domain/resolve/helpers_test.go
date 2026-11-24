@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
@@ -8,6 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -16,11 +18,17 @@ import (
 // factory so stub feature registrations don't leak between tests.
 func newTestState(t *testing.T) (*state.Factory, *state.State) {
 	t.Helper()
+	return newTestStateIn(t, nil)
+}
+
+// newTestStateIn is newTestState with a given world; nil uses the default.
+func newTestStateIn(t *testing.T, w *world.World) (*state.Factory, *state.State) {
+	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: w})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -41,6 +49,34 @@ func addActor(t *testing.T, fac *state.Factory, s *state.State, b *dummies.Actor
 		t.Fatalf("PlaceActor: %v", err)
 	}
 	return a
+}
+
+var errHook = errors.New("hook error")
+
+// wantHookErr fails unless err is the stub hook's own error, so a test can't
+// pass on an unrelated failure.
+func wantHookErr(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, errHook) {
+		t.Fatalf("want the hook's error, got %v", err)
+	}
+}
+
+// featureID returns the instance ID of a's only feature of type key.
+func featureID(t *testing.T, a *state.Actor, key types.FeatureKey) types.FeatureInstanceID {
+	t.Helper()
+	var id types.FeatureInstanceID
+	n := 0
+	for _, f := range a.Features() {
+		if f.Type() == key {
+			id = f.ID()
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("actor %d: want exactly one %v feature, got %d", a.ID(), key, n)
+	}
+	return id
 }
 
 // stateCtx wires every actor lookup to s.Actors, as game.Game does. No actor

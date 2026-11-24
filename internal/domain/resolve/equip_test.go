@@ -10,51 +10,36 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
+
+func newDagger(t *testing.T) items.Weapon {
+	t.Helper()
+	d, err := items.NewWeapon(*weaponpkg.TemplateDagger())
+	if err != nil {
+		t.Fatalf("failed to create dagger: %v", err)
+	}
+	return d
+}
+
+// equipState places one actor holding itms and returns it with a state-backed Ctx.
+func equipState(t *testing.T, itms ...types.Item) (*state.State, Ctx, *state.Actor) {
+	t.Helper()
+	fac, s := newTestState(t)
+	a := addActor(t, fac, s, dummies.Actor().HP(10).Inventory(itms...), types.Pos{X: 1, Y: 1})
+	return s, stateCtx(s, testutil.FixedRNGVal{Val: 10}), a
+}
 
 // TestResolveEquipIntent_Dagger is a full integration test:
 // create item → equip intent → resolve → reduce → verify equipped weapon range and tags.
 func TestResolveEquipIntent_Dagger(t *testing.T) {
-	actorID := types.ActorID(10)
+	dagger := newDagger(t)
+	s, ctx, actor := equipState(t, dagger)
 
-	dagger, err := items.NewWeapon(*weaponpkg.TemplateDagger())
-	if err != nil {
-		t.Fatalf("failed to create dagger: %v", err)
-	}
-
-	f, err := state.NewFactory(nil, nil, nil)
-	if err != nil {
-		t.Fatalf("unexpected error creating the factory: %v", err)
-	}
-	s, _ := f.NewState(state.StateConfig{})
-	actor, _ := f.NewActor(map[string]any{
-		"id":    actorID,
-		"hp":    10,
-		"maxHp": 10,
-		"inventory": []types.ItemSpec{
-			{
-				Key:    dagger.Key(),
-				Params: types.FlattenParams(dagger.ToParams())},
-		},
-	})
-	s.Actors[actorID] = actor
-
-	ctx := Ctx{
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-	}
-
-	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
-		TargetActorID:  actorID,
+	evts := route(t, s, ctx, intent.IntentEquip{
+		TargetActorID:  actor.ID(),
 		ItemInstanceID: dagger.ID(),
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
 
 	// Actor starts with unarmed strike equipped — expect UnequipItem(unarmed) + EquipItem(dagger).
 	if len(evts) != 2 {
@@ -67,16 +52,7 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 		t.Fatalf("evts[1]: want EquipItem, got %T", evts[1])
 	}
 
-	for _, e := range evts {
-		state.Reduce(s, e)
-	}
-
-	a, ok := s.Actor(actorID)
-	if !ok {
-		t.Fatal("actor not found in state")
-	}
-
-	weapon := a.EquippedWeapon()
+	weapon := actor.EquippedWeapon()
 	if weapon == nil {
 		t.Fatal("no weapon equipped after reduce")
 	}
@@ -104,63 +80,18 @@ func TestResolveEquipIntent_Dagger(t *testing.T) {
 // TestResolveEquipIntent_ReplacesWeapon verifies that equipping a second weapon
 // emits an UnequipItem for the current weapon before the EquipItem.
 func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
-	actorID := types.ActorID(11)
-
-	first, err := items.NewWeapon(*weaponpkg.TemplateDagger())
-	if err != nil {
-		t.Fatalf("failed to create first dagger: %v", err)
-	}
-	second, err := items.NewWeapon(*weaponpkg.TemplateDagger())
-	if err != nil {
-		t.Fatalf("failed to create second dagger: %v", err)
-	}
-
-	var firstItem types.Item = first
-	var secondItem types.Item = second
-	f, err := state.NewFactory(nil, nil, nil)
-	if err != nil {
-		t.Fatalf("unexpected error creating the factory: %v", err)
-	}
-	s, _ := f.NewState(state.StateConfig{})
-	actor, err := f.NewActor(map[string]any{
-		"id":    actorID,
-		"hp":    10,
-		"maxHp": 10,
-		"inventory": []types.ItemSpec{
-			{Key: firstItem.Key(), Params: types.FlattenParams(firstItem.ToParams())},
-			{Key: secondItem.Key(), Params: types.FlattenParams(secondItem.ToParams())},
-		},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error creating the actor: %v", err)
-	}
-	s.Actors[actorID] = actor
-
-	ctx := Ctx{
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-	}
+	first, second := newDagger(t), newDagger(t)
+	s, ctx, actor := equipState(t, first, second)
 
 	// Equip first weapon.
-	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
-		TargetActorID:  actorID,
+	route(t, s, ctx, intent.IntentEquip{
+		TargetActorID:  actor.ID(),
 		ItemInstanceID: first.ID(),
 	})
-	if err != nil {
-		t.Logf("Inventory count: %d", len(actor.Inventory()))
-		t.Fatalf("unexpected error equipping first: %v", err)
-	}
-	for _, e := range evts {
-		state.Reduce(s, e)
-	}
 
 	// Equip second weapon — should unequip first.
-	evts, err = ResolveEquipIntent(ctx, intent.IntentEquip{
-		TargetActorID:  actorID,
+	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
+		TargetActorID:  actor.ID(),
 		ItemInstanceID: second.ID(),
 	})
 	if err != nil {
@@ -169,7 +100,6 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 
 	// Expect: UnequipItem(first), EquipItem(second).
 	if len(evts) != 2 {
-		t.Logf("Events: %+v", evts[0].EventKind())
 		t.Fatalf("want 2 events, got %d: %v", len(evts), evts)
 	}
 	unequip, ok := evts[0].(events.UnequipItem)
@@ -183,15 +113,9 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 		t.Fatalf("evts[1]: want EquipItem, got %T", evts[1])
 	}
 
-	for _, e := range evts {
-		state.Reduce(s, e)
-	}
+	applyEvents(s, evts)
 
-	a, ok := s.Actor(actorID)
-	if !ok {
-		t.Fatal("actor not found in state")
-	}
-	weapon := a.EquippedWeapon()
+	weapon := actor.EquippedWeapon()
 	if weapon == nil {
 		t.Fatal("no weapon equipped after replace")
 	}
@@ -202,12 +126,8 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 
 // TestResolveEquipIntent_ActorNotFound verifies error when actor is not in lookup.
 func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
-	ctx := Ctx{
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			return nil, false
-		},
-	}
-	_, err := ResolveEquipIntent(ctx, intent.IntentEquip{
+	_, s := newTestState(t)
+	_, err := ResolveEquipIntent(stateCtx(s, testutil.FixedRNGVal{Val: 10}), intent.IntentEquip{
 		TargetActorID:  99,
 		ItemInstanceID: 1,
 	})
@@ -218,18 +138,9 @@ func TestResolveEquipIntent_ActorNotFound(t *testing.T) {
 
 // TestResolveEquipIntent_ItemNotInInventory verifies error when item ID is not in actor's inventory.
 func TestResolveEquipIntent_ItemNotInInventory(t *testing.T) {
-	actorID := types.ActorID(10)
-	actor := &testutil.Actor{ActorID: actorID} // empty inventory
-	ctx := Ctx{
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-	}
+	_, ctx, actor := equipState(t)
 	_, err := ResolveEquipIntent(ctx, intent.IntentEquip{
-		TargetActorID:  actorID,
+		TargetActorID:  actor.ID(),
 		ItemInstanceID: 999,
 	})
 	if err == nil {
@@ -237,37 +148,25 @@ func TestResolveEquipIntent_ItemNotInInventory(t *testing.T) {
 	}
 }
 
-// TestResolveEquipIntent_ItemNotEquipable verifies error when the item is not equipable.
+// TestResolveEquipIntent_ItemNotEquipable verifies error when the item is in the
+// inventory but is not equipable.
 func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
-	actorID := types.ActorID(10)
-	rope, _ := items.NewItem(types.ItemTemplate{Key: "item.rope", BaseName: "Rope", Weight: 2})
-	var ropeItem types.Item = rope
-
-	f, err := state.NewFactory(nil, nil, nil)
+	ropeTmpl := types.ItemTemplate{Key: "item.rope", BaseName: "Rope", Weight: 2}
+	rope, err := items.NewItem(ropeTmpl)
 	if err != nil {
-		t.Fatalf("unexpected error creating the factory: %v", err)
+		t.Fatalf("failed to create rope: %v", err)
 	}
-	s, _ := f.NewState(state.StateConfig{})
-	actor, _ := f.NewActor(map[string]any{
-		"id":    actorID,
-		"hp":    10,
-		"maxHp": 10,
-		"inventory": []types.ItemSpec{
-			{Key: ropeItem.Key(), Params: types.FlattenParams(rope.ToParams())},
-		},
-	})
-	s.Actors[actorID] = actor
+	fac, s := newTestState(t)
+	if err := fac.ItemRegistry.RegisterTemplate(ropeTmpl); err != nil {
+		t.Fatalf("RegisterTemplate: %v", err)
+	}
+	actor := addActor(t, fac, s, dummies.Actor().HP(10).Inventory(rope), types.Pos{X: 1, Y: 1})
+	if actor.Inventory().GetItem(rope.ID()) == nil {
+		t.Fatal("rope not in inventory; the test would pass for the wrong reason")
+	}
 
-	ctx := Ctx{
-		HoarderLookup: func(id types.ActorID) (Hoarder, bool) {
-			if id == actorID {
-				return actor, true
-			}
-			return nil, false
-		},
-	}
-	_, err = ResolveEquipIntent(ctx, intent.IntentEquip{
-		TargetActorID:  actorID,
+	_, err = ResolveEquipIntent(stateCtx(s, testutil.FixedRNGVal{Val: 10}), intent.IntentEquip{
+		TargetActorID:  actor.ID(),
 		ItemInstanceID: rope.ID(),
 	})
 	if err == nil {

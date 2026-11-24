@@ -1,41 +1,81 @@
 package resolve
 
 import (
-	"errors"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
-	"github.com/dbd/ShellQuest/internal/trace"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
-func makeReactCtx(
-	actors map[types.ActorID]*testutil.Actor,
-	w *world.World,
-) Ctx {
-	return Ctx{
-		Sink:  trace.NopSink{},
-		World: w,
-		ReactorLookup: func(id types.ActorID) (Reactor, bool) {
-			a, ok := actors[id]
-			return a, ok
-		},
-	}
+// stubReaction is a local test-only implementation of hooks.Reaction.
+type stubReaction struct {
+	testutil.StubFeature
+	spec   hooks.ReactionSpec
+	result hooks.ReactionResult
+	err    error
 }
 
-func bothInWorld(reactorID, initiatorID types.ActorID) *world.World {
-	w := world.NewSimpleWorld()
-	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
-	_ = w.PlaceActor(initiatorID, types.Pos{X: 2, Y: 1})
-	return w
+func (s *stubReaction) ReactionSpec() hooks.ReactionSpec { return s.spec }
+func (s *stubReaction) React(_ *hooks.ReactionCtx) (hooks.ReactionResult, error) {
+	return s.result, s.err
 }
+
+func newStubReaction(key types.FeatureKey) *stubReaction {
+	return &stubReaction{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: key}}
+}
+
+// reactState places a reactor (with optional extra features) and an initiator.
+// Both are real actors, so the reactor also has Opportunity Attack; stubs
+// dispatch before it. A nil pos leaves that actor out of the world.
+func reactState(t *testing.T, reactorPos, initiatorPos *types.Pos, feats ...*stubReaction) (*state.State, Ctx, types.ActorID, types.ActorID) {
+	t.Helper()
+	fac, s := newTestState(t)
+	b := dummies.Actor().HP(20).Stats(types.Stats{Str: 10, Dex: 10})
+	for _, f := range feats {
+		b.Feature(f)
+	}
+	reactor, err := b.Build(fac)
+	if err != nil {
+		t.Fatalf("Build reactor: %v", err)
+	}
+	initiator, err := dummies.Actor().HP(20).Stats(types.Stats{Str: 10, Dex: 10}).Build(fac)
+	if err != nil {
+		t.Fatalf("Build initiator: %v", err)
+	}
+	for _, p := range []struct {
+		a   *state.Actor
+		pos *types.Pos
+	}{{reactor, reactorPos}, {initiator, initiatorPos}} {
+		if err := s.AddActor(p.a); err != nil {
+			t.Fatalf("AddActor: %v", err)
+		}
+		if p.pos != nil {
+			if err := s.World.PlaceActor(p.a.ID(), *p.pos); err != nil {
+				t.Fatalf("PlaceActor: %v", err)
+			}
+		}
+	}
+	return s, stateCtx(s, testutil.FixedRNGVal{Val: 20}), reactor.ID(), initiator.ID()
+}
+
+func pos(x, y int) *types.Pos { return &types.Pos{X: x, Y: y} }
+
+// Positions for an Opportunity Attack: the initiator moves from (2,1), adjacent
+// to the reactor at (1,1), to (3,1), out of reach.
+var (
+	oaReactorPos   = pos(1, 1)
+	oaInitiatorPos = pos(3, 1)
+	oaFromPos      = types.Pos{X: 2, Y: 1}
+)
 
 func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
-	ctx := makeReactCtx(map[types.ActorID]*testutil.Actor{}, world.NewSimpleWorld())
-	_, err := ResolveReactIntent(ctx, intent.IntentReact{
+	_, s := newTestState(t)
+	_, err := ResolveReactIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentReact{
 		ReactorActorID:   1,
 		InitiatorActorID: 2,
 	})
@@ -45,16 +85,11 @@ func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
 }
 
 func TestResolveReactIntent_InitiatorNotFound(t *testing.T) {
-	reactorID := types.ActorID(1)
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{
-			reactorID: testutil.NewMockActor(reactorID),
-		},
-		world.NewSimpleWorld(),
-	)
-	_, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: 2,
+	fac, s := newTestState(t)
+	reactor := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 1, Y: 1})
+	_, err := ResolveReactIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentReact{
+		ReactorActorID:   reactor.ID(),
+		InitiatorActorID: reactor.ID() + 1000,
 	})
 	if err == nil {
 		t.Error("expected error when initiator not found")
@@ -62,15 +97,7 @@ func TestResolveReactIntent_InitiatorNotFound(t *testing.T) {
 }
 
 func TestResolveReactIntent_ReactorPosNotFound(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{
-			reactorID:   testutil.NewMockActor(reactorID),
-			initiatorID: testutil.NewMockActor(initiatorID),
-		},
-		world.NewSimpleWorld(), // neither actor placed
-	)
+	_, ctx, reactorID, initiatorID := reactState(t, nil, nil)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
@@ -81,18 +108,7 @@ func TestResolveReactIntent_ReactorPosNotFound(t *testing.T) {
 }
 
 func TestResolveReactIntent_InitiatorPosNotFound(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	w := world.NewSimpleWorld()
-	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
-	// initiatorID intentionally not placed
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{
-			reactorID:   testutil.NewMockActor(reactorID),
-			initiatorID: testutil.NewMockActor(initiatorID),
-		},
-		w,
-	)
+	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), nil)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
@@ -102,83 +118,75 @@ func TestResolveReactIntent_InitiatorPosNotFound(t *testing.T) {
 	}
 }
 
-func TestResolveReactIntent_NoHooks_ReturnsEmpty(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{
-			reactorID:   testutil.NewMockActor(reactorID),
-			initiatorID: testutil.NewMockActor(initiatorID),
-		},
-		bothInWorld(reactorID, initiatorID),
-	)
+// TestResolveReactIntent_NoReactionApplies verifies a move that stays in reach
+// produces no events: the reactor's Opportunity Attack can't react.
+func TestResolveReactIntent_NoReactionApplies(t *testing.T) {
+	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1))
 
 	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
+		Trigger:          types.TriggerAfterMove,
+		InitiatorFromPos: types.Pos{X: 2, Y: 2},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(evts) != 0 {
-		t.Errorf("expected 0 events with no reaction hooks, got %d", len(evts))
+		t.Errorf("expected 0 events, got %d: %v", len(evts), evts)
 	}
 }
 
-// stubReaction is a local test-only implementation of hooks.Reaction.
-type stubReaction struct {
-	id     types.FeatureInstanceID
-	spec   hooks.ReactionSpec
-	result hooks.ReactionResult
-	err    error
-}
+// TestResolveReactIntent_OpportunityAttack verifies the reactor's real
+// Opportunity Attack fires when the initiator leaves its reach.
+func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 
-func (s *stubReaction) ID() types.FeatureInstanceID      { return s.id }
-func (s *stubReaction) ReactionSpec() hooks.ReactionSpec { return s.spec }
-func (s *stubReaction) React(_ *hooks.ReactionCtx) (hooks.ReactionResult, error) {
-	return s.result, s.err
+	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
+		ReactorActorID:   reactorID,
+		InitiatorActorID: initiatorID,
+		Trigger:          types.TriggerAfterMove,
+		InitiatorFromPos: oaFromPos,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var attacked, spentReaction bool
+	for _, e := range evts {
+		switch ev := e.(type) {
+		case events.Attack:
+			attacked = ev.AttackerID == reactorID && ev.DefenderID == initiatorID
+		case events.TurnBudgetSpent:
+			if ev.ActorID == reactorID && ev.Cost == types.CostReaction {
+				spentReaction = true
+			}
+		}
+	}
+	if !attacked {
+		t.Errorf("want an Attack from the reactor on the initiator, got %v", evts)
+	}
+	if !spentReaction {
+		t.Errorf("want the reactor's reaction spent, got %v", evts)
+	}
 }
 
 func TestResolveReactIntent_HookReturnsError(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	reactor := testutil.NewMockActor(reactorID)
-	reactor.WithFeature(&stubReaction{err: errors.New("hook failed")})
+	stub := newStubReaction("test.react.error")
+	stub.err = errHook
+	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), stub)
 
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{reactorID: reactor, initiatorID: testutil.NewMockActor(initiatorID)},
-		bothInWorld(reactorID, initiatorID),
-	)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
 		Trigger:          types.TriggerAfterMove,
 	})
-	if err == nil {
-		t.Error("expected error when hook returns error")
-	}
-}
-
-// positionsForOA sets up positions so CanReact returns true for TriggerAfterMove:
-// reactor at (1,1), initiator moves FROM (2,1) [adjacent] TO (3,1) [not adjacent].
-func positionsForOA(reactorID, initiatorID types.ActorID) (*world.World, types.Pos) {
-	w := world.NewSimpleWorld()
-	_ = w.PlaceActor(reactorID, types.Pos{X: 1, Y: 1})
-	_ = w.PlaceActor(initiatorID, types.Pos{X: 3, Y: 1})
-	return w, types.Pos{X: 2, Y: 1} // initiatorFromPos
+	wantHookErr(t, err)
 }
 
 func TestResolveReactIntent_CannotReact_Skips(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	reactor := testutil.NewMockActor(reactorID)
 	// Hook doesn't cancel, but TriggerAfterAttack → CanReact returns false.
-	reactor.WithFeature(&stubReaction{result: hooks.ReactionResult{Cancel: false}})
+	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), newStubReaction("test.react.cannot"))
 
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{reactorID: reactor, initiatorID: testutil.NewMockActor(initiatorID)},
-		bothInWorld(reactorID, initiatorID),
-	)
 	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
@@ -193,44 +201,42 @@ func TestResolveReactIntent_CannotReact_Skips(t *testing.T) {
 }
 
 func TestResolveReactIntent_Negate(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	reactor := testutil.NewMockActor(reactorID)
-	reactor.WithFeature(&stubReaction{result: hooks.ReactionResult{Negate: true, NegateReason: "shield"}})
+	stub := newStubReaction("test.react.negate")
+	stub.result = hooks.ReactionResult{Negate: true, NegateReason: "shield"}
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
 
-	positions, fromPos := positionsForOA(reactorID, initiatorID)
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{reactorID: reactor, initiatorID: testutil.NewMockActor(initiatorID)},
-		positions,
-	)
 	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
 		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: fromPos,
+		InitiatorFromPos: oaFromPos,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(evts) == 0 {
-		t.Error("expected Negate and TurnBudgetSpent events")
+	var negated bool
+	for _, e := range evts {
+		if _, ok := e.(events.Negate); ok {
+			negated = true
+		}
+	}
+	if !negated {
+		t.Errorf("expected a Negate event, got %v", evts)
 	}
 }
 
+// TestResolveReactIntent_HookCancels verifies a cancelling hook adds nothing.
+// The move stays in reach, so Opportunity Attack doesn't fire either.
 func TestResolveReactIntent_HookCancels(t *testing.T) {
-	reactorID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	reactor := testutil.NewMockActor(reactorID)
-	reactor.WithFeature(&stubReaction{result: hooks.ReactionResult{Cancel: true}})
+	stub := newStubReaction("test.react.cancel")
+	stub.result = hooks.ReactionResult{Cancel: true}
+	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), stub)
 
-	ctx := makeReactCtx(
-		map[types.ActorID]*testutil.Actor{reactorID: reactor, initiatorID: testutil.NewMockActor(initiatorID)},
-		bothInWorld(reactorID, initiatorID),
-	)
 	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:   reactorID,
 		InitiatorActorID: initiatorID,
 		Trigger:          types.TriggerAfterMove,
+		InitiatorFromPos: types.Pos{X: 2, Y: 2},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

@@ -38,6 +38,22 @@ func (r *Registry) RegisterFactory(t types.ItemKey, f Factory) error {
 	return nil
 }
 
+// RegisterTemplate registers a factory for a plain item (no weapon or armor
+// spec) under tmpl.Key. Saved params are applied over a fresh item.
+func (r *Registry) RegisterTemplate(tmpl types.ItemTemplate) error {
+	if tmpl.Weapon != nil || tmpl.Armor != nil {
+		return fmt.Errorf("item template %v has a weapon or armor spec; register it with its own factory", tmpl.Key)
+	}
+	return r.RegisterFactory(tmpl.Key, func(params map[string]any, _ Ctx) (types.Item, error) {
+		i, err := NewItem(tmpl)
+		if err != nil {
+			return nil, err
+		}
+		types.ApplyParams(i.ToParams(), params)
+		return i, nil
+	})
+}
+
 func (r *Registry) NewWithParams(t types.ItemKey, params map[string]any, ctx Ctx) (types.Item, error) {
 	factory, ok := r.byFactory[t]
 	if !ok {
