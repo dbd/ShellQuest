@@ -66,6 +66,7 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 			SourceFeatureID: i.FeatureInstanceID,
 			EffectType:      eff.EffectType,
 			ClassKey:        eff.ClassKey,
+			Duration:        eff.Duration,
 		})
 	}
 	for _, heal := range result.HealIntent {

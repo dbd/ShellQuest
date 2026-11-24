@@ -13,7 +13,7 @@ type Intent interface {
 type IntentEffect struct {
 	TargetActorID types.ActorID
 	EffectType    types.EffectType
-	Duration      int                     // turns (-1 for indefinite)
+	Duration      types.Duration          // turns (-1 for indefinite)
 	Source        types.FeatureInstanceID // types.FeatureInstanceID as uint64
 	ClassKey      types.ClassKey
 	Params        map[string]any

@@ -120,7 +120,7 @@ func (f *Rage) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult, error
 			{
 				TargetActorID: ctx.Actor.ID(),
 				EffectType:    types.EffectRaging,
-				Duration:      1,
+				Duration:      types.DurationIndefinite,
 				Source:        f.id,
 				ClassKey:      f.classKey,
 				Params:        nil,

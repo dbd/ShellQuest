@@ -110,7 +110,7 @@ func (f *RecklessAttack) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationRes
 			{
 				TargetActorID: ctx.Actor.ID(),
 				EffectType:    types.EffectRecklessAttacking,
-				Duration:      1,
+				Duration:      types.DurationInstaneous,
 				Source:        f.id,
 				ClassKey:      f.classKey,
 				Params:        nil,
