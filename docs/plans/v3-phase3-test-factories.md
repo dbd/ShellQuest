@@ -77,7 +77,13 @@ a missing actor returns the resolver's not-found error, not `ErrUnknownIntent`).
 
 Tests pass: behavior unchanged.
 
-## Step 2 — `internal/testutil/dummies`: typed actor builder
+## Step 2 — `internal/testutil/dummies`: typed actor builder ✅ Done
+
+As built: `Feature(f)` always registers `f.Type()` and fails `Build` on any already
+registered key (the registry can't compare factories), and the stub's own `ID()` goes into
+its `FeatureSpec`. `Build` deep-copies the class map (resource pools, spell lists) so two
+builds from one builder share nothing. `CR` was added for the presets. `dummies.NewActor`
+had no callers and was deleted.
 
 ```go
 b := dummies.Actor().
@@ -100,14 +106,13 @@ actor, err := b.Build(fac)
     `Feature(f feature.Feature)` for stubs
 - `ResourceUsed` writes `ClassProgress.Resources[key].Used`. `grantClassLevel` sets `Uses`
   and never touches `Used` (Phase 1 Step 3), so the spent count survives `NewActor`.
-- `Feature(f)` at `Build`: if `fac.FeatureRegistry` has no factory for `f.Type()`, register
-  one that returns `f`. Then add `feature.FeatureSpec{Type: f.Type()}` to the `features`
-  param. A key already registered to a different factory is a `Build` error, so each stub
-  in a test needs its own `FeatureKey`. Saved features are restored before `NewActor` adds
+- `Feature(f)` at `Build`: register a factory for `f.Type()` on `fac.FeatureRegistry` that
+  returns `f`, then add `feature.FeatureSpec{Type: f.Type(), ID: f.ID()}` to the `features`
+  param. A key that is already registered is a `Build` error, so each stub in a test needs
+  its own `FeatureKey`. Saved features are restored before `NewActor` adds
   its defaults, so stubs dispatch before Opportunity Attack.
 - `Build(fac *state.Factory) (*state.Actor, error)`.
 - Rewrite `NewWizard`, `NewBarbarian`, `NewFighter` and `NewGoblin` with the builder.
-  `NewActor(factory, params)` stays for the mains.
 
 Tests (`dummies/actors_test.go`):
 - A built Barbarian 3 has Rage with `ClassKey() == ClassBarbarian`, and its Rage pool
