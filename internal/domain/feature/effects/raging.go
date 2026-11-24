@@ -41,11 +41,6 @@ func (f *Raging) Name() string {
 	return "Raging"
 }
 
-// Priority returns execution priority (default)
-func (f *Raging) Priority() int {
-	return 0
-}
-
 // ClassKey returns the class key
 func (f *Raging) ClassKey() types.ClassKey {
 	return f.classKey

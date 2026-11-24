@@ -24,9 +24,6 @@ func TestFeatureArmor_Accessors(t *testing.T) {
 	if f.Name() != "Chain Mail" {
 		t.Errorf("name: expected Chain Mail, got %q", f.Name())
 	}
-	if f.Priority() != 0 {
-		t.Errorf("priority: expected 0, got %d", f.Priority())
-	}
 }
 
 // --- Weapon tests ---
@@ -43,9 +40,6 @@ func TestFeatureWeapon_Accessors(t *testing.T) {
 	}
 	if f.Name() != "Sword" {
 		t.Errorf("name: expected Sword, got %q", f.Name())
-	}
-	if f.Priority() != 0 {
-		t.Errorf("priority: expected 0, got %d", f.Priority())
 	}
 }
 

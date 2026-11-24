@@ -23,9 +23,6 @@ func TestLucky_Identity(t *testing.T) {
 	if lucky.Name() != "Lucky" {
 		t.Errorf("Name: expected Lucky, got %q", lucky.Name())
 	}
-	if lucky.Priority() != 0 {
-		t.Errorf("Priority: expected 0, got %d", lucky.Priority())
-	}
 	if lucky.ID() == 0 {
 		t.Error("ID: expected non-zero instance ID")
 	}

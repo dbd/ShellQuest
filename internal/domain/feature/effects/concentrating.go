@@ -33,11 +33,6 @@ func (f *Concentrating) Name() string {
 	return "Concentrating"
 }
 
-// Priority returns execution priority (default)
-func (f *Concentrating) Priority() int {
-	return 0
-}
-
 func (f *Concentrating) ConcentrationCheck(ctx *hooks.ConcentrationCheckCtx) {
 	ctx.Roll.StatModifier = rules.SavingThrowBonus(ctx.Actor, types.Constitution)
 	ctx.Roll.DC = min(max(ctx.ActualDamage/2, 10), 30)

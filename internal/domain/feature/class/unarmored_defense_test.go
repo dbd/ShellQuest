@@ -23,9 +23,6 @@ func TestUnarmoredDefense_Accessors(t *testing.T) {
 	if f.Name() != "UnarmoredDefense" {
 		t.Errorf("Name: want %q, got %q", "UnarmoredDefense", f.Name())
 	}
-	if f.Priority() != 0 {
-		t.Errorf("Priority: want 0, got %d", f.Priority())
-	}
 	if f.ClassKey() != types.ClassBarbarian {
 		t.Errorf("ClassKey: want ClassBarbarian, got %v", f.ClassKey())
 	}

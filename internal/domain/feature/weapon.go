@@ -38,11 +38,6 @@ func (f *Weapon) Name() string {
 	return f.weapon.Name()
 }
 
-// Priority returns execution priority (default)
-func (f *Weapon) Priority() int {
-	return 0
-}
-
 // ToParams exposes only the id; weapon features are re-derived from the
 // actor's equipment rather than saved.
 func (f *Weapon) ToParams() types.Params {

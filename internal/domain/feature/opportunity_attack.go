@@ -33,11 +33,6 @@ func (f *OpportunityAttack) Name() string {
 	return "Opportunity Attack"
 }
 
-// Priority returns execution priority (default)
-func (f *OpportunityAttack) Priority() int {
-	return 0
-}
-
 // ReactionSpec returns details for a reaction
 func (f *OpportunityAttack) ReactionSpec() hooks.ReactionSpec {
 	return hooks.ReactionSpec{

@@ -29,9 +29,6 @@ func TestConcentrating_BasicAccessors(t *testing.T) {
 	if f.Name() != "Concentrating" {
 		t.Errorf("name: expected Concentrating, got %q", f.Name())
 	}
-	if f.Priority() != 0 {
-		t.Errorf("priority: expected 0, got %d", f.Priority())
-	}
 }
 
 func TestConcentrating_SavePass(t *testing.T) {

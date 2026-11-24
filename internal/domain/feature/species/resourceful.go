@@ -18,7 +18,6 @@ func NewResourceful(ctx feature.Ctx) feature.Feature {
 func (f *Resourceful) Type() types.FeatureKey      { return types.FeatureResourceful }
 func (f *Resourceful) ID() types.FeatureInstanceID { return f.id }
 func (f *Resourceful) Name() string                { return "Resourceful" }
-func (f *Resourceful) Priority() int               { return 0 }
 
 func (f *Resourceful) OnRest(ctx *hooks.RestCtx) error {
 	if ctx.LongRest {

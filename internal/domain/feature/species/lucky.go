@@ -33,11 +33,6 @@ func (f *Lucky) Name() string {
 	return "Lucky"
 }
 
-// Priority returns execution priority (default)
-func (f *Lucky) Priority() int {
-	return 0
-}
-
 func (f *Lucky) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
 	return func(rctx *roll.Context) {
 		if rctx.RollerID != f.actorID {

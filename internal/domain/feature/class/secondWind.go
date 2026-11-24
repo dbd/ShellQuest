@@ -41,11 +41,6 @@ func (f *SecondWind) Name() string {
 	return "Second Wind"
 }
 
-// Priority returns execution priority (default)
-func (f *SecondWind) Priority() int {
-	return 0
-}
-
 // ClassKey returns the class key
 func (f *SecondWind) ClassKey() types.ClassKey {
 	return f.classKey

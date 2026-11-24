@@ -18,7 +18,6 @@ type LevelUpAvailable struct {
 func (f *LevelUpAvailable) ID() types.FeatureInstanceID { return f.id }
 func (f *LevelUpAvailable) Type() types.FeatureKey      { return types.FeatureLevelUpAvailable }
 func (f *LevelUpAvailable) Name() string                { return "Level Up Available" }
-func (f *LevelUpAvailable) Priority() int               { return 0 }
 
 func (f *LevelUpAvailable) ToParams() types.Params {
 	idSet := func(v any) {
