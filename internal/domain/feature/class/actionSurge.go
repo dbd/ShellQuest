@@ -6,18 +6,16 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// ActionSurge implements the Barbarian's ActionSurge class feature
+// ActionSurge implements the Fighter's ActionSurge class feature. Uses are
+// tracked in the actor's ResourceActionSurge pool.
 type ActionSurge struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
-
-	// State
-	used int
-	uses int
 }
 
 // NewActionSurge creates a new ActionSurge feature instance
@@ -74,18 +72,6 @@ func (f *ActionSurge) ToParams() types.Params {
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
 		},
-		"used": {
-			Default: 0,
-			Hint:    types.HintInt,
-			Get:     func() any { return f.used },
-			Set:     func(v any) { f.used = v.(int) },
-		},
-		"uses": {
-			Default: 0,
-			Hint:    types.HintInt,
-			Get:     func() any { return f.uses },
-			Set:     func(v any) { f.uses = v.(int) },
-		},
 	}
 
 	return params
@@ -116,8 +102,11 @@ func (f *ActionSurge) Cost() types.ActionCost {
 
 // CanActivate returns an error if no ActionSurge uses remain.
 func (f *ActionSurge) CanActivate(ctx *hooks.ActivationCtx) error {
-	// Check uses remaining
-	if f.used >= f.uses {
+	r := ctx.Actor.GetResource(types.ResourceActionSurge)
+	if r == nil {
+		return fmt.Errorf("action surge: resource not found")
+	}
+	if r.Used >= r.Uses {
 		return fmt.Errorf("action surge: no uses remaining")
 	}
 	return nil
@@ -141,18 +130,21 @@ func (f *ActionSurge) Activate(ctx *hooks.ActivationCtx) (hooks.ActivationResult
 	return result, nil
 }
 
-// OnRest refreshes action surge uses after a rest, based on barbarian class level.
+// OnRest refreshes action surge uses after a short or long rest, based on class level.
 func (f *ActionSurge) OnRest(ctx *hooks.RestCtx) error {
-	cl := ctx.Actor.ClassLevel(f.classKey)
-	f.uses = 1
-	if cl >= 17 {
-		f.uses = 2
+	r := ctx.Actor.GetResource(types.ResourceActionSurge)
+	if r == nil {
+		return fmt.Errorf("action surge: resource not found")
 	}
-	f.used = 0
+	r.Uses = rules.ResourceCapacity(types.ResourceActionSurge, ctx.Actor.ClassLevel(f.classKey))
+	r.Used = 0
 	return nil
 }
 
-// Use decrements remaining action surge uses after activation.
+// Use spends an action surge use after activation.
 func (f *ActionSurge) Use(ctx *hooks.UseCtx) {
-	f.used += 1
+	r := ctx.Actor.GetResource(types.ResourceActionSurge)
+	if r != nil {
+		r.Used++
+	}
 }

@@ -11,7 +11,7 @@ func Fighter() ClassSpec {
 		Name:           "Fighter",
 		HitDie:         dice.D10,
 		PrimaryAbility: types.Strength,
-		Resources:      []types.ResourceKey{types.ResourceSecondWind},
+		Resources:      []types.ResourceKey{types.ResourceSecondWind, types.ResourceActionSurge},
 		GrantedProficiency: types.Tags{
 			types.WeaponCategorySimple:    true,
 			types.WeaponCategoryMartial:   true,
@@ -25,9 +25,9 @@ func Fighter() ClassSpec {
 			{
 				Level: 1,
 				GrantFeatures: []types.FeatureKey{
-					types.FeatureFightingStyle,
+					// types.FeatureFightingStyle,
 					types.FeatureSecondWind,
-					types.FeatureWeaponMastery,
+					// types.FeatureWeaponMastery,
 				},
 			},
 			{
@@ -40,7 +40,7 @@ func Fighter() ClassSpec {
 			{
 				Level: 3,
 				GrantFeatures: []types.FeatureKey{
-					types.FeatureFighterSubclass,
+					// types.FeatureFighterSubclass,
 				},
 			},
 		},

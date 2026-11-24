@@ -11,7 +11,7 @@ func Criminal() BackgroundSpec {
 			types.Constitution,
 			types.Intelligence,
 		},
-		GrantFeatures: []types.FeatureKey{types.FeatureAlert},
+		// GrantFeatures: []types.FeatureKey{types.FeatureAlert},
 		Proficiencies: types.Tags{
 			types.SkillSleightOfHand: true,
 			types.SkillStealth:       true,

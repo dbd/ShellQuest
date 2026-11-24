@@ -41,6 +41,22 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if missingUnarmedStrike && a.equipment.Weapon == nil && w != nil {
 		equipItem(a, w.ID())
 	}
+	grantFeature := func(key types.FeatureKey, params map[string]any, ctx feature.Ctx) {
+		if a.features.HasType(key) {
+			return
+		}
+		if f.FeatureRegistry == nil {
+			err = utils.WrapError(err, fmt.Errorf("factory missing feature registry: cannot grant %v", key))
+			return
+		}
+		feat, er := f.FeatureRegistry.NewWithParams(key, params, ctx)
+		if er != nil {
+			err = utils.WrapError(err, er)
+			return
+		}
+		a.addFeature(feat)
+	}
+
 	for ck, cp := range a.classes {
 		cspec, ok := registry.GlobalRegistry.Classes.Get(ck)
 		if !ok {
@@ -48,26 +64,17 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 		}
 		for level := 1; level <= cp.Level; level++ {
 			for _, gf := range grantClassLevel(a, cspec, level) {
-				if f.FeatureRegistry == nil || a.features.HasType(gf.Key) {
-					continue
-				}
-				if feat, er := f.FeatureRegistry.NewWithParams(gf.Key, gf.Params, feature.Ctx{OwnerID: a.ID(), ClassKey: gf.ClassKey}); er == nil {
-					a.addFeature(feat)
-				}
+				grantFeature(gf.Key, gf.Params, feature.Ctx{OwnerID: a.ID(), ClassKey: gf.ClassKey})
 			}
 		}
 	}
 
-	if a.species != "" && f.FeatureRegistry != nil {
+	if a.species != "" {
 		if sspec, ok := registry.GlobalRegistry.Species.Get(a.species); ok {
 			for _, grant := range sspec.Features {
 				if grant.Level <= a.TotalLevel() {
 					for _, key := range grant.GrantFeatures {
-						if !a.features.HasType(key) {
-							if feat, er := f.FeatureRegistry.NewWithParams(key, nil, feature.Ctx{OwnerID: a.ID()}); er == nil {
-								a.addFeature(feat)
-							}
-						}
+						grantFeature(key, nil, feature.Ctx{OwnerID: a.ID()})
 					}
 				}
 			}
@@ -98,14 +105,8 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 					GrantedProficiency: bspec.Proficiencies,
 				})
 			}
-			if f.FeatureRegistry != nil {
-				for _, key := range bspec.GrantFeatures {
-					if !a.features.HasType(key) {
-						if feat, er := f.FeatureRegistry.NewWithParams(key, nil, feature.Ctx{OwnerID: a.ID()}); er == nil {
-							a.addFeature(feat)
-						}
-					}
-				}
+			for _, key := range bspec.GrantFeatures {
+				grantFeature(key, nil, feature.Ctx{OwnerID: a.ID()})
 			}
 		}
 	}

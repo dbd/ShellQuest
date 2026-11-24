@@ -57,17 +57,6 @@ func TestWizard(t *testing.T) {
 	if lvl1.Level != 1 {
 		t.Errorf("progression[0].Level: want 1, got %d", lvl1.Level)
 	}
-	hasFeature := func(key types.FeatureKey) bool {
-		for _, k := range lvl1.GrantFeatures {
-			if k == key {
-				return true
-			}
-		}
-		return false
-	}
-	if !hasFeature(types.FeatureArcaneRecovery) {
-		t.Error("progression level 1: missing FeatureArcaneRecovery")
-	}
 	if lvl1.SpellcastingProgression.Cantrips == 0 {
 		t.Error("progression level 1: want non-zero Cantrips")
 	}

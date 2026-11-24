@@ -11,7 +11,7 @@ func Sage() BackgroundSpec {
 			types.Intelligence,
 			types.Wisdom,
 		},
-		GrantFeatures: []types.FeatureKey{types.FeatureMagicInitiateWizard},
+		// GrantFeatures: []types.FeatureKey{types.FeatureMagicInitiateWizard},
 		Proficiencies: types.Tags{
 			types.SkillArcana:              true,
 			types.SkillHistory:             true,

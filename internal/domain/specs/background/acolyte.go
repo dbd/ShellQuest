@@ -11,7 +11,7 @@ func Acolyte() BackgroundSpec {
 			types.Wisdom,
 			types.Charisma,
 		},
-		GrantFeatures: []types.FeatureKey{types.FeatureMagicInitiateCleric},
+		// GrantFeatures: []types.FeatureKey{types.FeatureMagicInitiateCleric},
 		Proficiencies: types.Tags{
 			types.SkillInsight:             true,
 			types.SkillReligion:            true,

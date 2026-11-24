@@ -61,8 +61,9 @@ type PreparedSpellEntry struct {
 type ResourceKey string
 
 const (
-	ResourceSecondWind ResourceKey = "resource.second_wind"
-	ResourceRage       ResourceKey = "resource.rage"
+	ResourceSecondWind  ResourceKey = "resource.second_wind"
+	ResourceRage        ResourceKey = "resource.rage"
+	ResourceActionSurge ResourceKey = "resource.action_surge"
 )
 
 type Resource struct {
