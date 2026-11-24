@@ -38,7 +38,7 @@ func Fighter() ClassSpec {
 				},
 			},
 			{
-				Level: 3,
+				Level:         3,
 				GrantFeatures: []types.FeatureKey{
 					// types.FeatureFighterSubclass,
 				},
