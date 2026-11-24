@@ -87,6 +87,17 @@ func (a *Actor) Features() []feature.Feature {
 	return a.features.All()
 }
 
+// Hooks returns a fresh slice of the actor's features for hooks.Of. The slice is a
+// copy so callers never hold the manager's storage, which Remove shifts in place.
+func (a *Actor) Hooks() []hooks.Feature {
+	all := a.features.All()
+	out := make([]hooks.Feature, 0, len(all))
+	for _, f := range all {
+		out = append(out, f)
+	}
+	return out
+}
+
 func (a *Actor) Effects() []*types.Effect {
 	return a.effects.All()
 }
