@@ -134,6 +134,41 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 	}
 }
 
+func TestSaveLoadPreservesRNG(t *testing.T) {
+	s, _ := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10})
+	const seed = uint64(12345)
+	rng := rand.NewSeeded(seed)
+	g := game.NewGame(game.Config{RNG: rng, Seed: seed}, s)
+	for range 7 {
+		rng.Roll(20)
+	}
+
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, types.FlattenParams(g.ToParams()), savedata.IDCounters{}, path); err != nil {
+		t.Fatalf("SaveState: %v", err)
+	}
+	sf, err := save.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s2, gameParams, err := save.Reconstruct(sf, fac)
+	if err != nil {
+		t.Fatalf("Reconstruct: %v", err)
+	}
+	rng2 := rand.NewSeeded(seed)
+	game.NewGame(game.Config{RNG: rng2, Seed: seed, Params: gameParams}, s2)
+
+	for i := range 10 {
+		if want, got := rng.Roll(20), rng2.Roll(20); want != got {
+			t.Fatalf("roll %d after load: want %d, got %d", i, want, got)
+		}
+	}
+}
+
 // newSavedActor creates an actor through a fresh factory and adds it to a new state.
 func newSavedActor(t *testing.T, params map[string]any) (*state.State, *state.Actor) {
 	t.Helper()

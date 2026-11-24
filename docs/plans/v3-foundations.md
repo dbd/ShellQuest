@@ -64,7 +64,7 @@ wrong, bump `savedata.CurrentVersion` instead of writing a migration.
 | Class grants never pass a class key; Second Wind / Tactical Mind default to bogus `"class.SecondWind"` / `"class.TacticalMind"`, so `ClassLevel()` returns 0 | `state/reduce_progression.go:57`, feature `ToParams` defaults | Phase 1, Step 2 ✅ |
 | `reduceClassLevelGained` never initializes the class's `Resources`, so a Fighter who levels into the class has no Second Wind pool | `state/reduce_progression.go` | Phase 1, Step 3 ✅ |
 | Load relied on rerunning grants because stateless features and equipment weren't saved or restored | `state/actor_factory.go`, `state/actor.go`, `adapters/save/save.go` | Phase 1, Step 4 ✅ |
-| Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `savedata` | Phase 1, Step 5 |
+| Game RNG state not saved (only the seed), so dice restart from the seed after load | `rand/rand.go`, `game/game.go` | Phase 1, Step 5 ✅ |
 | `CommandSave` runs on the `eventLoop` goroutine and reads live state mid-`processEvents` | `game/server.go` | Phase 1, Step 6 |
 | Actor forwards 22 hook accessors; `testutil` mirrors them (16 + 19) | `state/actor.go`, `testutil/actor.go`, `testutil/managers.go` | Phase 2 |
 | `Raging.targeted/attacked` saved but never written; `Dispel` reads server-built flags + unsaved `LastTargeterID` | `feature/effects/raging.go`, `game/server.go:373` | Phase 4 |
@@ -80,7 +80,7 @@ phase lands. Only Phase 1 is detailed below.
 
 | Phase | Review point | Goal | Exit criteria |
 |---|---|---|---|
-| 1 | 1 (structure), 2 | Fix feature construction (fresh instances, class key, level-up resources); separate create and restore paths; persist RNG state; save on the simulation thread | Two actors have independent feature instances; save → load → next action behaves identically, including RNG |
+| 1 | 1 (structure), 2 | Fix feature construction (fresh instances, class key, level-up resources); save every feature and equipment so loading needs no special path; persist RNG state; save on the simulation thread | Two actors have independent feature instances; save → load → next action behaves identically, including RNG |
 | 2 | 3 | Resolver gets hooks from `feature.Manager` (or a dispatcher), not actor forwarding methods | Adding a hook touches the hook interface, the manager, and the dispatch site only |
 | 3 | 6 | Tests build small real states via factories; trim `testutil.Actor` / mock managers to what's still needed | Resolver tests for attack/activate/reaction use `state.Factory`; mock actor no longer mirrors hook accessors |
 | 4 | 5 | Owned-state rules written down and applied: spend close to the consumer; one mutation path per piece of state. Rage maintenance: add `UsedOpportunityAttack bool` to `hooks.TurnCtx`; in `resolve/turn.go` move the `DispelHooks` loop above the `OnTurnEndHooks` loop so `Dispel` reads turn flags before `OnTurnEnd` resets them (safe today: nothing implements `OnTurnEnd`). Opportunity Attack gets a `used bool` field (saved via its `ToParams`), set when the reaction attack is made, cleared in its `OnTurnEnd`. `ResolveEndTurnIntent` fills the field from it (via a small interface on the feature, or an actor field). `Raging.Dispel` checks `UsedAttack \|\| UsedOpportunityAttack`. Exact Rage maintenance conditions (forced save, Bonus-Action extension, being attacked) are an implementation detail settled against SRD 5.2.1 when Phase 4 is planned | Rage maintained by an attack on its own turn and by an opportunity attack on an enemy's turn; Rage ends otherwise; same results after save/load mid-rage; README Invariant 1 rewritten |
@@ -218,22 +218,24 @@ the weapon slot stays empty, no weapon feature, and Unarmed Strike still in inve
 `TestNewActor_WithEquipment` now asserts the weapon feature and granted-feature reference;
 `TestNewActor_EquipmentNotInInventory_LeavesSlotEmpty` covers a dangling equipment ID.
 
-## Step 5 — `internal/rand/rand.go`, `internal/savedata`, `internal/adapters/save`: persist RNG state
+## Step 5 — `internal/rand/rand.go`, `internal/game/game.go`: persist RNG state ✅ Done
 
-Today only `rng_seed` is saved, so the dice sequence restarts from the seed after a load.
+Before this step only `rng_seed` was saved, so the dice sequence restarted from the seed
+after a load.
 
-- `rand.Standard`: keep the `*random.PCG` alongside `src`. Add `MarshalState() ([]byte, error)`
-  and `RestoreState([]byte) error`, delegating to `PCG.MarshalBinary` / `UnmarshalBinary`.
-  Add both to the `rand.RNG` interface used by `game` (`Fixed` returns its index).
-- `savedata.SaveFile`: add `RNG []byte \`json:"rng,omitempty"\``.
-- `save.SaveState` takes the RNG state; the caller in `game/server.go` passes it.
-  `cmd/spsq` and `cmd/espsq` call `RestoreState` after `game.NewGame` when `sf.RNG` is set.
+- `rand.Standard` keeps the `*random.PCG` alongside `src`. `MarshalState() ([]byte, error)`
+  and `RestoreState([]byte) error` delegate to `PCG.MarshalBinary` / `UnmarshalBinary`.
+  Both are on the `rand.RNG` interface; `Fixed` saves its index as 8 bytes.
+- The state lives in the game block, not a separate `SaveFile` field: `Game.ToParams()`
+  has `rng_state`, a hex string (a `[]byte` would come back from JSON as base64).
+  `Get` marshals `g.rng`; `Set` restores it and skips an empty string. `NewGame` sets
+  `g.rng` before applying `cfg.Params`, and both mains already pass the loaded game
+  params, so `SaveState`, `server.go`, `savedata` and the mains are unchanged.
+- A save without `rng_state` falls back to the seed as before.
 
-Test: extend `TestLoadRoundtrip_Snapshot` (or add `TestSaveLoadPreservesBehavior`): after
-reconstructing, run the same next intent on the original and restored games and assert
-identical event slices.
-
-Tests pass: additive field; a save without `rng` falls back to the seed as today.
+Test: `TestSaveLoadPreservesRNG`: advance a seeded RNG, save and reconstruct, build a game
+with a fresh RNG from the same seed plus the loaded params, and assert the next 10 rolls
+match the original.
 
 ## Step 6 — `internal/game/server.go`: take saves on the simulation thread at action boundaries
 
@@ -282,7 +284,7 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 | 4 | `internal/domain/state/reduce_item.go` | `equipItem` extracted from `reduceEquipItem` |
 | 4 | `internal/domain/feature/feature.go`, `manager.go`, `actor.go` | `Feature` embeds `Saveable`; save all features except weapon/armor |
 | 4 | `internal/adapters/save/save.go` | fix `Weapon`/`Armor` equipment decode keys |
-| 5 | `internal/rand/rand.go`, `internal/savedata/savedata.go`, `cmd/{spsq,espsq}/main.go` | RNG state saved and restored |
+| 5 | `internal/rand/rand.go`, `internal/game/game.go` | RNG `MarshalState`/`RestoreState`; `rng_state` game param |
 | 6 | `internal/game/server.go` | queue `CommandSave`; `saveNow` on the turn loop |
 | 7 | `docs/README.md`, `docs/pkg-{save,feature,state}.md` | document the changes |
 
@@ -291,8 +293,8 @@ Tests pass: the save output is unchanged; only the thread and timing change.
 - `make test` passes after every step.
 - `make build` compiles clean.
 - New tests: distinct instances (Step 1), class key (Step 2), resources on level-up (Step 3),
-  restore does not rerun grants (Step 4), next action identical after load (Step 5), save
+  restore does not rerun grants (Step 4), RNG continues its sequence after load (Step 5), save
   deferred past a pending reaction (Step 6).
 - Manual smoke test: start `spsq` with a Fighter and a Barbarian, use Second Wind once and
   Rage once, save, then restart with `--load`. Second Wind and Rage each show one use spent,
-  saved features keep their IDs, and the Halfling has one Lucky.
+  saved features keep their IDs, and the Human has one Resourceful.

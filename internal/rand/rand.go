@@ -1,6 +1,8 @@
 package rand
 
 import (
+	"encoding/binary"
+	"fmt"
 	random "math/rand/v2"
 )
 
@@ -9,27 +11,44 @@ type RNG interface {
 	Intn(n int) int
 	Roll(sides int) int
 	Seed() uint64
+	MarshalState() ([]byte, error)
+	RestoreState(data []byte) error
 }
 
 // Standard implements RNG using Go's standard random
 type Standard struct {
+	pcg  *random.PCG
 	src  *random.Rand
 	seed uint64
 }
 
 // New creates a new Standard RNG
 func New() *Standard {
+	pcg := random.NewPCG(random.Uint64(), random.Uint64())
 	return &Standard{
-		src: random.New(random.NewPCG(random.Uint64(), random.Uint64())),
+		pcg: pcg,
+		src: random.New(pcg),
 	}
 }
 
 // NewSeeded creates a new Standard RNG with a specific seed
 func NewSeeded(seed uint64) *Standard {
+	pcg := random.NewPCG(seed, seed)
 	return &Standard{
-		src:  random.New(random.NewPCG(seed, seed)),
+		pcg:  pcg,
+		src:  random.New(pcg),
 		seed: seed,
 	}
+}
+
+// MarshalState returns the generator's current position in its sequence.
+func (s *Standard) MarshalState() ([]byte, error) {
+	return s.pcg.MarshalBinary()
+}
+
+// RestoreState moves the generator to a position returned by MarshalState.
+func (s *Standard) RestoreState(data []byte) error {
+	return s.pcg.UnmarshalBinary(data)
 }
 
 // Intn returns a random number in [0,n)
@@ -95,6 +114,20 @@ func (f *Fixed) Roll(sides int) int {
 // Roll returns the next fixed value (clamped to 1..sides)
 func (f *Fixed) Seed() uint64 {
 	return 0
+}
+
+// MarshalState returns the index of the next fixed value.
+func (f *Fixed) MarshalState() ([]byte, error) {
+	return binary.BigEndian.AppendUint64(nil, uint64(f.idx)), nil
+}
+
+// RestoreState sets the index of the next fixed value.
+func (f *Fixed) RestoreState(data []byte) error {
+	if len(data) != 8 {
+		return fmt.Errorf("fixed rng: state must be 8 bytes, got %d", len(data))
+	}
+	f.idx = int(binary.BigEndian.Uint64(data))
+	return nil
 }
 
 func NewUInt64() uint64 {
