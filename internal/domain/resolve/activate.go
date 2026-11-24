@@ -26,9 +26,15 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 		return nil, err
 	}
 
+	budget := actor.TurnBudget()
 	actx := &hooks.ActivationCtx{
 		Actor: actor,
-		RNG:   ctx.RNG,
+		Turn: &hooks.TurnCtx{
+			Actor:        actor,
+			UsedAttack:   budget.AttacksUsed > 0,
+			UsedMovement: budget.MovementUsed > 0,
+		},
+		RNG: ctx.RNG,
 	}
 	if ctrl, ok := ctx.ControllerLookup(actor.ID()); ok {
 		actx.Prompter = ctrl

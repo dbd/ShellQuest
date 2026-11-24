@@ -24,7 +24,9 @@ type Combatant interface {
 
 type Activator interface {
 	types.Classer
+	hooks.TurnActor
 	Stats() types.Stats
+	TurnBudget() types.TurnBudget
 	Hooks() []hooks.Feature
 }
 
