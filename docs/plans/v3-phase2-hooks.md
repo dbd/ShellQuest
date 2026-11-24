@@ -93,7 +93,12 @@ Tests (`hooks/of_test.go`, package `hooks_test`): a mixed provider list returns 
 matching hooks, in order. A feature implementing two hooks appears in both results. An
 empty or nil list returns an empty result.
 
-## Step 2 — `resolve`, `game`, `state`: dispatch through `Of`, delete forwarding and caches
+## Step 2 — `resolve`, `game`, `state`: dispatch through `Of`, delete forwarding and caches ✅ Done
+
+Found during implementation: `hooks.BeforeRoll`, `ModifyRoll` and `AfterRoll` did not
+embed `hooks.Feature`, so they failed the `H Feature` constraint. They now embed it like
+every other hook. All implementers (Lucky, Tactical Mind, Fey Ancestry, Reckless
+Attacking) already had `ID()`.
 
 **Resolve interfaces** (`resolve/resolve.go`). `Combatant`, `Activator`, `Reactor`,
 `Roller` and `TurnEnder` drop their `*Hooks()` / `ConcentrationHook()` methods and gain
