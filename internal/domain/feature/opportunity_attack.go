@@ -11,6 +11,8 @@ type OpportunityAttack struct {
 	id types.FeatureInstanceID
 }
 
+var _ hooks.Reaction = (*OpportunityAttack)(nil)
+
 // NewOpportunityAttack creates a new OpportunityAttack feature instance
 func NewOpportunityAttack() *OpportunityAttack {
 	return &OpportunityAttack{

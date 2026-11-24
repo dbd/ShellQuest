@@ -15,6 +15,8 @@ type TacticalMind struct {
 	actorID types.ActorID
 }
 
+var _ hooks.AfterRoll = (*TacticalMind)(nil)
+
 // NewTacticalMind creates a new TacticalMind feature instance
 func NewTacticalMind(ctx feature.Ctx) feature.Feature {
 	return &TacticalMind{

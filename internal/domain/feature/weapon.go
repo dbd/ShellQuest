@@ -14,6 +14,11 @@ type Weapon struct {
 	weapon items.Weapon
 }
 
+var (
+	_ hooks.BeforeAttack = (*Weapon)(nil)
+	_ hooks.BeforeDamage = (*Weapon)(nil)
+)
+
 // NewWeapon creates a new weapon feature instance
 func NewWeapon(itemID types.ItemInstanceID, weapon items.Weapon) *Weapon {
 	return &Weapon{

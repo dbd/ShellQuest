@@ -17,6 +17,11 @@ type Rage struct {
 	classKey types.ClassKey
 }
 
+var (
+	_ hooks.Activatable = (*Rage)(nil)
+	_ hooks.OnRest      = (*Rage)(nil)
+)
+
 // NewRage creates a new Rage feature instance
 func NewRage(ctx feature.Ctx) feature.Feature {
 	return &Rage{

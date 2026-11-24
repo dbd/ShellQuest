@@ -18,6 +18,12 @@ type Raging struct {
 	attacked bool
 }
 
+var (
+	_ hooks.Dispel                = (*Raging)(nil)
+	_ hooks.ModifyIncomingDamage  = (*Raging)(nil)
+	_ hooks.ModifyAttackingDamage = (*Raging)(nil)
+)
+
 // NewRaging creates a new Raging feature instance
 func NewRaging(ctx feature.Ctx) feature.Feature {
 	return &Raging{

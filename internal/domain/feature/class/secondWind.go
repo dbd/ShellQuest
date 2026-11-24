@@ -18,6 +18,11 @@ type SecondWind struct {
 	classKey types.ClassKey
 }
 
+var (
+	_ hooks.Activatable = (*SecondWind)(nil)
+	_ hooks.OnRest      = (*SecondWind)(nil)
+)
+
 // NewSecondWind creates a new SecondWind feature instance
 func NewSecondWind(ctx feature.Ctx) feature.Feature {
 	return &SecondWind{
