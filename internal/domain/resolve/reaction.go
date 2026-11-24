@@ -50,7 +50,7 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		Sink:             ctx.Sink,
 	}
 	var evts []events.Event
-	for _, h := range reactor.ReactionHooks() {
+	for _, h := range hooks.Of[hooks.Reaction](reactor.Hooks()) {
 		res, err := h.React(&hctx)
 		if err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("failed to react", err))

@@ -8,6 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -344,7 +345,9 @@ func TestRestoreKeepsStatelessFeatures(t *testing.T) {
 	if !ok || ck.ClassKey() != types.ClassBarbarian {
 		t.Errorf("ClassKey: want %v", types.ClassBarbarian)
 	}
-	if len(r.ModifyACHooks()) != len(a.ModifyACHooks()) {
-		t.Errorf("ModifyAC hooks: want %d, got %d", len(a.ModifyACHooks()), len(r.ModifyACHooks()))
+	wantAC := hooks.Of[hooks.ModifyAC](a.Hooks())
+	gotAC := hooks.Of[hooks.ModifyAC](r.Hooks())
+	if len(gotAC) != len(wantAC) {
+		t.Errorf("ModifyAC hooks: want %d, got %d", len(wantAC), len(gotAC))
 	}
 }

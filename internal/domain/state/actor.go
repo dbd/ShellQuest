@@ -270,40 +270,6 @@ func (a *Actor) GetResource(key types.ResourceKey) *types.Resource {
 	return nil
 }
 
-func (a *Actor) BeforeActionHooks() []hooks.BeforeAction { return a.features.BeforeActionHooks() }
-func (a *Actor) AfterActionHooks() []hooks.AfterAction   { return a.features.AfterActionHooks() }
-
-func (a *Actor) BeforeAttackHooks() []hooks.BeforeAttack { return a.features.BeforeAttackHooks() }
-func (a *Actor) OnHitHooks() []hooks.OnHit               { return a.features.OnHitHooks() }
-func (a *Actor) ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage {
-	return a.features.ModifyAttackingDamageHooks()
-}
-func (a *Actor) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
-	return a.features.ModifyIncomingDamageHooks()
-}
-func (a *Actor) BeforeDamageHooks() []hooks.BeforeDamage { return a.features.BeforeDamageHooks() }
-func (a *Actor) AfterDamageHooks() []hooks.AfterDamage   { return a.features.AfterDamageHooks() }
-
-func (a *Actor) OnTurnStartHooks() []hooks.OnTurnStart { return a.features.OnTurnStartHooks() }
-func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd     { return a.features.OnTurnEndHooks() }
-func (a *Actor) ModifyTurnBudgetHooks() []hooks.ModifyTurnBudget {
-	return a.features.ModifyTurnBudgetHooks()
-}
-
-func (a *Actor) BeforeTargetHooks() []hooks.BeforeTarget { return a.features.BeforeTargetHooks() }
-
-func (a *Actor) ActivatablesHooks() []hooks.Activatable { return a.features.ActivatablesHooks() }
-func (a *Actor) ReactionHooks() []hooks.Reaction        { return a.features.ReactionHooks() }
-
-func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll { return a.features.BeforeRollHooks() }
-func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll { return a.features.ModifyRollHooks() }
-func (a *Actor) AfterRollHooks() []hooks.AfterRoll   { return a.features.AfterRollHooks() }
-
-func (a *Actor) ModifyACHooks() []hooks.ModifyAC { return a.features.ModifyACHooks() }
-func (a *Actor) DispelHooks() []hooks.Dispel     { return a.features.DispelHooks() }
-
-func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck { return a.features.ConcentrationHook() }
-
 // Modifiers
 
 func (a *Actor) applyDamage(amount int) {

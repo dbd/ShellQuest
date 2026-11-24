@@ -64,31 +64,13 @@ func (a *Actor) Effects() []*types.Effect {
 	}
 	return a.Effs.All()
 }
-func (a *Actor) ReactionHooks() []hooks.Reaction { return a.Feats.ReactionHooks() }
-func (a *Actor) ModifyACHooks() []hooks.ModifyAC { return a.Feats.ModifyACHooks() }
+func (a *Actor) Hooks() []hooks.Feature { return a.Feats.Hooks() }
 
-func (a *Actor) Equipment() types.ActorEquipment         { return a.Equip }
-func (a *Actor) Inventory() types.Inventory              { return a.Inv }
-func (a *Actor) EquippedArmor() items.Armor              { return a.Armor }
-func (a *Actor) EquippedWeapon() items.Weapon            { return a.Weapon }
-func (a *Actor) EquippedShield() items.Shield            { return a.Shield }
-func (a *Actor) BeforeAttackHooks() []hooks.BeforeAttack { return a.Feats.BeforeAttackHooks() }
-func (a *Actor) OnHitHooks() []hooks.OnHit               { return a.Feats.OnHitHooks() }
-func (a *Actor) BeforeDamageHooks() []hooks.BeforeDamage { return a.Feats.BeforeDamageHooks() }
-func (a *Actor) ActivatablesHooks() []hooks.Activatable  { return a.Feats.ActivatablesHooks() }
-func (a *Actor) ModifyAttackingDamageHooks() []hooks.ModifyAttackingDamage {
-	return a.Feats.ModifyAttackingDamageHooks()
-}
-func (a *Actor) ModifyIncomingDamageHooks() []hooks.ModifyIncomingDamage {
-	return a.Feats.ModifyIncomingDamageHooks()
-}
-func (a *Actor) AfterDamageHooks() []hooks.AfterDamage         { return a.Feats.AfterDamageHooks() }
-func (a *Actor) BeforeRollHooks() []hooks.BeforeRoll           { return a.Feats.BeforeRollHooks() }
-func (a *Actor) AfterRollHooks() []hooks.AfterRoll             { return a.Feats.AfterRollHooks() }
-func (a *Actor) ModifyRollHooks() []hooks.ModifyRoll           { return a.Feats.ModifyRollHooks() }
-func (a *Actor) DispelHooks() []hooks.Dispel                   { return a.Feats.DispelHooks() }
-func (a *Actor) ConcentrationHook() hooks.ConcentrationCheck   { return a.Feats.ConcentrationHook() }
-func (a *Actor) OnTurnEndHooks() []hooks.OnTurnEnd             { return a.Feats.OnTurnEndHooks() }
+func (a *Actor) Equipment() types.ActorEquipment               { return a.Equip }
+func (a *Actor) Inventory() types.Inventory                    { return a.Inv }
+func (a *Actor) EquippedArmor() items.Armor                    { return a.Armor }
+func (a *Actor) EquippedWeapon() items.Weapon                  { return a.Weapon }
+func (a *Actor) EquippedShield() items.Shield                  { return a.Shield }
 func (a *Actor) Groups() []faction.Group                       { return a.FactionGroups }
 func (a *Actor) GetResource(types.ResourceKey) *types.Resource { return a.Resource }
 func (a *Actor) GrantHeroicInspiration()                       {}
@@ -149,7 +131,7 @@ func (a *Actor) WithClasses(c map[types.ClassKey]int) *Actor {
 	return a
 }
 
-func (a *Actor) WithFeature(f any) *Actor {
+func (a *Actor) WithFeature(f hooks.Feature) *Actor {
 	a.Feats.Add(f)
 	return a
 }

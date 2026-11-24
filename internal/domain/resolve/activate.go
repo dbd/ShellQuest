@@ -104,7 +104,7 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 }
 
 func findActivatable(activator Activator, id types.FeatureInstanceID) (feature.Feature, hooks.Activatable, error) {
-	for _, a := range activator.ActivatablesHooks() {
+	for _, a := range hooks.Of[hooks.Activatable](activator.Hooks()) {
 		if a.ID() != id {
 			continue
 		}

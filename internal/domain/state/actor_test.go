@@ -7,7 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// hookFeature is a minimal feature that implements hooks.BeforeAttack for testing hook accessors.
+// hookFeature is a minimal feature that implements hooks.BeforeAttack for testing Hooks().
 type hookFeature struct {
 	id types.FeatureInstanceID
 }
@@ -15,7 +15,6 @@ type hookFeature struct {
 func (f *hookFeature) ID() types.FeatureInstanceID           { return f.id }
 func (f *hookFeature) Type() types.FeatureKey                { return "test.hook" }
 func (f *hookFeature) Name() string                          { return "TestHook" }
-func (f *hookFeature) Priority() int                         { return 0 }
 func (f *hookFeature) ToParams() types.Params                { return nil }
 func (f *hookFeature) BeforeAttack(_ *hooks.AttackCtx) error { return nil }
 
@@ -139,33 +138,23 @@ func TestActor_Effects(t *testing.T) {
 	}
 }
 
-func TestActor_HookAccessors(t *testing.T) {
+func TestActor_Hooks(t *testing.T) {
 	actorID := types.ActorID(1)
 	_, actor := newActorInState(t, actorID, 10)
 
 	stub := &hookFeature{id: types.NewFeatureInstanceID()}
 	actor.addFeature(stub)
 
-	if len(actor.BeforeAttackHooks()) == 0 {
-		t.Error("expected BeforeAttackHooks to return stub")
+	got := hooks.Of[hooks.BeforeAttack](actor.Hooks())
+	if len(got) == 0 || got[len(got)-1].ID() != stub.id {
+		t.Errorf("BeforeAttack hooks: want stub %d last, got %v", stub.id, got)
 	}
 
-	// Smoke-test remaining hook accessors return without panic.
-	_ = actor.BeforeActionHooks()
-	_ = actor.AfterActionHooks()
-	_ = actor.OnHitHooks()
-	_ = actor.ModifyAttackingDamageHooks()
-	_ = actor.ModifyIncomingDamageHooks()
-	_ = actor.BeforeDamageHooks()
-	_ = actor.AfterDamageHooks()
-	_ = actor.OnTurnStartHooks()
-	_ = actor.OnTurnEndHooks()
-	_ = actor.ModifyTurnBudgetHooks()
-	_ = actor.BeforeTargetHooks()
-	_ = actor.ReactionHooks()
-	_ = actor.BeforeRollHooks()
-	_ = actor.ModifyRollHooks()
-	_ = actor.AfterRollHooks()
+	hs := actor.Hooks()
+	hs[0] = nil
+	if actor.Hooks()[0] == nil {
+		t.Error("Hooks() must return a copy, not the manager's storage")
+	}
 }
 
 // TestActor_BadEquipment verifies that EquippedArmor/Weapon return nil when the
