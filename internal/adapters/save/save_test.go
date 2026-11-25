@@ -504,34 +504,63 @@ func TestReconstruct_UnknownTagIsError(t *testing.T) {
 	}
 }
 
+// TestRestoreKeepsArmorInInventory: armor in the inventory comes back with the
+// template it was saved with, so homebrew armor that differs from its
+// registered template keeps its own AC and tags.
 func TestRestoreKeepsArmorInInventory(t *testing.T) {
-	plate, err := items.NewArmor(*armor.TemplatePlate())
-	if err != nil {
-		t.Fatalf("NewArmor: %v", err)
-	}
-	fac, err := state.NewFactory(nil, nil, nil)
-	if err != nil {
-		t.Fatalf("NewFactory: %v", err)
-	}
-	s, err := fac.NewState(state.StateConfig{})
-	if err != nil {
-		t.Fatalf("NewState: %v", err)
-	}
-	a, err := dummies.Actor().HP(10).Inventory(plate).Build(fac)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	if err := s.AddActor(a); err != nil {
-		t.Fatalf("AddActor: %v", err)
-	}
+	homebrew := armor.TemplatePlate()
+	homebrew.Armor.AC = 19
+	homebrew.Armor.Tags = types.Tags{types.ArmorCategoryHeavy: true, types.DamageCold: true}
 
-	r := roundTrip(t, s, a.ID())
-
-	got, ok := items.AsArmor(r.Inventory().GetItem(plate.ID()))
-	if !ok {
-		t.Fatal("plate armor missing from inventory after load")
+	cases := []struct {
+		name string
+		tmpl *types.ItemTemplate
+	}{
+		{"registered", armor.TemplatePlate()},
+		{"homebrew", homebrew},
 	}
-	if got.Category() != types.ArmorCategoryHeavy {
-		t.Errorf("category: want %v, got %v", types.ArmorCategoryHeavy, got.Category())
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			plate, err := items.NewArmor(*tc.tmpl)
+			if err != nil {
+				t.Fatalf("NewArmor: %v", err)
+			}
+			fac, err := state.NewFactory(nil, nil, nil)
+			if err != nil {
+				t.Fatalf("NewFactory: %v", err)
+			}
+			s, err := fac.NewState(state.StateConfig{})
+			if err != nil {
+				t.Fatalf("NewState: %v", err)
+			}
+			a, err := dummies.Actor().HP(10).Inventory(plate).Build(fac)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			if err := s.AddActor(a); err != nil {
+				t.Fatalf("AddActor: %v", err)
+			}
+
+			r := roundTrip(t, s, a.ID())
+
+			got, ok := items.AsArmor(r.Inventory().GetItem(plate.ID()))
+			if !ok {
+				t.Fatal("armor missing from inventory after load")
+			}
+			if got.Category() != tc.tmpl.Armor.Category {
+				t.Errorf("category: want %v, got %v", tc.tmpl.Armor.Category, got.Category())
+			}
+			if got.AC() != tc.tmpl.Armor.AC {
+				t.Errorf("AC: want %d, got %d", tc.tmpl.Armor.AC, got.AC())
+			}
+			if len(got.Tags()) != len(tc.tmpl.Armor.Tags) {
+				t.Errorf("tags: want %v, got %v", tc.tmpl.Armor.Tags, got.Tags())
+			}
+			for tag := range tc.tmpl.Armor.Tags {
+				if !got.Tags().Has(tag) {
+					t.Errorf("tag %v missing after load", tag)
+				}
+			}
+		})
 	}
 }

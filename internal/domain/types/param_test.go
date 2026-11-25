@@ -142,6 +142,30 @@ func TestApplyParams_Tags_NilParams(t *testing.T) {
 	_ = got
 }
 
+func TestApplyParams_ItemTemplate(t *testing.T) {
+	base := ItemTemplate{Key: "base"}
+	cases := []struct {
+		name   string
+		params map[string]any
+		want   ItemKey
+	}{
+		{"saved template replaces it", map[string]any{"spec": ItemTemplate{Key: "saved"}}, "saved"},
+		{"missing keeps it", map[string]any{}, "base"},
+		{"nil params keeps it", nil, "base"},
+		{"wrong type keeps it", map[string]any{"spec": "x"}, "base"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := base
+			p := Params{"spec": {Hint: HintItemTemplate, Get: func() any { return got }, Set: func(v any) { got = v.(ItemTemplate) }}}
+			ApplyParams(p, tc.params)
+			if got.Key != tc.want {
+				t.Errorf("template key = %q, want %q", got.Key, tc.want)
+			}
+		})
+	}
+}
+
 func TestApplyParams_Groups(t *testing.T) {
 	var got []GroupKey
 	p := Params{"groups": {Default: []GroupKey{}, Hint: HintGroups, Get: func() any { return got }, Set: func(v any) { got = v.([]GroupKey) }}}

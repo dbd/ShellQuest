@@ -197,6 +197,11 @@ func ApplyParams(schema Params, params map[string]any) {
 				}
 				param.Set(keys)
 			}
+		case HintItemTemplate:
+			// Without a saved template the item keeps the one it was built from.
+			if v, ok := params[key].(ItemTemplate); ok {
+				param.Set(v)
+			}
 		}
 	}
 

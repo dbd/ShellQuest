@@ -132,6 +132,59 @@ type effectEntry struct {
 	GrantedProficiency []string `json:",omitempty"`
 }
 
+// itemTemplateEntry is a types.ItemTemplate as saved, with the weapon and armor
+// tags written as their keys.
+type itemTemplateEntry struct {
+	types.ItemTemplate
+	Weapon *weaponSpecEntry `json:",omitempty"`
+	Armor  *armorSpecEntry  `json:",omitempty"`
+}
+
+type weaponSpecEntry struct {
+	types.WeaponSpec
+	Tags []string `json:",omitempty"`
+}
+
+type armorSpecEntry struct {
+	types.ArmorSpec
+	Tags []string `json:",omitempty"`
+}
+
+func toItemTemplateEntry(t types.ItemTemplate) itemTemplateEntry {
+	e := itemTemplateEntry{ItemTemplate: t}
+	if t.Weapon != nil {
+		e.Weapon = &weaponSpecEntry{WeaponSpec: *t.Weapon, Tags: tagKeys(t.Weapon.Tags)}
+	}
+	if t.Armor != nil {
+		e.Armor = &armorSpecEntry{ArmorSpec: *t.Armor, Tags: tagKeys(t.Armor.Tags)}
+	}
+	return e
+}
+
+func (e itemTemplateEntry) template() (types.ItemTemplate, error) {
+	t := e.ItemTemplate
+	t.Weapon, t.Armor = nil, nil
+	if e.Weapon != nil {
+		tags, err := tagsFromKeys(e.Weapon.Tags)
+		if err != nil {
+			return types.ItemTemplate{}, fmt.Errorf("weapon: %w", err)
+		}
+		w := e.Weapon.WeaponSpec
+		w.Tags = tags
+		t.Weapon = &w
+	}
+	if e.Armor != nil {
+		tags, err := tagsFromKeys(e.Armor.Tags)
+		if err != nil {
+			return types.ItemTemplate{}, fmt.Errorf("armor: %w", err)
+		}
+		a := e.Armor.ArmorSpec
+		a.Tags = tags
+		t.Armor = &a
+	}
+	return t, nil
+}
+
 // actorToEntry serializes an actor to a SaveFile entry from ToParams().Get().
 // Values that encoding/json can't write, such as types.Tags, are converted here.
 func actorToEntry(a *state.Actor) savedata.ActorEntry {
@@ -146,6 +199,13 @@ func actorToEntry(a *state.Actor) savedata.ActorEntry {
 			entries[i] = effectEntry{Effect: e, GrantedProficiency: tagKeys(e.GrantedProficiency)}
 		}
 		params["effects"] = entries
+	}
+	if inv, ok := params["inventory"].([]types.ItemSpec); ok {
+		for _, is := range inv {
+			if t, ok := is.Params["spec"].(types.ItemTemplate); ok {
+				is.Params["spec"] = toItemTemplateEntry(t)
+			}
+		}
 	}
 	id, _ := params["id"].(uint64)
 	return savedata.ActorEntry{ID: id, Params: params}
@@ -279,6 +339,13 @@ func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
 					}
 					keyStr, _ := im["Key"].(string)
 					paramsRaw, _ := im["Params"].(map[string]any)
+					if raw, ok := paramsRaw["spec"]; ok {
+						tmpl, err := decodeItemTemplate(raw)
+						if err != nil {
+							return nil, fmt.Errorf("item %s spec: %w", keyStr, err)
+						}
+						paramsRaw["spec"] = tmpl
+					}
 					inv = append(inv, types.ItemSpec{
 						Key:    types.ItemKey(keyStr),
 						Params: paramsRaw,
@@ -307,6 +374,19 @@ func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
 	}
 
 	return result, nil
+}
+
+// decodeItemTemplate rebuilds an item template from its JSON-decoded entry.
+func decodeItemTemplate(raw any) (types.ItemTemplate, error) {
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return types.ItemTemplate{}, err
+	}
+	var e itemTemplateEntry
+	if err := json.Unmarshal(data, &e); err != nil {
+		return types.ItemTemplate{}, err
+	}
+	return e.template()
 }
 
 // tagKeys returns the keys of tags, sorted so a save is stable.
