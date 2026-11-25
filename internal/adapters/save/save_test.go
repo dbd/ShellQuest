@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/armor"
+	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
@@ -560,6 +563,79 @@ func TestRestoreKeepsArmorInInventory(t *testing.T) {
 				if !got.Tags().Has(tag) {
 					t.Errorf("tag %v missing after load", tag)
 				}
+			}
+		})
+	}
+}
+
+// TestRestoreKeepsEquippedWeapon: an equipped weapon comes back with the
+// template it was saved with, so a homebrew weapon keeps its own damage and
+// tags, and is still equipped with its weapon feature.
+func TestRestoreKeepsEquippedWeapon(t *testing.T) {
+	homebrew := weapon.TemplateLongsword()
+	homebrew.Weapon.DamageDice = dice.Dice{dice.D12}
+	homebrew.Weapon.Tags.Add(types.DamageCold)
+
+	cases := []struct {
+		name string
+		tmpl *types.ItemTemplate
+	}{
+		{"registered", weapon.TemplateLongsword()},
+		{"homebrew", homebrew},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sword, err := items.NewWeapon(*tc.tmpl)
+			if err != nil {
+				t.Fatalf("NewWeapon: %v", err)
+			}
+			fac, err := state.NewFactory(nil, nil, nil)
+			if err != nil {
+				t.Fatalf("NewFactory: %v", err)
+			}
+			s, err := fac.NewState(state.StateConfig{})
+			if err != nil {
+				t.Fatalf("NewState: %v", err)
+			}
+			a, err := dummies.Actor().HP(10).Inventory(sword).Build(fac)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			if err := s.AddActor(a); err != nil {
+				t.Fatalf("AddActor: %v", err)
+			}
+			state.Reduce(s, events.EquipItem{TargetID: a.ID(), Item: sword})
+			if w := a.EquippedWeapon(); w == nil || w.ID() != sword.ID() {
+				t.Fatal("sword not equipped before save")
+			}
+
+			r := roundTrip(t, s, a.ID())
+
+			got, ok := items.AsWeapon(r.EquippedWeapon())
+			if !ok || got.ID() != sword.ID() {
+				t.Fatal("sword not equipped after load")
+			}
+			if !slices.Equal(got.RollDamage(), tc.tmpl.Weapon.DamageDice) {
+				t.Errorf("damage dice: want %v, got %v", tc.tmpl.Weapon.DamageDice, got.RollDamage())
+			}
+			if len(got.Tags()) != len(tc.tmpl.Weapon.Tags) {
+				t.Errorf("tags: want %v, got %v", tc.tmpl.Weapon.Tags, got.Tags())
+			}
+			for tag := range tc.tmpl.Weapon.Tags {
+				if !got.Tags().Has(tag) {
+					t.Errorf("tag %v missing after load", tag)
+				}
+			}
+			weapons := featuresOfType(r, types.FeatureWeapon)
+			if len(weapons) != 1 {
+				t.Fatalf("weapon features: want 1, got %d", len(weapons))
+			}
+			eq, ok := r.EquippedWeapon().(items.Equipable)
+			if !ok {
+				t.Fatal("equipped weapon is not Equipable")
+			}
+			if g := eq.GrantedFeature(); g == nil || *g != weapons[0].ID() {
+				t.Errorf("granted feature: want %d, got %v", weapons[0].ID(), g)
 			}
 		})
 	}
