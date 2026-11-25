@@ -51,8 +51,9 @@ it doesn't.
 - **An observed event is an instruction that was processed, not proof it changed
   anything.** Reducers can do nothing without reporting it (unknown actor, item not in
   inventory). A handler whose decision depends on the outcome reads the resulting state
-  through `EventOwner`, the way `Raging`'s Heavy armor check reads the equipped armor
-  instead of trusting `EquipItem`.
+  through `EventOwner`. Equip events are the exception: `EquipItem.Item` /
+  `UnequipItem.Item` is the item the resolver validated against the inventory, so
+  `Raging` trusts it for the Heavy armor check.
 - **Activation checks the turn budget, and only available options are offered.**
   `ResolveActivateIntent` emits `TurnBudgetSpent` today without checking the budget, so
   Rage and Second Wind can already be activated twice in one turn. The resolver rejects
@@ -141,13 +142,28 @@ resolver fills it from the inventory item it validated (for a swap, the currentl
 equipped item). Reducers still equip and unequip by `ev.Item.ID()` from the actor's own
 inventory, and do nothing for a nil item. `items.AsArmor` / `items.AsWeapon` return the
 item as `items.Armor` / `items.Weapon`. `EventOwner` stays `types.ActorIdentity`.
-`rules.WearsHeavyArmor` (over `rules.ArmorWearer`) checks the actor's current armor
-for Step 3's `Rage.CanActivate`.
 
 Tests (`effects`): each `OnEvent` case above, `Dispel` with `extended` true and false, and a
 `ToParams` round trip of `extended`.
 
-## Step 3 — `feature/effects/raging.go`, `feature/class/rage.go`, `hooks/ctx.go`: Bonus Action extension
+## Step 3 — `feature/effects/raging.go`, `feature/class/rage.go`, `hooks/ctx.go`: Bonus Action extension ✅ Done
+
+As built:
+
+- `ActivationCtx.Actor` is `hooks.ActivationActor` (`types.Classer` + `HasEffect` +
+  `EquippedArmor`); `resolve.Activator` embeds it and adds `HasAnyEffect` for the
+  budget queries.
+- The cost check is `rules.CanPay(actor, cost)`, mapping Action / Bonus Action /
+  Reaction / Attack to the existing `Has*` queries; free and unset costs always pass.
+- `resolve.CanActivate(actor, a)` takes no `Ctx`: it neither rolls nor prompts, so
+  it needs no RNG or controller. It checks `ActivationSpec(actor).Cost`, then the
+  feature's `CanActivate`, both with the same `ActivationCtx` the resolver builds.
+- `Raging.CanActivate` also refuses while `extended` is already true, so Extend Rage
+  isn't offered on the turn Rage starts or after an attack.
+- `testutil.MockEffectManager.Has` is nil-safe, so a bare `testutil.Actor` has no
+  effects, as `Effects()` already assumed.
+
+Planned:
 
 - `Raging` implements `hooks.Activatable`:
   - `ActivationSpec`: "Extend Rage", self-target, `CostBonusAction`.
@@ -271,7 +287,7 @@ Phase 5 moves it. Planned in detail after Steps 1–7 land.
 | 2, 3 | `internal/domain/feature/effects/raging.go` | `extended`, `OnEvent`, `Activatable` |
 | 3 | `internal/domain/feature/class/rage.go` | refuse while raging or in Heavy armor |
 | 3 | `internal/domain/hooks/ctx.go`, `internal/domain/resolve/resolve.go` | `HasEffect` on the activation actor |
-| 3 | `internal/domain/resolve/activate.go` | budget check; `resolve.CanActivate` helper |
+| 3 | `internal/domain/resolve/activate.go`, `internal/domain/rules/rules.go` | budget check (`rules.CanPay`); `resolve.CanActivate` helper |
 | 3 | `internal/game/snapshot.go` | list only available activations |
 | 4 | `internal/domain/resolve/turn.go`, `internal/domain/intent/intents.go` | `TurnCtx` from `TurnBudget()`; drop intent flags |
 | 4 | `internal/game/server.go`, `internal/domain/controller/controller.go` | drop `newEndTurnIntent`, `LastTargeterID` |

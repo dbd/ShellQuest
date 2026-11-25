@@ -140,6 +140,54 @@ func TestRaging_OnEvent(t *testing.T) {
 	}
 }
 
+func TestRaging_ActivationSpec(t *testing.T) {
+	r := newRaging()
+	spec := r.ActivationSpec(&testutil.Actor{ActorID: 1})
+	if spec.Key != r.ID() {
+		t.Errorf("Key = %v, want %v", spec.Key, r.ID())
+	}
+	if spec.Name != "Extend Rage" {
+		t.Errorf("Name = %q, want Extend Rage", spec.Name)
+	}
+	if spec.Cost != types.CostBonusAction {
+		t.Errorf("Cost = %v, want CostBonusAction", spec.Cost)
+	}
+}
+
+func TestRaging_CanActivate(t *testing.T) {
+	r := newRaging()
+	ctx := &hooks.ActivationCtx{Actor: &testutil.Actor{ActorID: 1}}
+	if err := r.CanActivate(ctx); err == nil {
+		t.Error("expected error while already extended this turn")
+	}
+	r.extended = false
+	if err := r.CanActivate(ctx); err != nil {
+		t.Errorf("expected extension to be available, got %v", err)
+	}
+}
+
+func TestRaging_ActivateAndUse(t *testing.T) {
+	r := newRaging()
+	r.extended = false
+	res, err := r.Activate(&hooks.ActivationCtx{Actor: &testutil.Actor{ActorID: 1}})
+	if err != nil {
+		t.Fatalf("Activate: %v", err)
+	}
+	if res.Cost != types.CostBonusAction {
+		t.Errorf("Cost = %v, want CostBonusAction", res.Cost)
+	}
+	if len(res.ApplyEffects) != 0 {
+		t.Errorf("ApplyEffects = %v, want none", res.ApplyEffects)
+	}
+	if r.extended {
+		t.Error("Activate must not extend; Use does, from the reducer")
+	}
+	r.Use(&hooks.UseCtx{Actor: &testutil.Actor{ActorID: 1}})
+	if !r.extended {
+		t.Error("Use must extend Rage")
+	}
+}
+
 func TestRaging_ToParams_Extended(t *testing.T) {
 	for _, extended := range []bool{true, false} {
 		r := newRaging()

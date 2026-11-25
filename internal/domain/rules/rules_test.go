@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
-	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
@@ -833,29 +831,29 @@ func TestCanCast(t *testing.T) {
 	}
 }
 
-func TestWearsHeavyArmor(t *testing.T) {
-	newArmor := func(tmpl *types.ItemTemplate) items.Armor {
-		a, err := items.NewArmor(*tmpl)
-		if err != nil {
-			t.Fatalf("NewArmor: %v", err)
-		}
-		return a
-	}
+func TestCanPay(t *testing.T) {
+	spent := types.TurnBudget{ActionsUsed: 1, AttacksUsed: 1, BonusActionUsed: true, ReactionUsed: true}
 	cases := []struct {
-		name  string
-		armor items.Armor
-		want  bool
+		name   string
+		cost   types.ActionCost
+		budget types.TurnBudget
+		want   bool
 	}{
-		{"no armor", nil, false},
-		{"light", newArmor(armor.TemplateLeather()), false},
-		{"medium", newArmor(armor.TemplateChainShirt()), false},
-		{"heavy", newArmor(armor.TemplatePlate()), true},
+		{"action available", types.CostAction, types.TurnBudget{}, true},
+		{"action spent", types.CostAction, spent, false},
+		{"bonus action available", types.CostBonusAction, types.TurnBudget{}, true},
+		{"bonus action spent", types.CostBonusAction, spent, false},
+		{"reaction available", types.CostReaction, types.TurnBudget{}, true},
+		{"reaction spent", types.CostReaction, spent, false},
+		{"attack available", types.CostAttack, types.TurnBudget{}, true},
+		{"attack spent", types.CostAttack, spent, false},
+		{"free", types.CostFree, spent, true},
+		{"unset", 0, spent, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := &testutil.Actor{Armor: tc.armor}
-			if got := WearsHeavyArmor(a); got != tc.want {
-				t.Errorf("WearsHeavyArmor = %v, want %v", got, tc.want)
+			if got := CanPay(actor(types.Stats{}, 30, tc.budget), tc.cost); got != tc.want {
+				t.Errorf("CanPay(%v) = %v, want %v", tc.cost, got, tc.want)
 			}
 		})
 	}

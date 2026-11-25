@@ -99,9 +99,16 @@ func (f *Rage) Cost() types.ActionCost {
 	return types.CostBonusAction
 }
 
-// CanActivate returns an error if no rage uses remain.
+// CanActivate returns an error if the actor is already raging, wears Heavy
+// armor, or has no rage uses remaining. While raging, Raging offers the
+// extension instead.
 func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
-	// Check uses remaining
+	if ctx.Actor.HasEffect(types.EffectRaging) {
+		return fmt.Errorf("rage: already raging")
+	}
+	if a := ctx.Actor.EquippedArmor(); a != nil && a.Category() == types.ArmorCategoryHeavy {
+		return fmt.Errorf("rage: wearing heavy armor")
+	}
 	r := ctx.Actor.GetResource(types.ResourceRage)
 	if r == nil {
 		return fmt.Errorf("rage: resource not found")

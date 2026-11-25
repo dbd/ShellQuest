@@ -1,12 +1,14 @@
 package effects
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -19,6 +21,7 @@ type Raging struct {
 }
 
 var (
+	_ hooks.Activatable           = (*Raging)(nil)
 	_ hooks.Dispel                = (*Raging)(nil)
 	_ hooks.OnEvent               = (*Raging)(nil)
 	_ hooks.ModifyIncomingDamage  = (*Raging)(nil)
@@ -92,6 +95,39 @@ func (f *Raging) OnEvent(ctx *hooks.EventCtx) []events.Event {
 		}
 	}
 	return nil
+}
+
+// ActivationSpec offers the Bonus Action extension of an active Rage.
+func (f *Raging) ActivationSpec(_ types.ActorIdentity) hooks.ActivationSpec {
+	return hooks.ActivationSpec{
+		Key:  f.id,
+		Name: "Extend Rage",
+		Cost: types.CostBonusAction,
+		Target: targeting.TargetSpec{
+			Mode:   targeting.TargetSelf,
+			Filter: targeting.FilterSelf,
+		},
+		Description: "Spend a Bonus Action to keep raging through the end of your next turn",
+		Tags:        types.Tags{},
+	}
+}
+
+// CanActivate returns an error if Rage is already extended this turn.
+func (f *Raging) CanActivate(_ *hooks.ActivationCtx) error {
+	if f.extended {
+		return fmt.Errorf("raging: already extended this turn")
+	}
+	return nil
+}
+
+// Activate costs a Bonus Action and spends no rage use.
+func (f *Raging) Activate(_ *hooks.ActivationCtx) (hooks.ActivationResult, error) {
+	return hooks.ActivationResult{Cost: types.CostBonusAction}, nil
+}
+
+// Use extends Rage. It runs from the ActivateFeature reducer.
+func (f *Raging) Use(_ *hooks.UseCtx) {
+	f.extended = true
 }
 
 // ModifyIncomingDamage halves bludgeoning, piercing, and slashing damage while raging.
