@@ -1,6 +1,9 @@
 package hooks
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 type TurnActor interface {
 	ID() types.ActorID
@@ -93,6 +96,16 @@ type Activatable interface {
 type Dispel interface {
 	Feature
 	Dispel(ctx *TurnCtx) DispelResult
+}
+
+// OnEvent observes every event after its reducer has run. Handlers run inside
+// the reducer: they may change state the feature owns and return follow-up
+// events, but never roll, prompt or route intents. An observed event is an
+// instruction that was processed, not proof that it changed state; read the
+// resulting state through ctx.Owner when the outcome matters.
+type OnEvent interface {
+	Feature
+	OnEvent(ctx *EventCtx) []events.Event
 }
 
 type Reaction interface {
