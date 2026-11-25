@@ -28,46 +28,7 @@ const (
 )
 
 func (sk Skill) String() string {
-	switch sk {
-	case SkillAthletics:
-		return "Athletics"
-	case SkillAcrobatics:
-		return "Acrobatics"
-	case SkillSleightOfHand:
-		return "Sleight of Hand"
-	case SkillStealth:
-		return "Stealth"
-	case SkillArcana:
-		return "Arcana"
-	case SkillHistory:
-		return "History"
-	case SkillInvestigation:
-		return "Investigation"
-	case SkillNature:
-		return "Nature"
-	case SkillReligion:
-		return "Religion"
-	case SkillAnimalHandling:
-		return "Animal Handling"
-	case SkillInsight:
-		return "Insight"
-	case SkillMedicine:
-		return "Medicine"
-	case SkillPerception:
-		return "Perception"
-	case SkillSurvival:
-		return "Survival"
-	case SkillDeception:
-		return "Deception"
-	case SkillIntimidation:
-		return "Intimidation"
-	case SkillPerformance:
-		return "Performance"
-	case SkillPersuasion:
-		return "Persuasion"
-	default:
-		return "Unknown"
-	}
+	return string(sk)
 }
 
 func (sk Skill) Stat() Stat {

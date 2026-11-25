@@ -90,22 +90,7 @@ const (
 )
 
 func (s SavingThrowProficiency) String() string {
-	switch s {
-	case SavingThrowStrength:
-		return "Strength"
-	case SavingThrowDexterity:
-		return "Dexterity"
-	case SavingThrowConstitution:
-		return "Constitution"
-	case SavingThrowIntelligence:
-		return "Intelligence"
-	case SavingThrowWisdom:
-		return "Wisdom"
-	case SavingThrowCharisma:
-		return "Charisma"
-	default:
-		return "Unknown"
-	}
+	return string(s)
 }
 
 // Stats holds core ability scores (D&D standard 3-20, typically 8-18)

@@ -78,28 +78,7 @@ const (
 )
 
 func (t ItemCategory) String() string {
-	switch t {
-	case ItemWeapon:
-		return "Weapon"
-	case ItemArmor:
-		return "Armor"
-	case ItemScroll:
-		return "Scroll"
-	case ItemTool:
-		return "Tool"
-	case ItemContainer:
-		return "Container"
-	case ItemPotion:
-		return "Potion"
-	case ItemAmmo:
-		return "Ammo"
-	case ItemConsumable:
-		return "Consumable"
-	case ItemItem:
-		return "Item"
-	default:
-		return "Unknown"
-	}
+	return string(t)
 }
 
 type ItemTemplate struct {
@@ -140,14 +119,7 @@ const (
 )
 
 func (t WeaponCategory) String() string {
-	switch t {
-	case WeaponCategorySimple:
-		return "Simple"
-	case WeaponCategoryMartial:
-		return "Martial"
-	default:
-		return "Unknown"
-	}
+	return string(t)
 }
 
 type WeaponMastery string
@@ -164,26 +136,7 @@ const (
 )
 
 func (t WeaponMastery) String() string {
-	switch t {
-	case WeaponMasteryCleave:
-		return "Cleave"
-	case WeaponMasteryGraze:
-		return "Graze"
-	case WeaponMasteryNick:
-		return "Nick"
-	case WeaponMasteryPush:
-		return "Push"
-	case WeaponMasterySap:
-		return "Sap"
-	case WeaponMasterySlow:
-		return "Slow"
-	case WeaponMasteryTopple:
-		return "Topple"
-	case WeaponMasteryVex:
-		return "Vex"
-	default:
-		return "Unknown"
-	}
+	return string(t)
 }
 
 type ArmorCategory string
@@ -195,14 +148,5 @@ const (
 )
 
 func (t ArmorCategory) String() string {
-	switch t {
-	case ArmorCategoryHeavy:
-		return "Heavy"
-	case ArmorCategoryMedium:
-		return "Medium"
-	case ArmorCategoryLight:
-		return "Light"
-	default:
-		return "Unknown"
-	}
+	return string(t)
 }

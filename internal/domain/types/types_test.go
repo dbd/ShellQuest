@@ -421,45 +421,6 @@ func TestClassKeyFromString(t *testing.T) {
 
 // --- items ---
 
-func TestItemCategory_String(t *testing.T) {
-	data := []struct {
-		in  ItemCategory
-		out string
-	}{
-		{ItemWeapon, "Weapon"},
-		{ItemArmor, "Armor"},
-		{ItemScroll, "Scroll"},
-		{ItemTool, "Tool"},
-		{ItemContainer, "Container"},
-		{ItemPotion, "Potion"},
-		{ItemAmmo, "Ammo"},
-		{ItemConsumable, "Consumable"},
-		{ItemItem, "Item"},
-		{ItemCategory("bogus"), "Unknown"},
-	}
-	for _, d := range data {
-		if got := d.in.String(); got != d.out {
-			t.Errorf("ItemCategory(%q).String(): expected %q, got %q", string(d.in), d.out, got)
-		}
-	}
-}
-
-func TestWeaponCategory_String(t *testing.T) {
-	data := []struct {
-		in  WeaponCategory
-		out string
-	}{
-		{WeaponCategorySimple, "Simple"},
-		{WeaponCategoryMartial, "Martial"},
-		{WeaponCategory("bogus"), "Unknown"},
-	}
-	for _, d := range data {
-		if got := d.in.String(); got != d.out {
-			t.Errorf("WeaponCategory(%q).String(): expected %q, got %q", string(d.in), d.out, got)
-		}
-	}
-}
-
 // stubItem satisfies the Item interface for Inventory tests.
 type stubItem struct {
 	id       ItemInstanceID

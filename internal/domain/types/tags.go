@@ -79,64 +79,54 @@ func (t AttackType) String() string {
 	return string(t)
 }
 
+// TagFromString returns the tag whose String() is s, or nil if there is none.
 func TagFromString(s string) Tag {
-	switch s {
-	case "tag.damage.slashing":
-		return DamageSlashing
-	case "tag.damage.piercing":
-		return DamagePiercing
-	case "tag.damage.bludgeoning":
-		return DamageBludgeoning
-	case "tag.damage.fire":
-		return DamageFire
-	case "tag.damage.cold":
-		return DamageCold
-	case "tag.damage.lightning":
-		return DamageLightning
-	case "tag.damage.poison":
-		return DamagePoison
-	case "tag.damage.acid":
-		return DamageAcid
-	case "tag.damage.necrotic":
-		return DamageNecrotic
-	case "tag.damage.radiant":
-		return DamageRadiant
-	case "tag.damage.force":
-		return DamageForce
-	case "tag.damage.psychic":
-		return DamagePsychic
-
-	case "tag.weapon.finesse":
-		return WeaponFinesse
-	case "tag.weapon.light":
-		return WeaponLight
-	case "tag.weapon.thrown":
-		return WeaponThrown
-	case "tag.weapon.heavy":
-		return WeaponHeavy
-	case "tag.weapon.two_handed":
-		return WeaponTwoHanded
-	case "tag.weapon.versatile":
-		return WeaponVersatile
-
-	case "tag.attack.melee":
-		return AttackMelee
-	case "tag.attack.ranged": // consumes ammo:
-		return AttackRanged
-	case "tag.attack.thrown": // consumes item:
-		return AttackThrown
-	case "tag.attack.magic":
-		return AttackMagic
-	case "tag.attack.weapon":
-		return AttackWeapon
-	case "tag.attack.unarmed":
-		return AttackUnarmed
-	case "tag.attack.attack":
-		return AttackAttack
-	case "tag.attack.spell":
-		return AttackSpell
-	case "tag.attack.direct_damage":
-		return AttackDirectDamage
-	}
-	return nil
+	return tagsByKey[s]
 }
+
+var tagsByKey = func() map[string]Tag {
+	all := []Tag{
+		DamageSlashing, DamagePiercing, DamageBludgeoning, DamageFire, DamageCold,
+		DamageLightning, DamagePoison, DamageAcid, DamageNecrotic, DamageRadiant,
+		DamageForce, DamageThunder, DamagePsychic,
+
+		WeaponFinesse, WeaponLight, WeaponThrown, WeaponHeavy, WeaponTwoHanded, WeaponVersatile,
+
+		AttackMelee, AttackRanged, AttackThrown, AttackMagic, AttackWeapon,
+		AttackUnarmed, AttackAttack, AttackSpell, AttackDirectDamage,
+
+		ItemWeapon, ItemArmor, ItemScroll, ItemTool, ItemContainer,
+		ItemPotion, ItemAmmo, ItemConsumable, ItemItem,
+
+		WeaponCategorySimple, WeaponCategoryMartial,
+
+		WeaponMasteryCleave, WeaponMasteryGraze, WeaponMasteryNick, WeaponMasteryPush,
+		WeaponMasterySap, WeaponMasterySlow, WeaponMasteryTopple, WeaponMasteryVex,
+
+		ArmorCategoryLight, ArmorCategoryMedium, ArmorCategoryHeavy,
+
+		SkillAthletics,
+		SkillAcrobatics, SkillSleightOfHand, SkillStealth,
+		SkillArcana, SkillHistory, SkillInvestigation, SkillNature, SkillReligion,
+		SkillAnimalHandling, SkillInsight, SkillMedicine, SkillPerception, SkillSurvival,
+		SkillDeception, SkillIntimidation, SkillPerformance, SkillPersuasion,
+
+		SavingThrowStrength, SavingThrowDexterity, SavingThrowConstitution,
+		SavingThrowIntelligence, SavingThrowWisdom, SavingThrowCharisma,
+
+		ToolAlchemistSupplies, ToolBrewerSupplies, ToolCalligrapherSupplies, ToolCarpenterTools,
+		ToolCartographerTools, ToolCobblerTools, ToolCookUtensils, ToolGlassblowerTools,
+		ToolJewelerTools, ToolLeatherworkerTools, ToolMasonTools, ToolPainterSupplies,
+		ToolPotterTools, ToolSmithTools, ToolTinkerTools, ToolWeaverTools, ToolWoodcarverTools,
+		ToolDisguiseKit, ToolForgeryKit, ToolHerbalismKit, ToolNavigatorTools, ToolPoisonerKit,
+		ToolThievesTools,
+		ToolDiceSet, ToolDragonchessSet, ToolPlayingCardSet, ToolThreeDragonAnteSet,
+		ToolBagpipes, ToolDrum, ToolDulcimer, ToolFlute, ToolHorn,
+		ToolLute, ToolLyre, ToolPanFlute, ToolShawm, ToolViol,
+	}
+	m := make(map[string]Tag, len(all))
+	for _, t := range all {
+		m[t.String()] = t
+	}
+	return m
+}()
