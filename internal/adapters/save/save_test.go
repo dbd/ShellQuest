@@ -281,6 +281,73 @@ func TestRestoreDoesNotRerunGrants(t *testing.T) {
 	}
 }
 
+// TestRestoreKeepsRageExtension saves mid-rage with the extension earned and
+// unearned. The restored Raging keeps its ID and gives the same end-of-turn
+// Dispel result as before the save: kept when extended, ended when not.
+func TestRestoreKeepsRageExtension(t *testing.T) {
+	cases := []struct {
+		name       string
+		attacked   bool
+		wantDispel bool
+	}{
+		{"extended", true, false},
+		{"not extended", false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, a := newSavedActor(t, map[string]any{
+				"hp": 20, "maxHp": 20,
+				"classes": map[types.ClassKey]types.ClassProgress{
+					types.ClassBarbarian: {Class: types.ClassBarbarian, Level: 1},
+				},
+			})
+			evts := []events.Event{
+				events.ApplyEffect{
+					TargetID:      a.ID(),
+					SourceActorID: a.ID(),
+					EffectType:    types.EffectRaging,
+					ClassKey:      types.ClassBarbarian,
+					Duration:      types.DurationIndefinite,
+				},
+				events.TurnStarted{ActorID: a.ID(), TurnNumber: 2},
+			}
+			if tc.attacked {
+				evts = append(evts, events.Attack{AttackerID: a.ID()})
+			}
+			for _, e := range evts {
+				state.Reduce(s, e)
+			}
+
+			ragingBefore := featuresOfType(a, types.FeatureRaging)
+			if len(ragingBefore) != 1 {
+				t.Fatalf("Raging before save: want 1, got %d", len(ragingBefore))
+			}
+			before := ragingBefore[0].(hooks.Dispel).Dispel(&hooks.TurnCtx{})
+
+			r := roundTrip(t, s, a.ID())
+
+			if !r.HasEffect(types.EffectRaging) {
+				t.Fatal("EffectRaging not restored")
+			}
+			ragingAfter := featuresOfType(r, types.FeatureRaging)
+			if len(ragingAfter) != 1 {
+				t.Fatalf("Raging after load: want 1, got %d", len(ragingAfter))
+			}
+			if ragingAfter[0].ID() != ragingBefore[0].ID() {
+				t.Errorf("Raging ID: want %d, got %d", ragingBefore[0].ID(), ragingAfter[0].ID())
+			}
+			after := ragingAfter[0].(hooks.Dispel).Dispel(&hooks.TurnCtx{})
+
+			if after != before {
+				t.Errorf("Dispel after load = %+v, before save = %+v", after, before)
+			}
+			if got := after.FeatureInstanceID != types.InvalidFeatureInstanceID; got != tc.wantDispel {
+				t.Errorf("dispel = %v, want %v", got, tc.wantDispel)
+			}
+		})
+	}
+}
+
 func TestRestoreKeepsSpentActionSurge(t *testing.T) {
 	s, a := newSavedActor(t, map[string]any{
 		"hp": 10, "maxHp": 10,
