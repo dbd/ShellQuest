@@ -435,11 +435,11 @@ func TestItemCategory_String(t *testing.T) {
 		{ItemAmmo, "Ammo"},
 		{ItemConsumable, "Consumable"},
 		{ItemItem, "Item"},
-		{ItemCategory(99), "Unknown"},
+		{ItemCategory("bogus"), "Unknown"},
 	}
 	for _, d := range data {
 		if got := d.in.String(); got != d.out {
-			t.Errorf("ItemCategory(%d).String(): expected %q, got %q", d.in, d.out, got)
+			t.Errorf("ItemCategory(%q).String(): expected %q, got %q", string(d.in), d.out, got)
 		}
 	}
 }
@@ -451,11 +451,11 @@ func TestWeaponCategory_String(t *testing.T) {
 	}{
 		{WeaponCategorySimple, "Simple"},
 		{WeaponCategoryMartial, "Martial"},
-		{WeaponCategory(99), "Unknown"},
+		{WeaponCategory("bogus"), "Unknown"},
 	}
 	for _, d := range data {
 		if got := d.in.String(); got != d.out {
-			t.Errorf("WeaponCategory(%d).String(): expected %q, got %q", d.in, d.out, got)
+			t.Errorf("WeaponCategory(%q).String(): expected %q, got %q", string(d.in), d.out, got)
 		}
 	}
 }
