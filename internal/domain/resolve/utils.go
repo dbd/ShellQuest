@@ -50,18 +50,19 @@ func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against 
 	return rctx
 }
 
-func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, error) {
-	// 1. Create attack context and run BeforeAttack hooks
+func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, bool, error) {
+	// 1. Create the roll and attack contexts and run BeforeAttack hooks
 	attackerHooks := attacker.Hooks()
 	targetHooks := target.Hooks()
-	actx := hooks.NewAttackCtx(attacker, target, ctx.RNG)
+	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, target)
+	actx := hooks.NewAttackCtx(attacker, target, rollCtx, ctx.RNG)
 	if err := executeBeforeAttack(ctx, actx, attacker, attackerHooks); err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: BeforeAttack hook failed", err))
-		return actx, err
+		return actx, false, err
 	}
 	if actx.Cancel {
 		ctx.Sink.Emit(&trace.EventRaw{Name: "attack cancelled", Fields: map[string]any{"reason": actx.CancelReason}})
-		return actx, fmt.Errorf("attack cancelled: %s", actx.CancelReason)
+		return actx, false, fmt.Errorf("attack cancelled: %s", actx.CancelReason)
 	}
 
 	// 2. Resolve target AC
@@ -73,50 +74,43 @@ func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, at
 	for _, h := range hooks.Of[hooks.ModifyAC](targetHooks) {
 		if err := h.ModifyAC(&hactx); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: ModifyAC hook failed", err))
-			return actx, err
+			return actx, false, err
 		}
 	}
 	defenderAC := rules.AC(target, rules.ArmorClassCtx(hactx))
 
-	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, target)
 	switch rollType {
 	case types.RollTypeSpellAttack:
 		rollCtx.StatModifier = rules.SpellAttackBonus(attacker, attackerClass.SpellcastingProfile.Ability)
 	case types.RollTypeAttack:
 		w := attacker.EquippedWeapon()
 		if w == nil {
-			return actx, fmt.Errorf("attacker has no weapon")
+			return actx, false, fmt.Errorf("attacker has no weapon")
 		}
 		rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
 		if a := attacker.EquippedArmor(); a != nil && !rules.IsProficientWithAny(attacker, a.Tags()) {
 			rollCtx.Disadvantage = true
 		}
 	}
-
-	rollCtx.FlatBonus = actx.HitBonus
 	rollCtx.DC = defenderAC
 
 	// 4. Roll D20
 	rollCtx.RollD20()
+	hit := rollCtx.Natural20 || !rollCtx.Natural1 && rollCtx.Success
 	ctx.Sink.Emit(NewAttackRollEvent(
 		attacker.ID(), target.ID(),
 		rollCtx.RawRoll, rollCtx.StatModifier, rollCtx.DC,
-		rollCtx.Success, rollCtx.Rerolled, rollCtx.RerolledTrigger,
+		hit, rollCtx.Rerolled, rollCtx.RerolledTrigger,
 	))
 
-	actx.RollTotal = rollCtx.Total
-	actx.Hit = rollCtx.Success || rollCtx.Natural20
-	actx.RawRoll = rollCtx.RawRoll
-	actx.Natural20 = rollCtx.Natural20
-
-	if actx.Hit {
+	if hit {
 		if err := executeOnHit(ctx, actx, attacker, attackerHooks); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("onHit hook failed", err))
-			return actx, err
+			return actx, hit, err
 		}
 	}
 
-	return actx, nil
+	return actx, hit, nil
 
 }
 

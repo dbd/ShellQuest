@@ -198,7 +198,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
 	var evts []events.Event
 
-	actx, err := rollAttack(ctx, caster, target, types.RollTypeSpellAttack, &class)
+	actx, hit, err := rollAttack(ctx, caster, target, types.RollTypeSpellAttack, &class)
 	if err != nil {
 		return evts, err
 	}
@@ -206,7 +206,7 @@ func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, 
 	// 5. Attack event emitted hit or miss — opens reaction windows (e.g. Shield)
 	evts = append(evts, events.Attack{AttackerID: i.CasterID, DefenderID: target.ID()})
 
-	if !actx.Hit {
+	if !hit {
 		return evts, nil
 	}
 

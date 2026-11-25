@@ -111,6 +111,68 @@ func TestResolveAttackIntent_Miss(t *testing.T) {
 	}
 }
 
+// TestResolveAttackIntent_Natural1_HighModifierMisses verifies a natural 1
+// misses even when the total meets the defender's AC.
+func TestResolveAttackIntent_Natural1_HighModifierMisses(t *testing.T) {
+	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 1},
+		[]feature.Feature{&testutil.StubBeforeAttack{StubFeature: stub("test.attack.nat1.bonus"), HitBonus: 15}},
+		nil)
+
+	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			t.Fatal("natural 1 dealt damage: want a miss")
+		}
+	}
+}
+
+// TestResolveAttackIntent_Natural20_HighACHits verifies a natural 20 hits even
+// when the total is below the defender's AC.
+func TestResolveAttackIntent_Natural20_HighACHits(t *testing.T) {
+	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 20}, nil,
+		[]feature.Feature{&testutil.StubModifyAC{StubFeature: stub("test.attack.nat20.ac"), AC: 30}})
+
+	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var hit bool
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			hit = true
+		}
+	}
+	if !hit {
+		t.Fatal("natural 20 against AC 30 dealt no damage: want a hit")
+	}
+}
+
+// TestResolveAttackIntent_HitBonusReachesRoll verifies a BeforeAttack to-hit
+// bonus is part of the roll: with a +0 modifier, a 5 misses AC 10 unless the
+// bonus applies.
+func TestResolveAttackIntent_HitBonusReachesRoll(t *testing.T) {
+	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 5},
+		[]feature.Feature{&testutil.StubBeforeAttack{StubFeature: stub("test.attack.hitbonus"), HitBonus: 5}},
+		nil)
+
+	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var hit bool
+	for _, e := range evts {
+		if _, ok := e.(events.DealDamage); ok {
+			hit = true
+		}
+	}
+	if !hit {
+		t.Fatal("roll 5 + bonus 5 against AC 10 dealt no damage: want a hit")
+	}
+}
+
 // TestResolveAttackIntent_ReduceHP is the end-to-end test:
 // resolve → reduce → defender HP decremented and the attacker's budget spent.
 func TestResolveAttackIntent_ReduceHP(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -25,7 +26,8 @@ func TestNewActionCtx(t *testing.T) {
 func TestNewAttackCtx(t *testing.T) {
 	attacker := &testutil.Actor{ActorID: 1}
 	defender := &testutil.Actor{ActorID: 2}
-	ctx := hooks.NewAttackCtx(attacker, defender, testutil.FixedRNG{})
+	rollCtx := roll.NewContext(types.RollTypeAttack, testutil.FixedRNG{})
+	ctx := hooks.NewAttackCtx(attacker, defender, rollCtx, testutil.FixedRNG{})
 	if ctx.Attacker.ID() != 1 {
 		t.Errorf("attacker ID: expected 1, got %d", ctx.Attacker.ID())
 	}
@@ -35,8 +37,8 @@ func TestNewAttackCtx(t *testing.T) {
 	if ctx.Tags == nil {
 		t.Error("tags: expected non-nil map")
 	}
-	if ctx.Data == nil {
-		t.Error("data: expected non-nil map")
+	if ctx.Roll != rollCtx {
+		t.Error("roll: expected the given roll context")
 	}
 }
 
@@ -61,23 +63,16 @@ func TestNewDamageCtx(t *testing.T) {
 func TestNewDamageCtxFromAttack(t *testing.T) {
 	attacker := &testutil.Actor{ActorID: 1}
 	defender := &testutil.Actor{ActorID: 2}
-	attackCtx := hooks.NewAttackCtx(attacker, defender, testutil.FixedRNG{})
-	attackCtx.Advantage = true
-	attackCtx.Natural20 = true
-	attackCtx.Data["key"] = "val"
+	rollCtx := roll.NewContext(types.RollTypeAttack, testutil.FixedRNG{})
+	rollCtx.Natural20 = true
+	attackCtx := hooks.NewAttackCtx(attacker, defender, rollCtx, testutil.FixedRNG{})
 
 	dmgCtx := hooks.NewDamageCtxFromAttack(attackCtx, 5)
 	if dmgCtx.BaseDamage != 5 {
 		t.Errorf("base damage: expected 5, got %d", dmgCtx.BaseDamage)
 	}
-	if !dmgCtx.Advantage {
-		t.Error("advantage: expected true")
-	}
 	if !dmgCtx.Natural20 {
-		t.Error("natural20: expected true")
-	}
-	if dmgCtx.Data["key"] != "val" {
-		t.Error("data: expected key propagated from attack ctx")
+		t.Error("natural20: expected true from the attack roll")
 	}
 }
 

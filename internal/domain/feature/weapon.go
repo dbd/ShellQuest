@@ -57,7 +57,7 @@ func (f *Weapon) ToParams() types.Params {
 }
 
 func (f *Weapon) BeforeAttack(actx *hooks.AttackCtx) error {
-	actx.HitBonus += f.weapon.ToHit()
+	actx.Roll.AddFlatBonus(f.weapon.ToHit())
 	return nil
 }
 

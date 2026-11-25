@@ -48,13 +48,13 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
 	}
 	// actx := hooks.NewAttackCtx(attacker, defender, ctx.RNG)
-	actx, err := rollAttack(ctx, attacker, defender, types.RollTypeAttack, nil)
+	actx, hit, err := rollAttack(ctx, attacker, defender, types.RollTypeAttack, nil)
 	if err != nil {
 		return evts, err
 	}
 
 	// PHASE 3: The hit
-	if !actx.Hit {
+	if !hit {
 		return evts, nil
 	}
 	// 1. Create the damage context using the attack context

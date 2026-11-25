@@ -12,8 +12,8 @@ the hit and its consequences are already decided, so a reaction can only emit
 
 Phase 5 lets a resolver hand back work to be resolved later, against the state that
 reactions leave behind. An attack commits its roll, the window resolves, and only then
-does the hit stage decide whether the hit stands and run its consequences. Shield is the
-proof case: it raises AC and doesn't negate, so the original roll is re-checked against
+does the attack-roll stage decide whether the roll hits and run its consequences. Shield
+is the proof case: it raises AC and doesn't negate, so the original roll is re-checked against
 current defenses. The operation model must also carry Counterspell (Phase 5b): nested
 operations, and interruption by operation ID.
 
@@ -149,7 +149,7 @@ triggering attack, and you take no damage from Magic Missile.
       for _, ev := range res.Events {
           applied = append(applied, g.reduce(span, ev)...)
           for _, actorID := range g.order() {
-              opts := resolve.ReactionOptions(g.resolveCtx(span, opID), actorID, ev)
+              opts := g.reactionOptions(actorID, ev)
               r, ok := g.chooser.Choose(span, actorID, opts)
               if !ok {
                   continue
@@ -171,13 +171,16 @@ triggering attack, and you take no damage from Magic Missile.
     calls with their own span and ID. Nesting comes from the recursion; nothing marks an
     intent as a continuation or a child.
   - **Reactions resolve as they are chosen.** `Apply` walks the turn order. For each
-    actor it asks the domain for that actor's options against current state, asks that
-    actor to choose, and runs the choice through `Apply` before moving to the next actor.
-    A later reactor sees what an earlier reaction did, and a reactor who spent their
-    reaction in a nested window is no longer offered one.
-  - **The domain builds the options.** `resolve.ReactionOptions` maps the event to a
-    trigger (today's `reactionCtxFor`), skips the initiator, and returns the reactor's
-    reactions that pass `resolve.CanReact`. `game` doesn't interpret the event.
+    actor it collects that actor's options against current state, asks that actor to
+    choose, and runs the choice through `Apply` before moving to the next actor. A later
+    reactor sees what an earlier reaction did, and a reactor who spent their reaction in
+    a nested window is no longer offered one.
+  - **The options are collected in `game`, from the hooks.** `g.reactionOptions` is the
+    option half of today's `collectReactions`. `reactionCtxFor` maps the event to a
+    trigger and builds the `hooks.ReactionCtx`. The initiator is skipped, and so is an
+    actor that fails `rules.HasReaction`. The rest are offered their reactions for that
+    trigger that pass `h.CanReact`. `game` builds no intents here, as `game/snapshot.go`
+    already does for activatables. `resolve` stays intents in, events and intents out.
   - **Choosing is injected.** `game` holds a chooser that `Server` implements and
     injects, because the player's choice arrives through `Server`'s channels
     (`s.events`, `s.playerInputs`). It is the player half of today's
@@ -185,7 +188,7 @@ triggering attack, and you take no damage from Magic Missile.
     intent or nothing. AI actors choose without a prompt. Nothing is asked when there are
     no options.
   - **The call stack is the operation frame.** Nothing stores a span, an `end` closure or
-    a pending stage, and nothing goes on `IntentHit`.
+    a pending stage, and nothing goes on `IntentAttackRoll`.
 - **Errors.**
   - A resolver error discards that call's whole `Result`, as the foundations' accepted
     limitation says. The turn loop stops applying a failed resolver's events, and
@@ -210,7 +213,7 @@ triggering attack, and you take no damage from Magic Missile.
   Turn span (attacker's turn)
     ├─ Attack operation span (roll)
     │   ├─ Reaction span (defender's Shield cast)
-    │   └─ Hit span (AC re-check, damage)
+    │   └─ Attack roll span (AC re-check, damage)
     └─ Bonus Action or Move
   ```
 
@@ -227,9 +230,8 @@ triggering attack, and you take no damage from Magic Missile.
   - `game` builds no domain events for spans; it uses only `intent.Name()` and the
     operation ID.
 - **The event opens the window.** Resolvers don't return windows. `game` opens one when
-  it applies the triggering event, and `resolve.ReactionOptions` maps the event to a
-  trigger (today's `reactionCtxFor`). The attack
-  window is post-event dispatch on `events.Attack`, so it can't be duplicated. The
+  it applies the triggering event, and `reactionCtxFor` maps the event to a trigger. The
+  attack window is post-event dispatch on `events.Attack`, so it can't be duplicated. The
   roadmap's "`TriggerAfterAttack` moves from post-event dispatch into the attack window"
   no longer applies.
 - **Reactions schedule work; they don't resolve it inline.** A reaction returns its
@@ -240,17 +242,17 @@ triggering attack, and you take no damage from Magic Missile.
   spends the cast and returns one spell-attack intent per target in `Next`. Each target
   is rolled only after the previous target's window closes. Saving-throw spells have no
   interruption point in Phase 5 and keep resolving in one pass.
-- **The hit stage is scheduled on every attack, hit or miss.** It re-checks the original
-  roll against current defenses, so it stays correct if a future reaction moves the
+- **The attack-roll stage is scheduled on every attack, hit or miss.** It re-checks the
+  original roll against current defenses, so it stays correct if a future reaction moves the
   outcome either way. The SRD 5.2.1 reactions found so far all act in this window:
   - Shield and Parry raise AC.
   - Cutting Words subtracts from the roll.
   - Uncanny Dodge and Deflect Attacks change the damage. They aren't in Phase 5, but
-    the model must leave room for a damage change to reach the hit stage, as it leaves
-    room for 5b interruption. The reaction knows the attack's operation ID from
-    `events.Attack`, and the hit stage runs nested under that operation. So a damage
-    change keyed to the attack's ID can reach it if the hit stage can see its parent's
-    ID. That's a later addition to `resolve.Ctx`, not needed now.
+    the model must leave room for a damage change to reach the attack-roll stage, as
+    it leaves room for 5b interruption. The reaction knows the attack's operation ID
+    from `events.Attack`, and the attack-roll stage runs nested under that operation.
+    So a damage change keyed to the attack's ID can reach it if the attack-roll stage
+    can see its parent's ID. That's a later addition to `resolve.Ctx`, not needed now.
 
   None turns a miss into a hit; Bardic Inspiration can, but the roller decides at roll
   time, so it is an `AfterRoll` hook like Lucky.
@@ -259,7 +261,7 @@ triggering attack, and you take no damage from Magic Missile.
     directly (the weapon writes `actx.Roll.FlatBonus`). Removed from `AttackCtx`:
     - **Copies of roll state:** `HitBonus` (now `Roll.FlatBonus`), `RollTotal` and
       `RawRoll` (written, never read), `Natural20`.
-    - **Derived:** `Hit`, which the hit stage now decides with `rules.AttackHits`.
+    - **Derived:** `Hit`.
     - **Never reach the roll, and never set in production:** `Advantage`,
       `Disadvantage`. They were only copied onto `DamageCtx`.
     - **Unused:** `ExtraAttacks`, `ActionID` (operation IDs replace it), and `Data`
@@ -313,10 +315,11 @@ triggering attack, and you take no damage from Magic Missile.
       embedded field.
     - The type enforces that the copy is read-only. The mutating and reroll methods have
       `*Context` receivers, so an `Outcome` has none of them and can't reach the RNG.
-  - `events.Attack` and `IntentHit` both carry a `roll.Outcome`.
-- **The hit decision is one rule.** `rules.AttackHits(r roll.Outcome, ac int)`: a
-  natural 20 hits, a natural 1 misses, otherwise `Total >= ac`. The automatic hit and miss apply to attack
-  rolls only, so they don't go into `roll`.
+  - `events.Attack` and `IntentAttackRoll` both carry a `roll.Outcome`.
+- **The roller decides what a natural roll means.** `roll` reports `Natural1`,
+  `Natural20` and `Total`, and sets `Success = Total >= DC` for every roll. It has no
+  automatic success or failure. An attack treats a natural 20 as a hit and a natural 1
+  as a miss; other rolls apply their own meaning, or none.
 - **Costs are explicit and committed before the window.**
   - `ResolveAttackIntent` validates and spends `intent.Cost`:
     - a normal attack spends the action and an attack (as today);
@@ -330,19 +333,23 @@ triggering attack, and you take no damage from Magic Missile.
   - `hooks.Reaction` gains `CanReact(ctx *ReactionCtx) error`. Opportunity Attack's
     version checks Disengaged on the mover, and that the reactor was adjacent before the
     move but not after.
-  - `resolve.CanReact` checks `rules.HasReaction` first and then the feature's
-    `CanReact`, like `resolve.CanActivate`.
+  - There is no wrapper. Callers check `rules.HasReaction(actor)` once for the actor,
+    then call `h.CanReact(rctx)` on each hook. The reaction budget belongs to the actor,
+    so a feature's `CanReact` checks only its own condition and never the budget.
+  - The options collector and `ResolveReactIntent` both follow that order.
+    `ResolveReactIntent` validates the reaction it is given, as `ResolveCastIntent`
+    checks `CostReaction` (`spell.go:57`).
   - `hooks.ReactionCtx` carries the positions, the operation ID and the triggering
     attack's `roll.Outcome`.
   - `ResolveReactIntent` runs only the selected feature.
-- **Controllers can't submit internal stages.** `game` rejects `IntentHit`, and any
+- **Controllers can't submit internal stages.** `game` rejects `IntentAttackRoll`, and any
   later internal stage, when it comes from `Act` or `React`. The `endTurnFor` guard is
   the model.
 - **Operation IDs are separate from trace spans.**
   - `Apply` assigns the ID and passes it on `resolve.Ctx.OperationID`.
   - `ResolveAttackIntent` stamps it on `events.Attack`, the reaction context reads it
     from there, and the operation span's start event carries it.
-  - `IntentHit` carries no ID. It runs as its own operation, nested under the attack.
+  - `IntentAttackRoll` carries no ID. It runs as its own operation, nested under the attack.
   - `AttackCtx.ActionID` was meant for this span correlation and is removed.
   - Operations never span a save, because saves happen only at action boundaries, so
     the counter isn't saved.
@@ -383,8 +390,8 @@ triggering attack, and you take no damage from Magic Missile.
    value plus a turn-start tick, which touches the `Ticks` defect.
 4. **The spell-attack intent shape.** Either `IntentAttack` gains spell fields (roll
    type, spell key, class key, slot level), or there is a separate spell-attack intent.
-   Either way the hit stage looks up the spell spec for damage instead of carrying the
-   dice inputs.
+   Either way the attack-roll stage looks up the spell spec for damage instead of
+   carrying the dice inputs.
 5. **The controller boundary.** How `game` recognizes an internal intent (an allowlist
    of controller intents, or a marker method on internal intents), and how it pins the
    cost of controller-submitted intents. With the `Cost <= 0 → CostAction` default gone
@@ -395,7 +402,7 @@ triggering attack, and you take no damage from Magic Missile.
 
 ---
 
-## Step 1 — `roll/roll.go`, `hooks/ctx.go`, `hooks/constructors.go`, `resolve/utils.go`, `feature/weapon.go`, `rules`: roll context on `AttackCtx`
+## Step 1 — `roll/roll.go`, `hooks/ctx.go`, `hooks/constructors.go`, `resolve/utils.go`, `feature/weapon.go`: roll context on `AttackCtx` ✅ Done
 
 - `AttackCtx` gains `Roll *roll.Context`. Remove `HitBonus`, `Advantage`,
   `Disadvantage`, `RollTotal`, `Hit`, `RawRoll`, `Natural20`, `ExtraAttacks`, `ActionID`
@@ -407,23 +414,37 @@ triggering attack, and you take no damage from Magic Missile.
 - Split `roll.Context` into an embedded `roll.Outcome` plus the machinery. Update the
   `NewContext` literal and the test file that builds a `Context` literal.
 - Add `roll.Context.Snapshot()`, deep-copying `Tags` and `BonusDice`.
-- Add `rules.AttackHits(roll.Outcome, int)`. `rollAttack` uses it for now; Step 4 moves
-  it to the hit stage.
+- `rollAttack` treats a natural 20 as a hit and a natural 1 as a miss.
+
+As built:
+- `NewAttackCtx` takes the roll context: `NewAttackCtx(attacker, defender, rollCtx, rng)`.
+- The weapon calls `actx.Roll.AddFlatBonus(...)`.
+- `rollAttack` returns `(actx, hit, err)`, and `ResolveAttackIntent` and
+  `handleSpellAttackRoll` branch on `hit`. Step 4 removes that branch when the
+  attack-roll stage takes over.
+- The trace's `AttackRollEvent` reports `hit` rather than `rollCtx.Success`.
+- `roll` and `rules` are unchanged apart from the `Outcome` split and `Snapshot()`.
+- `DamageCtx` keeps its `Advantage`, `Disadvantage` and `Data` fields; nothing sets them
+  now.
+- `testutil`: `StubBeforeAttack` gains `HitBonus`, and `StubModifyAC` overrides AC.
 
 Tests:
-- A natural 1 with a high modifier misses, and a natural 20 against a high AC hits.
-- The weapon's to-hit bonus still applies.
+- A natural 1 with a high modifier misses, and a natural 20 against a high AC hits
+  (`resolve/attack_test.go`).
+- The weapon's to-hit bonus still applies (`feature/equipment_test.go`), and a
+  BeforeAttack bonus reaches the roll (`resolve/attack_test.go`).
 - Changing the live context's `Tags` or `BonusDice` after `Snapshot()` leaves the copy
-  unchanged.
+  unchanged (`roll/roll_test.go`).
 
 ## Step 2 — `hooks/interfaces.go`, `hooks/ctx.go`, `rules/rules.go`, `feature/opportunity_attack.go`, `resolve/reaction.go`, `game/server.go`, `controller/ai.go`: reaction eligibility on the feature
 
 - `hooks.Reaction` gains `CanReact`. `hooks.ReactionCtx` gains the positions.
 - Move the `TriggerAfterMove` body of `rules.CanReact` into `OpportunityAttack.CanReact`,
   with Disengaged checked on the mover. Delete `rules.CanReact` and `rules.ReactionCtx`.
-- Add `resolve.CanReact`. `collectReactions` and `ResolveReactIntent` call it. Step 3
-  moves the `collectReactions` call into `resolve.ReactionOptions`.
-- `ResolveReactIntent` runs only the hook matching `i.FeatureInstanceID`. The AI fills
+- `collectReactions` skips an actor that fails `rules.HasReaction`, then offers each
+  hook for the trigger that passes `h.CanReact(rctx)`.
+- `ResolveReactIntent` finds the hook matching `i.FeatureInstanceID`, checks
+  `rules.HasReaction` and then `h.CanReact(rctx)`, and runs only that hook. The AI fills
   `FeatureInstanceID` from the first available option.
 - Fix the swapped error messages and the `defer` inside the loop.
 
@@ -432,6 +453,9 @@ Tests:
   one.
 - Only the selected reaction runs.
 - An actor with two reactions on one trigger is offered both.
+- An actor who has used their reaction is offered nothing, and a submitted reaction
+  from them is rejected.
+- A reaction whose `CanReact` refuses is not offered, and is rejected when submitted.
 
 ## Step 3 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans
 
@@ -448,11 +472,12 @@ Tests:
   `([]events.Event, error)`.
   - `g.reduce` drains reducer follow-ups, emits the `ActorDied` trace, and returns
     everything it applied.
-  - `processEvents` is removed. `reactionCtxFor` and the option building in
-    `collectReactions` move to `resolve.ReactionOptions`. The rest of
-    `collectReactions` becomes the chooser that `Server` implements and injects into
-    `Game`: it takes the operation span, an actor and its options, and returns the chosen
-    intent instead of routing it.
+  - `processEvents` is removed. `collectReactions` splits in two:
+    - The option building moves onto `Game` as `g.reactionOptions(actorID, ev)`, with
+      `reactionCtxFor`.
+    - The player half becomes the chooser that `Server` implements and injects into
+      `Game`. It takes the operation span, an actor and its options, and returns the
+      chosen intent instead of routing it.
   - Nested prompts and reaction choices route to the right actor.
 - `runCombatTurn` and `runExplorationTurn` open the turn span, call `Apply` with it, and
   scan the events `Apply` returns. On an error they log it and apply nothing more. Combat
@@ -468,7 +493,7 @@ Tests:
 - Every `Apply` call, whether a follow-up or a reaction, gets its own operation ID and a
   span nested under the operation that produced it.
 - The span tree for an attack with a reaction is: turn → attack operation → (reaction,
-  hit).
+  attack roll).
 - A later reactor's options reflect the state an earlier reaction left, and a reactor
   who used their reaction in a nested window isn't offered another.
 - A failed resolve applies none of its events.
@@ -479,18 +504,23 @@ Tests:
 - An internal intent from a controller is rejected, and a controller-set cost is
   ignored.
 
-## Step 4 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`: attack → hit, explicit costs
+## Step 4 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`: attack → attack roll, explicit costs
 
 - `ResolveAttackIntent` validates and spends `intent.Cost`.
   - It emits the budget events, then `Targeted`, then
     `events.Attack{OperationID: ctx.OperationID, Roll: rollCtx.Snapshot()}`.
-  - It returns `IntentHit{AttackerID, DefenderID, Roll, ...}` in `Next`.
+  - It returns `IntentAttackRoll{AttackerID, DefenderID, Roll, ...}` in `Next`.
   - Remove the cost default, and set the cost in the AI, the client and Opportunity
     Attack.
-- `ResolveHitIntent`:
+- `ResolveAttackRollIntent`:
+  - The name says what it resolves. `ResolveAttackIntent` can't know whether the attack
+    hits, because a reaction can still change the roll or the AC, and "hit" would be
+    ambiguous between weapon and spell attacks. This stage resolves the attack roll for
+    both.
   1. Look both actors up again; stop if either is gone or dead.
   2. Recompute AC.
-  3. Decide with `rules.AttackHits(roll, ac)` without rerolling.
+  3. Decide against the current AC without rerolling: a natural 20 hits, a natural 1
+     misses, otherwise `Total >= ac`.
   4. Only on a hit, run `OnHit`, roll damage, run the damage hooks and the concentration
      check.
 - `ResolveCastIntent` with an attack-roll spell spends the cast and returns one
@@ -527,7 +557,23 @@ Tests:
 Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` branch in
 `ResolveReactIntent`, and `TestResolveReactIntent_Negate`.
 
-## Step 7 — docs
+## Step 7 — `resolve/activate.go`, `hooks/constructors.go`, `game/snapshot.go`: remove `resolve.CanActivate`
+
+`resolve.CanActivate` is an availability check, not intent → events, so it leaves
+`resolve` for the same reason `resolve.CanReact` was never added.
+
+- Delete `resolve.CanActivate`. Its two callers check `rules.CanPay(actor, cost)` and
+  then call `a.CanActivate(actx)` directly:
+  - `ResolveActivateIntent`, to validate its intent;
+  - `game/snapshot.go:172`, to list `ActivateableFeatures`.
+- The snapshot needs the same `ActivationCtx` the resolver builds, so the unexported
+  `activationCtx` becomes a `hooks` constructor that both use.
+
+Tests:
+- The existing activation and snapshot tests pass unchanged: an activatable whose cost
+  can't be paid, or whose `CanActivate` refuses, is neither listed nor resolved.
+
+## Step 8 — docs
 
 - `README.md`:
   - Invariant 1's resolve signature.
@@ -536,9 +582,14 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
   - Lines 309, 315 and 495-503 (the reaction-window description).
   - The glossary ("Event — fact" becomes an instruction).
 - `pkg-resolve.md:39` and `pkg-testutil.md:173`.
-- `pkg-game.md`: `Apply` as the driver, its error rules and returned events, the
-  reaction chooser, and turn and operation spans.
-- `pkg-hooks.md`: the `AttackCtx` and `Reaction` changes, and `roll.Outcome`.
+- `pkg-resolve.md`: remove the `CanActivate` section (`:106`) and its mentions at `:22`
+  and `:101`.
+- `pkg-game.md`: `Apply` as the driver, its error rules and returned events, reaction
+  option collection and the chooser, and turn and operation spans. The
+  `ActivateableFeatures` note (`:83`) names `rules.CanPay` and the feature's
+  `CanActivate` instead of `resolve.CanActivate`.
+- `pkg-hooks.md`: the `AttackCtx` and `Reaction` changes, `roll.Outcome`, the
+  `ActivationCtx` constructor, and the `CanActivate` note (`:144`).
 - `pkg-trace.md`: the span tree.
 - `v3-foundations.md`:
   - The Decisions wording on continuations and windows.
@@ -554,18 +605,18 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
 | Step | File | Change |
 |---|---|---|
 | 1 | `hooks/ctx.go`, `hooks/constructors.go`, `roll/roll.go` | `AttackCtx.Roll`; `roll.Outcome` embedded in `Context`; `Snapshot()` |
-| 1 | `resolve/utils.go`, `feature/weapon.go`, `rules` | roll context built first; `AttackHits` |
+| 1 | `resolve/utils.go`, `feature/weapon.go` | roll context built first; natural 1 misses |
 | 2 | `hooks/interfaces.go`, `feature/opportunity_attack.go`, `rules/rules.go` | `Reaction.CanReact`; delete `rules.CanReact` |
-| 2 | `resolve/reaction.go`, `controller/ai.go` | `resolve.CanReact`; selected feature only |
+| 2 | `resolve/reaction.go`, `game/server.go`, `controller/ai.go` | `HasReaction` then `h.CanReact`; selected feature only |
 | 3 | `resolve/route.go`, `resolve/resolve.go`, all resolvers | `Result{Events, Next}`; `Ctx.OperationID`; no `BeginSpan` |
 | 3 | `game/apply.go`, `game/game.go` | `Apply` drives operations and spans, returns applied events and error; `resolveCtx(sink, opID)` |
-| 3 | `resolve/reaction.go` | `ReactionOptions` |
-| 3 | `game/server.go` | turn spans; reaction chooser; reject internal intents; pin costs |
+| 3 | `game/server.go` | turn spans; `g.reactionOptions`; reaction chooser; reject internal intents; pin costs |
 | 3 | `state/reduce.go` | `Reduce` takes the sink |
 | 3 | `resolve/helpers_test.go` | driver loop |
-| 4 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go` | hit stage; explicit costs; per-target spell attacks |
+| 4 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go` | attack-roll stage; explicit costs; per-target spell attacks |
 | 5 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
 | 6 | `events/turn.go`, `hooks/ctx.go` | remove `Negate` |
+| 7 | `resolve/activate.go`, `hooks/constructors.go`, `game/snapshot.go` | remove `resolve.CanActivate`; `ActivationCtx` constructor |
 
 ## Verification
 
