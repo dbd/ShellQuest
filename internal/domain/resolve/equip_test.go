@@ -106,8 +106,8 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	if !ok {
 		t.Fatalf("evts[0]: want UnequipItem, got %T", evts[0])
 	}
-	if unequip.ItemID != first.ID() {
-		t.Errorf("UnequipItem.ItemID: want %d, got %d", first.ID(), unequip.ItemID)
+	if unequip.Item == nil || unequip.Item.ID() != first.ID() {
+		t.Errorf("UnequipItem.Item: want %d, got %v", first.ID(), unequip.Item)
 	}
 	if _, ok := evts[1].(events.EquipItem); !ok {
 		t.Fatalf("evts[1]: want EquipItem, got %T", evts[1])

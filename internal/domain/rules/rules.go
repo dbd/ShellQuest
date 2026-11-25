@@ -42,6 +42,10 @@ type Mover interface {
 	Movement() types.DistanceFeet
 }
 
+type ArmorWearer interface {
+	EquippedArmor() items.Armor
+}
+
 type Equipper interface {
 	EquippedArmor() items.Armor
 	EquippedWeapon() items.Weapon
@@ -115,6 +119,12 @@ func AC(actor Equipper, actx ArmorClassCtx) int {
 	ac := base
 	ac += actor.Stats().Modifier(types.Dexterity)
 	return ac
+}
+
+// WearsHeavyArmor reports whether the actor's equipped armor is Heavy.
+func WearsHeavyArmor(actor ArmorWearer) bool {
+	armor := actor.EquippedArmor()
+	return armor != nil && armor.Category() == types.ArmorCategoryHeavy
 }
 
 func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {

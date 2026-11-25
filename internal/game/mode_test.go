@@ -90,7 +90,7 @@ func newArmedModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 			t.Fatalf("PlaceActor %s: %v", name, err)
 		}
 		dagger := actor.Inventory().GetKey(types.ItemKeyWeaponDagger)
-		g.Apply([]events.Event{events.EquipItem{TargetID: actor.ID(), ItemID: dagger.ID()}})
+		g.Apply([]events.Event{events.EquipItem{TargetID: actor.ID(), Item: dagger}})
 		return actor.ID()
 	}
 

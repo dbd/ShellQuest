@@ -1,10 +1,15 @@
 package effects
 
 import (
+	"reflect"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/armor"
+	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -29,43 +34,136 @@ func TestRaging_BasicAccessors(t *testing.T) {
 	}
 }
 
-func TestRaging_Dispel_WhenInactive(t *testing.T) {
+func TestRaging_NewIsExtended(t *testing.T) {
 	r := newRaging()
-	// neither attacked nor targeted → should dispel
-	ctx := hooks.TurnCtx{}
-	result := r.Dispel(&ctx)
-	if result.FeatureInstanceID == 0 {
-		t.Error("dispel: expected non-zero FeatureInstanceID when inactive")
+	if !r.extended {
+		t.Error("a new Raging must start extended so it survives the turn it starts on")
+	}
+	if res := r.Dispel(&hooks.TurnCtx{}); res.FeatureInstanceID != types.InvalidFeatureInstanceID {
+		t.Errorf("dispel: expected empty result for a new Rage, got %+v", res)
 	}
 }
 
-func TestRaging_Dispel_WhenInactive_Fields(t *testing.T) {
-	r := newRaging()
-	ctx := hooks.TurnCtx{}
-	result := r.Dispel(&ctx)
-	if result.FeatureInstanceID != r.ID() {
-		t.Errorf("dispel: FeatureInstanceID expected %v, got %v", r.ID(), result.FeatureInstanceID)
+func TestRaging_Dispel(t *testing.T) {
+	cases := []struct {
+		name     string
+		extended bool
+		want     bool
+	}{
+		{"extended keeps rage", true, false},
+		{"not extended ends rage", false, true},
 	}
-	if result.Reason == "" {
-		t.Error("dispel: expected non-empty Reason")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRaging()
+			r.extended = tc.extended
+			res := r.Dispel(&hooks.TurnCtx{UsedAttack: true})
+			if got := res.FeatureInstanceID == r.ID(); got != tc.want {
+				t.Fatalf("dispel = %+v, want dispel %v", res, tc.want)
+			}
+			if tc.want && res.Reason == "" {
+				t.Error("dispel: expected non-empty Reason")
+			}
+		})
 	}
 }
 
-func TestRaging_Dispel_WhenActive(t *testing.T) {
-	// Create Raging via RegisterAll with target=true params to set attacked/targeted flags.
-	reg := feature.NewRegistry()
-	_ = RegisterAll(reg)
-	// passing "target":true sets both c.attacked and c.targeted via the factory
-	params := map[string]any{"targeted": true}
-	f, err := reg.NewWithParams(types.FeatureRaging, params, feature.Ctx{})
+func heavyArmor(t *testing.T) items.Armor {
+	t.Helper()
+	a, err := items.NewArmor(*armor.TemplatePlate())
 	if err != nil {
-		t.Fatalf("NewWithParams: %v", err)
+		t.Fatalf("NewArmor: %v", err)
 	}
-	r := f.(*Raging)
-	ctx := hooks.TurnCtx{UsedAttack: true}
-	result := r.Dispel(&ctx)
-	if result.FeatureInstanceID != 0 {
-		t.Errorf("dispel: expected empty result when active, got FeatureInstanceID=%v", result.FeatureInstanceID)
+	return a
+}
+
+func lightArmor(t *testing.T) items.Armor {
+	t.Helper()
+	a, err := items.NewArmor(*armor.TemplateLeather())
+	if err != nil {
+		t.Fatalf("NewArmor: %v", err)
+	}
+	return a
+}
+
+func TestRaging_OnEvent(t *testing.T) {
+	const owner, other = types.ActorID(1), types.ActorID(2)
+	heavy, light := heavyArmor(t), lightArmor(t)
+	dagger, err := items.NewWeapon(*weapon.TemplateDagger())
+	if err != nil {
+		t.Fatalf("NewWeapon: %v", err)
+	}
+	cases := []struct {
+		name         string
+		start        bool
+		event        events.Event
+		wantExtended bool
+		wantExpire   bool
+	}{
+		{"own turn start clears", true, events.TurnStarted{ActorID: owner}, false, false},
+		{"other turn start ignored", true, events.TurnStarted{ActorID: other}, true, false},
+		{"own attack extends", false, events.Attack{AttackerID: owner, DefenderID: other}, true, false},
+		{"attack on owner ignored", false, events.Attack{AttackerID: other, DefenderID: owner}, false, false},
+		{"own heavy armor expires", true, events.EquipItem{TargetID: owner, Item: heavy}, true, true},
+		{"own light armor ignored", true, events.EquipItem{TargetID: owner, Item: light}, true, false},
+		{"own weapon ignored", true, events.EquipItem{TargetID: owner, Item: dagger}, true, false},
+		{"own nil item ignored", true, events.EquipItem{TargetID: owner}, true, false},
+		{"other actor heavy armor ignored", true, events.EquipItem{TargetID: other, Item: heavy}, true, false},
+		{"unrelated event ignored", false, events.TurnEnded{ActorID: owner}, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRaging()
+			r.extended = tc.start
+			o := &testutil.Actor{ActorID: owner}
+
+			got := r.OnEvent(&hooks.EventCtx{Event: tc.event, Owner: o})
+
+			if r.extended != tc.wantExtended {
+				t.Errorf("extended = %v, want %v", r.extended, tc.wantExtended)
+			}
+			if !tc.wantExpire {
+				if len(got) != 0 {
+					t.Errorf("events = %v, want none", got)
+				}
+				return
+			}
+			want := []events.Event{events.ExpireEffect{
+				TargetID:         owner,
+				SpawnedFeatureID: r.ID(),
+				Reason:           "donned heavy armor",
+			}}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("events = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestRaging_ToParams_Extended(t *testing.T) {
+	for _, extended := range []bool{true, false} {
+		r := newRaging()
+		r.extended = extended
+		params := make(map[string]any)
+		for k, p := range r.ToParams() {
+			params[k] = p.Get()
+		}
+
+		reg := feature.NewRegistry()
+		if err := RegisterAll(reg); err != nil {
+			t.Fatalf("RegisterAll: %v", err)
+		}
+		f, err := reg.NewWithParams(types.FeatureRaging, params, feature.Ctx{})
+		if err != nil {
+			t.Fatalf("NewWithParams: %v", err)
+		}
+		got := f.(*Raging)
+		if got.extended != extended {
+			t.Errorf("restored extended = %v, want %v", got.extended, extended)
+		}
+		if got.ID() != r.ID() {
+			t.Errorf("restored ID = %v, want %v", got.ID(), r.ID())
+		}
 	}
 }
 

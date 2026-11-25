@@ -11,10 +11,10 @@ import (
 // Actor carries action budget state.
 func reduceEquipItem(s *State, ev events.EquipItem) []events.Event {
 	a := actorFor(s, ev.TargetID)
-	if a == nil {
+	if a == nil || ev.Item == nil {
 		return nil
 	}
-	equipItem(a, ev.ItemID)
+	equipItem(a, ev.Item.ID())
 	return nil
 }
 
@@ -51,10 +51,10 @@ func equipItem(a *Actor, itemID types.ItemInstanceID) {
 // reduceTurnEnded is a skeleton.
 func reduceUnequipItem(s *State, ev events.UnequipItem) []events.Event {
 	a := actorFor(s, ev.TargetID)
-	if a == nil {
+	if a == nil || ev.Item == nil {
 		return nil
 	}
-	item := a.inventory.GetItem(ev.ItemID)
+	item := a.inventory.GetItem(ev.Item.ID())
 	if item == nil {
 		return nil
 	}
