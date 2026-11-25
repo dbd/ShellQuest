@@ -54,7 +54,9 @@ The returned slice is the reducer's follow-ups first, then each observer's in di
 
 The key reducers:
 
-**`reduceApplyEffect`** — the Effect → Feature bootstrap. When an `ApplyEffect` arrives, it consults `effect.FeatureTypeKeyForEffect` to determine whether a behavior feature should be spawned alongside the effect. If so, it constructs the feature via the registry with `Ctx{OwnerID, ClassKey: ev.ClassKey}`, adds it with its `EffectSrcID` linked, and adds the effect. This is how `EffectRaging → FeatureRaging` works.
+**`reduceApplyEffect`** — the Effect → Feature bootstrap. When an `ApplyEffect` arrives, it consults `effect.FeatureTypeKeyForEffect` to determine whether a behavior feature should be spawned alongside the effect. If so, it constructs the feature via the registry with `Ctx{OwnerID, ClassKey: ev.ClassKey, CastInstanceID: ev.CastInstanceID}`, adds it with its `EffectSrcID` linked, and adds the effect. This is how `EffectRaging → FeatureRaging` works.
+
+**`reduceExpireEffect` / `reduceDispelEffects`** — expiring `EffectConcentrating` returns `DispelEffects{CastInstanceID}`, which returns an `ExpireEffect` for every effect from that cast on every actor. `DispelEffects` with cast ID 0 does nothing: 0 marks every effect that didn't come from a spell.
 
 **`reduceTickEffects`** — called by the `TickEffects` event (emitted at end of turn). Calls `actor.tickEffects()` to advance durations and get expired effects, then for each expired effect removes any associated feature and the effect itself.
 

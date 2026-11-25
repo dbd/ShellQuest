@@ -126,7 +126,7 @@ Each hook category gets its own context type:
 - **`DamageCtx`** — attacker, defender, base damage, actual damage, damage type, natural-20 flag.
 - **`TurnCtx`** — actor identity, move points remaining, action/bonus/reaction points, turn number, and `UsedAttack` / `UsedMovement`. `ResolveEndTurnIntent` fills the used flags from the actor's `TurnBudget`; nothing outside the resolver builds them.
 - **`ActivationCtx`** — actor (as `ActivationActor`: `Classer` plus `HasEffect` and `EquippedArmor`), turn and action context, RNG, prompter, params map.
-- **`EventCtx`** — the observed event and the owning actor (`EventOwner`, currently `types.ActorIdentity`). Add methods to `EventOwner` only when a handler needs them.
+- **`EventCtx`** — the observed event and the owning actor (`EventOwner`: `types.ActorIdentity` plus `HasEffect`, so a handler can confirm an effect actually landed). Add methods to `EventOwner` only when a handler needs them.
 - **`UseCtx`** — actor (as `Classer`); passed to `Use()` after the `ActivateFeature` event is applied.
 - **`ReactionCtx`** — trigger type, reactor ID, initiator ID, initiator's prior position.
 - **`RestCtx`** — actor (as `Classer`), long-rest flag.
@@ -167,7 +167,9 @@ Handler rules:
 - They never roll, prompt or route intents, so an event never triggers a resolver call.
 - An observed event is an instruction that was processed, not proof that it changed anything: a reducer can do nothing without reporting it (unknown actor, item not in the inventory). When the decision depends on the outcome, read the resulting state through `ctx.Owner`. `EquipItem.Item` / `UnequipItem.Item` are the exception: the resolver validated that item against the inventory, so a handler may read it directly.
 
-Example: `Raging` clears its `extended` flag on its owner's `TurnStarted`, sets it on an `Attack` by its owner, and on its owner's `EquipItem` of Heavy armor returns an `ExpireEffect` that ends Rage.
+Examples:
+- `Raging` clears its `extended` flag on its owner's `TurnStarted`, sets it on an `Attack` by its owner, and returns an `ExpireEffect` that ends Rage on its owner's `EquipItem` of Heavy armor, death or becoming Incapacitated.
+- `Concentrating` returns an `ExpireEffect` for its concentration on its owner's death or becoming Incapacitated. The Incapacitated check reads `ctx.Owner.HasEffect`, because an `ApplyEffect` event alone doesn't prove the effect was added.
 
 ---
 

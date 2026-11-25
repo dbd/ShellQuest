@@ -279,7 +279,7 @@ Manager interface {
 
 Each concrete feature struct carries only simple-type instance data relevant to its behavior. All features expose the `feature.Feature` interface (`ID()`, `Type()`, `Name()`, `ToParams()`). `Feature` embeds `types.Saveable`, so every feature is saveable — a feature with no state still saves its `id` (and `class` where it has one). Additional per-feature fields (e.g. `uses int`, `classKey ClassKey`) live on the concrete struct.
 
-Features are constructed through the registry as `NewX(ctx feature.Ctx)`, where `Ctx{OwnerID, ClassKey, ID}` carries creation context: the owning actor, the class that granted the feature (set by `GrantFeature.ClassKey` / `ApplyEffect.ClassKey`), and the instance ID to reuse on load (`Ctx.InstanceID()` allocates a new ID when it is zero). The factory applies ctx first, then saved params; saved params win. Class-scoped features read their level with `actor.ClassLevel(f.classKey)`, never a hardcoded class.
+Features are constructed through the registry as `NewX(ctx feature.Ctx)`, where `Ctx{OwnerID, ClassKey, CastInstanceID, ID}` carries creation context: the owning actor, the class that granted the feature (set by `GrantFeature.ClassKey` / `ApplyEffect.ClassKey`), the spell cast that spawned it (`ApplyEffect.CastInstanceID`), and the instance ID to reuse on load (`Ctx.InstanceID()` allocates a new ID when it is zero). The factory applies ctx first, then saved params; saved params win. Class-scoped features read their level with `actor.ClassLevel(f.classKey)`, never a hardcoded class.
 
 Invariants:
 - No complex objects or behavior-carrying types in instance fields

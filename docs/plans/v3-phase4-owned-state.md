@@ -80,8 +80,9 @@ it doesn't.
   `Rage.CanActivate` refuses while the actor already has `EffectRaging`, so only one of
   the two is ever offered.
 - **Out of scope:**
-  - Incapacitated ending Rage. There is no Incapacitated effect yet, and conditions need
-    cleanup alongside `OnKill` and death saves.
+  - Conditions cleanup alongside `OnKill` and death saves. (Incapacitated and death ending
+    Rage were first listed here; `EffectIncapacitated` turned out to exist, so Step 8 does
+    both.)
   - The 10-minute cap and the `Effect.Ticks` defect (Foundations defect row 73).
   - Rage damage applying only to Strength attacks.
   - Forced saves extending Rage. `events.SavingThrow` has no source actor, and a raging
@@ -341,12 +342,54 @@ Planned:
   `pkg-resolve.md` (activation budget check, `resolve.CanActivate`), `pkg-game.md`
   (removed turn flags, snapshot filtering, `TurnStarted` on mode transitions).
 
-## Step 8 (later) — Concentration on `OnEvent`
+## Step 8 — Concentration on `OnEvent` ✅ Done
 
-Move the parts of Concentration that don't roll onto `OnEvent`, such as ending
-concentration when the caster starts another concentration spell. The concentration save
-after damage rolls and can prompt, so it stays in the resolver (`resolve/utils.go`), where
-Phase 5 moves it. Planned in detail after Steps 1–7 land.
+Found while planning:
+
+- Casting never starts concentration: `ResolveCastIntent` never allocates a
+  `CastInstanceID` or applies `EffectConcentrating`, no spell spec sets `Concentration`,
+  and spell effects are stubs. Concentration exists only when applied directly (tests).
+- `Concentrating.castInstanceID` was set only from `FeatureParams`, which nothing passed,
+  so it was 0 while its effect held the spell's ID. A failed concentration save then
+  emitted `DispelEffects{0}`, which expires every effect that didn't come from a spell, on
+  every actor.
+- `EffectIncapacitated` exists (Hideous Laughter applies it), so Rage can end on it too.
+
+As built:
+
+- `EventOwner` gains `HasEffect`.
+- `ownerIncapacitated(ctx)` in `feature/effects/utils.go` reports the owner's
+  `ActorDied`, or an `ApplyEffect` on the owner of any effect in
+  `rules.ActionBlockingEffects` that the owner now has (checked on the owner, since the
+  event alone isn't proof). It returns the reason ("died" / "incapacitated"). It isn't in
+  an `incapacitated.go`: that name is left for an Incapacitated feature, which `OnKill`
+  and death saves (`OnTurnStart`) will need.
+- `rules.ActionBlockingEffects` gains `EffectPetrified`, so it lists Incapacitated and
+  every condition that includes it (Paralyzed, Petrified, Stunned, Unconscious).
+- `Concentrating` implements `OnEvent` with it, returning
+  `ExpireEffect{EffectConcentrating, CastInstanceID}`. `Raging` uses it to return
+  `ExpireEffect{SpawnedFeatureID}`.
+- `feature.Ctx` gains `CastInstanceID`; `reduceApplyEffect` passes
+  `ev.CastInstanceID`. `NewConcentrating` sets its field from it, and the param's
+  `Default` is now the field, so a missing param keeps it and a saved one wins. The
+  field stays: a voluntary drop (Concentrating as an activatable) will need it.
+- `reduceDispelEffects` does nothing for cast ID 0.
+- The concentration save after damage rolls, so it stays in `resolve/utils.go`.
+
+Tests:
+- `effects` (`utils_test.go`, `concentrating_test.go`): `TestOwnerIncapacitated` (each
+  `ActionBlockingEffects` entry ends it; Prone and an Incapacitated event the owner
+  doesn't have don't), `TestRaging_OnEvent_Incapacitated`, `TestConcentrating_OnEvent`,
+  `TestConcentrating_CastInstanceIDFromCtx` (ctx, saved param wins, save keeps it).
+- `state`: `TestConcentrationEnds` — death, Incapacitated, Stunned and a failed save each end
+  concentration and the cast's effects and keep effects from no cast;
+  `TestReduceDispelEffects_NoCastIsNoop`. With the ctx and guard fixes reverted, all
+  of them fail.
+
+Out of scope:
+- A second concentration spell ending the first. Needs casting to start concentration
+  first; plan it with spell effects.
+- Dropping concentration voluntarily (Concentrating as an `Activatable`).
 
 ---
 
@@ -366,6 +409,9 @@ Phase 5 moves it. Planned in detail after Steps 1–7 land.
 | 5 | `internal/game/combat.go`, `exploration.go`, `server.go` | `TurnStarted` on mode transitions; exploration turn returns on combat start |
 | 6 | `internal/domain/types/tags.go`, `items.go`, `skill.go`, `stats.go`, `param.go` | tag types are string keys; `TagFromString` covers all; `HintItemTemplate` |
 | 6 | `internal/adapters/save/save.go`, `internal/domain/items/weapon.go` | tags saved as keys; weapon `"spec"` |
+| 8 | `internal/domain/feature/effects/utils.go`, `concentrating.go`, `raging.go` | `ownerIncapacitated`; Concentrating `OnEvent`; Rage ends on death / Incapacitated |
+| 8 | `internal/domain/rules/rules.go` | `EffectPetrified` in `ActionBlockingEffects` |
+| 8 | `internal/domain/feature/registry.go`, `internal/domain/state/reduce_effect.go`, `internal/domain/hooks/ctx.go` | `Ctx.CastInstanceID`; `DispelEffects{0}` guard; `EventOwner.HasEffect` |
 | 7 | `docs/README.md`, `docs/plans/v3-foundations.md`, `docs/pkg-*.md` | owned-state rules |
 
 ## Verification
