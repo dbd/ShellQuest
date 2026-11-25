@@ -3,32 +3,35 @@ package effects
 import (
 	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 // Raging implements the effect-spawned feature that modifies combat behavior while a barbarian is raging.
+// extended records whether Rage was extended during the owner's current turn.
 type Raging struct {
 	id       types.FeatureInstanceID
 	classKey types.ClassKey
-
-	// state
-	targeted bool
-	attacked bool
+	extended bool
 }
 
 var (
 	_ hooks.Dispel                = (*Raging)(nil)
+	_ hooks.OnEvent               = (*Raging)(nil)
 	_ hooks.ModifyIncomingDamage  = (*Raging)(nil)
 	_ hooks.ModifyAttackingDamage = (*Raging)(nil)
 )
 
-// NewRaging creates a new Raging feature instance
+// NewRaging creates a new Raging feature instance. A new Rage counts as
+// extended so it lasts through the end of the turn it starts on.
 func NewRaging(ctx feature.Ctx) feature.Feature {
 	return &Raging{
 		id:       ctx.InstanceID(),
 		classKey: ctx.ClassKey,
+		extended: true,
 	}
 }
 
@@ -52,16 +55,43 @@ func (f *Raging) ClassKey() types.ClassKey {
 	return f.classKey
 }
 
-// Dispel returns a non-zero result if raging should end because the actor
-// neither attacked nor was attacked this turn.
-func (f *Raging) Dispel(ctx *hooks.TurnCtx) hooks.DispelResult {
-	if !ctx.WasTargeted && !ctx.UsedAttack {
+// Dispel returns a non-zero result if Rage was not extended this turn.
+func (f *Raging) Dispel(_ *hooks.TurnCtx) hooks.DispelResult {
+	if !f.extended {
 		return hooks.DispelResult{
 			FeatureInstanceID: f.id,
-			Reason:            "did not attack or be attacked",
+			Reason:            "rage not extended",
 		}
 	}
 	return hooks.DispelResult{}
+}
+
+// OnEvent maintains Rage. The owner's turn start clears the extension, an
+// attack by the owner extends it, and donning Heavy armor ends it at once.
+func (f *Raging) OnEvent(ctx *hooks.EventCtx) []events.Event {
+	owner := ctx.Owner.ID()
+	switch ev := ctx.Event.(type) {
+	case events.TurnStarted:
+		if ev.ActorID == owner {
+			f.extended = false
+		}
+	case events.Attack:
+		if ev.AttackerID == owner {
+			f.extended = true
+		}
+	case events.EquipItem:
+		if ev.TargetID != owner {
+			return nil
+		}
+		if armor, ok := items.AsArmor(ev.Item); ok && armor.Category() == types.ArmorCategoryHeavy {
+			return []events.Event{events.ExpireEffect{
+				TargetID:         owner,
+				SpawnedFeatureID: f.id,
+				Reason:           "donned heavy armor",
+			}}
+		}
+	}
+	return nil
 }
 
 // ModifyIncomingDamage halves bludgeoning, piercing, and slashing damage while raging.
@@ -104,17 +134,11 @@ func (f *Raging) ToParams() types.Params {
 			Get:     func() any { return f.classKey },
 			Set:     func(v any) { f.classKey = types.ClassKeyFromString(v.(string)) },
 		},
-		"targeted": {
-			Default: false,
+		"extended": {
+			Default: f.extended,
 			Hint:    types.HintBool,
-			Get:     func() any { return f.targeted },
-			Set:     func(v any) { f.targeted = v.(bool) },
-		},
-		"attacked": {
-			Default: false,
-			Hint:    types.HintBool,
-			Get:     func() any { return f.attacked },
-			Set:     func(v any) { f.attacked = v.(bool) },
+			Get:     func() any { return f.extended },
+			Set:     func(v any) { f.extended = v.(bool) },
 		},
 	}
 

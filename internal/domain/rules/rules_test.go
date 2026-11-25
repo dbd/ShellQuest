@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
+	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
@@ -826,6 +828,34 @@ func TestCanCast(t *testing.T) {
 			a.WithSpellSlots(d.slots)
 			if got := CanCast(a, d.castLevel, d.spellKey); got != d.want {
 				t.Errorf("expected %t, got %t", d.want, got)
+			}
+		})
+	}
+}
+
+func TestWearsHeavyArmor(t *testing.T) {
+	newArmor := func(tmpl *types.ItemTemplate) items.Armor {
+		a, err := items.NewArmor(*tmpl)
+		if err != nil {
+			t.Fatalf("NewArmor: %v", err)
+		}
+		return a
+	}
+	cases := []struct {
+		name  string
+		armor items.Armor
+		want  bool
+	}{
+		{"no armor", nil, false},
+		{"light", newArmor(armor.TemplateLeather()), false},
+		{"medium", newArmor(armor.TemplateChainShirt()), false},
+		{"heavy", newArmor(armor.TemplatePlate()), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &testutil.Actor{Armor: tc.armor}
+			if got := WearsHeavyArmor(a); got != tc.want {
+				t.Errorf("WearsHeavyArmor = %v, want %v", got, tc.want)
 			}
 		})
 	}

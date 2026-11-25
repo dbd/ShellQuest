@@ -51,3 +51,15 @@ type Equipable interface {
 	SetGrantedFeature(id types.FeatureInstanceID)
 	ClearGrantedFeature()
 }
+
+// AsArmor returns i as Armor if it is one. A nil item is not armor.
+func AsArmor(i types.Item) (Armor, bool) {
+	a, ok := i.(Armor)
+	return a, ok
+}
+
+// AsWeapon returns i as a Weapon if it is one. A nil item is not a weapon.
+func AsWeapon(i types.Item) (Weapon, bool) {
+	w, ok := i.(Weapon)
+	return w, ok
+}

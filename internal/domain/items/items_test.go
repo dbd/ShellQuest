@@ -190,6 +190,40 @@ func TestArmorItem_GrantedFeature(t *testing.T) {
 	}
 }
 
+// --- AsArmor / AsWeapon ---
+
+func TestAsArmorAsWeapon(t *testing.T) {
+	armor, _ := NewArmor(armorSpec)
+	weapon, _ := NewWeapon(weaponSpec)
+	plain, _ := NewItem(types.ItemTemplate{Key: "item.rope", BaseName: "Rope"})
+	cases := []struct {
+		name       string
+		item       types.Item
+		wantArmor  bool
+		wantWeapon bool
+	}{
+		{"armor", armor, true, false},
+		{"weapon", weapon, false, true},
+		{"plain item", plain, false, false},
+		{"nil", nil, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a, ok := AsArmor(tc.item)
+			if ok != tc.wantArmor || (a != nil) != tc.wantArmor {
+				t.Errorf("AsArmor = (%v, %v), want ok %v", a, ok, tc.wantArmor)
+			}
+			w, ok := AsWeapon(tc.item)
+			if ok != tc.wantWeapon || (w != nil) != tc.wantWeapon {
+				t.Errorf("AsWeapon = (%v, %v), want ok %v", w, ok, tc.wantWeapon)
+			}
+		})
+	}
+	if a, _ := AsArmor(armor); a.Category() != armorSpec.Armor.Category {
+		t.Errorf("AsArmor category = %v, want %v", a.Category(), armorSpec.Armor.Category)
+	}
+}
+
 // --- Registry ---
 
 // Registry was rewritten to match the feature implementation

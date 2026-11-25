@@ -124,20 +124,25 @@ on several actors and a reducer that has its own follow-ups (`ExpireEffect` of
 then the observers' in ascending actor-ID order. Run that test repeatedly (`-count`) so
 any map-order dependence shows up.
 
-## Step 2 — `feature/effects/raging.go`: Rage upkeep through `OnEvent`
+## Step 2 — `feature/effects/raging.go`: Rage upkeep through `OnEvent` ✅ Done
 
 - Replace the saved `targeted`/`attacked` with one saved `extended bool`. `NewRaging` sets
   it to `true`. Saved params win on load, so a save mid-turn keeps the current value.
 - `OnEvent` handles:
   - `TurnStarted` with `ActorID == owner`: `extended = false`.
   - `Attack` with `AttackerID == owner`: `extended = true`.
-  - `EquipItem` with `TargetID == owner` when the owner's equipped armor is Heavy
+  - `EquipItem` with `TargetID == owner` when `items.AsArmor(ev.Item)` is Heavy
     (`types.ArmorCategoryHeavy`): return `ExpireEffect{TargetID: owner, SpawnedFeatureID: f.id, Reason: "donned heavy armor"}`.
 - `Dispel` returns a result when `!extended`, reason "rage not extended".
 
-`EquipItem` carries only `ItemID`. `equipItem` has already run when `OnEvent` fires, so
-`Raging` asks the owner about its equipped armor through `EventOwner` rather than putting
-the armor category on the event.
+`EquipItem` and `UnequipItem` carry the item itself (`Item types.Item`) instead of
+`ItemID`, so any observer can inspect what was equipped without another lookup. The
+resolver fills it from the inventory item it validated (for a swap, the currently
+equipped item). Reducers still equip and unequip by `ev.Item.ID()` from the actor's own
+inventory, and do nothing for a nil item. `items.AsArmor` / `items.AsWeapon` return the
+item as `items.Armor` / `items.Weapon`. `EventOwner` stays `types.ActorIdentity`.
+`rules.WearsHeavyArmor` (over `rules.ArmorWearer`) checks the actor's current armor
+for Step 3's `Rage.CanActivate`.
 
 Tests (`effects`): each `OnEvent` case above, `Dispel` with `extended` true and false, and a
 `ToParams` round trip of `extended`.
@@ -237,6 +242,10 @@ Using the Phase 3 driver and a `dummies` Barbarian:
     through `Use` from `reduceActivateFeature` follows the same rule. The only cost is the
     accepted limitation in Foundations Decisions: an error later in resolution drops
     the events but keeps the spend.
+- `docs/README.md` Invariant 5 ("Events contain IDs and values — never full objects"):
+  add the carve-out that an event may carry a domain object the resolver already
+  validated, for observers to read (`EquipItem.Item`, `UnequipItem.Item`). Reducers still
+  change state through the actor by ID.
 - `v3-foundations.md`: update the Phase 4 roadmap row and defect row 74; fix "Action Surge
   owns `used/uses`" (it uses the actor's `ResourceActionSurge` pool).
 - `pkg-hooks.md` (`OnEvent`, the handler rules, the processed-not-proof contract),

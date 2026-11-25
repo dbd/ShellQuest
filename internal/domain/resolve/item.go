@@ -25,14 +25,14 @@ func ResolveEquipIntent(ctx Ctx, i intent.IntentEquip) ([]events.Event, error) {
 	switch item.Type() {
 	case types.ItemArmor:
 		if actor.Equipment().Armor != nil {
-			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), ItemID: *actor.Equipment().Armor})
+			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), Item: actor.Inventory().GetItem(*actor.Equipment().Armor)})
 		}
 	case types.ItemWeapon:
 		if actor.Equipment().Weapon != nil {
-			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), ItemID: *actor.Equipment().Weapon})
+			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), Item: actor.Inventory().GetItem(*actor.Equipment().Weapon)})
 		}
 	}
-	evts = append(evts, events.EquipItem{TargetID: actor.ID(), ItemID: i.ItemInstanceID})
+	evts = append(evts, events.EquipItem{TargetID: actor.ID(), Item: item})
 
 	return evts, nil
 }
@@ -53,11 +53,11 @@ func ResolveUnequipIntent(ctx Ctx, i intent.IntentUnequip) ([]events.Event, erro
 	switch item.Type() {
 	case types.ItemArmor:
 		if actor.Equipment().Armor != nil && i.ItemInstanceID == *actor.Equipment().Armor {
-			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), ItemID: *actor.Equipment().Armor})
+			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), Item: item})
 		}
 	case types.ItemWeapon:
 		if actor.Equipment().Weapon != nil && i.ItemInstanceID == *actor.Equipment().Weapon {
-			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), ItemID: *actor.Equipment().Weapon})
+			evts = append(evts, events.UnequipItem{TargetID: actor.ID(), Item: item})
 		}
 	}
 

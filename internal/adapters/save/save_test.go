@@ -302,7 +302,7 @@ func TestRestoreKeepsSpentActionSurge(t *testing.T) {
 
 func TestRestoreKeepsEmptyWeaponSlot(t *testing.T) {
 	s, a := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10})
-	state.Reduce(s, events.UnequipItem{TargetID: a.ID(), ItemID: a.EquippedWeapon().ID()})
+	state.Reduce(s, events.UnequipItem{TargetID: a.ID(), Item: a.EquippedWeapon()})
 	if a.EquippedWeapon() != nil {
 		t.Fatal("weapon still equipped before save")
 	}
