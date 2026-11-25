@@ -23,7 +23,7 @@ func reduceApplyEffect(s *State, ev events.ApplyEffect) []events.Event {
 	var f feature.Feature
 	var err error
 	if ok {
-		f, err = s.Features.NewWithParams(featureKey, ev.FeatureParams, feature.Ctx{OwnerID: ev.TargetID, ClassKey: ev.ClassKey})
+		f, err = s.Features.NewWithParams(featureKey, ev.FeatureParams, feature.Ctx{OwnerID: ev.TargetID, ClassKey: ev.ClassKey, CastInstanceID: ev.CastInstanceID})
 		if err != nil {
 			//trace log the error eventually
 			return nil
@@ -108,6 +108,10 @@ func reduceTickEffects(s *State, ev events.TickEffects) []events.Event {
 }
 
 func reduceDispelEffects(s *State, ev events.DispelEffects) []events.Event {
+	// Every effect that didn't come from a spell has cast ID 0.
+	if ev.CastInstanceID == types.InvalidCastInstanceID {
+		return nil
+	}
 	derived := []events.Event{}
 	for _, a := range s.Actors {
 		for _, eff := range a.effects.GetByCastInstanceID(ev.CastInstanceID) {

@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
@@ -13,11 +14,15 @@ type Concentrating struct {
 	castInstanceID types.CastInstanceID
 }
 
-var _ hooks.ConcentrationCheck = (*Concentrating)(nil)
+var (
+	_ hooks.ConcentrationCheck = (*Concentrating)(nil)
+	_ hooks.OnEvent            = (*Concentrating)(nil)
+)
 
-// NewConcentrating creates a new Concentrating feature instance
+// NewConcentrating creates a new Concentrating feature instance for the cast
+// that spawned it.
 func NewConcentrating(ctx feature.Ctx) feature.Feature {
-	return &Concentrating{id: ctx.InstanceID()}
+	return &Concentrating{id: ctx.InstanceID(), castInstanceID: ctx.CastInstanceID}
 }
 
 // Type returns the feature type
@@ -43,6 +48,20 @@ func (f *Concentrating) ConcentrationCheck(ctx *hooks.ConcentrationCheckCtx) {
 	ctx.CastInstanceID = f.castInstanceID
 }
 
+// OnEvent ends concentration when the owner dies or becomes Incapacitated.
+func (f *Concentrating) OnEvent(ctx *hooks.EventCtx) []events.Event {
+	reason, ok := ownerIncapacitated(ctx)
+	if !ok {
+		return nil
+	}
+	return []events.Event{events.ExpireEffect{
+		TargetID:       ctx.Owner.ID(),
+		EffectType:     types.EffectConcentrating,
+		CastInstanceID: f.castInstanceID,
+		Reason:         reason,
+	}}
+}
+
 func (f *Concentrating) ToParams() types.Params {
 	params := types.Params{
 		"id": {
@@ -58,7 +77,7 @@ func (f *Concentrating) ToParams() types.Params {
 			},
 		},
 		"castInstanceID": {
-			Default: uint64(0),
+			Default: uint64(f.castInstanceID),
 			Hint:    types.HintID,
 			Get:     func() any { return uint64(f.castInstanceID) },
 			Set: func(v any) {

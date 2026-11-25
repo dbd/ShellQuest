@@ -73,6 +73,13 @@ func (f *Raging) Dispel(_ *hooks.TurnCtx) hooks.DispelResult {
 // attack by the owner extends it, and donning Heavy armor ends it at once.
 func (f *Raging) OnEvent(ctx *hooks.EventCtx) []events.Event {
 	owner := ctx.Owner.ID()
+	if reason, ok := ownerIncapacitated(ctx); ok {
+		return []events.Event{events.ExpireEffect{
+			TargetID:         owner,
+			SpawnedFeatureID: f.id,
+			Reason:           reason,
+		}}
+	}
 	switch ev := ctx.Event.(type) {
 	case events.TurnStarted:
 		if ev.ActorID == owner {

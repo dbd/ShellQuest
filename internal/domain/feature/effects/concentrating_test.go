@@ -118,6 +118,51 @@ func TestConcentrating_ToParams_RoundTrip(t *testing.T) {
 	}
 }
 
+// TestConcentrating_CastInstanceIDFromCtx: the feature takes its cast ID from
+// the spawning context, so it matches its effect without FeatureParams. Saved
+// params still win, and a save keeps the context's ID.
+func TestConcentrating_CastInstanceIDFromCtx(t *testing.T) {
+	reg := feature.NewRegistry()
+	if err := RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	ctxID, savedID := types.NewCastInstanceID(), types.NewCastInstanceID()
+	cases := []struct {
+		name   string
+		params map[string]any
+		want   types.CastInstanceID
+	}{
+		{"nil params", nil, ctxID},
+		{"params without cast ID", map[string]any{}, ctxID},
+		{"saved cast ID wins", map[string]any{"castInstanceID": uint64(savedID)}, savedID},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			feat, err := reg.NewWithParams(types.FeatureConcentrating, tc.params, feature.Ctx{CastInstanceID: ctxID})
+			if err != nil {
+				t.Fatalf("NewWithParams: %v", err)
+			}
+			if got := feat.(*Concentrating).castInstanceID; got != tc.want {
+				t.Errorf("castInstanceID = %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("save keeps the context's cast ID", func(t *testing.T) {
+		feat, err := reg.NewWithParams(types.FeatureConcentrating, nil, feature.Ctx{CastInstanceID: ctxID})
+		if err != nil {
+			t.Fatalf("NewWithParams: %v", err)
+		}
+		loaded, err := reg.NewWithParams(types.FeatureConcentrating, types.FlattenParams(feat.ToParams()), feature.Ctx{})
+		if err != nil {
+			t.Fatalf("NewWithParams (load): %v", err)
+		}
+		if got := loaded.(*Concentrating).castInstanceID; got != ctxID {
+			t.Errorf("castInstanceID after load = %v, want %v", got, ctxID)
+		}
+	})
+}
+
 func TestConcentrating_RegisterAll(t *testing.T) {
 	reg := feature.NewRegistry()
 	if err := RegisterAll(reg); err != nil {
