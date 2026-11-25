@@ -1,6 +1,8 @@
 package roll
 
 import (
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -19,46 +21,52 @@ type BeforeRoll func(ctx *Context)
 type ModifyRoll func(ctx *Context)
 type AfterRoll func(ctx *Context)
 
-// Context holds state during roll execution
-type Context struct {
-	// Used by hooks to determine if they should fire
+// Outcome is the data of a roll: its inputs and, once rolled, its result.
+// It has no methods that mutate or reroll, so it is safe to carry on events
+// and intents.
+type Outcome struct {
 	RollerID types.ActorID
+	Type     types.RollType
+	Tags     types.Tags
+	DC       int
 
-	Type types.RollType
-	Tags types.Tags
-	Rng  Rng
-
-	// Target
-	DC int
-
-	// Modifiers (can be modified by hooks)
 	StatModifier int
 	FlatBonus    int
 	Advantage    bool
 	Disadvantage bool
 
-	// Roll state (modified during execution)
 	RawRoll         int
 	Rerolled        bool
 	RerolledTrigger string
-	BonusDice       []int // Results of bonus dice (e.g., Bless)
+	BonusDice       []int
 	BonusRolled     int
 	Total           int
 	Rolled          int
 
-	// Results
 	Natural1  bool
 	Natural20 bool
 	Success   bool
+}
 
-	// Control
-	Cancel       bool // Cancel the roll entirely
+// Context holds state during roll execution: the Outcome plus the machinery
+// (RNG, hooks, cancellation) that produces it.
+type Context struct {
+	Outcome
+	Rng          Rng
+	Cancel       bool
 	CancelReason string
+	BeforeHooks  []BeforeRoll
+	ModifyHooks  []ModifyRoll
+	AfterHooks   []AfterRoll
+}
 
-	// Hooks
-	BeforeHooks []BeforeRoll
-	ModifyHooks []ModifyRoll
-	AfterHooks  []AfterRoll
+// Snapshot returns a copy of the roll's Outcome that shares no memory with
+// the live context.
+func (c *Context) Snapshot() Outcome {
+	o := c.Outcome
+	o.Tags = maps.Clone(c.Tags)
+	o.BonusDice = slices.Clone(c.BonusDice)
+	return o
 }
 
 func (c *Context) SetAdvantage()            { c.Advantage = true }
@@ -75,10 +83,12 @@ func (c *Context) Reroll() {
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
 func NewContext(rollType types.RollType, rng Rng) *Context {
 	return &Context{
-		Type:      rollType,
-		Tags:      make(types.Tags),
-		Rng:       rng,
-		BonusDice: make([]int, 0),
+		Outcome: Outcome{
+			Type:      rollType,
+			Tags:      make(types.Tags),
+			BonusDice: make([]int, 0),
+		},
+		Rng: rng,
 	}
 }
 

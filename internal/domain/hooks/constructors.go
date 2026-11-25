@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -14,13 +15,13 @@ func NewActionCtx(a types.ActorIdentity, actionType types.ActionType) *ActionCtx
 	}
 }
 
-func NewAttackCtx(attacker types.AttackerProgressor, defender types.Combatant, rng RNG) *AttackCtx {
+func NewAttackCtx(attacker types.AttackerProgressor, defender types.Combatant, rollCtx *roll.Context, rng RNG) *AttackCtx {
 	return &AttackCtx{
 		Attacker: attacker,
 		Defender: defender,
 		Tags:     make(types.Tags),
 		Rng:      rng,
-		Data:     make(map[string]interface{}),
+		Roll:     rollCtx,
 	}
 }
 
@@ -37,13 +38,8 @@ func NewDamageCtx(attacker types.AttackerProgressor, defender types.Combatant, b
 
 func NewDamageCtxFromAttack(attackCtx *AttackCtx, baseDamage int) *DamageCtx {
 	ctx := NewDamageCtx(attackCtx.Attacker, attackCtx.Defender, baseDamage, attackCtx.Rng)
-	ctx.Advantage = attackCtx.Advantage
-	ctx.Disadvantage = attackCtx.Disadvantage
-	ctx.Natural20 = attackCtx.Natural20
+	ctx.Natural20 = attackCtx.Roll.Natural20
 	ctx.Tags = attackCtx.Tags
-	for k, v := range attackCtx.Data {
-		ctx.Data[k] = v
-	}
 	return ctx
 }
 

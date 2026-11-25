@@ -32,7 +32,7 @@ func TestLucky_AfterRoll_Nat1_RerollAccepted(t *testing.T) {
 	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
+	rctx := &roll.Context{Outcome: roll.Outcome{RawRoll: 1, RollerID: 1}, Rng: fixedRNG{val: 15}}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(true),
@@ -52,7 +52,7 @@ func TestLucky_AfterRoll_Nat1_RerollDeclined(t *testing.T) {
 	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 1, Rng: fixedRNG{val: 15}, RollerID: 1}
+	rctx := &roll.Context{Outcome: roll.Outcome{RawRoll: 1, RollerID: 1}, Rng: fixedRNG{val: 15}}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(false),
@@ -69,7 +69,7 @@ func TestLucky_AfterRoll_NotNat1(t *testing.T) {
 	lucky := NewLucky(feature.Ctx{}).(*Lucky)
 	lucky.actorID = 1
 
-	rctx := &roll.Context{RawRoll: 10, Rng: fixedRNG{val: 15}, RollerID: 1}
+	rctx := &roll.Context{Outcome: roll.Outcome{RawRoll: 10, RollerID: 1}, Rng: fixedRNG{val: 15}}
 	hctx := hooks.RollContext{
 		RollCtx:  rctx,
 		Prompter: testutil.NewPrompter().WithYes(false),

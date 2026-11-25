@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -47,12 +48,12 @@ func TestFeatureWeapon_BeforeAttack(t *testing.T) {
 	weapon := &testutil.StubWeaponItem{ItemName: "Sword", ItemToHit: 3}
 	f := NewWeapon(types.ItemInstanceID(2), weapon)
 
-	ctx := &hooks.AttackCtx{HitBonus: 0}
+	ctx := &hooks.AttackCtx{Roll: roll.NewContext(types.RollTypeAttack, nil)}
 	if err := f.BeforeAttack(ctx); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if ctx.HitBonus != 3 {
-		t.Errorf("hit bonus: expected 3, got %d", ctx.HitBonus)
+	if ctx.Roll.FlatBonus != 3 {
+		t.Errorf("hit bonus: expected 3, got %d", ctx.Roll.FlatBonus)
 	}
 }
 

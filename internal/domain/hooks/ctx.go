@@ -47,28 +47,10 @@ type AttackCtx struct {
 	Defender types.Combatant          // Minimal interface - ID(), IsDead()
 	Tags     types.Tags
 	Rng      RNG
+	Roll     *roll.Context
 
-	// ActionID for correlating this attack with subsequent damage events
-	ActionID uint64
-
-	// Control flags
 	Cancel       bool
 	CancelReason string
-
-	// Modifiers
-	HitBonus     int
-	ExtraAttacks int
-	Advantage    bool
-	Disadvantage bool
-
-	// Result
-	RollTotal int
-	Hit       bool
-	RawRoll   int
-	Natural20 bool
-
-	// Extensibility for features to pass data
-	Data map[string]any
 }
 
 // DamageCtx holds context for damage resolution.

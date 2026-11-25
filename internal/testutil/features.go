@@ -18,18 +18,34 @@ func (s *StubFeature) Name() string                { return string(s.FeatureKey)
 func (s *StubFeature) ToParams() types.Params      { return nil }
 
 // StubBeforeAttack implements hooks.BeforeAttack.
-// If Cancel is true, sets actx.Cancel before returning.
+// If Cancel is true, sets actx.Cancel before returning. HitBonus is added to
+// the attack roll.
 type StubBeforeAttack struct {
 	StubFeature
-	Err    error
-	Cancel bool
+	Err      error
+	Cancel   bool
+	HitBonus int
 }
 
 func (s *StubBeforeAttack) BeforeAttack(ctx *hooks.AttackCtx) error {
 	if s.Cancel {
 		ctx.Cancel = true
 	}
+	if s.HitBonus != 0 {
+		ctx.Roll.AddFlatBonus(s.HitBonus)
+	}
 	return s.Err
+}
+
+// StubModifyAC implements hooks.ModifyAC by overriding the AC.
+type StubModifyAC struct {
+	StubFeature
+	AC int
+}
+
+func (s *StubModifyAC) ModifyAC(actx *hooks.ArmorClassCtx) error {
+	actx.AC = s.AC
+	return nil
 }
 
 // StubOnHit implements hooks.OnHit.
