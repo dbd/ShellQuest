@@ -37,3 +37,42 @@ func TestResolveEndTurnIntent(t *testing.T) {
 		t.Errorf("TickEffects.ActorID: expected %d, got %d", actorID, tick.ActorID)
 	}
 }
+
+// TestResolveEndTurnIntent_TurnCtxFromBudget verifies that the TurnCtx passed
+// to end-of-turn hooks comes from the actor's own turn budget.
+func TestResolveEndTurnIntent_TurnCtxFromBudget(t *testing.T) {
+	cases := []struct {
+		name         string
+		budget       types.TurnBudget
+		wantAttack   bool
+		wantMovement bool
+	}{
+		{"nothing used", types.TurnBudget{}, false, false},
+		{"attacked", types.TurnBudget{AttacksUsed: 1}, true, false},
+		{"moved", types.TurnBudget{MovementUsed: 2}, false, true},
+		{"attacked and moved", types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}, true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &testutil.StubDispel{StubFeature: testutil.StubFeature{
+				FeatureID:  types.NewFeatureInstanceID(),
+				FeatureKey: "test.turn.dispel",
+			}}
+			fac, s := newTestState(t)
+			actor := addActor(t, fac, s, dummies.Actor().HP(20).Budget(tc.budget).Feature(stub), types.Pos{X: 1, Y: 1})
+
+			if _, err := ResolveEndTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 0}), intent.IntentEndTurn{TargetActorID: actor.ID()}); err != nil {
+				t.Fatalf("ResolveEndTurnIntent: %v", err)
+			}
+			if stub.Got == nil {
+				t.Fatal("Dispel hook was not called")
+			}
+			if stub.Got.UsedAttack != tc.wantAttack {
+				t.Errorf("UsedAttack = %v, want %v", stub.Got.UsedAttack, tc.wantAttack)
+			}
+			if stub.Got.UsedMovement != tc.wantMovement {
+				t.Errorf("UsedMovement = %v, want %v", stub.Got.UsedMovement, tc.wantMovement)
+			}
+		})
+	}
+}

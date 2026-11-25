@@ -251,9 +251,7 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
 		}
-		if _, ok := emitted.(intent.IntentEndTurn); ok {
-			emitted = s.newEndTurnIntent(actor)
-		}
+		emitted = endTurnFor(actor, emitted)
 		s.game.sink.Emit(&trace.EventRaw{
 			Lvl:    trace.Debug,
 			Name:   "controller intent",
@@ -268,18 +266,22 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 			return err
 		}
 		for _, e := range evts {
-			switch ev := e.(type) {
-			case events.TurnEnded:
+			if _, ok := e.(events.TurnEnded); ok {
 				return s.game.AdvanceTurn()
-			case events.Targeted:
-				tctx := s.game.turnCtxs[ev.TargetActorID]
-				tctx.LastTargeterID = ev.SourceActorID
-				s.game.turnCtxs[ev.TargetActorID] = tctx
 			}
 		}
 		s.snapshot()
 		s.events <- EventSnapshot{Snapshot: s.snap}
 	}
+}
+
+// endTurnFor pins an end-turn intent to the actor whose turn it is, so a
+// controller can't end another actor's turn.
+func endTurnFor(actor types.ActorID, i intent.Intent) intent.Intent {
+	if _, ok := i.(intent.IntentEndTurn); ok {
+		return intent.IntentEndTurn{TargetActorID: actor}
+	}
+	return i
 }
 
 func (s *Server) runExplorationTurn(ctx ServerCtx) error {
@@ -302,9 +304,7 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
 		}
-		if _, ok := emitted.(intent.IntentEndTurn); ok {
-			emitted = s.newEndTurnIntent(actor)
-		}
+		emitted = endTurnFor(actor, emitted)
 		s.game.sink.Emit(&trace.EventRaw{
 			Lvl:    trace.Debug,
 			Name:   "controller intent",
@@ -319,13 +319,9 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 			return err
 		}
 		for _, e := range evts {
-			switch ev := e.(type) {
+			switch e.(type) {
 			case events.TurnEnded:
 				return s.game.AdvanceTurn()
-			case events.Targeted:
-				tctx := s.game.turnCtxs[ev.TargetActorID]
-				tctx.LastTargeterID = ev.SourceActorID
-				s.game.turnCtxs[ev.TargetActorID] = tctx
 			case events.Attack:
 				s.game.EndExploration()
 				s.game.StartCombat(s.game.allCombatants())
@@ -419,16 +415,4 @@ func (s *Server) saveNow(path string) {
 	if err := save.SaveState(s.game.state.Actors, s.game.state.World, s.game.state.WorldSpec, gameParams, counters, path); err != nil {
 		s.game.sink.Emit(trace.ErrorEvent("failed to save game", err))
 	}
-}
-
-func (s *Server) newEndTurnIntent(actorID types.ActorID) intent.IntentEndTurn {
-	i := intent.IntentEndTurn{TargetActorID: actorID}
-	actor, ok := s.game.state.Actors[actorID]
-	if !ok {
-		return i
-	}
-	i.Attacked = actor.TurnBudget().AttacksUsed > 0
-	i.Moved = actor.TurnBudget().MovementUsed > types.DistanceTiles(0)
-	i.Targeted = s.game.turnCtxs[actorID].LastTargeterID != types.InvalidActorID
-	return i
 }

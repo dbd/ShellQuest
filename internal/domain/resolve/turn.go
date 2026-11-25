@@ -16,11 +16,11 @@ func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, erro
 	if !ok {
 		return nil, fmt.Errorf("failed to lookup turn ender: %d", i.TargetActorID)
 	}
+	budget := actor.TurnBudget()
 	tctx := hooks.TurnCtx{
 		Actor:        actor,
-		UsedAttack:   i.Attacked,
-		WasTargeted:  i.Targeted,
-		UsedMovement: i.Moved,
+		UsedAttack:   budget.AttacksUsed > 0,
+		UsedMovement: budget.MovementUsed > 0,
 	}
 	evts := []events.Event{
 		events.TurnEnded{ActorID: i.TargetActorID},

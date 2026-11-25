@@ -195,7 +195,23 @@ Tests:
 - Snapshot: while raging, only Extend Rage is listed; after the Bonus Action is spent,
   neither is.
 
-## Step 4 — `resolve/turn.go`, `intent/intents.go`, `game/server.go`, `controller/controller.go`: remove server-built turn flags
+## Step 4 — `resolve/turn.go`, `intent/intents.go`, `game/server.go`, `controller/controller.go`: remove server-built turn flags ✅ Done
+
+As built, beyond the list below:
+
+- `resolve.TurnEnder` gains `TurnBudget()`.
+- `AdvanceTurn` no longer rebuilds the previous actor's `controller.TurnCtx`; that only
+  existed to clear `LastTargeterID`. Its two tests and the `Targeted` tracking tests are
+  deleted, along with the `newArmedModeGame` helper only they used.
+- `events.Targeted` stays: the attack and spell resolvers still emit it.
+- The old `newEndTurnIntent` rewrite also forced `TargetActorID` to the current actor.
+  That guarantee is kept by `endTurnFor(actor, emitted)` in both turn loops, which
+  replaces any `IntentEndTurn` with `IntentEndTurn{TargetActorID: actor}`.
+  `TestTurnLoops_EndTurnPinnedToCurrentActor` covers combat and exploration.
+- New `testutil.StubDispel` records the `TurnCtx` it receives;
+  `TestResolveEndTurnIntent_TurnCtxFromBudget` uses it.
+
+Planned:
 
 - `ResolveEndTurnIntent` builds `TurnCtx` from `actor.TurnBudget()`, the same way
   `ResolveActivateIntent` does (`UsedAttack`, `UsedMovement`). `TurnEnderLookup` gains

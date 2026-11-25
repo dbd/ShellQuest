@@ -53,6 +53,7 @@ type Roller interface {
 type TurnEnder interface {
 	types.ActorIdentity
 	hooks.TurnActor
+	TurnBudget() types.TurnBudget
 	Hooks() []hooks.Feature
 }
 

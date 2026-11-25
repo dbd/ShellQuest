@@ -25,8 +25,7 @@ type ControllerCtx struct {
 }
 
 type TurnCtx struct {
-	ActorID        types.ActorID
-	State          *state.State
-	Registry       *registry.Registry
-	LastTargeterID types.ActorID
+	ActorID  types.ActorID
+	State    *state.State
+	Registry *registry.Registry
 }
