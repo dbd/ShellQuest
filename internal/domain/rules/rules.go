@@ -42,10 +42,6 @@ type Mover interface {
 	Movement() types.DistanceFeet
 }
 
-type ArmorWearer interface {
-	EquippedArmor() items.Armor
-}
-
 type Equipper interface {
 	EquippedArmor() items.Armor
 	EquippedWeapon() items.Weapon
@@ -119,12 +115,6 @@ func AC(actor Equipper, actx ArmorClassCtx) int {
 	ac := base
 	ac += actor.Stats().Modifier(types.Dexterity)
 	return ac
-}
-
-// WearsHeavyArmor reports whether the actor's equipped armor is Heavy.
-func WearsHeavyArmor(actor ArmorWearer) bool {
-	armor := actor.EquippedArmor()
-	return armor != nil && armor.Category() == types.ArmorCategoryHeavy
 }
 
 func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
@@ -258,6 +248,22 @@ func HasBonusAct(actor TurnActor) bool {
 
 func HasReaction(actor TurnActor) bool {
 	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.TurnBudget().ReactionUsed
+}
+
+// CanPay reports whether the actor's turn budget can pay cost. Free and unset
+// costs are always payable; movement is checked where the distance is known.
+func CanPay(actor TurnActor, cost types.ActionCost) bool {
+	switch cost {
+	case types.CostAction:
+		return HasAction(actor)
+	case types.CostBonusAction:
+		return HasBonusAct(actor)
+	case types.CostReaction:
+		return HasReaction(actor)
+	case types.CostAttack:
+		return HasAttack(actor)
+	}
+	return true
 }
 
 func HasMovement(actor Mover) bool {

@@ -1,9 +1,18 @@
 package game_test
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/controller"
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
+	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func TestSnapshot_CombatMode_HasActors(t *testing.T) {
@@ -30,6 +39,78 @@ func TestSnapshot_CombatMode_ActorFields(t *testing.T) {
 	if a.Weapon.Name == "" {
 		t.Error("WeaponName: expected non-empty (unarmed strike)")
 	}
+}
+
+// newBarbarianGame creates a combat game with a single level 1 Barbarian.
+func newBarbarianGame(t *testing.T) (*game.Game, types.ActorID) {
+	t.Helper()
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	g := game.NewGame(game.Config{RNG: rand.NewSeeded(1), Seed: 1, Sink: trace.NopSink{}}, s)
+	a, err := dummies.Actor().Name("Conan").HP(20).Class(types.ClassBarbarian, 1).Build(fac)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if err := s.AddActor(a); err != nil {
+		t.Fatalf("AddActor: %v", err)
+	}
+	if err := s.World.PlaceActor(a.ID(), types.Pos{X: 1, Y: 1}); err != nil {
+		t.Fatalf("PlaceActor: %v", err)
+	}
+	g.AddController(a.ID(), controller.NewPlayer(a.ID(), nil))
+	g.StartCombat([]types.ActorID{a.ID()})
+	return g, a.ID()
+}
+
+func activationNames(snap game.Snapshot, id types.ActorID) []string {
+	var names []string
+	for _, f := range snap.Actors[id].ActivateableFeatures {
+		names = append(names, f.Name)
+	}
+	return names
+}
+
+// TestSnapshot_OffersOnlyAvailableActivations: Rage and Extend Rage are never
+// offered together, and neither is offered once the Bonus Action is spent.
+func TestSnapshot_OffersOnlyAvailableActivations(t *testing.T) {
+	g, id := newBarbarianGame(t)
+	check := func(step string, wantRage, wantExtend bool) {
+		t.Helper()
+		names := activationNames(g.Snapshot(), id)
+		if got := slices.Contains(names, "Rage"); got != wantRage {
+			t.Errorf("%s: Rage offered = %v, want %v (offered %v)", step, got, wantRage, names)
+		}
+		if got := slices.Contains(names, "Extend Rage"); got != wantExtend {
+			t.Errorf("%s: Extend Rage offered = %v, want %v (offered %v)", step, got, wantExtend, names)
+		}
+	}
+
+	check("before raging", true, false)
+
+	var rageID types.FeatureInstanceID
+	for _, f := range g.Snapshot().Actors[id].ActivateableFeatures {
+		if f.Name == "Rage" {
+			rageID = f.ID
+		}
+	}
+	evts, err := g.Route(intent.IntentActivate{TargetActorID: id, FeatureInstanceID: rageID})
+	if err != nil {
+		t.Fatalf("Route rage: %v", err)
+	}
+	g.Apply(evts)
+	check("after raging, Bonus Action spent", false, false)
+
+	g.Apply([]events.Event{events.TurnStarted{ActorID: id, TurnNumber: 2}})
+	check("next turn", false, true)
+
+	g.Apply([]events.Event{events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction}})
+	check("next turn, Bonus Action spent", false, false)
 }
 
 func TestSnapshot_ExplorationMode(t *testing.T) {

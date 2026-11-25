@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -326,5 +327,111 @@ func TestResolveActivateIntent_Activate_Cancel(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error when activation is cancelled")
+	}
+}
+
+// rageThenNextTurn activates Rage on a level 1 Barbarian, then starts the
+// Barbarian's next turn so the budget is fresh and the extension is unearned.
+func rageThenNextTurn(t *testing.T) (*state.State, *state.Actor, Ctx) {
+	t.Helper()
+	s, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassBarbarian, 1))
+	route(t, s, ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRage),
+	})
+	applyEvents(s, []events.Event{events.TurnStarted{ActorID: actor.ID(), TurnNumber: 2}})
+	return s, actor, ctx
+}
+
+func endTurn(t *testing.T, s *state.State, ctx Ctx, id types.ActorID) {
+	t.Helper()
+	route(t, s, ctx, intent.IntentEndTurn{TargetActorID: id})
+}
+
+// TestResolveActivateIntent_ExtendRage: the extension spends a Bonus Action,
+// not a Rage use, and keeps Rage through the end of the turn.
+func TestResolveActivateIntent_ExtendRage(t *testing.T) {
+	s, actor, ctx := rageThenNextTurn(t)
+
+	evts := route(t, s, ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRaging),
+	})
+
+	want := []events.Event{
+		events.TurnBudgetSpent{ActorID: actor.ID(), Cost: types.CostBonusAction},
+		events.ActivateFeature{TargetID: actor.ID(), InstanceID: featureID(t, actor, types.FeatureRaging), Key: types.FeatureRaging},
+	}
+	if !reflect.DeepEqual(evts, want) {
+		t.Fatalf("events = %v, want %v", evts, want)
+	}
+	if used := actor.GetResource(types.ResourceRage).Used; used != 1 {
+		t.Errorf("Rage Used = %d, want 1 (the extension spends no use)", used)
+	}
+	if !actor.TurnBudget().BonusActionUsed {
+		t.Error("extension must spend the Bonus Action")
+	}
+
+	endTurn(t, s, ctx, actor.ID())
+	if !actor.HasEffect(types.EffectRaging) {
+		t.Error("extended Rage must survive the end of the turn")
+	}
+}
+
+// TestResolveActivateIntent_ExtendRage_NoBonusAction: with the Bonus Action
+// already spent the extension is rejected and changes nothing, so Rage ends
+// at the end of the turn.
+func TestResolveActivateIntent_ExtendRage_NoBonusAction(t *testing.T) {
+	s, actor, ctx := rageThenNextTurn(t)
+	applyEvents(s, []events.Event{events.TurnBudgetSpent{ActorID: actor.ID(), Cost: types.CostBonusAction}})
+
+	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRaging),
+	})
+	if err == nil {
+		t.Fatalf("expected error with the Bonus Action spent, got events %v", evts)
+	}
+	if !strings.Contains(err.Error(), "not available") {
+		t.Errorf("want a budget error, got %v", err)
+	}
+	if len(evts) != 0 {
+		t.Errorf("events = %v, want none", evts)
+	}
+
+	endTurn(t, s, ctx, actor.ID())
+	if actor.HasEffect(types.EffectRaging) {
+		t.Error("unextended Rage must end at the end of the turn")
+	}
+}
+
+// TestResolveActivateIntent_Rage_AlreadyRaging: Rage can't be started again
+// while raging, even with a fresh Bonus Action and uses left.
+func TestResolveActivateIntent_Rage_AlreadyRaging(t *testing.T) {
+	_, actor, ctx := rageThenNextTurn(t)
+
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+		TargetActorID:     actor.ID(),
+		FeatureInstanceID: featureID(t, actor, types.FeatureRage),
+	})
+	if err == nil || !strings.Contains(err.Error(), "already raging") {
+		t.Errorf("want already-raging error, got %v", err)
+	}
+}
+
+// TestResolveActivateIntent_BonusActionTwice: a second Bonus Action
+// activation in the same turn is rejected by the budget check, not by the
+// feature's uses.
+func TestResolveActivateIntent_BonusActionTwice(t *testing.T) {
+	s, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassFighter, 1))
+	if uses := actor.GetResource(types.ResourceSecondWind).Uses; uses < 2 {
+		t.Fatalf("test needs at least 2 Second Wind uses, got %d", uses)
+	}
+	swID := featureID(t, actor, types.FeatureSecondWind)
+
+	route(t, s, ctx, intent.IntentActivate{TargetActorID: actor.ID(), FeatureInstanceID: swID})
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{TargetActorID: actor.ID(), FeatureInstanceID: swID})
+	if err == nil || !strings.Contains(err.Error(), "not available") {
+		t.Errorf("want a budget error on the second Bonus Action, got %v", err)
 	}
 }

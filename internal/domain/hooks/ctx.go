@@ -4,6 +4,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -168,9 +169,16 @@ type ActivationSpec struct {
 	PendingChoice bool
 }
 
+// ActivationActor is the actor activating a feature.
+type ActivationActor interface {
+	types.Classer
+	HasEffect(types.EffectType) bool
+	EquippedArmor() items.Armor
+}
+
 // ActivationCtx provides context for ability activation (read-only)
 type ActivationCtx struct {
-	Actor    types.Classer // Minimal interface - only needs ID()
+	Actor    ActivationActor
 	Turn     *TurnCtx
 	Action   *ActionCtx
 	RNG      RNG

@@ -1,10 +1,13 @@
 package class
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 )
@@ -66,6 +69,34 @@ func TestRage_CanActivate_HasUses(t *testing.T) {
 	ctx := &hooks.ActivationCtx{Actor: a}
 	if err := r.CanActivate(ctx); err != nil {
 		t.Errorf("expected no error after rest, got %v", err)
+	}
+}
+
+func TestRage_CanActivate_Refusals(t *testing.T) {
+	plate, err := items.NewArmor(*armor.TemplatePlate())
+	if err != nil {
+		t.Fatalf("NewArmor: %v", err)
+	}
+	newBarbarian := func() *testutil.Actor {
+		a := testutil.NewMockActor(1)
+		a.Classes = map[types.ClassKey]int{types.ClassBarbarian: 1}
+		a.WithResource(types.ResourceRage, types.Resource{Uses: 2, Used: 0})
+		return a
+	}
+
+	raging := newBarbarian()
+	_ = raging.Effs.Add(&types.Effect{Type: types.EffectRaging})
+	if err := newRage().CanActivate(&hooks.ActivationCtx{Actor: raging}); err == nil || !strings.Contains(err.Error(), "already raging") {
+		t.Errorf("while raging: want already-raging error, got %v", err)
+	}
+
+	armored := newBarbarian().WithArmor(plate)
+	if err := newRage().CanActivate(&hooks.ActivationCtx{Actor: armored}); err == nil || !strings.Contains(err.Error(), "heavy armor") {
+		t.Errorf("in heavy armor: want heavy-armor error, got %v", err)
+	}
+
+	if err := newRage().CanActivate(&hooks.ActivationCtx{Actor: newBarbarian()}); err != nil {
+		t.Errorf("not raging, no armor: want no error, got %v", err)
 	}
 }
 

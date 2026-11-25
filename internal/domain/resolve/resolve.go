@@ -23,10 +23,11 @@ type Combatant interface {
 }
 
 type Activator interface {
-	types.Classer
+	hooks.ActivationActor
 	hooks.TurnActor
 	Stats() types.Stats
 	TurnBudget() types.TurnBudget
+	HasAnyEffect(e []types.EffectType) bool
 	Hooks() []hooks.Feature
 }
 

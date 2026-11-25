@@ -33,7 +33,11 @@ func (m *MockEffectManager) Add(e *types.Effect) error {
 	return nil
 }
 
+// Has reports whether an effect of type t is present. A nil manager has none.
 func (m *MockEffectManager) Has(t types.EffectType) bool {
+	if m == nil {
+		return false
+	}
 	for _, e := range m.effects {
 		if e.Type == t {
 			return true

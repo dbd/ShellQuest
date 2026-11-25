@@ -8,6 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -26,22 +27,14 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 		return nil, err
 	}
 
-	budget := actor.TurnBudget()
-	actx := &hooks.ActivationCtx{
-		Actor: actor,
-		Turn: &hooks.TurnCtx{
-			Actor:        actor,
-			UsedAttack:   budget.AttacksUsed > 0,
-			UsedMovement: budget.MovementUsed > 0,
-		},
-		RNG: ctx.RNG,
-	}
-	if ctrl, ok := ctx.ControllerLookup(actor.ID()); ok {
-		actx.Prompter = ctrl
+	if err := CanActivate(actor, activatable); err != nil {
+		return nil, err
 	}
 
-	if err := activatable.CanActivate(actx); err != nil {
-		return nil, fmt.Errorf("cannot activate: %w", err)
+	actx := activationCtx(actor)
+	actx.RNG = ctx.RNG
+	if ctrl, ok := ctx.ControllerLookup(actor.ID()); ok {
+		actx.Prompter = ctrl
 	}
 
 	result, err := activatable.Activate(actx)
@@ -108,6 +101,34 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 	}
 
 	return evts, nil
+}
+
+// CanActivate reports whether actor can activate a right now: the turn budget
+// must cover the cost in its ActivationSpec, then the feature's own
+// CanActivate must pass. It neither rolls nor prompts, so the snapshot uses it
+// to decide which activations to offer.
+func CanActivate(actor Activator, a hooks.Activatable) error {
+	if cost := a.ActivationSpec(actor).Cost; !rules.CanPay(actor, cost) {
+		return fmt.Errorf("cannot activate: cost %v not available this turn", cost)
+	}
+	if err := a.CanActivate(activationCtx(actor)); err != nil {
+		return fmt.Errorf("cannot activate: %w", err)
+	}
+	return nil
+}
+
+// activationCtx builds the ActivationCtx shared by CanActivate and Activate,
+// with Turn filled from the actor's turn budget.
+func activationCtx(actor Activator) *hooks.ActivationCtx {
+	budget := actor.TurnBudget()
+	return &hooks.ActivationCtx{
+		Actor: actor,
+		Turn: &hooks.TurnCtx{
+			Actor:        actor,
+			UsedAttack:   budget.AttacksUsed > 0,
+			UsedMovement: budget.MovementUsed > 0,
+		},
+	}
 }
 
 func findActivatable(activator Activator, id types.FeatureInstanceID) (feature.Feature, hooks.Activatable, error) {
