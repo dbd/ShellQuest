@@ -390,22 +390,37 @@ func TestRunExplorationTurn_PlayerEndsTurn(t *testing.T) {
 	}
 }
 
-// TestRunExplorationTurn_AttackStartsCombat covers the TypeAttack branch that
-// calls StartCombat and emits a snapshot before the EndTurn.
+// TestRunExplorationTurn_AttackStartsCombat: an attack during exploration starts
+// combat and ends the exploration turn by itself, with no end turn queued, so the
+// outer loop runs the first combat turn. That combatant's turn has started.
 func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	g, aliceID, bobID := newModeGame(t)
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
+	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
 	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
-	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
-		t.Fatalf("runExplorationTurn attack→combat: %v", err)
+	errCh := make(chan error, 1)
+	go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("runExplorationTurn attack→combat: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("runExplorationTurn kept running the exploration actor after combat started")
 	}
+
 	if g.mode != CombatMode {
-		t.Error("expected CombatMode after attack in exploration")
+		t.Fatal("expected CombatMode after attack in exploration")
+	}
+	first := g.combat.order[0]
+	if g.CurrentActor() != first {
+		t.Errorf("current actor = %d, want first combatant %d", g.CurrentActor(), first)
+	}
+	if b := g.state.Actors[first].TurnBudget(); b != (types.TurnBudget{}) {
+		t.Errorf("first combatant's budget = %+v, want fresh", b)
 	}
 }
 

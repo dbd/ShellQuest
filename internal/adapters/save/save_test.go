@@ -15,6 +15,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
@@ -28,7 +29,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 		t.Fatalf("NewState: %v", err)
 	}
 	seed := rand.NewUInt64()
-	g := game.NewGame(game.Config{RNG: rand.NewSeeded(seed), Seed: seed}, s)
+	g := game.NewGame(game.Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
 
 	ba, err := fac.NewActor(map[string]any{"name": "Alice", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30)})
 	if err != nil {

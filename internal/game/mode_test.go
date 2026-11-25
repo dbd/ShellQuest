@@ -140,3 +140,46 @@ func TestCheckTransition_NoOp_WhenEnemiesAlive(t *testing.T) {
 		t.Errorf("expected CombatMode when enemies alive, got %v", g.mode)
 	}
 }
+
+// TestModeStart_StartsFirstActorsTurn: starting combat or exploration starts the
+// first actor's turn (fresh budget) and leaves everyone else's turn alone.
+func TestModeStart_StartsFirstActorsTurn(t *testing.T) {
+	cases := []struct {
+		name  string
+		start func(g *Game, ids []types.ActorID) []types.ActorID
+		mode  Mode
+	}{
+		{"combat", func(g *Game, ids []types.ActorID) []types.ActorID {
+			g.StartCombat(ids)
+			return g.combat.order
+		}, CombatMode},
+		{"exploration", func(g *Game, ids []types.ActorID) []types.ActorID {
+			g.StartExploration(ids)
+			return g.exploration.order
+		}, ExplorationMode},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g, aliceID, bobID := newModeGame(t)
+			for _, id := range []types.ActorID{aliceID, bobID} {
+				g.Apply([]events.Event{events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction}})
+			}
+
+			order := tc.start(g, []types.ActorID{aliceID, bobID})
+
+			if g.mode != tc.mode {
+				t.Fatalf("mode = %v, want %v", g.mode, tc.mode)
+			}
+			first, second := order[0], order[1]
+			if g.CurrentActor() != first {
+				t.Errorf("current actor = %d, want %d", g.CurrentActor(), first)
+			}
+			if b := g.state.Actors[first].TurnBudget(); b != (types.TurnBudget{}) {
+				t.Errorf("first actor's budget = %+v, want fresh", b)
+			}
+			if !g.state.Actors[second].TurnBudget().BonusActionUsed {
+				t.Error("second actor's turn must not start yet: Bonus Action was reset")
+			}
+		})
+	}
+}

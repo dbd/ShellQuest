@@ -323,8 +323,11 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 			case events.TurnEnded:
 				return s.game.AdvanceTurn()
 			case events.Attack:
+				// Combat interrupts the exploration turn: no TurnEnded, no
+				// Dispel. Return so the outer loop runs the first combat turn.
 				s.game.EndExploration()
 				s.game.StartCombat(s.game.allCombatants())
+				return nil
 			}
 		}
 		s.snapshot()
