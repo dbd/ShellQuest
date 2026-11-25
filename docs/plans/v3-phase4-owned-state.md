@@ -252,7 +252,36 @@ Tests (`game`): `StartCombat` and `StartExploration` emit `TurnStarted` for the 
 actor and reset that actor's budget; an `Attack` during exploration hands control to the
 first combat actor.
 
-## Step 6 — `resolve` and `game` scenario tests: Rage end to end
+## Step 6 — `resolve` and `game` scenario tests: Rage end to end ✅ Done
+
+As built:
+
+- `resolve/rage_scenario_test.go`: `TestRageScenario_Maintenance`,
+  `TestRageScenario_OpportunityAttackDoesNotExtend`, `TestRageScenario_ArmorWhileRaging`
+  (Heavy ends Rage, Light keeps it). Turns start with an explicit `TurnStarted`. The Bonus
+  Action extension, with and without a Bonus Action left, is covered in `activate_test.go`
+  (Step 3).
+- `game/rage_scenario_test.go`: `TestRageScenario_ExplorationToCombat`, through
+  `runExplorationTurn` and `AdvanceTurn`.
+- `adapters/save`: `TestRestoreKeepsRageExtension` (`extended` true and false). It exposed
+  that saving failed for any actor with an effect, and for any actor with armor in the
+  inventory: `encoding/json` can't write `types.Tags`. This dated back to `ba27094`. Fixed
+  in this step:
+  - Every tag type is a string type whose value is its key, and `String()` returns it.
+    `ItemCategory`, `WeaponCategory`, `WeaponMastery` and `ArmorCategory` moved off
+    `iota` (`tag.item.category.*`, `tag.weapon.category.*`, `tag.weapon.mastery.*`,
+    `tag.armor.category.*`); `Skill` and `SavingThrowProficiency` return their keys.
+    `TagFromString` covers every constant through `tagsByKey`, guarded by a test that
+    parses the package source.
+  - The save adapter writes tags as key lists (`effectEntry`, `itemTemplateEntry`) and
+    rebuilds them with `TagFromString`; an unknown key fails `Reconstruct`. The domain
+    has no save-specific code.
+  - `ApplyParams` gained a `HintItemTemplate` case, and `WeaponItem` gained the `"spec"`
+    param armor already had, so a homebrew weapon or armor loads as saved rather than as
+    its registry template.
+  - The UI shows raw keys for item categories until display names (`Name()`) are added.
+
+Planned:
 
 Using the Phase 3 driver and a `dummies` Barbarian:
 
@@ -274,7 +303,20 @@ Using the Phase 3 driver and a `dummies` Barbarian:
   starts combat. When the Barbarian's first combat turn starts, `extended` is false. A
   turn without an attack ends Rage, and a turn with one keeps it.
 
-## Step 7 — docs
+## Step 7 — docs ✅ Done
+
+As built, beyond the list below:
+
+- README Invariant 1 is retitled "Every Piece of State Has One Mutation Path". The Feature
+  Instance Data invariant, the Features section, the Domain Event payload rule and the
+  Hooks section now match it.
+- `pkg-controller.md` (no `LastTargeterID`), `pkg-events-intent.md` (`IntentEndTurn`,
+  `EquipItem.Item`, `Targeted`), `pkg-items.md` (`AsArmor` / `AsWeapon`, `"spec"`),
+  `pkg-types.md` (tag keys, `TagFromString`) and `pkg-save.md` (tag conversion) are
+  updated too.
+- `v3-foundations.md` gains defect rows for the activation budget and `types.Tags` saving.
+
+Planned:
 
 - `docs/README.md`: rewrite Invariant 1 with the owned-state rules:
   - Shared world state (HP, position, effect and feature lists, equipment, XP) changes
@@ -322,6 +364,8 @@ Phase 5 moves it. Planned in detail after Steps 1–7 land.
 | 4 | `internal/domain/resolve/turn.go`, `internal/domain/intent/intents.go` | `TurnCtx` from `TurnBudget()`; drop intent flags |
 | 4 | `internal/game/server.go`, `internal/domain/controller/controller.go` | drop `newEndTurnIntent`, `LastTargeterID` |
 | 5 | `internal/game/combat.go`, `exploration.go`, `server.go` | `TurnStarted` on mode transitions; exploration turn returns on combat start |
+| 6 | `internal/domain/types/tags.go`, `items.go`, `skill.go`, `stats.go`, `param.go` | tag types are string keys; `TagFromString` covers all; `HintItemTemplate` |
+| 6 | `internal/adapters/save/save.go`, `internal/domain/items/weapon.go` | tags saved as keys; weapon `"spec"` |
 | 7 | `docs/README.md`, `docs/plans/v3-foundations.md`, `docs/pkg-*.md` | owned-state rules |
 
 ## Verification
