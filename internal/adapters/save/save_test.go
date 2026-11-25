@@ -1,6 +1,8 @@
 package save_test
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -10,11 +12,13 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
+	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -417,5 +421,117 @@ func TestRestoreKeepsStatelessFeatures(t *testing.T) {
 	gotAC := hooks.Of[hooks.ModifyAC](r.Hooks())
 	if len(gotAC) != len(wantAC) {
 		t.Errorf("ModifyAC hooks: want %d, got %d", len(wantAC), len(gotAC))
+	}
+}
+
+func grantedTags() types.Tags {
+	return types.Tags{
+		types.SkillStealth:          true,
+		types.SavingThrowStrength:   true,
+		types.ToolThievesTools:      true,
+		types.ArmorCategoryHeavy:    true,
+		types.WeaponCategoryMartial: true,
+		types.DamageThunder:         true,
+		types.WeaponMasteryTopple:   true,
+		types.ItemWeapon:            true,
+		types.WeaponFinesse:         true,
+		types.AttackMelee:           true,
+	}
+}
+
+func newGrantedProficiencyActor(t *testing.T) (*state.State, *state.Actor) {
+	t.Helper()
+	return newSavedActor(t, map[string]any{
+		"hp": 10, "maxHp": 10,
+		"effects": []types.Effect{{
+			Type:               types.EffectGrantedProficiency,
+			Duration:           types.DurationIndefinite,
+			GrantedProficiency: grantedTags(),
+		}},
+	})
+}
+
+func TestRestoreKeepsGrantedProficiencyTags(t *testing.T) {
+	s, a := newGrantedProficiencyActor(t)
+
+	r := roundTrip(t, s, a.ID())
+
+	var got types.Tags
+	for _, e := range r.Effects() {
+		if e.Type == types.EffectGrantedProficiency {
+			got = e.GrantedProficiency
+		}
+	}
+	want := grantedTags()
+	if len(got) != len(want) {
+		t.Fatalf("granted tags: want %d, got %d (%v)", len(want), len(got), got)
+	}
+	for tag := range want {
+		if !got.Has(tag) {
+			t.Errorf("granted tag %v missing after load", tag)
+		}
+	}
+}
+
+func TestReconstruct_UnknownTagIsError(t *testing.T) {
+	s, a := newGrantedProficiencyActor(t)
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
+		t.Fatalf("SaveState: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte(`"tag.skill.stealth"`)) {
+		t.Fatal("saved file does not contain the stealth tag key")
+	}
+	data = bytes.ReplaceAll(data, []byte(`"tag.skill.stealth"`), []byte(`"tag.skill.bogus"`))
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	sf, err := save.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+
+	if _, _, err := save.Reconstruct(sf, fac); err == nil {
+		t.Errorf("Reconstruct with unknown tag %d: want error, got nil", a.ID())
+	}
+}
+
+func TestRestoreKeepsArmorInInventory(t *testing.T) {
+	plate, err := items.NewArmor(*armor.TemplatePlate())
+	if err != nil {
+		t.Fatalf("NewArmor: %v", err)
+	}
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	s, err := fac.NewState(state.StateConfig{})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	a, err := dummies.Actor().HP(10).Inventory(plate).Build(fac)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if err := s.AddActor(a); err != nil {
+		t.Fatalf("AddActor: %v", err)
+	}
+
+	r := roundTrip(t, s, a.ID())
+
+	got, ok := items.AsArmor(r.Inventory().GetItem(plate.ID()))
+	if !ok {
+		t.Fatal("plate armor missing from inventory after load")
+	}
+	if got.Category() != types.ArmorCategoryHeavy {
+		t.Errorf("category: want %v, got %v", types.ArmorCategoryHeavy, got.Category())
 	}
 }

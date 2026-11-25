@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
@@ -110,7 +111,11 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 	}
 
 	for _, entry := range sf.Actors {
-		actor, err := fac.NewActor(entryToParams(entry))
+		params, err := entryToParams(entry)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to read actor %d: %w", entry.ID, err)
+		}
+		actor, err := fac.NewActor(params)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to reconstruct actor %d: %w", entry.ID, err)
 		}
@@ -120,13 +125,27 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 	return s, sf.Game, nil
 }
 
-// actorToEntry serializes an actor to a SaveFile entry.
-// All values come from ToParams().Get() and are JSON-serializable directly.
+// effectEntry is a types.Effect as saved: its tags are written as their keys.
+// The outer GrantedProficiency hides the embedded Tags field from encoding/json.
+type effectEntry struct {
+	types.Effect
+	GrantedProficiency []string `json:",omitempty"`
+}
+
+// actorToEntry serializes an actor to a SaveFile entry from ToParams().Get().
+// Values that encoding/json can't write, such as types.Tags, are converted here.
 func actorToEntry(a *state.Actor) savedata.ActorEntry {
 	p := a.ToParams()
 	params := make(map[string]any, len(p))
 	for k, param := range p {
 		params[k] = param.Get()
+	}
+	if effs, ok := params["effects"].([]types.Effect); ok {
+		entries := make([]effectEntry, len(effs))
+		for i, e := range effs {
+			entries[i] = effectEntry{Effect: e, GrantedProficiency: tagKeys(e.GrantedProficiency)}
+		}
+		params["effects"] = entries
 	}
 	id, _ := params["id"].(uint64)
 	return savedata.ActorEntry{ID: id, Params: params}
@@ -135,7 +154,7 @@ func actorToEntry(a *state.Actor) savedata.ActorEntry {
 // entryToParams converts a loaded ActorEntry back to the map[string]any that
 // state.Factory.NewActor expects. JSON round-trip decodes structs as map[string]any
 // and numbers as float64; this function restores the proper Go types.
-func entryToParams(entry savedata.ActorEntry) map[string]any {
+func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
 	result := make(map[string]any, len(entry.Params))
 	for k, v := range entry.Params {
 		result[k] = v
@@ -146,16 +165,26 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 	remarshalStruct(result, "spell_slot_state", new(types.SpellSlotState))
 	remarshalStruct(result, "action_economy", new(types.TurnBudget))
 
-	// effects: []any → []types.Effect via JSON re-marshal
+	// effects: []any{effectEntry} → []types.Effect
 	if v, ok := result["effects"]; ok {
-		if _, already := v.([]types.Effect); !already {
-			var effs []types.Effect
-			if data, err := json.Marshal(v); err == nil {
-				if err := json.Unmarshal(data, &effs); err == nil {
-					result["effects"] = effs
-				}
-			}
+		data, err := json.Marshal(v)
+		if err != nil {
+			return nil, fmt.Errorf("effects: %w", err)
 		}
+		var entries []effectEntry
+		if err := json.Unmarshal(data, &entries); err != nil {
+			return nil, fmt.Errorf("effects: %w", err)
+		}
+		effs := make([]types.Effect, len(entries))
+		for i, e := range entries {
+			tags, err := tagsFromKeys(e.GrantedProficiency)
+			if err != nil {
+				return nil, fmt.Errorf("effect %s: %w", e.Type, err)
+			}
+			effs[i] = e.Effect
+			effs[i].GrantedProficiency = tags
+		}
+		result["effects"] = effs
 	}
 
 	// classes: map[string]any → map[types.ClassKey]types.ClassProgress
@@ -277,7 +306,33 @@ func entryToParams(entry savedata.ActorEntry) map[string]any {
 		}
 	}
 
-	return result
+	return result, nil
+}
+
+// tagKeys returns the keys of tags, sorted so a save is stable.
+func tagKeys(tags types.Tags) []string {
+	keys := make([]string, 0, len(tags))
+	for t := range tags {
+		keys = append(keys, t.String())
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// tagsFromKeys rebuilds tags from their keys. An unknown key is an error.
+func tagsFromKeys(keys []string) (types.Tags, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	tags := make(types.Tags, len(keys))
+	for _, k := range keys {
+		t := types.TagFromString(k)
+		if t == nil {
+			return nil, fmt.Errorf("unknown tag %q", k)
+		}
+		tags.Add(t)
+	}
+	return tags, nil
 }
 
 // remarshalStruct re-marshals a JSON-decoded map[string]any value to the concrete
