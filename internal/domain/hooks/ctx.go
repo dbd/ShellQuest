@@ -113,7 +113,6 @@ type TurnCtx struct {
 	CanReact           bool
 	CanMove            bool
 	UsedAttack         bool
-	WasTargeted        bool
 	UsedMovement       bool
 }
 

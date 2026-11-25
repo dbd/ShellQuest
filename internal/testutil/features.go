@@ -104,3 +104,16 @@ func (s *StubActivatable) Activate(_ *hooks.ActivationCtx) (hooks.ActivationResu
 	return s.ActivateResult, s.ActivateErr
 }
 func (s *StubActivatable) Use(_ *hooks.UseCtx) {}
+
+// StubDispel implements hooks.Dispel. It records the TurnCtx of its last call
+// and never dispels.
+type StubDispel struct {
+	StubFeature
+	Got *hooks.TurnCtx
+}
+
+func (s *StubDispel) Dispel(ctx *hooks.TurnCtx) hooks.DispelResult {
+	got := *ctx
+	s.Got = &got
+	return hooks.DispelResult{}
+}

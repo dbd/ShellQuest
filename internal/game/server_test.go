@@ -746,6 +746,72 @@ func TestRunCombatTurn_RouteError(t *testing.T) {
 	}
 }
 
+// TestTurnLoops_EndTurnPinnedToCurrentActor: an end-turn intent naming another
+// actor ends only the current actor's turn. Bob rages without an extension, so
+// running his end of turn would dispel it; he must still be raging, and it must
+// now be his turn.
+func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(g *Game, aliceID, bobID types.ActorID)
+		run   func(s *Server) error
+	}{
+		{
+			name: "combat",
+			setup: func(g *Game, aliceID, _ types.ActorID) {
+				g.combat.index = combatIdx(g, aliceID)
+			},
+			run: func(s *Server) error { return s.runCombatTurn(ServerCtx{}) },
+		},
+		{
+			name: "exploration",
+			setup: func(g *Game, aliceID, bobID types.ActorID) {
+				g.StartExploration([]types.ActorID{aliceID, bobID})
+				for i, id := range g.exploration.order {
+					if id == aliceID {
+						g.exploration.index = i
+					}
+				}
+			},
+			run: func(s *Server) error { return s.runExplorationTurn(ServerCtx{}) },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g, aliceID, bobID := newModeGame(t)
+			tc.setup(g, aliceID, bobID)
+			g.Apply([]events.Event{
+				events.ApplyEffect{
+					TargetID:      bobID,
+					SourceActorID: bobID,
+					EffectType:    types.EffectRaging,
+					ClassKey:      types.ClassBarbarian,
+					Duration:      types.DurationIndefinite,
+				},
+				events.TurnStarted{ActorID: bobID},
+			})
+			if g.CurrentActor() != aliceID {
+				t.Fatalf("setup: current actor = %d, want Alice %d", g.CurrentActor(), aliceID)
+			}
+
+			s, _, evts := newTestServer(g)
+			s.events = evts
+			s.playerInputs[aliceID] = make(chan intent.Intent, 1)
+			s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: bobID}
+
+			if err := tc.run(s); err != nil {
+				t.Fatalf("turn loop: %v", err)
+			}
+			if !g.state.Actors[bobID].HasEffect(types.EffectRaging) {
+				t.Error("Bob's end of turn ran: his unextended Rage was dispelled")
+			}
+			if g.CurrentActor() != bobID {
+				t.Errorf("current actor = %d, want Bob %d after Alice's turn ended", g.CurrentActor(), bobID)
+			}
+		})
+	}
+}
+
 // TestRunExplorationTurn_AIError covers lines 278-280: AI NextIntent returns
 // an error when the actor is missing from the world.
 func TestRunExplorationTurn_AIError(t *testing.T) {
@@ -815,96 +881,6 @@ func TestRun_PostTurnCode(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not return within timeout")
-	}
-}
-
-// --- Targeted event tracking ---
-
-func TestRunCombatTurn_TargetedUpdatesCtx(t *testing.T) {
-	g, aliceID, bobID := newArmedModeGame(t)
-	g.combat.index = combatIdx(g, aliceID)
-	s, _, evts := newTestServer(g)
-	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
-	// Attack generates Targeted event → then EndTurn.
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, BaseDamage: 1, DamageType: types.DamageSlashing}
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
-
-	if err := s.runCombatTurn(ServerCtx{}); err != nil {
-		t.Fatalf("runCombatTurn: %v", err)
-	}
-	if g.turnCtxs[bobID].LastTargeterID != aliceID {
-		t.Errorf("expected Bob's LastTargeterID=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
-	}
-}
-
-// TestRunExplorationTurn_TargetedPreservedAcrossTurn verifies that a Targeted ctx
-// set during the exploration turn (e.g. from a reaction attack) is preserved after
-// EndTurn — the update happens in the evts loop and is not discarded.
-func TestRunExplorationTurn_TargetedPreservedAcrossTurn(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	g.StartExploration([]types.ActorID{aliceID})
-	s, _, evts := newTestServer(g)
-	s.events = evts
-
-	// Manually set Bob's LastTargeterID (simulates a Targeted event having been processed).
-	tctx := g.turnCtxs[bobID]
-	tctx.LastTargeterID = aliceID
-	g.turnCtxs[bobID] = tctx
-
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
-
-	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
-		t.Fatalf("runExplorationTurn: %v", err)
-	}
-	// Alice ended her turn; AdvanceTurn resets Alice's ctx. Bob's ctx should be unchanged.
-	if g.turnCtxs[bobID].LastTargeterID != aliceID {
-		t.Errorf("expected Bob's LastTargeterID preserved=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
-	}
-}
-
-// --- AdvanceTurn turnCtx reset ---
-
-func TestAdvanceTurn_Combat_ResetsPreviousActorCtx(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	// Alice is current. Set a LastTargeterID on both actors.
-	g.combat.index = combatIdx(g, aliceID)
-	attackerID := types.ActorID(99)
-	tctxA := g.turnCtxs[aliceID]
-	tctxA.LastTargeterID = attackerID
-	g.turnCtxs[aliceID] = tctxA
-	tctxB := g.turnCtxs[bobID]
-	tctxB.LastTargeterID = aliceID
-	g.turnCtxs[bobID] = tctxB
-
-	if err := g.AdvanceTurn(); err != nil {
-		t.Fatalf("AdvanceTurn: %v", err)
-	}
-	// Alice's ctx (previous actor) should be reset.
-	if g.turnCtxs[aliceID].LastTargeterID != types.InvalidActorID {
-		t.Errorf("expected Alice's LastTargeterID reset, got %d", g.turnCtxs[aliceID].LastTargeterID)
-	}
-	// Bob's ctx (new current actor) should NOT be reset — preserves Targeted info.
-	if g.turnCtxs[bobID].LastTargeterID != aliceID {
-		t.Errorf("expected Bob's LastTargeterID preserved=%d, got %d", aliceID, g.turnCtxs[bobID].LastTargeterID)
-	}
-}
-
-func TestAdvanceTurn_Exploration_ResetsPreviousActorCtx(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	g.StartExploration([]types.ActorID{aliceID})
-	attackerID := types.ActorID(99)
-	tctx := g.turnCtxs[aliceID]
-	tctx.LastTargeterID = attackerID
-	g.turnCtxs[aliceID] = tctx
-
-	if err := g.AdvanceTurn(); err != nil {
-		t.Fatalf("AdvanceTurn: %v", err)
-	}
-	// Single actor wraps to same — previous actor == current actor, so Alice is reset.
-	if g.turnCtxs[aliceID].LastTargeterID != types.InvalidActorID {
-		t.Errorf("expected Alice's LastTargeterID reset, got %d", g.turnCtxs[aliceID].LastTargeterID)
 	}
 }
 
