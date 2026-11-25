@@ -125,6 +125,7 @@ type RestCtx struct {
 // EventOwner is the actor that owns an OnEvent feature.
 type EventOwner interface {
 	types.ActorIdentity
+	HasEffect(types.EffectType) bool
 }
 
 // EventCtx holds context for OnEvent hooks.

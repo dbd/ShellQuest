@@ -24,9 +24,10 @@ type GrantSpec struct {
 // the values on a fresh grant. ClassKey is zero unless granted by a class. ID is
 // the saved instance ID on restore and zero on a fresh grant.
 type Ctx struct {
-	OwnerID  types.ActorID
-	ClassKey types.ClassKey
-	ID       types.FeatureInstanceID
+	OwnerID        types.ActorID
+	ClassKey       types.ClassKey
+	CastInstanceID types.CastInstanceID
+	ID             types.FeatureInstanceID
 }
 
 // InstanceID returns ctx.ID if set, otherwise a newly allocated instance ID.

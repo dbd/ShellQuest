@@ -15,6 +15,7 @@ var (
 	ActionBlockingEffects = []types.EffectType{
 		types.EffectIncapacitated,
 		types.EffectParalyzed,
+		types.EffectPetrified,
 		types.EffectStunned,
 		types.EffectUnconscious,
 	}
