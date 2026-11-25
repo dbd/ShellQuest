@@ -43,7 +43,7 @@ Returns the state and the raw `Game` params map for the caller to configure the 
 
 ### JSON Type Fixups
 
-Because Go's `encoding/json` decodes numbers as `float64` and structs as `map[string]any`, `entryToParams` re-marshals several fields back to their concrete Go types before passing them to the actor factory (`Stats`, `TurnBudget`, `[]types.Effect`, class map, feature specs, inventory specs, equipment spec). Structs without JSON tags (`FeatureSpec`, `ItemSpec`, `ActorEquipmentSpec`) are encoded with capitalized field names, so the fixups read `Type`/`ID`/`Params`, `Key`/`Params` and `Weapon`/`Armor`.
+Because Go's `encoding/json` decodes numbers as `float64` and structs as `map[string]any`, `entryToParams` re-marshals several fields back to their concrete Go types before passing them to the actor factory (`Stats`, `TurnBudget`, `[]types.Effect`, class map, feature specs, inventory specs, equipment spec, and `groups` as `[]types.GroupKey`; an unknown group key is a load error). Structs without JSON tags (`FeatureSpec`, `ItemSpec`, `ActorEquipmentSpec`) are encoded with capitalized field names, so the fixups read `Type`/`ID`/`Params`, `Key`/`Params` and `Weapon`/`Armor`.
 
 ### Tags
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -370,6 +371,22 @@ func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
 				}
 				result["equipment"] = eq
 			}
+		}
+	}
+
+	// groups: []any{string} → []types.GroupKey
+	if v, ok := result["groups"]; ok {
+		if raw, ok := v.([]any); ok {
+			keys := make([]types.GroupKey, 0, len(raw))
+			for _, r := range raw {
+				s, _ := r.(string)
+				k := types.GroupKey(s)
+				if _, ok := faction.Lookup(k); !ok {
+					return nil, fmt.Errorf("unknown group %q", s)
+				}
+				keys = append(keys, k)
+			}
+			result["groups"] = keys
 		}
 	}
 
