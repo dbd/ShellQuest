@@ -16,6 +16,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
@@ -476,8 +477,10 @@ func TestRestoreKeepsGrantedProficiencyTags(t *testing.T) {
 	}
 }
 
-func TestReconstruct_UnknownTagIsError(t *testing.T) {
-	s, a := newGrantedProficiencyActor(t)
+// reconstructEdited saves s, replaces old with replacement in the saved file
+// and returns Reconstruct's error.
+func reconstructEdited(t *testing.T, s *state.State, old, replacement string) error {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "save.json")
 	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
@@ -486,10 +489,10 @@ func TestReconstruct_UnknownTagIsError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(data, []byte(`"tag.skill.stealth"`)) {
-		t.Fatal("saved file does not contain the stealth tag key")
+	if !bytes.Contains(data, []byte(old)) {
+		t.Fatalf("saved file does not contain %s", old)
 	}
-	data = bytes.ReplaceAll(data, []byte(`"tag.skill.stealth"`), []byte(`"tag.skill.bogus"`))
+	data = bytes.ReplaceAll(data, []byte(old), []byte(replacement))
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -501,9 +504,57 @@ func TestReconstruct_UnknownTagIsError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
+	_, _, err = save.Reconstruct(sf, fac)
+	return err
+}
 
-	if _, _, err := save.Reconstruct(sf, fac); err == nil {
-		t.Errorf("Reconstruct with unknown tag %d: want error, got nil", a.ID())
+func TestReconstruct_UnknownTagIsError(t *testing.T) {
+	s, _ := newGrantedProficiencyActor(t)
+	if err := reconstructEdited(t, s, `"tag.skill.stealth"`, `"tag.skill.bogus"`); err == nil {
+		t.Error("Reconstruct with an unknown tag: want error, got nil")
+	}
+}
+
+// TestRestoreKeepsGroups: actors keep their groups, so a goblin is still
+// hostile to an adventurer after load. Without them nothing is an enemy and
+// combat ends as soon as it is checked.
+func TestRestoreKeepsGroups(t *testing.T) {
+	s, goblin := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyGoblin}})
+	fac, err := state.NewFactory(nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewFactory: %v", err)
+	}
+	adventurer, err := fac.NewActor(map[string]any{"hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyAdventurer}})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	if err := s.AddActor(adventurer); err != nil {
+		t.Fatalf("AddActor: %v", err)
+	}
+	if !rules.IsHostile(goblin, adventurer) {
+		t.Fatal("goblin not hostile to adventurer before save")
+	}
+
+	g := roundTrip(t, s, goblin.ID())
+	a := roundTrip(t, s, adventurer.ID())
+
+	for _, c := range []struct {
+		actor *state.Actor
+		want  types.GroupKey
+	}{{g, types.GroupKeyGoblin}, {a, types.GroupKeyAdventurer}} {
+		if gs := c.actor.Groups(); len(gs) != 1 || gs[0].Key() != c.want {
+			t.Errorf("%s groups after load = %v, want [%s]", c.actor.Name(), gs, c.want)
+		}
+	}
+	if !rules.IsHostile(g, a) {
+		t.Error("goblin not hostile to adventurer after load")
+	}
+}
+
+func TestReconstruct_UnknownGroupIsError(t *testing.T) {
+	s, _ := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyGoblin}})
+	if err := reconstructEdited(t, s, `"`+string(types.GroupKeyGoblin)+`"`, `"group.bogus"`); err == nil {
+		t.Error("Reconstruct with an unknown group: want error, got nil")
 	}
 }
 
