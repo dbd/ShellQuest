@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -119,6 +120,17 @@ type TurnCtx struct {
 type RestCtx struct {
 	Actor    types.Rester
 	LongRest bool
+}
+
+// EventOwner is the actor that owns an OnEvent feature.
+type EventOwner interface {
+	types.ActorIdentity
+}
+
+// EventCtx holds context for OnEvent hooks.
+type EventCtx struct {
+	Event events.Event
+	Owner EventOwner
 }
 
 // DispelResult carries the outcome of a feature dispel attempt.

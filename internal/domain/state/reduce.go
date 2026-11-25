@@ -1,13 +1,36 @@
 package state
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// Reduce applies a domain event to the state, mutating it in place.
-// Only this package may call Actor mutation methods.
+// Reduce applies a domain event to the state, mutating it in place, then runs
+// every OnEvent observer. It returns the reducer's follow-up events followed by
+// the observers'. Only this package may call Actor mutation methods.
 func Reduce(s *State, e events.Event) []events.Event {
+	out := reduceEvent(s, e)
+	return append(out, observe(s, e)...)
+}
+
+// observe runs every actor's OnEvent hooks for e, visiting actors in ascending
+// ID order and each actor's features in feature-list order.
+func observe(s *State, e events.Event) []events.Event {
+	var out []events.Event
+	for _, id := range slices.Sorted(maps.Keys(s.Actors)) {
+		a := s.Actors[id]
+		for _, h := range hooks.Of[hooks.OnEvent](a.Hooks()) {
+			out = append(out, h.OnEvent(&hooks.EventCtx{Event: e, Owner: a})...)
+		}
+	}
+	return out
+}
+
+func reduceEvent(s *State, e events.Event) []events.Event {
 	switch ev := e.(type) {
 	case events.DealDamage:
 		return reduceDealDamage(s, ev)
