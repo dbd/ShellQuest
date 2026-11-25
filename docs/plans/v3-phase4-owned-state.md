@@ -224,7 +224,21 @@ Planned:
 Tests: update `resolve/turn_test.go` and the server tests that build `IntentEndTurn` with
 flags.
 
-## Step 5 — `game/combat.go`, `game/exploration.go`, `game/server.go`: mode transitions start a turn
+## Step 5 — `game/combat.go`, `game/exploration.go`, `game/server.go`: mode transitions start a turn ✅ Done
+
+As built:
+
+- Loading never calls `StartCombat` / `StartExploration` (mode and order restore from
+  `Game` params), so the new `TurnStarted` only fires on a new game or a mode change.
+- `TestModeStart_StartsFirstActorsTurn` (`game/mode_test.go`) spends both actors'
+  Bonus Action, starts each mode, and checks only the first actor's budget resets.
+- `TestRunExplorationTurn_AttackStartsCombat` now queues only the attack and fails on
+  a timeout if the exploration loop keeps running.
+- `NewGame` with no `Sink` panics on the first trace emit (`MultiSink` holds a nil
+  sink). `save_test.go`'s `setupCombatGame` now passes `trace.NopSink{}`, since
+  `StartCombat` emits. `NewGame` itself is unchanged.
+
+Planned:
 
 - `StartCombat` and `StartExploration` apply `TurnStarted` for the first actor in the new
   order (`TurnNumber: 1` in combat), through `g.Apply`, so observers and the turn-budget

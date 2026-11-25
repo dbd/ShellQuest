@@ -1,6 +1,7 @@
 package game
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -11,6 +12,8 @@ type ExplorationState struct {
 	index int
 }
 
+// StartExploration sets the exploration order and starts the first actor's
+// turn with TurnStarted, like any other turn.
 func (g *Game) StartExploration(participants []types.ActorID) {
 	var actors []roll.InitiativeRoller
 	for _, id := range participants {
@@ -21,6 +24,9 @@ func (g *Game) StartExploration(participants []types.ActorID) {
 	g.exploration = &ExplorationState{
 		index: 0,
 		order: order,
+	}
+	if len(order) > 0 {
+		g.Apply([]events.Event{events.TurnStarted{ActorID: order[0]}})
 	}
 }
 func (g *Game) EndExploration() {}
