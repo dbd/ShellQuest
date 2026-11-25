@@ -63,18 +63,18 @@ const (
 	RarityArtifact
 )
 
-type ItemCategory int
+type ItemCategory string
 
 const (
-	ItemWeapon ItemCategory = iota
-	ItemArmor
-	ItemScroll
-	ItemTool
-	ItemContainer // Bag of holding/chest
-	ItemPotion
-	ItemAmmo
-	ItemConsumable
-	ItemItem // Rope
+	ItemWeapon     ItemCategory = "tag.item.category.weapon"
+	ItemArmor      ItemCategory = "tag.item.category.armor"
+	ItemScroll     ItemCategory = "tag.item.category.scroll"
+	ItemTool       ItemCategory = "tag.item.category.tool"
+	ItemContainer  ItemCategory = "tag.item.category.container" // Bag of holding/chest
+	ItemPotion     ItemCategory = "tag.item.category.potion"
+	ItemAmmo       ItemCategory = "tag.item.category.ammo"
+	ItemConsumable ItemCategory = "tag.item.category.consumable"
+	ItemItem       ItemCategory = "tag.item.category.item" // Rope
 )
 
 func (t ItemCategory) String() string {
@@ -132,11 +132,11 @@ type ArmorSpec struct {
 	Tags                Tags
 }
 
-type WeaponCategory int
+type WeaponCategory string
 
 const (
-	WeaponCategorySimple WeaponCategory = iota
-	WeaponCategoryMartial
+	WeaponCategorySimple  WeaponCategory = "tag.weapon.category.simple"
+	WeaponCategoryMartial WeaponCategory = "tag.weapon.category.martial"
 )
 
 func (t WeaponCategory) String() string {
@@ -150,17 +150,17 @@ func (t WeaponCategory) String() string {
 	}
 }
 
-type WeaponMastery int
+type WeaponMastery string
 
 const (
-	WeaponMasteryCleave WeaponMastery = iota
-	WeaponMasteryGraze
-	WeaponMasteryNick
-	WeaponMasteryPush
-	WeaponMasterySap
-	WeaponMasterySlow
-	WeaponMasteryTopple
-	WeaponMasteryVex
+	WeaponMasteryCleave WeaponMastery = "tag.weapon.mastery.cleave"
+	WeaponMasteryGraze  WeaponMastery = "tag.weapon.mastery.graze"
+	WeaponMasteryNick   WeaponMastery = "tag.weapon.mastery.nick"
+	WeaponMasteryPush   WeaponMastery = "tag.weapon.mastery.push"
+	WeaponMasterySap    WeaponMastery = "tag.weapon.mastery.sap"
+	WeaponMasterySlow   WeaponMastery = "tag.weapon.mastery.slow"
+	WeaponMasteryTopple WeaponMastery = "tag.weapon.mastery.topple"
+	WeaponMasteryVex    WeaponMastery = "tag.weapon.mastery.vex"
 )
 
 func (t WeaponMastery) String() string {
@@ -186,12 +186,12 @@ func (t WeaponMastery) String() string {
 	}
 }
 
-type ArmorCategory int
+type ArmorCategory string
 
 const (
-	ArmorCategoryLight ArmorCategory = iota
-	ArmorCategoryMedium
-	ArmorCategoryHeavy
+	ArmorCategoryLight  ArmorCategory = "tag.armor.category.light"
+	ArmorCategoryMedium ArmorCategory = "tag.armor.category.medium"
+	ArmorCategoryHeavy  ArmorCategory = "tag.armor.category.heavy"
 )
 
 func (t ArmorCategory) String() string {
