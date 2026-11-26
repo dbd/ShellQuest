@@ -11,7 +11,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
-	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 const (
@@ -156,7 +155,7 @@ func TestCanBonusAct(t *testing.T) {
 	}
 }
 
-func TestCanReact(t *testing.T) {
+func TestHasReaction(t *testing.T) {
 	data := []struct {
 		budget types.TurnBudget
 		out    bool
@@ -167,7 +166,7 @@ func TestCanReact(t *testing.T) {
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
 		if got := HasReaction(a); got != d.out {
-			t.Errorf("CanReact(used=%v): expected %t, got %t", d.budget.ReactionUsed, d.out, got)
+			t.Errorf("HasReaction(used=%v): expected %t, got %t", d.budget.ReactionUsed, d.out, got)
 		}
 	}
 }
@@ -381,93 +380,6 @@ func TestSpellAttackBonus(t *testing.T) {
 	}
 }
 
-func TestCanReactOpportunity(t *testing.T) {
-	attacker := testutil.NewMockActor(1)
-	reactorPos := types.Pos{X: 0, Y: 0}
-	adjacentPos := types.Pos{X: 1, Y: 0}
-	farPos := types.Pos{X: 5, Y: 0}
-
-	t.Run("moves away from adjacent", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2)
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterMove,
-			InitiatorFromPos: adjacentPos,
-			InitiatorPos:     farPos,
-			ReactorPos:       reactorPos,
-		}
-		if !CanReact(attacker, reactor, ctx) {
-			t.Error("expected opportunity attack when moving away from adjacent position")
-		}
-	})
-
-	t.Run("was not adjacent", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2)
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterMove,
-			InitiatorFromPos: farPos,
-			InitiatorPos:     adjacentPos,
-			ReactorPos:       reactorPos,
-		}
-		if CanReact(attacker, reactor, ctx) {
-			t.Error("expected no opportunity attack when initiator was not adjacent")
-		}
-	})
-
-	t.Run("still adjacent after move", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2)
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterMove,
-			InitiatorFromPos: types.Pos{X: 1, Y: 0},
-			InitiatorPos:     types.Pos{X: 0, Y: 1}, // diagonal — still adjacent8
-			ReactorPos:       reactorPos,
-		}
-		if CanReact(attacker, reactor, ctx) {
-			t.Error("expected no opportunity attack when initiator is still adjacent after move")
-		}
-	})
-
-	t.Run("reactor is disengaged", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2)
-		if err := reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged}); err != nil {
-			t.Fatalf("setup: %v", err)
-		}
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterMove,
-			InitiatorFromPos: adjacentPos,
-			InitiatorPos:     farPos,
-			ReactorPos:       reactorPos,
-		}
-		if CanReact(attacker, reactor, ctx) {
-			t.Error("expected no opportunity attack when reactor is disengaged")
-		}
-	})
-
-	t.Run("reaction already used", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2).WithTurnBudget(types.TurnBudget{ReactionUsed: true})
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterMove,
-			InitiatorFromPos: adjacentPos,
-			InitiatorPos:     farPos,
-			ReactorPos:       reactorPos,
-		}
-		if CanReact(attacker, reactor, ctx) {
-			t.Error("expected no opportunity attack when reaction already used")
-		}
-	})
-
-	t.Run("wrong trigger", func(t *testing.T) {
-		reactor := testutil.NewMockActor(2)
-		ctx := ReactionCtx{
-			Trigger:          types.TriggerAfterAttack,
-			InitiatorFromPos: adjacentPos,
-			InitiatorPos:     farPos,
-			ReactorPos:       reactorPos,
-		}
-		if CanReact(attacker, reactor, ctx) {
-			t.Error("expected no reaction for non-move trigger")
-		}
-	})
-}
 
 func TestCanTarget(t *testing.T) {
 	aID := types.ActorID(1)
@@ -711,47 +623,6 @@ func TestRelationBetween_TargetHostileToSource(t *testing.T) {
 	rel := RelationBetween(source, target)
 	if rel != targeting.RelationHostile {
 		t.Errorf("expected RelationHostile when target is hostile to source, got %v", rel)
-	}
-}
-
-func TestCanReact_MoveAwayWithSink(t *testing.T) {
-	attacker := testutil.NewMockActor(1)
-	reactor := testutil.NewMockActor(2)
-	sink := trace.NewCaptureSink()
-	ctx := ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: types.Pos{X: 1, Y: 0},
-		InitiatorPos:     types.Pos{X: 5, Y: 0},
-		ReactorPos:       types.Pos{X: 0, Y: 0},
-		Sink:             sink,
-	}
-	if !CanReact(attacker, reactor, ctx) {
-		t.Error("expected opportunity attack when moving away")
-	}
-	if sink.Count() == 0 {
-		t.Error("expected sink to receive a move-away event")
-	}
-}
-
-func TestCanReact_DisengagedWithSink(t *testing.T) {
-	attacker := testutil.NewMockActor(1)
-	reactor := testutil.NewMockActor(2)
-	if err := reactor.Effs.Add(&types.Effect{Type: types.EffectDisengaged}); err != nil {
-		t.Fatalf("setup: %v", err)
-	}
-	sink := trace.NewCaptureSink()
-	ctx := ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: types.Pos{X: 1, Y: 0},
-		InitiatorPos:     types.Pos{X: 5, Y: 0},
-		ReactorPos:       types.Pos{X: 0, Y: 0},
-		Sink:             sink,
-	}
-	if CanReact(attacker, reactor, ctx) {
-		t.Error("expected no opportunity attack when disengaged")
-	}
-	if sink.Count() == 0 {
-		t.Error("expected sink to receive a disengaged event")
 	}
 }
 

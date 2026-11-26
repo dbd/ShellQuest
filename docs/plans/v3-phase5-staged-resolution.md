@@ -149,8 +149,7 @@ triggering attack, and you take no damage from Magic Missile.
       for _, ev := range res.Events {
           applied = append(applied, g.reduce(span, ev)...)
           for _, actorID := range g.order() {
-              opts := g.reactionOptions(actorID, ev)
-              r, ok := g.chooser.Choose(span, actorID, opts)
+              r, ok := g.react(span, actorID, ev)
               if !ok {
                   continue
               }
@@ -170,23 +169,17 @@ triggering attack, and you take no damage from Magic Missile.
   - **Reactions and follow-ups are handled the same way.** Both are nested `Apply`
     calls with their own span and ID. Nesting comes from the recursion; nothing marks an
     intent as a continuation or a child.
-  - **Reactions resolve as they are chosen.** `Apply` walks the turn order. For each
-    actor it collects that actor's options against current state, asks that actor to
-    choose, and runs the choice through `Apply` before moving to the next actor. A later
-    reactor sees what an earlier reaction did, and a reactor who spent their reaction in
-    a nested window is no longer offered one.
-  - **The options are collected in `game`, from the hooks.** `g.reactionOptions` is the
-    option half of today's `collectReactions`. `reactionCtxFor` maps the event to a
-    trigger and builds the `hooks.ReactionCtx`. The initiator is skipped, and so is an
-    actor that fails `rules.HasReaction`. The rest are offered their reactions for that
-    trigger that pass `h.CanReact`. `game` builds no intents here, as `game/snapshot.go`
-    already does for activatables. `resolve` stays intents in, events and intents out.
-  - **Choosing is injected.** `game` holds a chooser that `Server` implements and
-    injects, because the player's choice arrives through `Server`'s channels
-    (`s.events`, `s.playerInputs`). It is the player half of today's
-    `collectReactions`: given an actor and its options, it returns the chosen reaction
-    intent or nothing. AI actors choose without a prompt. Nothing is asked when there are
-    no options.
+  - **Reactions resolve as they are chosen.** `Apply` walks the turn order and offers
+    the event to each actor's controller against current state. It runs that actor's
+    choice through `Apply` before moving to the next actor. A later reactor sees what an
+    earlier reaction did, and a reactor who spent their reaction in a nested window is
+    no longer offered one.
+  - **`g.react` is a passthrough to the controller.** `Server` injects it, because the
+    player's choice arrives through `Server`'s channels (`s.events`, `s.playerInputs`).
+    It builds the `ControllerCtx`, calls the actor's `Controller.React` with the raw
+    event, pins the returned `IntentReact`'s reactor and event, and returns it. It
+    builds no options and doesn't decide which events open a window. The controllers
+    do that (see "Controllers build the option lists").
   - **The call stack is the operation frame.** Nothing stores a span, an `end` closure or
     a pending stage, and nothing goes on `IntentAttackRoll`.
 - **Errors.**
@@ -229,11 +222,11 @@ triggering attack, and you take no damage from Magic Missile.
     `State.Sink`.
   - `game` builds no domain events for spans; it uses only `intent.Name()` and the
     operation ID.
-- **The event opens the window.** Resolvers don't return windows. `game` opens one when
-  it applies the triggering event, and `reactionCtxFor` maps the event to a trigger. The
-  attack window is post-event dispatch on `events.Attack`, so it can't be duplicated. The
-  roadmap's "`TriggerAfterAttack` moves from post-event dispatch into the attack window"
-  no longer applies.
+- **The event opens the window.** Resolvers don't return windows. Every applied event
+  is offered to every controller, and an actor has a window only if a reaction's trigger
+  matches that event for them. The attack window is post-event dispatch on
+  `events.Attack`, so it can't be duplicated. The roadmap's "`TriggerAfterAttack` moves
+  from post-event dispatch into the attack window" no longer applies.
 - **Reactions schedule work; they don't resolve it inline.** A reaction returns its
   attack or cast as `Next`. An Opportunity Attack is an `IntentAttack` follow-up with its
   own `events.Attack` and window, which is how Shield against an Opportunity Attack
@@ -330,18 +323,73 @@ triggering attack, and you take no damage from Magic Missile.
     nested window opens.
 - **Reaction eligibility belongs to the feature.**
   - `rules.CanReact` and `rules.ReactionCtx` are deleted.
-  - `hooks.Reaction` gains `CanReact(ctx *ReactionCtx) error`. Opportunity Attack's
-    version checks Disengaged on the mover, and that the reactor was adjacent before the
-    move but not after.
-  - There is no wrapper. Callers check `rules.HasReaction(actor)` once for the actor,
-    then call `h.CanReact(rctx)` on each hook. The reaction budget belongs to the actor,
-    so a feature's `CanReact` checks only its own condition and never the budget.
-  - The options collector and `ResolveReactIntent` both follow that order.
-    `ResolveReactIntent` validates the reaction it is given, as `ResolveCastIntent`
-    checks `CostReaction` (`spell.go:57`).
+  - `hooks.Reaction` gains `CanReact(ctx *ReactionCtx) error` for the feature's own
+    conditions. It never checks the reaction budget, which belongs to the actor.
   - `hooks.ReactionCtx` carries the positions, the operation ID and the triggering
     attack's `roll.Outcome`.
   - `ResolveReactIntent` runs only the selected feature.
+- **Controllers build the option lists; resolvers validate; the server passes
+  through.**
+  - The server builds no option lists and interprets no events. At the controller
+    boundary it only pins: the acting actor (`endTurnFor`), the reactor and triggering
+    event on an `IntentReact`, and controller costs. It also rejects internal intents.
+  - Each controller decides what its actor can do, using shared helpers in
+    `controller`. The resolvers stay the authority, so an option a client sends anyway
+    is still rejected.
+  - **One option format for both lists.** It replaces `game.ReactionOption` and
+    `game.FeatureSnapshot`:
+
+    ```go
+    type FeatureOption struct {
+        ID          types.FeatureInstanceID
+        Name        string
+        Description string
+        Unavailable string // empty when selectable; otherwise the reason shown
+    }
+    ```
+
+    It lives in `types` because controllers, `game` and the client all use it.
+    `Unavailable` is display text, so the refusals it comes from read as player-facing
+    messages.
+  - **Options describe, they don't hide.** A player sees an option they can't use and
+    why ("can't rage while wearing heavy armor", "no spell slot of level 3 or higher"),
+    and the UI doesn't let them pick it. The AI takes the first available option.
+  - **Activation options:** `controller.ActivationOptions(turn)` lists every
+    activatable the actor has. `Unavailable` is the first refusal: `rules.CanPay` first,
+    then the feature's `CanActivate`.
+  - **Reaction options:** `controller.ReactionOptions(turn, ev)` builds the reactor's
+    `hooks.ReactionCtx` from the event and state, then checks each reaction in three
+    layers:
+    1. **Trigger (from the spec): hide on a mismatch.** A reaction whose trigger doesn't
+       match this event for this reactor isn't listed.
+    2. **Costs (from the spec): show the reason.** `rules.HasReaction`, plus a usable
+       slot when the spec names a spell.
+    3. **Feature conditions (`CanReact`): show the reason.**
+  - **Triggers are specific, as in the SRD.** `TriggerLeavesReach` (Opportunity Attack:
+    a creature you can see leaves your reach), `TriggerHitByAttack` (Shield),
+    `TriggerTookDamage` (Hellish Rebuke). A disengaged mover doesn't trigger
+    `TriggerLeavesReach`, because Disengage means the move doesn't provoke. Counterspell's
+    `TriggerSeesCast` comes with 5b.
+    - `rules.ReactionCtxFor(ev, …)` builds a reactor's context from an event and returns
+      nothing when the event opens no window for them.
+    - `rules.Triggered(trigger, rctx)` matches a spec's trigger against that context.
+  - **`ReactionSpec` declares the trigger and the cost.** `Trigger` takes the specific
+    triggers. An optional `Spell types.SpellKey` lets the generic cost layer check for a
+    slot. Spending happens in the resolver the reaction schedules, not in the reaction.
+  - **A player is asked only when something is available.** `Controller.React` gets the
+    raw event. With no available option it returns at once: the AI emits nothing, and
+    the player isn't prompted. Otherwise the player controller sends the full list,
+    unavailable options included, to the client through a callback (as `PromptFunc`
+    sends prompts), then reads the choice.
+  - **The activation list reaches the client the same way.** Before each `NextIntent`,
+    the player controller sends its activation options through the callback. The
+    snapshot no longer carries `ActivateableFeatures`, and the client replaces its
+    options with each new list rather than merging.
+  - **`IntentReact` carries the triggering event** instead of `Trigger`, `ReactorPos`,
+    `InitiatorPos`, `InitiatorActorID` and `InitiatorFromPos`. The server pins it.
+    `ResolveReactIntent` rebuilds the context with `rules.ReactionCtxFor` and runs the
+    same three layers: it accepts the intent only if its feature is listed and
+    available.
 - **Controllers can't submit internal stages.** `game` rejects `IntentAttackRoll`, and any
   later internal stage, when it comes from `Act` or `React`. The `endTurnFor` guard is
   the model.
@@ -379,9 +427,17 @@ triggering attack, and you take no damage from Magic Missile.
 
 ### Open questions
 
-1. **The reaction-to-cast path.** Either a `Spellcasting` feature exposes one `Reaction`
-   per prepared reaction spell, or Shield's reaction lives on the spell and returns an
-   `IntentCast` in `Next`. Counterspell in 5b uses the same path.
+1. **The reaction-to-cast path.** Proposed:
+   - The spell spec declares its reaction trigger; Shield declares
+     `TriggerHitByAttack`.
+   - A `Spellcasting` feature exposes one `Reaction` per prepared spell that declares a
+     trigger. Its `ReactionSpec` carries that trigger and the spell key, so the cost
+     layer can report "no slot".
+   - Its `React` returns `IntentCast{Cost: CostReaction, SlotLevel: n}` in `Next`.
+     `ResolveCastIntent` already accepts a reaction-cost cast (`spell.go:57`), and it
+     spends the reaction and the slot like any cast. A reaction cast can also be
+     countered like any cast in 5b.
+   - Counterspell in 5b uses the same path with `TriggerSeesCast`.
 2. **Slot selection** when several slot levels are available. The proposed default is
    the lowest available slot.
 3. **Shield's +5 and its expiry.** The proposal is a `Shielded` effect feature that
@@ -420,7 +476,7 @@ As built:
 - `NewAttackCtx` takes the roll context: `NewAttackCtx(attacker, defender, rollCtx, rng)`.
 - The weapon calls `actx.Roll.AddFlatBonus(...)`.
 - `rollAttack` returns `(actx, hit, err)`, and `ResolveAttackIntent` and
-  `handleSpellAttackRoll` branch on `hit`. Step 4 removes that branch when the
+  `handleSpellAttackRoll` branch on `hit`. Step 5 removes that branch when the
   attack-roll stage takes over.
 - The trace's `AttackRollEvent` reports `hit` rather than `rollCtx.Success`.
 - `roll` and `rules` are unchanged apart from the `Outcome` split and `Snapshot()`.
@@ -436,7 +492,7 @@ Tests:
 - Changing the live context's `Tags` or `BonusDice` after `Snapshot()` leaves the copy
   unchanged (`roll/roll_test.go`).
 
-## Step 2 — `hooks/interfaces.go`, `hooks/ctx.go`, `rules/rules.go`, `feature/opportunity_attack.go`, `resolve/reaction.go`, `game/server.go`, `controller/ai.go`: reaction eligibility on the feature
+## Step 2 — `hooks/interfaces.go`, `hooks/ctx.go`, `rules/rules.go`, `feature/opportunity_attack.go`, `resolve/reaction.go`, `game/server.go`, `controller/ai.go`: reaction eligibility on the feature ✅ Done
 
 - `hooks.Reaction` gains `CanReact`. `hooks.ReactionCtx` gains the positions.
 - Move the `TriggerAfterMove` body of `rules.CanReact` into `OpportunityAttack.CanReact`,
@@ -448,16 +504,112 @@ Tests:
   `FeatureInstanceID` from the first available option.
 - Fix the swapped error messages and the `defer` inside the loop.
 
-Tests:
-- A disengaged mover provokes no Opportunity Attack. A disengaged reactor still makes
-  one.
-- Only the selected reaction runs.
-- An actor with two reactions on one trigger is offered both.
-- An actor who has used their reaction is offered nothing, and a submitted reaction
-  from them is rejected.
-- A reaction whose `CanReact` refuses is not offered, and is rejected when submitted.
+As built:
+- `hooks.ReactionCtx` gains `Initiator` (a small `hooks.ReactionActor`: identity plus
+  `HasEffect`), `ReactorPos` and `InitiatorPos`, so Opportunity Attack can check
+  Disengaged on the mover. `rules.Reactor` went with `rules.CanReact`.
+- `ResolveReactIntent` returns an error, instead of skipping silently, for an unknown
+  feature, a feature whose trigger doesn't match the intent, a spent reaction, and a
+  refusing `CanReact`. A reaction's attack runs in its own span through a helper, which
+  removes the `defer` from the loop.
+- `controller.Controller.React` takes the offered option IDs. The AI picks the first and
+  emits nothing when there are none. The player controller ignores them.
+- `collectReactions` builds a per-reactor `ReactionCtx` and pins `ReactorActorID`,
+  `Trigger` and `InitiatorFromPos` on the player's intent. The client sends none of the
+  from-position, so a player's Opportunity Attack used to be checked against (0,0).
+- `rules` test `TestCanReact`, which tested `HasReaction`, is renamed
+  `TestHasReaction`.
 
-## Step 3 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans
+Tests:
+- `OpportunityAttack.CanReact` table (`feature/opportunity_attack_test.go`): moving out
+  of reach, never adjacent, still adjacent, a disengaged mover, the wrong trigger, and
+  no mover.
+- `resolve/reaction_test.go`:
+  - A disengaged mover provokes no Opportunity Attack; a disengaged reactor still makes
+    one.
+  - Only the selected reaction runs.
+  - A spent reaction, a refusing `CanReact`, a trigger mismatch and an unknown feature
+    are rejected.
+- `game/reaction_options_test.go`:
+  - An actor with two reactions on one trigger is offered both.
+  - A refusing reaction is left out of the options.
+  - An actor who has used their reaction is not asked.
+  - A player's Opportunity Attack, sent as the client sends it, attacks the mover.
+- `controller/ai_test.go`: the AI picks the first option, and emits nothing without
+  options.
+
+Step 3 replaces this step's server and controller parts: the server's option building,
+the `options` parameter on `Controller.React`, and the server filling in the player's
+intent. The feature-side `CanReact` and the selected-feature resolver stay.
+
+## Step 3 — `types`, `hooks/ctx.go`, `rules`, `intent/intents.go`, `controller/`, `feature/opportunity_attack.go`, `feature/class/rage.go`, `resolve/reaction.go`, `resolve/activate.go`, `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/`: controllers build the options
+
+The design is the "Controllers build the option lists" decision. It also covers what
+was going to be a separate step removing `resolve.CanActivate`: an availability check
+isn't intent → events, so it leaves `resolve`.
+
+- **Option format:** add `types.FeatureOption`. Remove `game.ReactionOption` and
+  `game.FeatureSnapshot`, and the snapshot's `ActivateableFeatures`.
+- **Triggers:**
+  - Replace `TriggerAfterMove`, `TriggerAfterAttack` and `TriggerAfterDamage` with
+    `TriggerLeavesReach`, `TriggerHitByAttack` and `TriggerTookDamage`.
+  - Add `rules.ReactionCtxFor` and `rules.Triggered`, which take over
+    `reactionCtxFor`'s mapping from `game/server.go`.
+  - `TriggerHitByAttack` matches any attack on the reactor until Step 5 puts the roll on
+    `events.Attack`. Then it also needs the roll to hit the reactor's current AC.
+- **Spec:** `ReactionSpec` gains an optional `Spell types.SpellKey`.
+- **Opportunity Attack** declares `TriggerLeavesReach`. Its `CanReact` loses the
+  adjacency and Disengaged checks, which move into the trigger.
+- **Readable refusals:** a reason-returning form of `rules.CanPay` and
+  `rules.HasReaction` for the cost layer. Rage's and Opportunity Attack's refusals become
+  player-facing text.
+- **Activation:**
+  - Delete `resolve.CanActivate`.
+  - The unexported `activationCtx` becomes a `hooks` constructor.
+  - `ResolveActivateIntent` accepts an intent only if its feature is listed and
+    available.
+- **Controller helpers:** add `controller.ActivationOptions` and
+  `controller.ReactionOptions`. They are shared by the AI and the player, and the
+  resolvers use the same rules calls.
+- **`Controller.React(ctx, turn, ev)`** takes the raw event and drops the `options`
+  parameter.
+  - The AI picks the first available reaction.
+  - The player controller sends the list through a callback and returns at once when
+    nothing is available.
+  - The player controller's `Act` sends its activation options before each
+    `NextIntent`.
+- **`IntentReact`** carries the triggering event. `ResolveReactIntent` rebuilds the
+  context with `rules.ReactionCtxFor` and runs the three layers.
+- **Server:**
+  - `collectReactions` becomes a loop that offers each applied event to every
+    controller in turn order. It pins the returned `IntentReact`'s reactor and event,
+    then routes it.
+  - The server wires the options callback the way it wires `PromptFunc`, so
+    `EventReaction` carries `[]types.FeatureOption`.
+  - A new event carries the activation options.
+- **Client and TUI:**
+  - They read activation options from that event instead of the snapshot.
+  - Unavailable options are shown with their reason and can't be selected.
+
+Tests:
+- Triggers: a move out of reach matches `TriggerLeavesReach`. A move that stays in
+  reach, starts out of reach, or is made by a disengaged mover doesn't.
+- `controller.ReactionOptions`:
+  - a mismatched trigger is hidden;
+  - a spent reaction, a missing slot and a refusing `CanReact` are listed with their
+    reason.
+- `controller.ActivationOptions` lists Rage in heavy armor, and Rage with the Bonus
+  Action spent, with their reasons.
+- The player is prompted only when an option is available, and the prompt includes the
+  unavailable options. The AI emits nothing without an available option.
+- `ResolveReactIntent` and `ResolveActivateIntent` reject an unavailable or unlisted
+  feature.
+- A player's Opportunity Attack sent as the client sends it (feature only) attacks the
+  mover, because the server pins the event.
+- The client shows the latest activation options, and an unavailable option can't be
+  selected.
+
+## Step 4 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans
 
 - `Route` returns `(Result, error)`. Every resolver returns a `Result`; most return no
   `Next`. A resolver that fails returns no events; `ResolveCastIntent` stops returning
@@ -472,12 +624,9 @@ Tests:
   `([]events.Event, error)`.
   - `g.reduce` drains reducer follow-ups, emits the `ActorDied` trace, and returns
     everything it applied.
-  - `processEvents` is removed. `collectReactions` splits in two:
-    - The option building moves onto `Game` as `g.reactionOptions(actorID, ev)`, with
-      `reactionCtxFor`.
-    - The player half becomes the chooser that `Server` implements and injects into
-      `Game`. It takes the operation span, an actor and its options, and returns the
-      chosen intent instead of routing it.
+  - `processEvents` is removed. Step 3's `collectReactions` loop becomes `g.react`,
+    which `Server` injects into `Game`. It takes the operation span, an actor and the
+    event, and returns the pinned intent instead of routing it.
   - Nested prompts and reaction choices route to the right actor.
 - `runCombatTurn` and `runExplorationTurn` open the turn span, call `Apply` with it, and
   scan the events `Apply` returns. On an error they log it and apply nothing more. Combat
@@ -504,7 +653,7 @@ Tests:
 - An internal intent from a controller is rejected, and a controller-set cost is
   ignored.
 
-## Step 4 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`: attack → attack roll, explicit costs
+## Step 5 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules`: attack → attack roll, explicit costs
 
 - `ResolveAttackIntent` validates and spends `intent.Cost`.
   - It emits the budget events, then `Targeted`, then
@@ -526,6 +675,8 @@ Tests:
 - `ResolveCastIntent` with an attack-roll spell spends the cast and returns one
   `CostFree` spell attack per target in `Next`. Remove `handleSpellAttackRoll`'s up-front
   roll (open question 4 decides the intent shape).
+- `rules.Triggered` for `TriggerHitByAttack` also requires the roll on `events.Attack` to
+  hit the reactor's current AC, so Shield isn't offered against a miss.
 
 Tests:
 - A hit deals damage; a miss returns no damage events.
@@ -534,13 +685,15 @@ Tests:
 - An Opportunity Attack works for a reactor who has already used their action and
   attacks this turn, and it spends only the reaction.
 - A multi-target spell rolls each target after the previous target's window.
+- `TriggerHitByAttack` matches a hit and not a miss.
 
-## Step 5 — `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/`, reaction-to-cast path: Shield
+## Step 6 — `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/`, reaction-to-cast path: Shield
 
 - `rules.AC` adds bonuses after base or override AC.
 - Add the spell spec, the reaction-to-cast path (open questions 1–2) and the `Shielded`
   effect (open question 3).
 - The AI casts Shield when it would turn the hit into a miss and it has a slot.
+- Shield's option shows "no spell slot" when the caster has none.
 
 Tests:
 - Shield turns a hit into a miss without rerolling the attack.
@@ -552,26 +705,10 @@ Tests:
 - Shield works with Unarmored Defense.
 - The window opens once per attack.
 
-## Step 6 — remove `Negate`
+## Step 7 — remove `Negate`
 
 Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` branch in
 `ResolveReactIntent`, and `TestResolveReactIntent_Negate`.
-
-## Step 7 — `resolve/activate.go`, `hooks/constructors.go`, `game/snapshot.go`: remove `resolve.CanActivate`
-
-`resolve.CanActivate` is an availability check, not intent → events, so it leaves
-`resolve` for the same reason `resolve.CanReact` was never added.
-
-- Delete `resolve.CanActivate`. Its two callers check `rules.CanPay(actor, cost)` and
-  then call `a.CanActivate(actx)` directly:
-  - `ResolveActivateIntent`, to validate its intent;
-  - `game/snapshot.go:172`, to list `ActivateableFeatures`.
-- The snapshot needs the same `ActivationCtx` the resolver builds, so the unexported
-  `activationCtx` becomes a `hooks` constructor that both use.
-
-Tests:
-- The existing activation and snapshot tests pass unchanged: an activatable whose cost
-  can't be paid, or whose `CanActivate` refuses, is neither listed nor resolved.
 
 ## Step 8 — docs
 
@@ -580,21 +717,34 @@ Tests:
   - The event payload rule (line 306): data such as `roll.Outcome` is allowed;
     interfaces and mutable objects such as `roll.Context` are not.
   - Lines 309, 315 and 495-503 (the reaction-window description).
+  - Line 372: controllers build option lists with reasons, `rules.CanReact` is gone,
+    and the resolver is the authority.
   - The glossary ("Event — fact" becomes an instruction).
 - `pkg-resolve.md:39` and `pkg-testutil.md:173`.
 - `pkg-resolve.md`: remove the `CanActivate` section (`:106`) and its mentions at `:22`
-  and `:101`.
-- `pkg-game.md`: `Apply` as the driver, its error rules and returned events, reaction
-  option collection and the chooser, and turn and operation spans. The
-  `ActivateableFeatures` note (`:83`) names `rules.CanPay` and the feature's
-  `CanActivate` instead of `resolve.CanActivate`.
-- `pkg-hooks.md`: the `AttackCtx` and `Reaction` changes, `roll.Outcome`, the
-  `ActivationCtx` constructor, and the `CanActivate` note (`:144`).
+  and `:101`, and describe `ResolveReactIntent` and `ResolveActivateIntent` accepting
+  only listed, available features.
+- `pkg-game.md`:
+  - `Apply` as the driver, its error rules and returned events, and turn and operation
+    spans.
+  - `g.react` as a passthrough, and the server's pinning-only role (`:48`, `:73`,
+    `:75`).
+  - Remove the `ActivateableFeatures` note (`:83`); the list comes from the player
+    controller.
+- `pkg-controller.md`: `ActivationOptions`, `ReactionOptions`, `React` taking the
+  event, and the options callback.
+- `pkg-client-ui.md` (`:32`, `:53`, `:87`): `types.FeatureOption`, the activation
+  options event, and unavailable options shown with their reason.
+- `pkg-rules-targeting.md:71`: replace `CanReact` with `ReactionCtxFor`, `Triggered`
+  and the readable cost refusals.
+- `pkg-types.md:63`: the specific triggers and `FeatureOption`.
+- `pkg-hooks.md`: the `AttackCtx` and `Reaction` changes, `ReactionSpec.Spell`,
+  `roll.Outcome`, the `ActivationCtx` constructor, and the `CanActivate` note (`:144`).
 - `pkg-trace.md`: the span tree.
 - `v3-foundations.md`:
   - The Decisions wording on continuations and windows.
   - The roadmap's `TriggerAfterAttack` phrase.
-  - Narrow the Lucky exit criterion as in Step 5.
+  - Narrow the Lucky exit criterion as in Step 6.
   - Mark Phase 5 done.
 - `v3-phase3-test-factories.md:52` (`resolve.Continue`).
 
@@ -608,15 +758,18 @@ Tests:
 | 1 | `resolve/utils.go`, `feature/weapon.go` | roll context built first; natural 1 misses |
 | 2 | `hooks/interfaces.go`, `feature/opportunity_attack.go`, `rules/rules.go` | `Reaction.CanReact`; delete `rules.CanReact` |
 | 2 | `resolve/reaction.go`, `game/server.go`, `controller/ai.go` | `HasReaction` then `h.CanReact`; selected feature only |
-| 3 | `resolve/route.go`, `resolve/resolve.go`, all resolvers | `Result{Events, Next}`; `Ctx.OperationID`; no `BeginSpan` |
-| 3 | `game/apply.go`, `game/game.go` | `Apply` drives operations and spans, returns applied events and error; `resolveCtx(sink, opID)` |
-| 3 | `game/server.go` | turn spans; `g.reactionOptions`; reaction chooser; reject internal intents; pin costs |
-| 3 | `state/reduce.go` | `Reduce` takes the sink |
-| 3 | `resolve/helpers_test.go` | driver loop |
-| 4 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go` | attack-roll stage; explicit costs; per-target spell attacks |
-| 5 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
-| 6 | `events/turn.go`, `hooks/ctx.go` | remove `Negate` |
-| 7 | `resolve/activate.go`, `hooks/constructors.go`, `game/snapshot.go` | remove `resolve.CanActivate`; `ActivationCtx` constructor |
+| 3 | `types`, `hooks/ctx.go`, `rules` | `FeatureOption`; specific triggers; `ReactionSpec.Spell`; `ReactionCtxFor`, `Triggered`; readable cost refusals |
+| 3 | `controller/` | `ActivationOptions`, `ReactionOptions`; `React(ctx, turn, ev)`; options callback |
+| 3 | `intent/intents.go`, `resolve/reaction.go`, `resolve/activate.go` | `IntentReact` carries the event; accept only listed, available features; delete `resolve.CanActivate` |
+| 3 | `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/` | server only offers events and pins; options event; snapshot drops `ActivateableFeatures` |
+| 4 | `resolve/route.go`, `resolve/resolve.go`, all resolvers | `Result{Events, Next}`; `Ctx.OperationID`; no `BeginSpan` |
+| 4 | `game/apply.go`, `game/game.go` | `Apply` drives operations and spans, returns applied events and error; `resolveCtx(sink, opID)` |
+| 4 | `game/server.go` | turn spans; `g.react`; reject internal intents; pin costs |
+| 4 | `state/reduce.go` | `Reduce` takes the sink |
+| 4 | `resolve/helpers_test.go` | driver loop |
+| 5 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules` | attack-roll stage; explicit costs; per-target spell attacks; `TriggerHitByAttack` checks the hit |
+| 6 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
+| 7 | `events/turn.go`, `hooks/ctx.go` | remove `Negate` |
 
 ## Verification
 
@@ -629,3 +782,6 @@ Tests:
      attack before the Wizard's turn also faces AC+5.
   3. Moving the Wizard away from an adjacent goblin provokes an Opportunity Attack that
      Shield can answer.
+  4. A Wizard with no slots left is still shown Shield when hit, greyed out with "no
+     spell slot", and can't pick it.
+  5. A Barbarian in heavy armor sees Rage greyed out with its reason.

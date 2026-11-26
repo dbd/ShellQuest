@@ -135,6 +135,9 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		if !ok {
 			continue
 		}
+		if !rules.HasReaction(actor) {
+			continue
+		}
 		rpos, ok := s.game.state.World.ActorPos[actorID]
 		if !ok {
 			continue
@@ -143,22 +146,24 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		if !ok {
 			continue
 		}
-		attacker, ok := s.game.state.Actors[rctx.InitiatorActorID]
+		initiator, ok := s.game.state.Actors[rctx.InitiatorActorID]
 		if !ok {
 			continue
 		}
+		actx := *rctx
+		actx.ReactorActorID = actorID
+		actx.Initiator = initiator
+		actx.ReactorPos = rpos
+		actx.InitiatorPos = ipos
+
 		var available []ReactionOption
+		var optionIDs []types.FeatureInstanceID
 		for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
 			spec := h.ReactionSpec()
 			if spec.Trigger != rctx.Trigger {
 				continue
 			}
-			if !rules.CanReact(attacker, actor, rules.ReactionCtx{
-				Trigger:          rctx.Trigger,
-				InitiatorPos:     ipos,
-				InitiatorFromPos: rctx.InitiatorFromPos,
-				ReactorPos:       rpos,
-			}) {
+			if err := h.CanReact(&actx); err != nil {
 				continue
 			}
 			available = append(available, ReactionOption{
@@ -166,6 +171,7 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 				Name:              spec.Name,
 				Desc:              spec.Description,
 			})
+			optionIDs = append(optionIDs, spec.FeatureInstanceID)
 		}
 		if len(available) == 0 {
 			continue
@@ -196,7 +202,7 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			Done:       func() {},
 			NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
 		}
-		if err := ctrl.React(cctx, tctx, *rctx); err != nil {
+		if err := ctrl.React(cctx, tctx, actx, optionIDs); err != nil {
 			continue
 		}
 		if ri != nil {
@@ -208,7 +214,10 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			if !ok || i.FeatureInstanceID == types.InvalidFeatureInstanceID {
 				continue
 			}
+			i.ReactorActorID = actorID
 			i.InitiatorActorID = rctx.InitiatorActorID
+			i.InitiatorFromPos = rctx.InitiatorFromPos
+			i.Trigger = rctx.Trigger
 			ri = i
 		}
 

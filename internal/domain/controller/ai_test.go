@@ -156,7 +156,8 @@ func TestAIController_React_EmitsIntentReact(t *testing.T) {
 		InitiatorActorID: initiatorID,
 		ReactorActorID:   aiID,
 	}
-	if err := c.React(ctx, TurnCtx{ActorID: aiID, State: s}, rctx); err != nil {
+	first, second := types.FeatureInstanceID(11), types.FeatureInstanceID(12)
+	if err := c.React(ctx, TurnCtx{ActorID: aiID, State: s}, rctx, []types.FeatureInstanceID{first, second}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(emitted) != 1 {
@@ -169,11 +170,39 @@ func TestAIController_React_EmitsIntentReact(t *testing.T) {
 	if ri.ReactorActorID != aiID {
 		t.Errorf("ReactorActorID: expected %d, got %d", aiID, ri.ReactorActorID)
 	}
+	if ri.FeatureInstanceID != first {
+		t.Errorf("FeatureInstanceID: expected the first option %d, got %d", first, ri.FeatureInstanceID)
+	}
 	if ri.ReactorPos != aiPos {
 		t.Errorf("ReactorPos: expected %v, got %v", aiPos, ri.ReactorPos)
 	}
 	if ri.InitiatorPos != initPos {
 		t.Errorf("InitiatorPos: expected %v, got %v", initPos, ri.InitiatorPos)
+	}
+	if !doneCalled {
+		t.Error("expected Done to be called")
+	}
+}
+
+func TestAIController_React_NoOptions(t *testing.T) {
+	aiID := types.ActorID(1)
+	initiatorID := types.ActorID(2)
+	s, _ := newAIState(t, aiID, initiatorID)
+
+	c := NewAI(aiID)
+	var emitted []intent.Intent
+	doneCalled := false
+	ctx := ControllerCtx{
+		Sink: trace.NopSink{},
+		Emit: func(i intent.Intent) { emitted = append(emitted, i) },
+		Done: func() { doneCalled = true },
+	}
+	rctx := hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: initiatorID, ReactorActorID: aiID}
+	if err := c.React(ctx, TurnCtx{ActorID: aiID, State: s}, rctx, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(emitted) != 0 {
+		t.Errorf("expected no intent without options, got %v", emitted)
 	}
 	if !doneCalled {
 		t.Error("expected Done to be called")
