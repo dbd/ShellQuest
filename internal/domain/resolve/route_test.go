@@ -22,7 +22,7 @@ func TestRoute_UnknownIntent(t *testing.T) {
 // the error is the resolver's lookup failure, not ErrUnknownIntent.
 func TestRoute_ReachesResolver(t *testing.T) {
 	ctx := Ctx{
-		TurnEnderLookup: func(types.ActorID) (TurnEnder, bool) { return nil, false },
+		TurnActorLookup: func(types.ActorID) (TurnActor, bool) { return nil, false },
 	}
 	_, err := Route(ctx, intent.IntentEndTurn{TargetActorID: 1})
 	if err == nil {

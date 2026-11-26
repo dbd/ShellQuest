@@ -105,7 +105,7 @@ func stateCtx(s *state.State, rng RNG) Ctx {
 		ControllerLookup: func(types.ActorID) (controller.Controller, bool) {
 			return nil, false
 		},
-		TurnEnderLookup: func(id types.ActorID) (TurnEnder, bool) {
+		TurnActorLookup: func(id types.ActorID) (TurnActor, bool) {
 			a, ok := s.Actors[id]
 			return a, ok
 		},

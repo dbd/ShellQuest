@@ -123,20 +123,20 @@ func TestReactorLookup(t *testing.T) {
 	}
 }
 
-func TestTurnEnderLookup_Found(t *testing.T) {
+func TestTurnActorLookup_Found(t *testing.T) {
 	g, playerID, _ := newCombatGame(t)
-	te, ok := g.TurnEnderLookup(playerID)
+	ta, ok := g.TurnActorLookup(playerID)
 	if !ok {
-		t.Fatal("expected TurnEnder found")
+		t.Fatal("expected TurnActor found")
 	}
-	if te.ID() != playerID {
-		t.Errorf("TurnEnder ID: expected %d, got %d", playerID, te.ID())
+	if ta.ID() != playerID {
+		t.Errorf("TurnActor ID: expected %d, got %d", playerID, ta.ID())
 	}
 }
 
-func TestTurnEnderLookup_NotFound(t *testing.T) {
+func TestTurnActorLookup_NotFound(t *testing.T) {
 	g, _, _ := newCombatGame(t)
-	_, ok := g.TurnEnderLookup(types.ActorID(999))
+	_, ok := g.TurnActorLookup(types.ActorID(999))
 	if ok {
 		t.Error("expected not found for unknown actor ID")
 	}
