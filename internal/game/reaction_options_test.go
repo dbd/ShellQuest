@@ -78,7 +78,7 @@ func newReactionScene(t *testing.T, feats ...*optionStub) *reactionScene {
 	for _, p := range []struct {
 		a   *state.Actor
 		pos types.Pos
-	}{{r, types.Pos{X: 1, Y: 1}}, {m, types.Pos{X: 3, Y: 1}}, {o, types.Pos{X: 9, Y: 9}}} {
+	}{{r, types.Pos{X: 1, Y: 1}}, {m, types.Pos{X: 2, Y: 1}}, {o, types.Pos{X: 9, Y: 9}}} {
 		if err := st.AddActor(p.a); err != nil {
 			t.Fatalf("AddActor: %v", err)
 		}
@@ -101,6 +101,17 @@ func newReactionScene(t *testing.T, feats ...*optionStub) *reactionScene {
 		s: s, events: evts, reactorID: r.ID(), moverID: m.ID(), otherID: o.ID(),
 		leave: events.Move{TargetActorID: m.ID(), FromPos: types.Pos{X: 2, Y: 1}, TargetPos: types.Pos{X: 3, Y: 1}},
 	}
+}
+
+// moveAway applies the mover's step out of the reactor's reach as one
+// operation, which opens the window, and returns every event applied.
+func (sc *reactionScene) moveAway(t *testing.T) []events.Event {
+	t.Helper()
+	evts, err := sc.s.game.Apply(trace.NopSink{}, intent.IntentMove{TargetActorID: sc.moverID, TargetPos: sc.leave.TargetPos})
+	if err != nil {
+		t.Fatalf("Apply move: %v", err)
+	}
+	return evts
 }
 
 // input queues intents for actor id.
@@ -153,13 +164,13 @@ func attacked(evts []events.Event, attacker, defender types.ActorID) bool {
 	return false
 }
 
-func TestOfferReactions_PromptListsEveryReactionWithReasons(t *testing.T) {
+func TestWindow_PromptListsEveryReactionWithReasons(t *testing.T) {
 	sc := newReactionScene(t,
 		newOptionStub("test.option.extra", nil),
 		newOptionStub("test.option.refused", errors.New("refused")))
 	sc.input(sc.reactorID, intent.IntentReact{})
 
-	sc.s.offerReactions(sc.leave)
+	sc.moveAway(t)
 
 	prompts := sc.reactionPrompts()
 	if len(prompts) != 1 {
@@ -180,39 +191,42 @@ func TestOfferReactions_PromptListsEveryReactionWithReasons(t *testing.T) {
 	}
 }
 
-func TestOfferReactions_ReactionUsed_NotAsked(t *testing.T) {
+func TestWindow_ReactionUsed_NotAsked(t *testing.T) {
 	sc := newReactionScene(t, newOptionStub("test.option.used", nil))
-	sc.s.game.Apply([]events.Event{events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction}})
+	sc.s.game.ApplyEvents(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
 
-	sc.s.offerReactions(sc.leave)
+	sc.moveAway(t)
 
 	if prompts := sc.reactionPrompts(); len(prompts) != 0 {
 		t.Errorf("want no prompt after the reaction is used, got %v", prompts)
 	}
 }
 
-// TestOfferReactions_PlayerOpportunityAttack sends the player's choice as the
-// client does, feature only, and checks the server pins the reactor and the
-// event so the Opportunity Attack is made.
-func TestOfferReactions_PlayerOpportunityAttack(t *testing.T) {
+// TestWindow_PlayerOpportunityAttack sends the player's choice as the client
+// does, feature only, and checks the server pins the reactor and the event so
+// the Opportunity Attack is made.
+func TestWindow_PlayerOpportunityAttack(t *testing.T) {
 	sc := newReactionScene(t)
 	sc.input(sc.reactorID, intent.IntentReact{FeatureInstanceID: sc.oaID(t)})
 
-	result := sc.s.offerReactions(sc.leave)
+	result := sc.moveAway(t)
 
 	if !attacked(result, sc.reactorID, sc.moverID) {
 		t.Errorf("want the player's Opportunity Attack on the mover, got %v", result)
 	}
 }
 
-// TestOfferReactions_WrongKind_Rejected sends an action while the server waits
-// for a reaction; it must not be routed.
-func TestOfferReactions_WrongKind_Rejected(t *testing.T) {
+// TestWindow_WrongKind_Rejected sends an action while the server waits for a
+// reaction; it must not be routed.
+func TestWindow_WrongKind_Rejected(t *testing.T) {
 	sc := newReactionScene(t)
 	sc.input(sc.reactorID, intent.IntentEndTurn{TargetActorID: sc.reactorID})
 
-	if result := sc.s.offerReactions(sc.leave); len(result) != 0 {
-		t.Errorf("want nothing routed for an action sent during a reaction wait, got %v", result)
+	for _, ev := range sc.moveAway(t) {
+		switch ev.(type) {
+		case events.TurnEnded, events.Attack:
+			t.Errorf("want nothing routed for an action sent during a reaction wait, got %v", ev)
+		}
 	}
 }
 

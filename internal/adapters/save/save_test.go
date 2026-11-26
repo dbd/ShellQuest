@@ -323,7 +323,7 @@ func TestRestoreKeepsRageExtension(t *testing.T) {
 				evts = append(evts, events.Attack{AttackerID: a.ID()})
 			}
 			for _, e := range evts {
-				state.Reduce(s, e)
+				s.Reduce(state.ReduceCtx{Sink: s.Sink}, e)
 			}
 
 			ragingBefore := featuresOfType(a, types.FeatureRaging)
@@ -378,7 +378,7 @@ func TestRestoreKeepsSpentActionSurge(t *testing.T) {
 
 func TestRestoreKeepsEmptyWeaponSlot(t *testing.T) {
 	s, a := newSavedActor(t, map[string]any{"hp": 10, "maxHp": 10})
-	state.Reduce(s, events.UnequipItem{TargetID: a.ID(), Item: a.EquippedWeapon()})
+	s.Reduce(state.ReduceCtx{Sink: s.Sink}, events.UnequipItem{TargetID: a.ID(), Item: a.EquippedWeapon()})
 	if a.EquippedWeapon() != nil {
 		t.Fatal("weapon still equipped before save")
 	}
@@ -655,7 +655,7 @@ func TestRestoreKeepsEquippedWeapon(t *testing.T) {
 			if err := s.AddActor(a); err != nil {
 				t.Fatalf("AddActor: %v", err)
 			}
-			state.Reduce(s, events.EquipItem{TargetID: a.ID(), Item: sword})
+			s.Reduce(state.ReduceCtx{Sink: s.Sink}, events.EquipItem{TargetID: a.ID(), Item: sword})
 			if w := a.EquippedWeapon(); w == nil || w.ID() != sword.ID() {
 				t.Fatal("sword not equipped before save")
 			}

@@ -98,7 +98,7 @@ func (sc *optionsScene) turn() TurnCtx { return TurnCtx{ActorID: sc.reactorID, S
 
 func (sc *optionsScene) apply(evs ...events.Event) {
 	for _, ev := range evs {
-		state.Reduce(sc.s, ev)
+		sc.s.Reduce(state.ReduceCtx{Sink: sc.s.Sink}, ev)
 	}
 }
 

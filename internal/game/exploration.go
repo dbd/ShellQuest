@@ -26,7 +26,7 @@ func (g *Game) StartExploration(participants []types.ActorID) {
 		order: order,
 	}
 	if len(order) > 0 {
-		g.Apply([]events.Event{events.TurnStarted{ActorID: order[0]}})
+		g.reduce(g.sink, events.TurnStarted{ActorID: order[0]})
 	}
 }
 func (g *Game) EndExploration() {}
