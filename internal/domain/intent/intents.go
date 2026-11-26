@@ -2,6 +2,7 @@ package intent
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/dice"
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -114,14 +115,13 @@ type IntentMove struct {
 
 func (IntentMove) Name() string { return "IntentMove" }
 
+// IntentReact uses FeatureInstanceID as ReactorActorID's reaction to Event.
+// The server pins ReactorActorID and Event, so a controller can't claim
+// another actor or event.
 type IntentReact struct {
-	Trigger           types.ReactionTrigger
 	ReactorActorID    types.ActorID
-	ReactorPos        types.Pos
-	InitiatorActorID  types.ActorID
-	InitiatorPos      types.Pos
-	InitiatorFromPos  types.Pos
 	FeatureInstanceID types.FeatureInstanceID
+	Event             events.Event
 }
 
 func (IntentReact) Name() string { return "IntentReact" }

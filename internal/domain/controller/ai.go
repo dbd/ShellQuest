@@ -3,7 +3,7 @@ package controller
 import (
 	"fmt"
 
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -40,22 +40,17 @@ func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 	return nil
 }
 
-// React takes the first offered reaction. With no options it emits nothing.
-func (c AIController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx, options []types.FeatureInstanceID) error {
+// React takes the first available reaction to ev. With none it emits nothing.
+func (c AIController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event) error {
 	defer ctx.Done()
-	if len(options) == 0 {
+	opt, ok := FirstAvailable(ReactionOptions(turn, ev))
+	if !ok {
 		return nil
 	}
-	rpos := turn.State.World.ActorPos[c.actorID]
-	ipos := turn.State.World.ActorPos[rctx.InitiatorActorID]
 	ctx.Emit(intent.IntentReact{
 		ReactorActorID:    c.actorID,
-		InitiatorActorID:  rctx.InitiatorActorID,
-		ReactorPos:        rpos,
-		InitiatorPos:      ipos,
-		InitiatorFromPos:  rctx.InitiatorFromPos,
-		Trigger:           rctx.Trigger,
-		FeatureInstanceID: options[0],
+		FeatureInstanceID: opt.ID,
+		Event:             ev,
 	})
 	return nil
 }

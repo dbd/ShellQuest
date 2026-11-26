@@ -1,9 +1,30 @@
 package types
 
+// ReactionTrigger names what a reaction answers, as specific as the SRD's
+// trigger text. rules.Triggered decides whether an event matches it for a
+// given reactor.
 type ReactionTrigger string
 
 const (
-	TriggerAfterAttack ReactionTrigger = "after_attack"
-	TriggerAfterDamage ReactionTrigger = "after_damage"
-	TriggerAfterMove   ReactionTrigger = "after_move"
+	// TriggerLeavesReach: a creature you can see leaves your reach
+	// (Opportunity Attack).
+	TriggerLeavesReach ReactionTrigger = "leaves_reach"
+	// TriggerHitByAttack: you are hit by an attack roll (Shield).
+	TriggerHitByAttack ReactionTrigger = "hit_by_attack"
+	// TriggerTookDamage: you take damage from a creature (Hellish Rebuke).
+	TriggerTookDamage ReactionTrigger = "took_damage"
 )
+
+// FeatureOption is one feature an actor could use, as shown to whoever is
+// choosing: an activatable on their turn, or a reaction in a window.
+// Unavailable is empty when the option can be chosen; otherwise it is the
+// player-facing reason it can't.
+type FeatureOption struct {
+	ID          FeatureInstanceID
+	Name        string
+	Description string
+	Unavailable string
+}
+
+// Available reports whether the option can be chosen.
+func (o FeatureOption) Available() bool { return o.Unavailable == "" }

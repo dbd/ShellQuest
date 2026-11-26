@@ -42,15 +42,8 @@ func TestEventReaction_Type(t *testing.T) {
 	}
 }
 
-func TestReactionOption_Accessors(t *testing.T) {
-	opt := game.ReactionOption{Name: "Opportunity Attack", Desc: "Attack on leave"}
-	if opt.Title() != "Opportunity Attack" {
-		t.Errorf("Title: expected 'Opportunity Attack', got %q", opt.Title())
-	}
-	if opt.Description() != "Attack on leave" {
-		t.Errorf("Description: expected 'Attack on leave', got %q", opt.Description())
-	}
-	if opt.FilterValue() != "Opportunity Attack" {
-		t.Errorf("FilterValue: expected 'Opportunity Attack', got %q", opt.FilterValue())
+func TestEventActions_Type(t *testing.T) {
+	if (game.EventActions{}).Type() != game.EventTypeActions {
+		t.Error("expected EventTypeActions")
 	}
 }

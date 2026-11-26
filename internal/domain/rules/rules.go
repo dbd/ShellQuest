@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
@@ -218,17 +219,37 @@ func HasReaction(actor TurnActor) bool {
 // CanPay reports whether the actor's turn budget can pay cost. Free and unset
 // costs are always payable; movement is checked where the distance is known.
 func CanPay(actor TurnActor, cost types.ActionCost) bool {
+	return PayError(actor, cost) == nil
+}
+
+// PayError is CanPay with the player-facing reason the cost can't be paid, or
+// nil when it can.
+func PayError(actor TurnActor, cost types.ActionCost) error {
+	switch cost {
+	case types.CostAction, types.CostBonusAction, types.CostReaction, types.CostAttack:
+		if actor.HasAnyEffect(ActionBlockingEffects) {
+			return errors.New("can't act right now")
+		}
+	}
 	switch cost {
 	case types.CostAction:
-		return HasAction(actor)
+		if !HasAction(actor) {
+			return errors.New("no action left this turn")
+		}
 	case types.CostBonusAction:
-		return HasBonusAct(actor)
+		if !HasBonusAct(actor) {
+			return errors.New("bonus action already used this turn")
+		}
 	case types.CostReaction:
-		return HasReaction(actor)
+		if !HasReaction(actor) {
+			return errors.New("reaction already used")
+		}
 	case types.CostAttack:
-		return HasAttack(actor)
+		if !HasAttack(actor) {
+			return errors.New("no attacks left this turn")
+		}
 	}
-	return true
+	return nil
 }
 
 func HasMovement(actor Mover) bool {

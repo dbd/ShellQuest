@@ -21,6 +21,7 @@ const (
 	EventTypeReaction
 	EventTypePrompt
 	EventTypeModifyRoll
+	EventTypeActions
 )
 
 type Command interface {
@@ -61,25 +62,24 @@ type EventSnapshot struct {
 
 func (e EventSnapshot) Type() event { return EventTypeSnapshot }
 
-type ReactionOption struct {
-	FeatureInstanceID types.FeatureInstanceID
-	Name              string
-	Desc              string
-}
-
-// Indirectly providing functions for the UI by implementing
-// the bubbletea list.Item interface
-func (r ReactionOption) Title() string       { return r.Name }
-func (r ReactionOption) Description() string { return r.Desc }
-func (r ReactionOption) FilterValue() string { return r.Name }
-
+// EventReaction asks ActorID to choose a reaction. It replaces any reaction
+// prompt still pending. Unavailable options are listed with their reason.
 type EventReaction struct {
 	EventSnapshot
-	ReactionOptions []ReactionOption
-	Trigger         types.ReactionTrigger
+	ActorID         types.ActorID
+	ReactionOptions []types.FeatureOption
 }
 
 func (e EventReaction) Type() event { return EventTypeReaction }
+
+// EventActions carries ActorID's activation options, sent before each of its
+// actions. It replaces the options the client holds for that actor.
+type EventActions struct {
+	ActorID types.ActorID
+	Options []types.FeatureOption
+}
+
+func (e EventActions) Type() event { return EventTypeActions }
 
 type EventPrompt struct {
 	EventSnapshot

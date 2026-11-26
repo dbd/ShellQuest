@@ -392,7 +392,7 @@ func TestResolveActivateIntent_ExtendRage_NoBonusAction(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error with the Bonus Action spent, got events %v", evts)
 	}
-	if !strings.Contains(err.Error(), "not available") {
+	if !strings.Contains(err.Error(), "bonus action already used") {
 		t.Errorf("want a budget error, got %v", err)
 	}
 	if len(evts) != 0 {
@@ -431,7 +431,7 @@ func TestResolveActivateIntent_BonusActionTwice(t *testing.T) {
 
 	route(t, s, ctx, intent.IntentActivate{TargetActorID: actor.ID(), FeatureInstanceID: swID})
 	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{TargetActorID: actor.ID(), FeatureInstanceID: swID})
-	if err == nil || !strings.Contains(err.Error(), "not available") {
+	if err == nil || !strings.Contains(err.Error(), "bonus action already used") {
 		t.Errorf("want a budget error on the second Bonus Action, got %v", err)
 	}
 }

@@ -43,6 +43,7 @@ type Reactor interface {
 	HasEffect(e types.EffectType) bool
 	HasAnyEffect(e []types.EffectType) bool
 	TurnBudget() types.TurnBudget
+	SpellSlotsRemaining() [10]int
 }
 
 type Roller interface {

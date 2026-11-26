@@ -16,7 +16,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-// optionStub is a reaction to TriggerAfterMove whose CanReact returns canErr.
+// optionStub is a reaction to TriggerLeavesReach whose CanReact returns canErr.
 type optionStub struct {
 	testutil.StubFeature
 	canErr error
@@ -27,24 +27,27 @@ func newOptionStub(key types.FeatureKey, canErr error) *optionStub {
 }
 
 func (s *optionStub) ReactionSpec() hooks.ReactionSpec {
-	return hooks.ReactionSpec{FeatureInstanceID: s.FeatureID, Name: string(s.FeatureKey), Trigger: types.TriggerAfterMove}
+	return hooks.ReactionSpec{FeatureInstanceID: s.FeatureID, Name: string(s.FeatureKey), Trigger: types.TriggerLeavesReach}
 }
 func (s *optionStub) CanReact(*hooks.ReactionCtx) error { return s.canErr }
 func (s *optionStub) React(*hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	return hooks.ReactionResult{}, nil
 }
 
-// reactionScene is a player reactor at (1,1) and an AI mover that has just
-// moved from (2,1), within the reactor's reach, to (3,1), out of it. The
-// reactor has Opportunity Attack plus any extra features.
+// reactionScene is a player reactor at (1,1), an AI mover that has just moved
+// from (2,1), within the reactor's reach, to (3,1), out of it, and a second
+// player Barbarian far away. The reactor has Opportunity Attack plus any extra
+// features.
 type reactionScene struct {
 	s         *Server
 	events    chan ServerEvent
 	reactorID types.ActorID
 	moverID   types.ActorID
+	otherID   types.ActorID
+	leave     events.Move
 }
 
-func newReactionScene(t *testing.T, reactor *dummies.ActorBuilder, feats ...*optionStub) *reactionScene {
+func newReactionScene(t *testing.T, feats ...*optionStub) *reactionScene {
 	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
@@ -56,10 +59,11 @@ func newReactionScene(t *testing.T, reactor *dummies.ActorBuilder, feats ...*opt
 	}
 	g := NewGame(Config{RNG: rand.NewSeeded(1), Seed: 1, Sink: trace.NopSink{}}, st)
 
+	rb := dummies.Actor().Name("Rhea").HP(20).Groups(playerGroups...)
 	for _, f := range feats {
-		reactor.Feature(f)
+		rb.Feature(f)
 	}
-	r, err := reactor.Name("Rhea").HP(20).Groups(playerGroups...).Build(fac)
+	r, err := rb.Build(fac)
 	if err != nil {
 		t.Fatalf("Build reactor: %v", err)
 	}
@@ -67,10 +71,14 @@ func newReactionScene(t *testing.T, reactor *dummies.ActorBuilder, feats ...*opt
 	if err != nil {
 		t.Fatalf("Build mover: %v", err)
 	}
+	o, err := dummies.Actor().Name("Pax").HP(20).Groups(playerGroups...).Class(types.ClassBarbarian, 1).Build(fac)
+	if err != nil {
+		t.Fatalf("Build other player: %v", err)
+	}
 	for _, p := range []struct {
 		a   *state.Actor
 		pos types.Pos
-	}{{r, types.Pos{X: 1, Y: 1}}, {m, types.Pos{X: 3, Y: 1}}} {
+	}{{r, types.Pos{X: 1, Y: 1}}, {m, types.Pos{X: 3, Y: 1}}, {o, types.Pos{X: 9, Y: 9}}} {
 		if err := st.AddActor(p.a); err != nil {
 			t.Fatalf("AddActor: %v", err)
 		}
@@ -80,109 +88,184 @@ func newReactionScene(t *testing.T, reactor *dummies.ActorBuilder, feats ...*opt
 	}
 	g.AddController(r.ID(), controller.NewPlayer(r.ID(), nil))
 	g.AddController(m.ID(), controller.NewAI(m.ID()))
-	g.StartCombat([]types.ActorID{r.ID(), m.ID()})
-	g.SetPlayerIDs([]types.ActorID{r.ID()})
+	g.AddController(o.ID(), controller.NewPlayer(o.ID(), nil))
+	g.StartCombat([]types.ActorID{r.ID(), m.ID(), o.ID()})
+	g.SetPlayerIDs([]types.ActorID{r.ID(), o.ID()})
 
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	// The reactor declines whatever it is offered.
-	s.playerInputs[r.ID()] = make(chan intent.Intent, 1)
-	s.playerInputs[r.ID()] <- intent.IntentReact{ReactorActorID: r.ID()}
-	return &reactionScene{s: s, events: evts, reactorID: r.ID(), moverID: m.ID()}
+	for _, id := range []types.ActorID{r.ID(), o.ID()} {
+		s.playerInputs[id] = make(chan intent.Intent, 4)
+	}
+	return &reactionScene{
+		s: s, events: evts, reactorID: r.ID(), moverID: m.ID(), otherID: o.ID(),
+		leave: events.Move{TargetActorID: m.ID(), FromPos: types.Pos{X: 2, Y: 1}, TargetPos: types.Pos{X: 3, Y: 1}},
+	}
 }
 
-// offered runs collectReactions for the mover's move and returns the options
-// the reactor was offered, or nil if it was not asked.
-func (sc *reactionScene) offered(t *testing.T) []ReactionOption {
-	t.Helper()
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: sc.moverID,
-		InitiatorFromPos: types.Pos{X: 2, Y: 1},
+// input queues intents for actor id.
+func (sc *reactionScene) input(id types.ActorID, is ...intent.Intent) {
+	for _, i := range is {
+		sc.s.playerInputs[id] <- i
 	}
-	if _, err := sc.s.collectReactions(rctx); err != nil {
-		t.Fatalf("collectReactions: %v", err)
-	}
+}
+
+// drain returns every server event sent so far.
+func (sc *reactionScene) drain() []ServerEvent {
+	var out []ServerEvent
 	for {
 		select {
 		case ev := <-sc.events:
-			if r, ok := ev.(EventReaction); ok {
-				return r.ReactionOptions
-			}
+			out = append(out, ev)
 		default:
-			return nil
+			return out
 		}
 	}
 }
 
-func optionNames(opts []ReactionOption) map[string]bool {
-	names := map[string]bool{}
-	for _, o := range opts {
-		names[o.Name] = true
+func (sc *reactionScene) reactionPrompts() []EventReaction {
+	var out []EventReaction
+	for _, ev := range sc.drain() {
+		if r, ok := ev.(EventReaction); ok {
+			out = append(out, r)
+		}
 	}
-	return names
+	return out
 }
 
-func TestCollectReactions_OffersEveryEligibleReaction(t *testing.T) {
-	sc := newReactionScene(t, dummies.Actor(), newOptionStub("test.option.extra", nil))
-
-	names := optionNames(sc.offered(t))
-	if len(names) != 2 || !names["Opportunity Attack"] || !names["test.option.extra"] {
-		t.Errorf("want Opportunity Attack and test.option.extra offered, got %v", names)
-	}
-}
-
-func TestCollectReactions_RefusedReactionNotOffered(t *testing.T) {
-	sc := newReactionScene(t, dummies.Actor(), newOptionStub("test.option.refused", errors.New("refused")))
-
-	names := optionNames(sc.offered(t))
-	if len(names) != 1 || !names["Opportunity Attack"] {
-		t.Errorf("want only Opportunity Attack offered, got %v", names)
-	}
-}
-
-// TestCollectReactions_PlayerOpportunityAttack sends the player's choice as the
-// client does, with no trigger or from-position, and checks the server fills
-// them in so the Opportunity Attack is made.
-func TestCollectReactions_PlayerOpportunityAttack(t *testing.T) {
-	sc := newReactionScene(t, dummies.Actor())
-	reactor := sc.s.game.state.Actors[sc.reactorID]
-	var oaID types.FeatureInstanceID
-	for _, f := range reactor.Features() {
+func (sc *reactionScene) oaID(t *testing.T) types.FeatureInstanceID {
+	t.Helper()
+	for _, f := range sc.s.game.state.Actors[sc.reactorID].Features() {
 		if f.Type() == types.FeatureOpportunityAttack {
-			oaID = f.ID()
+			return f.ID()
 		}
 	}
-	sc.s.playerInputs[sc.reactorID] = make(chan intent.Intent, 1)
-	sc.s.playerInputs[sc.reactorID] <- intent.IntentReact{ReactorActorID: sc.reactorID, FeatureInstanceID: oaID}
+	t.Fatal("reactor has no Opportunity Attack")
+	return 0
+}
 
-	result, err := sc.s.collectReactions(&hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: sc.moverID,
-		InitiatorFromPos: types.Pos{X: 2, Y: 1},
-	})
-	if err != nil {
-		t.Fatalf("collectReactions: %v", err)
-	}
-	var attacked bool
-	for _, e := range result {
-		if a, ok := e.(events.Attack); ok && a.AttackerID == sc.reactorID && a.DefenderID == sc.moverID {
-			attacked = true
+func attacked(evts []events.Event, attacker, defender types.ActorID) bool {
+	for _, e := range evts {
+		if a, ok := e.(events.Attack); ok && a.AttackerID == attacker && a.DefenderID == defender {
+			return true
 		}
 	}
-	if !attacked {
+	return false
+}
+
+func TestOfferReactions_PromptListsEveryReactionWithReasons(t *testing.T) {
+	sc := newReactionScene(t,
+		newOptionStub("test.option.extra", nil),
+		newOptionStub("test.option.refused", errors.New("refused")))
+	sc.input(sc.reactorID, intent.IntentReact{})
+
+	sc.s.offerReactions(sc.leave)
+
+	prompts := sc.reactionPrompts()
+	if len(prompts) != 1 {
+		t.Fatalf("want one reaction prompt, got %d", len(prompts))
+	}
+	if prompts[0].ActorID != sc.reactorID {
+		t.Errorf("prompt ActorID: want %d, got %d", sc.reactorID, prompts[0].ActorID)
+	}
+	opts := map[string]types.FeatureOption{}
+	for _, o := range prompts[0].ReactionOptions {
+		opts[o.Name] = o
+	}
+	if len(opts) != 3 || !opts["Opportunity Attack"].Available() || !opts["test.option.extra"].Available() {
+		t.Errorf("want Opportunity Attack and the extra reaction available, got %v", prompts[0].ReactionOptions)
+	}
+	if got := opts["test.option.refused"].Unavailable; got != "refused" {
+		t.Errorf("want the refused reaction listed with its reason, got %q", got)
+	}
+}
+
+func TestOfferReactions_ReactionUsed_NotAsked(t *testing.T) {
+	sc := newReactionScene(t, newOptionStub("test.option.used", nil))
+	sc.s.game.Apply([]events.Event{events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction}})
+
+	sc.s.offerReactions(sc.leave)
+
+	if prompts := sc.reactionPrompts(); len(prompts) != 0 {
+		t.Errorf("want no prompt after the reaction is used, got %v", prompts)
+	}
+}
+
+// TestOfferReactions_PlayerOpportunityAttack sends the player's choice as the
+// client does, feature only, and checks the server pins the reactor and the
+// event so the Opportunity Attack is made.
+func TestOfferReactions_PlayerOpportunityAttack(t *testing.T) {
+	sc := newReactionScene(t)
+	sc.input(sc.reactorID, intent.IntentReact{FeatureInstanceID: sc.oaID(t)})
+
+	result := sc.s.offerReactions(sc.leave)
+
+	if !attacked(result, sc.reactorID, sc.moverID) {
 		t.Errorf("want the player's Opportunity Attack on the mover, got %v", result)
 	}
 }
 
-func TestCollectReactions_ReactionUsed_NotAsked(t *testing.T) {
-	sc := newReactionScene(t, dummies.Actor(), newOptionStub("test.option.used", nil))
-	sc.s.game.Apply([]events.Event{events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction}})
-	if !sc.s.game.state.Actors[sc.reactorID].TurnBudget().ReactionUsed {
-		t.Fatal("setup: reaction not spent")
-	}
+// TestOfferReactions_WrongKind_Rejected sends an action while the server waits
+// for a reaction; it must not be routed.
+func TestOfferReactions_WrongKind_Rejected(t *testing.T) {
+	sc := newReactionScene(t)
+	sc.input(sc.reactorID, intent.IntentEndTurn{TargetActorID: sc.reactorID})
 
-	if opts := sc.offered(t); opts != nil {
-		t.Errorf("want no reaction prompt after the reaction is used, got %v", opts)
+	if result := sc.s.offerReactions(sc.leave); len(result) != 0 {
+		t.Errorf("want nothing routed for an action sent during a reaction wait, got %v", result)
+	}
+}
+
+// TestRunCombatTurn_ReactionDuringAct_Rejected sends a reaction while the
+// server waits for an action; it is dropped and the turn carries on.
+func TestRunCombatTurn_ReactionDuringAct_Rejected(t *testing.T) {
+	sc := newReactionScene(t)
+	g := sc.s.game
+	g.combat.index = combatIdx(g, sc.reactorID)
+	sc.input(sc.reactorID,
+		intent.IntentReact{FeatureInstanceID: sc.oaID(t), Event: sc.leave},
+		intent.IntentEndTurn{TargetActorID: sc.reactorID})
+
+	if err := sc.s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn: %v", err)
+	}
+	if hp := g.state.Actors[sc.moverID].HP(); hp != 20 {
+		t.Errorf("a reaction sent during Act must not be routed: mover HP %d, want 20", hp)
+	}
+	if g.CurrentActor() == sc.reactorID {
+		t.Error("want the turn ended by the end-turn intent that followed")
+	}
+}
+
+// TestRunCombatTurn_ActivationOptionsCarryActor runs the other player's turn
+// and checks its activation options name that actor.
+func TestRunCombatTurn_ActivationOptionsCarryActor(t *testing.T) {
+	sc := newReactionScene(t)
+	g := sc.s.game
+	g.combat.index = combatIdx(g, sc.otherID)
+	sc.input(sc.otherID, intent.IntentEndTurn{TargetActorID: sc.otherID})
+
+	if err := sc.s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn: %v", err)
+	}
+	var actions []EventActions
+	for _, ev := range sc.drain() {
+		if a, ok := ev.(EventActions); ok {
+			actions = append(actions, a)
+		}
+	}
+	if len(actions) == 0 {
+		t.Fatal("want activation options sent before the action")
+	}
+	a := actions[0]
+	if a.ActorID != sc.otherID {
+		t.Errorf("ActorID: want %d, got %d", sc.otherID, a.ActorID)
+	}
+	var rage bool
+	for _, o := range a.Options {
+		rage = rage || o.Name == "Rage"
+	}
+	if !rage {
+		t.Errorf("want Rage among the options, got %v", a.Options)
 	}
 }

@@ -594,7 +594,7 @@ Step 3 replaces this step's server and controller parts: the server's option bui
 the `options` parameter on `Controller.React`, and the server filling in the player's
 intent. The feature-side `CanReact` and the selected-feature resolver stay.
 
-## Step 3 — `types`, `hooks/ctx.go`, `hooks/constructors.go`, `rules`, `intent/intents.go`, `controller/`, `feature/opportunity_attack.go`, `feature/class/rage.go`, `resolve/reaction.go`, `resolve/activate.go`, `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/`: controllers build the options
+## Step 3 — `types`, `hooks/ctx.go`, `hooks/constructors.go`, `rules`, `intent/intents.go`, `controller/`, `feature/opportunity_attack.go`, `feature/class/rage.go`, `resolve/reaction.go`, `resolve/activate.go`, `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/`: controllers build the options ✅ Done
 
 The design is the "Controllers build the option lists" decision. It also covers what
 was going to be a separate step removing `resolve.CanActivate`: an availability check
@@ -683,6 +683,44 @@ Tests:
 - With two player actors, each actor's activation options and reaction prompt carry
   that actor's ID. The client shows the current actor's latest options, and an
   unavailable option can't be selected.
+
+As built:
+- `hooks.ReactionCtx` drops `Trigger` and carries the `Event` instead.
+  `NewReactionCtx` doesn't label a trigger. Each trigger function in
+  `rules/triggers.go` checks the event type itself (`leavesReach` needs a `Move`,
+  `hitByAttack` an `Attack` on the reactor, `tookDamage` a `DealDamage` on the
+  reactor).
+- `ReactionEligibility` takes a `rules.Caster` (budget and spell slots), and
+  `resolve.Reactor` gains `SpellSlotsRemaining`. A cantrip (level 0) needs no slot.
+- `hooks.Activator` (an `ActivationActor` with its turn budget) is the
+  `NewActivationCtx` argument. `rules.Activator` adds `HasAnyEffect` for the cost
+  check.
+- `rules.PayError` is the reason-returning form, and `CanPay` wraps it. The reasons
+  are "can't act right now", "no action left this turn", "bonus action already used
+  this turn", "reaction already used" and "no attacks left this turn".
+- `types.FeatureOption.Available()` and `controller.FirstAvailable` are small helpers
+  for the AI and the player controller.
+- `PlayerController` gains `ActionsFunc` and `ReactionFunc`, which the server wires next
+  to `PromptFunc`. Without them set, the controller still reads its input.
+- The server's `collectReactions` became `offerReactions(ev)`. `isReaction` drops an
+  `IntentReact` sent while the server waits in `Act`; the turn loop then asks again.
+- Opportunity Attack's `React` no longer checks the trigger, because eligibility
+  guarantees it. Its description typo ("a mover than leaves") is fixed.
+- Rage's refusals read as reasons ("already raging", "can't rage while wearing heavy
+  armor", "no uses remaining"). The other activatables keep their messages.
+- Client: `FeatureItem` wraps `types.FeatureOption` and shows "Unavailable: <reason>".
+  `Frame.ReactionActorID` replaces `ReactionTrigger`, and the client sends a reaction
+  answer for that actor rather than the current one. Activation options are stored
+  per actor and applied to each frame.
+- Removed tests:
+  - the `reactionCtxFor` tests;
+  - the `collectReactions` lookup tests, now covered by the `NewReactionCtx` tests;
+  - the snapshot activation test, which became an `ActivationOptions` test.
+
+Test files: `hooks/reaction_ctx_test.go`, `rules/triggers_test.go`,
+`controller/options_test.go`, `resolve/reaction_test.go`,
+`resolve/options_agree_test.go`, `game/reaction_options_test.go`,
+`game/snapshot_test.go`, `client/client_test.go`.
 
 ## Step 4 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans
 

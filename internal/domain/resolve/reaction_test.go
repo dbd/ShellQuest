@@ -1,19 +1,32 @@
 package resolve
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
+const testSpellReaction types.SpellKey = "test.spell.reaction"
+
+func init() {
+	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
+		Key:   testSpellReaction,
+		Level: 1,
+		Cost:  types.CostReaction,
+	})
+}
+
 // stubReaction is a local test-only implementation of hooks.Reaction. It
-// reacts to TriggerAfterMove unless spec says otherwise.
+// answers TriggerLeavesReach unless its spec says otherwise.
 type stubReaction struct {
 	testutil.StubFeature
 	spec    hooks.ReactionSpec
@@ -36,7 +49,7 @@ func newStubReaction(key types.FeatureKey) *stubReaction {
 	id := types.NewFeatureInstanceID()
 	return &stubReaction{
 		StubFeature: testutil.StubFeature{FeatureID: id, FeatureKey: key},
-		spec:        hooks.ReactionSpec{FeatureInstanceID: id, Name: string(key), Trigger: types.TriggerAfterMove},
+		spec:        hooks.ReactionSpec{FeatureInstanceID: id, Name: string(key), Trigger: types.TriggerLeavesReach},
 	}
 }
 
@@ -90,27 +103,29 @@ var (
 	oaFromPos      = types.Pos{X: 2, Y: 1}
 )
 
-// oaIntent is the reactor's Opportunity Attack against the initiator's move
-// out of reach.
+// leaveReach is the initiator's move out of the reactor's reach.
+func leaveReach(initiatorID types.ActorID) events.Move {
+	return events.Move{TargetActorID: initiatorID, FromPos: oaFromPos, TargetPos: *oaInitiatorPos}
+}
+
+// oaIntent is the reactor's Opportunity Attack against the initiator leaving
+// its reach.
 func oaIntent(t *testing.T, s *state.State, reactorID, initiatorID types.ActorID) intent.IntentReact {
 	t.Helper()
 	return intent.IntentReact{
 		ReactorActorID:    reactorID,
-		InitiatorActorID:  initiatorID,
-		Trigger:           types.TriggerAfterMove,
-		InitiatorFromPos:  oaFromPos,
 		FeatureInstanceID: featureID(t, s.Actors[reactorID], types.FeatureOpportunityAttack),
+		Event:             leaveReach(initiatorID),
 	}
 }
 
-// stubIntent selects stub as the reactor's reaction to the initiator's move.
+// stubIntent selects stub as the reactor's reaction to the initiator leaving
+// its reach.
 func stubIntent(stub *stubReaction, reactorID, initiatorID types.ActorID) intent.IntentReact {
 	return intent.IntentReact{
 		ReactorActorID:    reactorID,
-		InitiatorActorID:  initiatorID,
-		Trigger:           types.TriggerAfterMove,
-		InitiatorFromPos:  oaFromPos,
 		FeatureInstanceID: stub.ID(),
+		Event:             leaveReach(initiatorID),
 	}
 }
 
@@ -122,11 +137,21 @@ func disengage(t *testing.T, s *state.State, id types.ActorID) {
 	}
 }
 
+func wantReject(t *testing.T, err error, reason string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("want an error containing %q, got nil", reason)
+	}
+	if !strings.Contains(err.Error(), reason) {
+		t.Errorf("want an error containing %q, got %v", reason, err)
+	}
+}
+
 func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
 	_, s := newTestState(t)
 	_, err := ResolveReactIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentReact{
-		ReactorActorID:   1,
-		InitiatorActorID: 2,
+		ReactorActorID: 1,
+		Event:          leaveReach(2),
 	})
 	if err == nil {
 		t.Error("expected error when reactor not found")
@@ -134,51 +159,43 @@ func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
 }
 
 func TestResolveReactIntent_InitiatorNotFound(t *testing.T) {
-	fac, s := newTestState(t)
-	reactor := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 1, Y: 1})
-	_, err := ResolveReactIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentReact{
-		ReactorActorID:   reactor.ID(),
-		InitiatorActorID: reactor.ID() + 1000,
-	})
-	if err == nil {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	i := oaIntent(t, s, reactorID, initiatorID)
+	i.Event = leaveReach(initiatorID + 1000)
+	if _, err := ResolveReactIntent(ctx, i); err == nil {
 		t.Error("expected error when initiator not found")
 	}
 }
 
 func TestResolveReactIntent_ReactorPosNotFound(t *testing.T) {
-	_, ctx, reactorID, initiatorID := reactState(t, nil, nil)
-	_, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-	})
-	if err == nil {
+	s, ctx, reactorID, initiatorID := reactState(t, nil, oaInitiatorPos)
+	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
 		t.Error("expected error when reactor position not found")
 	}
 }
 
 func TestResolveReactIntent_InitiatorPosNotFound(t *testing.T) {
-	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), nil)
-	_, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-	})
-	if err == nil {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, nil)
+	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
 		t.Error("expected error when initiator position not found")
 	}
+}
+
+func TestResolveReactIntent_EventOpensNoWindow(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	i := oaIntent(t, s, reactorID, initiatorID)
+	i.Event = events.TurnEnded{}
+	wantReject(t, func() error { _, err := ResolveReactIntent(ctx, i); return err }(), "opens no reaction window")
 }
 
 func TestResolveReactIntent_UnknownFeature(t *testing.T) {
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 	_, err := ResolveReactIntent(ctx, intent.IntentReact{
 		ReactorActorID:    reactorID,
-		InitiatorActorID:  initiatorID,
-		Trigger:           types.TriggerAfterMove,
-		InitiatorFromPos:  oaFromPos,
 		FeatureInstanceID: types.NewFeatureInstanceID(),
+		Event:             leaveReach(initiatorID),
 	})
-	if err == nil {
-		t.Error("expected error when the selected feature isn't the reactor's")
-	}
+	wantReject(t, err, "not found")
 }
 
 // TestResolveReactIntent_OpportunityAttack verifies the reactor's real
@@ -210,24 +227,22 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 }
 
 // TestResolveReactIntent_OpportunityAttack_StaysInReach verifies a move that
-// stays in reach is rejected: Opportunity Attack's CanReact refuses.
+// stays in reach doesn't trigger Opportunity Attack.
 func TestResolveReactIntent_OpportunityAttack_StaysInReach(t *testing.T) {
 	s, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1))
 	i := oaIntent(t, s, reactorID, initiatorID)
-	i.InitiatorFromPos = types.Pos{X: 2, Y: 2}
+	i.Event = events.Move{TargetActorID: initiatorID, FromPos: types.Pos{X: 2, Y: 2}, TargetPos: types.Pos{X: 2, Y: 1}}
 
-	if _, err := ResolveReactIntent(ctx, i); err == nil {
-		t.Error("expected error when the mover stays in reach")
-	}
+	_, err := ResolveReactIntent(ctx, i)
+	wantReject(t, err, "doesn't answer this event")
 }
 
 func TestResolveReactIntent_DisengagedMover_NoOpportunityAttack(t *testing.T) {
 	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 	disengage(t, s, initiatorID)
 
-	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
-		t.Error("expected error when the mover is disengaged")
-	}
+	_, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
+	wantReject(t, err, "doesn't answer this event")
 }
 
 func TestResolveReactIntent_DisengagedReactor_StillAttacks(t *testing.T) {
@@ -254,22 +269,31 @@ func TestResolveReactIntent_ReactionUsed_Rejected(t *testing.T) {
 		dummies.Actor().Budget(types.TurnBudget{ReactionUsed: true}),
 		oaReactorPos, oaInitiatorPos)
 
-	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
-		t.Error("expected error when the reactor has used their reaction")
-	}
+	_, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
+	wantReject(t, err, "reaction already used")
 }
 
 func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
 	stub := newStubReaction("test.react.trigger")
+	stub.spec.Trigger = types.TriggerHitByAttack
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
-	i := stubIntent(stub, reactorID, initiatorID)
-	i.Trigger = types.TriggerAfterAttack
 
-	if _, err := ResolveReactIntent(ctx, i); err == nil {
-		t.Error("expected error when the reaction doesn't answer this trigger")
-	}
+	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	wantReject(t, err, "doesn't answer this event")
 	if stub.reacted {
 		t.Error("a mismatched reaction must not run")
+	}
+}
+
+func TestResolveReactIntent_NoSpellSlot_Rejected(t *testing.T) {
+	stub := newStubReaction("test.react.spell")
+	stub.spec.Spell = testSpellReaction
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
+
+	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	wantReject(t, err, "no spell slot of level 1 or higher")
+	if stub.reacted {
+		t.Error("a reaction without a slot must not run")
 	}
 }
 

@@ -1,7 +1,7 @@
 package controller
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -12,7 +12,7 @@ import (
 type Controller interface {
 	ID() types.ActorID
 	Act(ctx ControllerCtx, turn TurnCtx) error
-	React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx, options []types.FeatureInstanceID) error
+	React(ctx ControllerCtx, turn TurnCtx, ev events.Event) error
 	Prompt(prompt *types.PromptCtx)
 	IsPlayer() bool
 }

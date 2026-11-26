@@ -11,6 +11,10 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+// ResolveReactIntent runs the reaction the reactor selected for the event on
+// the intent. It rebuilds the reactor's view of the event and runs the same
+// eligibility check the options are listed with, so a reaction that wasn't
+// available is rejected.
 func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 	reactor, ok := ctx.ReactorLookup(i.ReactorActorID)
 	if !ok {
@@ -18,50 +22,25 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
 		return nil, err
 	}
-	initiator, ok := ctx.ReactorLookup(i.InitiatorActorID)
-	if !ok {
-		err := fmt.Errorf("failed to lookup initiator: %d", i.InitiatorActorID)
-		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
-		return nil, err
-	}
-	rpos, ok := ctx.World.PosOf(i.ReactorActorID)
-	if !ok {
-		err := fmt.Errorf("failed to lookup reactor in the world: %d", i.ReactorActorID)
-		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup reactor in world", err))
-		return nil, err
-	}
-	ipos, ok := ctx.World.PosOf(i.InitiatorActorID)
-	if !ok {
-		err := fmt.Errorf("failed to lookup initiator in the world: %d", i.InitiatorActorID)
-		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup initiator in world", err))
-		return nil, err
-	}
-
 	h, err := findReaction(reactor, i.FeatureInstanceID)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to find reaction", err))
 		return nil, err
 	}
-	if spec := h.ReactionSpec(); spec.Trigger != i.Trigger {
-		return nil, fmt.Errorf("cannot react: %s reacts to %v, not %v", spec.Name, spec.Trigger, i.Trigger)
+	hctx, ok := hooks.NewReactionCtx(i.Event, i.ReactorActorID, reactionLookup{ctx})
+	if !ok {
+		return nil, fmt.Errorf("cannot react: %v opens no reaction window for actor %d", i.Event, i.ReactorActorID)
 	}
-	if !rules.HasReaction(reactor) {
-		return nil, fmt.Errorf("cannot react: no reaction available")
+	spec := h.ReactionSpec()
+	triggered, err := rules.ReactionEligibility(reactor, h, hctx)
+	if !triggered {
+		return nil, fmt.Errorf("cannot react: %s doesn't answer this event", spec.Name)
 	}
-	hctx := hooks.ReactionCtx{
-		Trigger:          i.Trigger,
-		ReactorActorID:   i.ReactorActorID,
-		InitiatorActorID: i.InitiatorActorID,
-		Initiator:        initiator,
-		ReactorPos:       rpos,
-		InitiatorPos:     ipos,
-		InitiatorFromPos: i.InitiatorFromPos,
-	}
-	if err := h.CanReact(&hctx); err != nil {
+	if err != nil {
 		return nil, fmt.Errorf("cannot react: %w", err)
 	}
 
-	res, err := h.React(&hctx)
+	res, err := h.React(hctx)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to react", err))
 		return nil, err
@@ -79,7 +58,7 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
 	var evts []events.Event
 	for _, ai := range res.AttackIntent {
 		ai.Cost = types.CostReaction
-		revts, err := resolveReactionAttack(ctx, initiator.ID(), reactor.ID(), i.Trigger, ai)
+		revts, err := resolveReactionAttack(ctx, hctx.InitiatorActorID, reactor.ID(), spec.Trigger, ai)
 		if err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("failed to resolve attack intent on reaction", err))
 			continue
@@ -105,4 +84,19 @@ func findReaction(reactor Reactor, id types.FeatureInstanceID) (hooks.Reaction, 
 		}
 	}
 	return nil, fmt.Errorf("reaction %d not found on actor %d", id, reactor.ID())
+}
+
+// reactionLookup adapts Ctx to hooks.ReactionLookup.
+type reactionLookup struct{ ctx Ctx }
+
+func (l reactionLookup) Actor(id types.ActorID) (hooks.ReactionActor, bool) {
+	a, ok := l.ctx.ReactorLookup(id)
+	if !ok {
+		return nil, false
+	}
+	return a, true
+}
+
+func (l reactionLookup) PosOf(id types.ActorID) (types.Pos, bool) {
+	return l.ctx.World.PosOf(id)
 }

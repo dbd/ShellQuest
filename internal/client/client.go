@@ -46,8 +46,8 @@ type Frame struct {
 	SpellSelectPending   bool
 	TargetingOptions     []TargetItem
 	SpellOptions         []SpellItem
-	ReactionOptions      []game.ReactionOption
-	ReactionTrigger      types.ReactionTrigger
+	ReactionOptions      []types.FeatureOption
+	ReactionActorID      types.ActorID
 	PromptCtx            types.PromptCtx
 	PromptActorID        types.ActorID
 	PromptPending        bool
@@ -62,10 +62,11 @@ type Client struct {
 	cmds      chan<- game.Command
 	evts      <-chan game.ServerEvent
 
-	currentActor    types.ActorID
-	frame           *Frame
-	cachedWorldSpec types.WorldGenerationSpec
-	cachedWorld     *domain_world.World
+	currentActor      types.ActorID
+	frame             *Frame
+	activationOptions map[types.ActorID][]types.FeatureOption
+	cachedWorldSpec   types.WorldGenerationSpec
+	cachedWorld       *domain_world.World
 
 	Sink  trace.Sink
 	Debug bool
@@ -78,7 +79,8 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	}
 	f := Frame{}
 	f.Registry = registry.GlobalRegistry
-	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug}
+	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug,
+		activationOptions: make(map[types.ActorID][]types.FeatureOption)}
 	c.send(game.CommandJoin{})
 	return &c
 }
@@ -98,10 +100,32 @@ func (c *Client) Next() *Frame {
 		f := c.buildFrame(e.Snapshot)
 		f.ReactionPending = true
 		f.ReactionOptions = e.ReactionOptions
-		f.ReactionTrigger = e.Trigger
+		f.ReactionActorID = e.ActorID
 		return f
+	case game.EventActions:
+		c.activationOptions[e.ActorID] = e.Options
+		c.applyActivationOptions(c.frame)
+		return c.frame
 	}
 	return c.frame
+}
+
+// applyActivationOptions sets each actor's activation options on f from the
+// latest lists received.
+func (c *Client) applyActivationOptions(f *Frame) {
+	if f == nil {
+		return
+	}
+	for i, a := range f.Actors {
+		a.ActivatableFeatures = c.activationOptions[a.id]
+		f.Actors[i] = a
+		if f.ActorMap != nil {
+			f.ActorMap[a.id] = a
+		}
+		if a.id == c.currentActor {
+			f.CurrentActorFrame = a
+		}
+	}
 }
 
 func (c *Client) SetFrame(f *Frame) {
@@ -117,8 +141,11 @@ func (c *Client) sendIntent(i intent.Intent) error {
 		return fmt.Errorf("it's not your turn")
 	}
 	actorID := c.currentActor
-	if c.frame.PromptPending {
+	switch {
+	case c.frame.PromptPending:
 		actorID = c.frame.PromptActorID
+	case c.frame.ReactionPending:
+		actorID = c.frame.ReactionActorID
 	}
 	c.Sink.Emit(&trace.EventRaw{Name: "sent intent",
 		Fields: map[string]any{"intent": i}})
@@ -187,8 +214,7 @@ func (c *Client) Unequip(id types.ItemInstanceID) error {
 
 func (c *Client) React(featureID types.FeatureInstanceID) error {
 	i := intent.IntentReact{
-		Trigger:           c.frame.ReactionTrigger,
-		ReactorActorID:    c.currentActor,
+		ReactorActorID:    c.frame.ReactionActorID,
 		FeatureInstanceID: featureID,
 	}
 	err := c.sendIntent(i)
@@ -249,8 +275,6 @@ func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 			continue
 		}
 		_, isLocal := c.playerIds[id]
-		features := make([]game.FeatureSnapshot, len(a.ActivateableFeatures))
-		copy(features, a.ActivateableFeatures)
 		classes := make([]game.ClassSnapshot, len(a.Classes))
 		copy(classes, a.Classes)
 		inventory := make([]game.InventoryItem, len(a.Inventory))
@@ -270,7 +294,7 @@ func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 			Effects:             a.Effects,
 			Budget:              a.TurnBudget,
 			SpellSlots:          a.SpellSlots,
-			ActivatableFeatures: features,
+			ActivatableFeatures: c.activationOptions[a.ID],
 			Classes:             classes,
 			Inventory:           inventory,
 			Stats:               a.Stats,

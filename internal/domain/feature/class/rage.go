@@ -104,17 +104,17 @@ func (f *Rage) Cost() types.ActionCost {
 // extension instead.
 func (f *Rage) CanActivate(ctx *hooks.ActivationCtx) error {
 	if ctx.Actor.HasEffect(types.EffectRaging) {
-		return fmt.Errorf("rage: already raging")
+		return fmt.Errorf("already raging")
 	}
 	if a := ctx.Actor.EquippedArmor(); a != nil && a.Category() == types.ArmorCategoryHeavy {
-		return fmt.Errorf("rage: wearing heavy armor")
+		return fmt.Errorf("can't rage while wearing heavy armor")
 	}
 	r := ctx.Actor.GetResource(types.ResourceRage)
 	if r == nil {
 		return fmt.Errorf("rage: resource not found")
 	}
 	if r.Used >= r.Uses {
-		return fmt.Errorf("rage: no uses remaining")
+		return fmt.Errorf("no uses remaining")
 	}
 	return nil
 }
