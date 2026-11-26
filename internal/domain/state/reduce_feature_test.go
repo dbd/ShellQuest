@@ -14,7 +14,7 @@ import (
 func TestReduceGrantFeature_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
-	Reduce(s, events.GrantFeature{TargetID: actorID, Key: types.FeatureRaging})
+	s.Reduce(reduceCtx(s), events.GrantFeature{TargetID: actorID, Key: types.FeatureRaging})
 	a, _ := s.Actor(actorID)
 	if len(a.Features()) != 2 {
 		t.Errorf("expected 2 default features (opportunity attack + unarmed strike), got: %d", len(a.Features()))
@@ -37,7 +37,7 @@ func TestReduceRemoveFeature(t *testing.T) {
 		t.Fatal("FeatureRaging not found after ApplyEffect")
 	}
 
-	Reduce(s, events.RemoveFeature{TargetID: actorID, InstanceID: ragingID})
+	s.Reduce(reduceCtx(s), events.RemoveFeature{TargetID: actorID, InstanceID: ragingID})
 
 	a, _ = s.Actor(actorID)
 	if a.HasFeature(ragingID) {
@@ -48,7 +48,7 @@ func TestReduceRemoveFeature(t *testing.T) {
 func TestReduceRemoveFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.RemoveFeature{TargetID: 99, InstanceID: 1})
+	s.Reduce(reduceCtx(s), events.RemoveFeature{TargetID: 99, InstanceID: 1})
 }
 
 // TestReduceActivateFeature_UsesFeature verifies the f.Use() + break path:
@@ -67,14 +67,14 @@ func TestReduceActivateFeature_UsesFeature(t *testing.T) {
 	}})
 	actor.addFeature(rage)
 
-	Reduce(s, events.ActivateFeature{TargetID: actorID, InstanceID: rageID})
+	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: actorID, InstanceID: rageID})
 }
 
 // TestReduceActivateFeature_NoMatchingFeature verifies the loop exits without calling Use.
 func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 20)
-	Reduce(s, events.ActivateFeature{
+	s.Reduce(reduceCtx(s), events.ActivateFeature{
 		TargetID:   actorID,
 		InstanceID: types.NewFeatureInstanceID(),
 	})
@@ -83,5 +83,5 @@ func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
 func TestReduceActivateFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.ActivateFeature{TargetID: 99, InstanceID: 1})
+	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: 99, InstanceID: 1})
 }

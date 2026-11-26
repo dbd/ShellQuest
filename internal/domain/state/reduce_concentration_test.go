@@ -17,7 +17,7 @@ func applyAll(s *State, evs ...events.Event) {
 	queue := append([]events.Event{}, evs...)
 	for len(queue) > 0 {
 		ev := queue[0]
-		queue = append(Reduce(s, ev), queue[1:]...)
+		queue = append(s.Reduce(reduceCtx(s), ev), queue[1:]...)
 	}
 }
 
@@ -127,7 +127,7 @@ func TestConcentrationEnds(t *testing.T) {
 func TestReduceDispelEffects_NoCastIsNoop(t *testing.T) {
 	s, caster, target := newConcentrationScene(t)
 
-	if got := Reduce(s, events.DispelEffects{CastInstanceID: types.InvalidCastInstanceID}); len(got) != 0 {
+	if got := s.Reduce(reduceCtx(s), events.DispelEffects{CastInstanceID: types.InvalidCastInstanceID}); len(got) != 0 {
 		t.Errorf("follow-ups = %v, want none", got)
 	}
 	if !caster.HasEffect(types.EffectBlinded) || !target.HasEffect(types.EffectBlinded) || !target.HasEffect(types.EffectProne) {

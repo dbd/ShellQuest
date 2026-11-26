@@ -34,7 +34,7 @@ func init() {
 func TestReduceXpGained_BelowThreshold_NoEvents(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
-	evts := Reduce(s, events.XpGained{ActorID: actorID, Amount: 299})
+	evts := s.Reduce(reduceCtx(s), events.XpGained{ActorID: actorID, Amount: 299})
 	if len(evts) != 0 {
 		t.Errorf("want 0 derived events, got %d", len(evts))
 	}
@@ -43,7 +43,7 @@ func TestReduceXpGained_BelowThreshold_NoEvents(t *testing.T) {
 func TestReduceXpGained_CrossesOneThreshold_GrantsOneLevelUp(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
-	evts := Reduce(s, events.XpGained{ActorID: actorID, Amount: 300})
+	evts := s.Reduce(reduceCtx(s), events.XpGained{ActorID: actorID, Amount: 300})
 	if len(evts) != 1 {
 		t.Fatalf("want 1 GrantFeature event, got %d", len(evts))
 	}
@@ -63,7 +63,7 @@ func TestReduceXpGained_CrossesMultipleThresholds_GrantsMultipleLevelUps(t *test
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 	// 0 XP → level 1; gaining 2700 XP crosses levels 2, 3, and 4 → 3 level ups
-	evts := Reduce(s, events.XpGained{ActorID: actorID, Amount: 2700})
+	evts := s.Reduce(reduceCtx(s), events.XpGained{ActorID: actorID, Amount: 2700})
 	if len(evts) != 3 {
 		t.Fatalf("want 3 GrantFeature events, got %d", len(evts))
 	}
@@ -77,7 +77,7 @@ func TestReduceXpGained_CrossesMultipleThresholds_GrantsMultipleLevelUps(t *test
 func TestReduceXpGained_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	evts := Reduce(s, events.XpGained{ActorID: 99, Amount: 300})
+	evts := s.Reduce(reduceCtx(s), events.XpGained{ActorID: 99, Amount: 300})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))
 	}
@@ -90,7 +90,7 @@ func TestReduceClassLevelGained_IncrementsClassLevelAndMaxHP(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	hpBefore := actor.MaxHP()
 
-	Reduce(s, events.ClassLevelGained{
+	s.Reduce(reduceCtx(s), events.ClassLevelGained{
 		ActorID:  actorID,
 		ClassKey: testProgressionClass,
 		HPGain:   5,
@@ -109,7 +109,7 @@ func TestReduceClassLevelGained_FansOutGrantFeatures(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 
-	evts := Reduce(s, events.ClassLevelGained{
+	evts := s.Reduce(reduceCtx(s), events.ClassLevelGained{
 		ActorID:  actorID,
 		ClassKey: testProgressionClass,
 		HPGain:   0,
@@ -149,8 +149,8 @@ func newRegisteredActorInState(t *testing.T, params map[string]any) (*State, *Ac
 
 // gainClassLevel reduces a ClassLevelGained and the events it derives.
 func gainClassLevel(s *State, actorID types.ActorID, ck types.ClassKey) {
-	for _, ev := range Reduce(s, events.ClassLevelGained{ActorID: actorID, ClassKey: ck}) {
-		Reduce(s, ev)
+	for _, ev := range s.Reduce(reduceCtx(s), events.ClassLevelGained{ActorID: actorID, ClassKey: ck}) {
+		s.Reduce(reduceCtx(s), ev)
 	}
 }
 
@@ -324,7 +324,7 @@ func TestNewActor_ClassGrantMissingRegistry(t *testing.T) {
 func TestReduceClassLevelGained_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	evts := Reduce(s, events.ClassLevelGained{ActorID: 99, ClassKey: testProgressionClass, HPGain: 5})
+	evts := s.Reduce(reduceCtx(s), events.ClassLevelGained{ActorID: 99, ClassKey: testProgressionClass, HPGain: 5})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))
 	}
@@ -334,7 +334,7 @@ func TestReduceClassLevelGained_UnknownClass_NoGrants(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 
-	evts := Reduce(s, events.ClassLevelGained{
+	evts := s.Reduce(reduceCtx(s), events.ClassLevelGained{
 		ActorID:  actorID,
 		ClassKey: "class.not.registered",
 		HPGain:   3,

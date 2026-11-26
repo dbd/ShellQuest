@@ -7,13 +7,21 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
+
+// ReduceCtx is what a reduction runs with. Sink is the span of the operation
+// applying the event. A ReduceCtx is built for one Reduce call and never
+// stored, so a per-call context.Context can join it later.
+type ReduceCtx struct {
+	Sink trace.Sink
+}
 
 // Reduce applies a domain event to the state, mutating it in place, then runs
 // every OnEvent observer. It returns the reducer's follow-up events followed by
 // the observers'. Only this package may call Actor mutation methods.
-func Reduce(s *State, e events.Event) []events.Event {
-	out := reduceEvent(s, e)
+func (s *State) Reduce(ctx ReduceCtx, e events.Event) []events.Event {
+	out := reduceEvent(ctx, s, e)
 	return append(out, observe(s, e)...)
 }
 
@@ -30,12 +38,12 @@ func observe(s *State, e events.Event) []events.Event {
 	return out
 }
 
-func reduceEvent(s *State, e events.Event) []events.Event {
+func reduceEvent(ctx ReduceCtx, s *State, e events.Event) []events.Event {
 	switch ev := e.(type) {
 	case events.DealDamage:
-		return reduceDealDamage(s, ev)
+		return reduceDealDamage(ctx, s, ev)
 	case events.HealDamage:
-		return reduceHeal(s, ev)
+		return reduceHeal(ctx, s, ev)
 	case events.ActorDied:
 		return reduceActorDied(s, ev)
 	case events.HitPointsChanged:
@@ -55,9 +63,9 @@ func reduceEvent(s *State, e events.Event) []events.Event {
 	case events.ActivateFeature:
 		return reduceActivateFeature(s, ev)
 	case events.TurnStarted:
-		return reduceTurnStarted(s, ev)
+		return reduceTurnStarted(ctx, s, ev)
 	case events.TurnEnded:
-		return reduceTurnEnded(s, ev)
+		return reduceTurnEnded(ctx, ev)
 	case events.TurnBudgetSpent:
 		return reduceTurnBudgetSpent(s, ev)
 	case events.EquipItem:
@@ -69,9 +77,9 @@ func reduceEvent(s *State, e events.Event) []events.Event {
 	case events.GrantItem:
 		return reduceGrantItem(s, ev)
 	case events.Move:
-		return reduceMove(s, ev)
+		return reduceMove(ctx, s, ev)
 	case events.Push:
-		return reducePush(s, ev)
+		return reducePush(ctx, s, ev)
 	case events.SpellSlotUsed:
 		return reduceSpellSlotUsed(s, ev)
 	case events.XpGained:

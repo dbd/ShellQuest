@@ -63,7 +63,7 @@ func TestReduce_OnEventSeesEachEvent(t *testing.T) {
 		events.TurnEnded{ActorID: 1},
 	}
 	for _, e := range evts {
-		Reduce(s, e)
+		s.Reduce(reduceCtx(s), e)
 	}
 
 	o := obs[1]
@@ -90,7 +90,7 @@ func TestReduce_OnEventFollowUpsReturned(t *testing.T) {
 		return []events.Event{followUp}
 	}
 
-	got := Reduce(s, events.TurnEnded{ActorID: 1})
+	got := s.Reduce(reduceCtx(s), events.TurnEnded{ActorID: 1})
 	want := []events.Event{followUp}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Reduce = %v, want %v", got, want)
@@ -100,7 +100,7 @@ func TestReduce_OnEventFollowUpsReturned(t *testing.T) {
 func TestReduce_OnEventSeesOtherActorsEvents(t *testing.T) {
 	s, obs := newObservedState(t, 1, 2)
 	e := events.TurnStarted{ActorID: 1, TurnNumber: 1}
-	Reduce(s, e)
+	s.Reduce(reduceCtx(s), e)
 
 	o := obs[2]
 	if len(o.seen) != 1 || o.seen[0] != e {
@@ -134,7 +134,7 @@ func TestReduce_OnEventOrder(t *testing.T) {
 		events.TurnEnded{ActorID: 3},
 	}
 	for range 50 {
-		got := Reduce(s, e)
+		got := s.Reduce(reduceCtx(s), e)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("Reduce = %v, want %v", got, want)
 		}

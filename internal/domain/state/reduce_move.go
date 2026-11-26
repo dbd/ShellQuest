@@ -7,8 +7,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-func reduceMove(s *State, ev events.Move) []events.Event {
-	s.Sink.Emit(&trace.EventRaw{
+func reduceMove(ctx ReduceCtx, s *State, ev events.Move) []events.Event {
+	ctx.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%d moved", ev.TargetActorID),
 		Fields: map[string]any{
 			"from": fmt.Sprintf("%d:%d", ev.FromPos.X, ev.FromPos.Y),
@@ -17,13 +17,13 @@ func reduceMove(s *State, ev events.Move) []events.Event {
 	})
 	err := s.World.PlaceActor(ev.TargetActorID, ev.TargetPos)
 	if err != nil {
-		s.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
+		ctx.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
 	}
 	return nil
 }
 
-func reducePush(s *State, ev events.Push) []events.Event {
-	s.Sink.Emit(&trace.EventRaw{
+func reducePush(ctx ReduceCtx, s *State, ev events.Push) []events.Event {
+	ctx.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%d push", ev.TargetActorID),
 		Fields: map[string]any{
 			"from": fmt.Sprintf("%d:%d", ev.FromPos.X, ev.FromPos.Y),
@@ -32,7 +32,7 @@ func reducePush(s *State, ev events.Push) []events.Event {
 	})
 	err := s.World.PlaceActor(ev.TargetActorID, ev.TargetPos)
 	if err != nil {
-		s.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
+		ctx.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
 	}
 	return nil
 }
