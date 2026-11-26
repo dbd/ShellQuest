@@ -1,9 +1,9 @@
 package game
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type CombatState struct {
@@ -13,8 +13,8 @@ type CombatState struct {
 }
 
 // StartCombat rolls initiative and starts the first combatant's turn. Starting
-// combat begins a new turn, so the first combatant gets TurnStarted like any
-// other turn.
+// combat begins a new turn, so the first combatant's turn starts like any
+// other.
 func (g *Game) StartCombat(participants []types.ActorID) {
 	var actors []roll.InitiativeRoller
 	for _, id := range participants {
@@ -29,7 +29,9 @@ func (g *Game) StartCombat(participants []types.ActorID) {
 		order: order,
 	}
 	if len(order) > 0 {
-		g.reduce(g.sink, events.TurnStarted{ActorID: order[0], TurnNumber: 1})
+		if err := g.startTurn(1); err != nil {
+			g.sink.Emit(trace.ErrorEvent("failed to start the first combat turn", err))
+		}
 	}
 }
 func (g *Game) EndCombat() {}

@@ -1,7 +1,7 @@
 package game
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -15,6 +15,8 @@ func (g *Game) CurrentActor() types.ActorID {
 	return types.InvalidActorID
 }
 
+// AdvanceTurn moves to the next actor in the turn order and starts their turn.
+// game decides when a turn starts; the domain decides what starting it means.
 func (g *Game) AdvanceTurn() error {
 	switch g.mode {
 	case CombatMode:
@@ -24,14 +26,20 @@ func (g *Game) AdvanceTurn() error {
 		} else {
 			g.combat.index += 1
 		}
-		g.reduce(g.sink, events.TurnStarted{ActorID: g.CurrentActor(), TurnNumber: g.combat.round})
+		return g.startTurn(g.combat.round)
 	case ExplorationMode:
 		if g.exploration.index+1 >= len(g.exploration.order) {
 			g.exploration.index = 0
 		} else {
 			g.exploration.index += 1
 		}
-		g.reduce(g.sink, events.TurnStarted{ActorID: g.CurrentActor()})
+		return g.startTurn(0)
 	}
 	return nil
+}
+
+// startTurn applies the current actor's start of turn as its own operation.
+func (g *Game) startTurn(turnNumber int) error {
+	_, err := g.Apply(g.sink, intent.IntentStartTurn{ActorID: g.CurrentActor(), TurnNumber: turnNumber})
+	return err
 }

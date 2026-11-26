@@ -10,6 +10,18 @@ import (
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
+func TestResolveStartTurnIntent(t *testing.T) {
+	_, s := newTestState(t)
+	res, err := ResolveStartTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentStartTurn{ActorID: 7, TurnNumber: 3})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := events.TurnStarted{ActorID: 7, TurnNumber: 3}
+	if len(res.Events) != 1 || res.Events[0] != want || len(res.Next) != 0 {
+		t.Errorf("want only %v, got %+v", want, res)
+	}
+}
+
 func TestResolveEndTurnIntent(t *testing.T) {
 	fac, s := newTestState(t)
 	actor := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 1, Y: 1})

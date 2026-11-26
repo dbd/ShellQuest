@@ -30,6 +30,8 @@ func Route(ctx Ctx, i intent.Intent) (Result, error) {
 		return ResolveMoveIntent(ctx, v)
 	case intent.IntentReact:
 		return ResolveReactIntent(ctx, v)
+	case intent.IntentStartTurn:
+		return ResolveStartTurnIntent(ctx, v)
 	case intent.IntentEndTurn:
 		return ResolveEndTurnIntent(ctx, v)
 	case intent.IntentCast:

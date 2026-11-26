@@ -451,6 +451,20 @@ triggering attack, and you take no damage from Magic Missile.
 - **Controllers can't submit internal stages.** `game` rejects `IntentAttackRoll`, and any
   later internal stage, when it comes from `Act` or `React`. The `endTurnFor` guard is
   the model.
+- **An intent is an instruction to the domain, from any source:** a controller, a
+  resolver's `Next`, or `game`'s turn sequencing. Which intents a controller may send
+  is decided at the controller boundary (open question 5), not by what an intent is.
+- **`game` starts turns with `IntentStartTurn`.**
+  - `game` is the sequencer, so it decides *when* a turn starts. `StartCombat`,
+    `StartExploration` and `AdvanceTurn` apply `IntentStartTurn` through `Apply`.
+  - The domain decides *what* starting a turn means. `ResolveStartTurnIntent`
+    returns `TurnStarted`, which opens a window like any other decided event.
+  - Turn starts happen when the order advances, not when the turn loop starts, so
+    loading a save mid-turn doesn't start the turn again.
+  - Start-of-turn work that has to roll (death saves, ongoing damage, area spells
+    such as Spirit Guardians) belongs in `ResolveStartTurnIntent`. Hooks it asks will
+    return that work as intents in `Next`, so each runs as its own operation in order.
+    `OnEvent` observers keep returning events only.
 - **Operation IDs are separate from trace spans.**
   - `Apply` assigns the ID and passes it on `resolve.Ctx.OperationID`.
   - `ResolveAttackIntent` stamps it on `events.Attack`, the reaction context reads it
@@ -513,6 +527,24 @@ triggering attack, and you take no damage from Magic Missile.
    `IntentAttack{Cost: CostFree}` (`client.go:130`). Either `game` pins the cost the way
    `endTurnFor` pins the actor, or controller intents carry no cost and only follow-ups
    set one.
+6. **Start-of-turn hooks (later, with death saves).**
+   - The proposed shape: an `OnTurnStart` hook that `ResolveStartTurnIntent` asks, and
+     that returns intents. For example, a `Down` feature returns `IntentDeathSave`,
+     and `ResolveDeathSaveIntent` rolls it through the roll pipeline, so Lucky and
+     save bonuses apply.
+   - The hook context needs the starting actor and their position. Some effects
+     belong to another actor or an area (Spirit Guardians, Moonbeam), so every
+     relevant hook is asked, not only the starting actor's.
+   - No hook exists until its first implementer.
+7. **A window before a roll (later, with a `PreRollHook`).**
+   - Roll substitution, such as Portent (not in the SRD), is chosen before the d20 is
+     rolled. The Phase 5 attack window is on `events.Attack`, after the roll, so it
+     can't host this.
+   - A roll that can be substituted would split into an "about to roll" event and a
+     roll stage, the way attack and attack roll split.
+8. **Window answers that cost no reaction.** Portent uses no reaction, but
+   `rules.ReactionEligibility` always checks the reaction budget. This needs either a
+   cost on `ReactionSpec` or a separate kind of hook.
 
 ---
 
@@ -788,10 +820,16 @@ As built:
   `ControllerCtx` with the operation span, calls `Controller.React`, drops anything but
   an `IntentReact` and a declined (`InvalidFeatureInstanceID`) answer, and pins the
   reactor and the event.
-- `Game.Apply(sink, intent)` replaces `Game.Apply(events)`. `StartCombat`,
-  `StartExploration` and `AdvanceTurn` reduce `TurnStarted` with `g.reduce`, so turn
-  starts still open no window. `export_test.go` gives tests `ApplyEvents(evs...)` for
-  setting up state.
+- `Game.Apply(sink, intent)` replaces `Game.Apply(events)`. `export_test.go` gives
+  tests `ApplyEvents(evs...)` for setting up state.
+- Turns start with `IntentStartTurn` (see Decisions).
+  - `StartCombat`, `StartExploration` and `AdvanceTurn` call `g.startTurn`, which
+    applies it under `g.sink` as a root operation.
+  - `ResolveStartTurnIntent` returns only `TurnStarted` until a start-of-turn hook
+    exists.
+  - The turn loop's `rejectedFromAct` drops an `IntentStartTurn` sent from `Act`, as
+    it drops an `IntentReact`; Step 5's controller boundary replaces it.
+  - The `Intent` doc says an intent may come from any source.
 - On a resolver error `Apply` emits an error event in the operation span and closes it
   with the error in its fields. The turn loop also emits a `RouteError` for its own
   operation, as before, so the player sees it.
@@ -818,7 +856,8 @@ As built:
   their action. That is the Step 5 cost fix.
 
 Test files: `game/operation_test.go`, `game/reaction_options_test.go`,
-`game/server_test.go`, `resolve/reaction_test.go`, `resolve/helpers_test.go`.
+`game/server_test.go`, `resolve/reaction_test.go`, `resolve/helpers_test.go`,
+`resolve/turn_test.go`.
 
 ## Step 5 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`: attack → attack roll, explicit costs
 
@@ -845,7 +884,8 @@ Test files: `game/operation_test.go`, `game/reaction_options_test.go`,
 - `hitByAttack` in `rules/triggers.go` also requires the roll on `events.Attack` to hit
   the reactor's current AC, so Shield isn't offered against a miss.
 - From Step 4: reject internal intents from `Act` and `React`, and pin controller costs
-  (open question 5).
+  (open question 5). `IntentStartTurn` is one of them; the mechanism replaces
+  `rejectedFromAct`.
 
 Tests:
 - A hit deals damage; a miss returns no damage events.
