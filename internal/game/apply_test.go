@@ -11,9 +11,7 @@ func TestApply_ReducesState(t *testing.T) {
 	snapBefore := g.Snapshot()
 	hpBefore := snapBefore.Actors[playerID].HP
 
-	g.Apply([]events.Event{
-		events.DealDamage{DefenderID: playerID, Amount: 5},
-	})
+	g.ApplyEvents(events.DealDamage{DefenderID: playerID, Amount: 5})
 
 	snapAfter := g.Snapshot()
 	hpAfter := snapAfter.Actors[playerID].HP

@@ -16,7 +16,6 @@ func (g *Game) CurrentActor() types.ActorID {
 }
 
 func (g *Game) AdvanceTurn() error {
-	var evts []events.Event
 	switch g.mode {
 	case CombatMode:
 		if g.combat.index+1 >= len(g.combat.order) {
@@ -25,16 +24,14 @@ func (g *Game) AdvanceTurn() error {
 		} else {
 			g.combat.index += 1
 		}
-		evts = append(evts, events.TurnStarted{ActorID: g.CurrentActor(), TurnNumber: g.combat.round})
-		g.Apply(evts)
+		g.reduce(g.sink, events.TurnStarted{ActorID: g.CurrentActor(), TurnNumber: g.combat.round})
 	case ExplorationMode:
 		if g.exploration.index+1 >= len(g.exploration.order) {
 			g.exploration.index = 0
 		} else {
 			g.exploration.index += 1
 		}
-		evts = append(evts, events.TurnStarted{ActorID: g.CurrentActor()})
-		g.Apply(evts)
+		g.reduce(g.sink, events.TurnStarted{ActorID: g.CurrentActor()})
 	}
 	return nil
 }

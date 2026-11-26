@@ -11,26 +11,26 @@ import (
 
 func TestRoute_Attack(t *testing.T) {
 	g, playerID, aiID := newCombatGame(t)
-	evts, err := g.Route(intent.IntentAttack{
+	res, err := g.Route(intent.IntentAttack{
 		AttackerID: playerID,
 		DefenderID: aiID,
 	})
 	if err != nil {
 		t.Fatalf("Route(IntentAttack): %v", err)
 	}
-	if len(evts) == 0 {
+	if len(res.Events) == 0 {
 		t.Error("expected events from attack")
 	}
 }
 
 func TestRoute_EndTurn(t *testing.T) {
 	g, playerID, _ := newCombatGame(t)
-	evts, err := g.Route(intent.IntentEndTurn{TargetActorID: playerID})
+	res, err := g.Route(intent.IntentEndTurn{TargetActorID: playerID})
 	if err != nil {
 		t.Fatalf("Route(IntentEndTurn): %v", err)
 	}
 	hasEndTurn := false
-	for _, ev := range evts {
+	for _, ev := range res.Events {
 		if _, ok := ev.(events.TurnEnded); ok {
 			hasEndTurn = true
 		}
@@ -43,14 +43,14 @@ func TestRoute_EndTurn(t *testing.T) {
 func TestRoute_Move(t *testing.T) {
 	g, playerID, _ := newCombatGame(t)
 	// Alice is at (1,1) — move to (2,1).
-	evts, err := g.Route(intent.IntentMove{
+	res, err := g.Route(intent.IntentMove{
 		TargetActorID: playerID,
 		TargetPos:     types.Pos{X: 2, Y: 1},
 	})
 	if err != nil {
 		t.Fatalf("Route(IntentMove): %v", err)
 	}
-	if len(evts) == 0 {
+	if len(res.Events) == 0 {
 		t.Error("expected events from move")
 	}
 }

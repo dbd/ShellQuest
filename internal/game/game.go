@@ -35,6 +35,8 @@ type Game struct {
 	exploration *ExplorationState
 	mode        Mode
 	debug       bool
+	ops         types.OperationID
+	react       ReactFunc
 }
 
 func NewGame(cfg Config, s *state.State) *Game {
@@ -64,10 +66,11 @@ func (g *Game) AddController(id types.ActorID, ctrl controller.Controller) {
 	g.turnCtxs[id] = g.turnCtx(id)
 }
 
-func (g *Game) resolveCtx() resolve.Ctx {
+func (g *Game) resolveCtx(sink trace.Sink, opID types.OperationID) resolve.Ctx {
 	return resolve.Ctx{
 		RNG:              g.rng,
-		Sink:             g.sink,
+		Sink:             sink,
+		OperationID:      opID,
 		World:            g.state.World,
 		CombatantLookup:  g.CombatantLookup,
 		ActivatorLookup:  g.ActivatorLookup,
