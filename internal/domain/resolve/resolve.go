@@ -51,7 +51,8 @@ type Roller interface {
 	Hooks() []hooks.Feature
 }
 
-type TurnEnder interface {
+// TurnActor is an actor whose turn starts or ends.
+type TurnActor interface {
 	types.ActorIdentity
 	hooks.TurnActor
 	TurnBudget() types.TurnBudget
@@ -78,6 +79,6 @@ type Ctx struct {
 	HoarderLookup    func(id types.ActorID) (Hoarder, bool)
 	ReactorLookup    func(id types.ActorID) (Reactor, bool)
 	ControllerLookup func(id types.ActorID) (controller.Controller, bool)
-	TurnEnderLookup  func(id types.ActorID) (TurnEnder, bool)
+	TurnActorLookup  func(id types.ActorID) (TurnActor, bool)
 	CasterLookup     func(id types.ActorID) (Caster, bool)
 }

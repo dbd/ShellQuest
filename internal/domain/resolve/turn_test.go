@@ -4,21 +4,71 @@ import (
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
+// stubTurnHooks implements OnTurnStart and OnTurnEnd, recording each call's
+// TurnCtx and returning err.
+type stubTurnHooks struct {
+	testutil.StubFeature
+	err            error
+	started, ended *hooks.TurnCtx
+}
+
+func (s *stubTurnHooks) OnTurnStart(ctx *hooks.TurnCtx) error { s.started = ctx; return s.err }
+func (s *stubTurnHooks) OnTurnEnd(ctx *hooks.TurnCtx) error   { s.ended = ctx; return s.err }
+
+func newStubTurnHooks(err error) *stubTurnHooks {
+	return &stubTurnHooks{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.turn.hooks"}, err: err}
+}
+
 func TestResolveStartTurnIntent(t *testing.T) {
-	_, s := newTestState(t)
-	res, err := ResolveStartTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentStartTurn{ActorID: 7, TurnNumber: 3})
+	stub := newStubTurnHooks(nil)
+	fac, s := newTestState(t)
+	actor := addActor(t, fac, s, dummies.Actor().HP(20).Feature(stub), types.Pos{X: 1, Y: 1})
+
+	res, err := ResolveStartTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentStartTurn{ActorID: actor.ID(), TurnNumber: 3})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := events.TurnStarted{ActorID: 7, TurnNumber: 3}
+	want := events.TurnStarted{ActorID: actor.ID(), TurnNumber: 3}
 	if len(res.Events) != 1 || res.Events[0] != want || len(res.Next) != 0 {
 		t.Errorf("want only %v, got %+v", want, res)
+	}
+	if stub.started == nil || stub.started.Actor.ID() != actor.ID() || stub.started.Turn != 3 {
+		t.Errorf("want OnTurnStart called with the starting actor and turn 3, got %+v", stub.started)
+	}
+}
+
+// TestTurnHookErrors_DontStopTheTurn: a failing start- or end-of-turn hook is
+// logged, and the turn still starts or ends.
+func TestTurnHookErrors_DontStopTheTurn(t *testing.T) {
+	stub := newStubTurnHooks(errHook)
+	fac, s := newTestState(t)
+	actor := addActor(t, fac, s, dummies.Actor().HP(20).Feature(stub), types.Pos{X: 1, Y: 1})
+	ctx := stateCtx(s, testutil.FixedRNGVal{Val: 20})
+
+	start, err := ResolveStartTurnIntent(ctx, intent.IntentStartTurn{ActorID: actor.ID()})
+	if err != nil || len(start.Events) != 1 {
+		t.Errorf("start: want TurnStarted despite the hook error, got %+v, %v", start, err)
+	}
+	end, err := ResolveEndTurnIntent(ctx, intent.IntentEndTurn{TargetActorID: actor.ID()})
+	if err != nil || len(end.Events) == 0 {
+		t.Errorf("end: want TurnEnded despite the hook error, got %+v, %v", end, err)
+	}
+	if stub.started == nil || stub.ended == nil {
+		t.Error("want both hooks called")
+	}
+}
+
+func TestResolveStartTurnIntent_UnknownActor(t *testing.T) {
+	_, s := newTestState(t)
+	if _, err := ResolveStartTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentStartTurn{ActorID: 999}); err == nil {
+		t.Error("want an error for an unknown actor")
 	}
 }
 

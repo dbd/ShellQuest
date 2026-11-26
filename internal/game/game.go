@@ -77,7 +77,7 @@ func (g *Game) resolveCtx(sink trace.Sink, opID types.OperationID) resolve.Ctx {
 		HoarderLookup:    g.HoarderLookup,
 		ReactorLookup:    g.ReactorLookup,
 		ControllerLookup: g.ControllerLookup,
-		TurnEnderLookup:  g.TurnEnderLookup,
+		TurnActorLookup:  g.TurnActorLookup,
 		CasterLookup:     g.CasterLookup,
 	}
 }
@@ -114,7 +114,7 @@ func (g *Game) ControllerLookup(id types.ActorID) (controller.Controller, bool) 
 	return a, ok
 }
 
-func (g *Game) TurnEnderLookup(id types.ActorID) (resolve.TurnEnder, bool) {
+func (g *Game) TurnActorLookup(id types.ActorID) (resolve.TurnActor, bool) {
 	a, ok := g.state.Actors[id]
 	return a, ok
 }

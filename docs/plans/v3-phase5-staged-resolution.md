@@ -527,15 +527,16 @@ triggering attack, and you take no damage from Magic Missile.
    `IntentAttack{Cost: CostFree}` (`client.go:130`). Either `game` pins the cost the way
    `endTurnFor` pins the actor, or controller intents carry no cost and only follow-ups
    set one.
-6. **Start-of-turn hooks (later, with death saves).**
-   - The proposed shape: an `OnTurnStart` hook that `ResolveStartTurnIntent` asks, and
-     that returns intents. For example, a `Down` feature returns `IntentDeathSave`,
-     and `ResolveDeathSaveIntent` rolls it through the roll pipeline, so Lucky and
-     save bonuses apply.
+6. **What start-of-turn hooks return (later, with death saves).**
+   - `ResolveStartTurnIntent` already calls the starting actor's `OnTurnStart` hooks,
+     which return only an error. Nothing implements them yet.
+   - The proposed change: `OnTurnStart` returns intents, which the resolver puts in
+     `Next`. For example, a `Down` feature returns `IntentDeathSave`, and
+     `ResolveDeathSaveIntent` rolls it through the roll pipeline, so Lucky and save
+     bonuses apply.
    - The hook context needs the starting actor and their position. Some effects
      belong to another actor or an area (Spirit Guardians, Moonbeam), so every
      relevant hook is asked, not only the starting actor's.
-   - No hook exists until its first implementer.
 7. **A window before a roll (later, with a `PreRollHook`).**
    - Roll substitution, such as Portent (not in the SRD), is chosen before the d20 is
      rolled. The Phase 5 attack window is on `events.Attack`, after the roll, so it
@@ -825,8 +826,13 @@ As built:
 - Turns start with `IntentStartTurn` (see Decisions).
   - `StartCombat`, `StartExploration` and `AdvanceTurn` call `g.startTurn`, which
     applies it under `g.sink` as a root operation.
-  - `ResolveStartTurnIntent` returns only `TurnStarted` until a start-of-turn hook
-    exists.
+  - `ResolveStartTurnIntent` calls the actor's `OnTurnStart` hooks and returns
+    `TurnStarted`.
+  - A failing `OnTurnStart` or `OnTurnEnd` hook is logged in the operation span and
+    never stops the turn from starting or ending. Before this, a failing `OnTurnEnd`
+    discarded the end of turn.
+  - `resolve.TurnEnder` and `TurnEnderLookup` became `TurnActor` and
+    `TurnActorLookup`, used by both turn resolvers.
   - The turn loop's `rejectedFromAct` drops an `IntentStartTurn` sent from `Act`, as
     it drops an `IntentReact`; Step 5's controller boundary replaces it.
   - The `Intent` doc says an intent may come from any source.
