@@ -68,6 +68,7 @@ func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 			}
 		}
 	}
+	g.react = s.react
 	return s
 }
 
@@ -97,70 +98,45 @@ func (s *Server) Run(ctx ServerCtx) error {
 	}
 }
 
-func (s *Server) processEvents(evts []events.Event) error {
-	stack := evts
-	for len(stack) > 0 {
-		ev := stack[0]
-		stack = stack[1:]
-		s.game.Apply([]events.Event{ev})
-		stack = append(s.offerReactions(ev), stack...)
+// react is the Game's ReactFunc. It offers ev to the actor's controller and
+// returns the reaction chosen. The controller decides whether ev opens a
+// window for its actor; react only pins the reactor and the event on what
+// comes back, and drops anything that isn't a reaction.
+func (s *Server) react(sink trace.Sink, actorID types.ActorID, ev events.Event) (intent.Intent, bool) {
+	ctrl := s.game.controllers[actorID]
+	if ctrl == nil {
+		return nil, false
 	}
-	return nil
+	var ri intent.Intent
+	cctx := controller.ControllerCtx{
+		Sink:       sink,
+		Emit:       func(i intent.Intent) { ri = i },
+		Done:       func() {},
+		NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
+	}
+	if err := ctrl.React(cctx, s.game.turnCtxs[actorID], ev); err != nil {
+		sink.Emit(trace.ErrorEvent("react failed", err))
+		return nil, false
+	}
+	if ri == nil {
+		return nil, false
+	}
+	r, ok := ri.(intent.IntentReact)
+	if !ok {
+		sink.Emit(NewRouteError(fmt.Errorf("%s sent while waiting for a reaction", ri.Name())))
+		return nil, false
+	}
+	if r.FeatureInstanceID == types.InvalidFeatureInstanceID {
+		return nil, false
+	}
+	r.ReactorActorID = actorID
+	r.Event = ev
+	return r, true
 }
 
-// offerReactions offers an applied event to every controller in turn order
-// and routes the reactions they choose. The controllers decide whether the
-// event opens a window for their actor; the server only pins the reactor and
-// the event on what comes back, and drops anything that isn't a reaction.
-func (s *Server) offerReactions(ev events.Event) []events.Event {
-	var result []events.Event
-	order := s.game.combat.order
-	if s.game.mode == ExplorationMode {
-		order = s.game.exploration.order
-	}
-	for _, actorID := range order {
-		ctrl := s.game.controllers[actorID]
-		if ctrl == nil {
-			continue
-		}
-		var ri intent.Intent
-		cctx := controller.ControllerCtx{
-			Sink:       s.game.sink,
-			Emit:       func(i intent.Intent) { ri = i },
-			Done:       func() {},
-			NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
-		}
-		if err := ctrl.React(cctx, s.game.turnCtxs[actorID], ev); err != nil {
-			s.game.sink.Emit(trace.ErrorEvent("react failed", err))
-			continue
-		}
-		if ri == nil {
-			continue
-		}
-		react, ok := ri.(intent.IntentReact)
-		if !ok {
-			s.game.sink.Emit(NewRouteError(fmt.Errorf("%s sent while waiting for a reaction", ri.Name())))
-			continue
-		}
-		if react.FeatureInstanceID == types.InvalidFeatureInstanceID {
-			continue
-		}
-		react.ReactorActorID = actorID
-		react.Event = ev
-		evts, err := s.game.Route(react)
-		s.game.sink.Emit(&trace.EventRaw{
-			Name: fmt.Sprintf("%d reacted: %s", actorID, react.Name()),
-			Fields: map[string]any{
-				"events": evts,
-				"err":    err,
-			},
-		})
-		if err != nil {
-			continue
-		}
-		result = append(result, evts...)
-	}
-	return result
+// beginTurn opens the span every operation of actor's turn nests under.
+func (s *Server) beginTurn(actor types.ActorID) (trace.Sink, func(map[string]any)) {
+	return s.game.sink.BeginSpan(&trace.EventRaw{Name: "turn", Fields: map[string]any{"actor": actor}})
 }
 
 // isReaction reports whether a controller sent a reaction while the server was
@@ -179,35 +155,13 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 	if ctrl == nil {
 		return fmt.Errorf("no controller for actor %+v", actor)
 	}
+	span, end := s.beginTurn(actor)
+	defer end(nil)
 
 	for {
 		s.handleSaves()
-		tctx := s.game.turnCtxs[actor]
-		var emitted intent.Intent
-		cctx := controller.ControllerCtx{
-			Sink:       s.game.sink,
-			Emit:       func(i intent.Intent) { emitted = i },
-			Done:       func() {},
-			NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
-		}
-		if err := ctrl.Act(cctx, tctx); err != nil {
-			return err
-		}
-		if s.isReaction(emitted) {
-			continue
-		}
-		emitted = endTurnFor(actor, emitted)
-		s.game.sink.Emit(&trace.EventRaw{
-			Lvl:    trace.Debug,
-			Name:   "controller intent",
-			Fields: map[string]any{"i": emitted},
-		})
-		evts, err := s.game.Route(emitted)
+		evts, err := s.act(span, ctrl, actor)
 		if err != nil {
-			s.game.sink.Emit(NewRouteError(err))
-		}
-		if err := s.processEvents(evts); err != nil {
-			s.game.sink.Emit(trace.ErrorEvent("failed to processEvents", err))
 			return err
 		}
 		for _, e := range evts {
@@ -218,6 +172,36 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 		s.snapshot()
 		s.events <- EventSnapshot{Snapshot: s.snap}
 	}
+}
+
+// act reads one action from actor's controller and applies it under the turn
+// span. It returns the events applied; a rejected or failed action is logged
+// and applies nothing. Only the controller's own error is returned.
+func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.ActorID) ([]events.Event, error) {
+	var emitted intent.Intent
+	cctx := controller.ControllerCtx{
+		Sink:       span,
+		Emit:       func(i intent.Intent) { emitted = i },
+		Done:       func() {},
+		NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
+	}
+	if err := ctrl.Act(cctx, s.game.turnCtxs[actor]); err != nil {
+		return nil, err
+	}
+	if s.isReaction(emitted) {
+		return nil, nil
+	}
+	emitted = endTurnFor(actor, emitted)
+	span.Emit(&trace.EventRaw{
+		Lvl:    trace.Debug,
+		Name:   "controller intent",
+		Fields: map[string]any{"i": emitted},
+	})
+	evts, err := s.game.Apply(span, emitted)
+	if err != nil {
+		span.Emit(NewRouteError(err))
+	}
+	return evts, nil
 }
 
 // endTurnFor pins an end-turn intent to the actor whose turn it is, so a
@@ -235,35 +219,13 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 	if ctrl == nil {
 		return fmt.Errorf("no controller for actor %+v", actor)
 	}
+	span, end := s.beginTurn(actor)
+	defer end(nil)
 
 	for {
 		s.handleSaves()
-		tctx := s.game.turnCtxs[actor]
-		var emitted intent.Intent
-		cctx := controller.ControllerCtx{
-			Sink:       s.game.sink,
-			Emit:       func(i intent.Intent) { emitted = i },
-			Done:       func() {},
-			NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
-		}
-		if err := ctrl.Act(cctx, tctx); err != nil {
-			return err
-		}
-		if s.isReaction(emitted) {
-			continue
-		}
-		emitted = endTurnFor(actor, emitted)
-		s.game.sink.Emit(&trace.EventRaw{
-			Lvl:    trace.Debug,
-			Name:   "controller intent",
-			Fields: map[string]any{"i": emitted},
-		})
-		evts, err := s.game.Route(emitted)
+		evts, err := s.act(span, ctrl, actor)
 		if err != nil {
-			s.game.sink.Emit(NewRouteError(err))
-		}
-		if err := s.processEvents(evts); err != nil {
-			s.game.sink.Emit(trace.ErrorEvent("failed to processEvents", err))
 			return err
 		}
 		for _, e := range evts {

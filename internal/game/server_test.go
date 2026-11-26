@@ -212,26 +212,6 @@ func TestEventLoop_ClosedCmds(t *testing.T) {
 	s.eventLoop() // must return without blocking
 }
 
-// --- processEvents ---
-
-func TestProcessEvents_Empty(t *testing.T) {
-	g, _, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	if err := s.processEvents(nil); err != nil {
-		t.Fatalf("processEvents(nil): %v", err)
-	}
-}
-
-func TestProcessEvents_TurnEnded(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	if err := s.processEvents([]events.Event{events.TurnEnded{ActorID: aliceID}}); err != nil {
-		t.Fatalf("processEvents(TurnEnded): %v", err)
-	}
-}
-
 // --- runCombatTurn ---
 
 func TestRunCombatTurn_AIEndsTurn(t *testing.T) {
@@ -408,36 +388,6 @@ func TestRun_ExplorationMode_ErrorPropagates(t *testing.T) {
 	}
 }
 
-// --- processEvents with reaction context ---
-
-// TestProcessEvents_MoveTriggersOA exercises the deep path: Move event →
-// collectReactions → Bob's OA matches → AI controller reacts → attack events returned.
-func TestProcessEvents_MoveTriggersOA(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	// Alice at (1,1), Bob at (3,3). Move Alice FROM (2,3) [adjacent to Bob] TO (2,1).
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	evts := []events.Event{events.Move{
-		TargetActorID: aliceID,
-		TargetPos:     types.Pos{X: 2, Y: 1},
-		FromPos:       types.Pos{X: 2, Y: 3},
-	}}
-	if err := s.processEvents(evts); err != nil {
-		t.Fatalf("processEvents(Move→OA): %v", err)
-	}
-}
-
-func TestProcessEvents_WithReactionCtx(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	// Attack event triggers collectReactions; actors have no hooks so result is empty.
-	evts := []events.Event{events.Attack{AttackerID: aliceID, DefenderID: bobID}}
-	if err := s.processEvents(evts); err != nil {
-		t.Fatalf("processEvents(Attack): %v", err)
-	}
-}
-
 // TestSaveDeferredPastPendingReaction requests a save while Alice's OA prompt is
 // pending. A reaction wait is not an action boundary, so the save must stay
 // queued until the reaction resolves and the turn loop reaches a boundary.
@@ -454,11 +404,8 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- s.processEvents([]events.Event{events.Move{
-			TargetActorID: bobID,
-			TargetPos:     types.Pos{X: 2, Y: 3},
-			FromPos:       types.Pos{X: 2, Y: 1},
-		}})
+		_, err := g.Apply(g.sink, intent.IntentMove{TargetActorID: bobID, TargetPos: types.Pos{X: 3, Y: 2}})
+		done <- err
 	}()
 
 	deadline := time.After(2 * time.Second)
@@ -481,13 +428,13 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 	select {
 	case err := <-done:
 		if err != nil {
-			t.Fatalf("processEvents: %v", err)
+			t.Fatalf("Apply: %v", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("reaction did not resolve")
 	}
 	if fileExists(path) || len(s.saveReqs) != 1 {
-		t.Fatal("save taken during event processing; want it queued for the next boundary")
+		t.Fatal("save taken during the operation; want it queued for the next boundary")
 	}
 
 	s.handleSaves()
@@ -546,7 +493,7 @@ func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			g, aliceID, bobID := newModeGame(t)
 			tc.setup(g, aliceID, bobID)
-			g.Apply([]events.Event{
+			g.ApplyEvents(
 				events.ApplyEffect{
 					TargetID:      bobID,
 					SourceActorID: bobID,
@@ -555,7 +502,7 @@ func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
 					Duration:      types.DurationIndefinite,
 				},
 				events.TurnStarted{ActorID: bobID},
-			})
+			)
 			if g.CurrentActor() != aliceID {
 				t.Fatalf("setup: current actor = %d, want Alice %d", g.CurrentActor(), aliceID)
 			}

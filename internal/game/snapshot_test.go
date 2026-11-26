@@ -103,17 +103,15 @@ func TestActivationOptions_RageLifecycle(t *testing.T) {
 			rageID = o.ID
 		}
 	}
-	evts, err := g.Route(intent.IntentActivate{TargetActorID: id, FeatureInstanceID: rageID})
-	if err != nil {
-		t.Fatalf("Route rage: %v", err)
+	if _, err := g.Apply(trace.NopSink{}, intent.IntentActivate{TargetActorID: id, FeatureInstanceID: rageID}); err != nil {
+		t.Fatalf("Apply rage: %v", err)
 	}
-	g.Apply(evts)
 	check("after raging, Bonus Action spent", false, false)
 
-	g.Apply([]events.Event{events.TurnStarted{ActorID: id, TurnNumber: 2}})
+	g.ApplyEvents(events.TurnStarted{ActorID: id, TurnNumber: 2})
 	check("next turn", false, true)
 
-	g.Apply([]events.Event{events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction}})
+	g.ApplyEvents(events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction})
 	check("next turn, Bonus Action spent", false, false)
 }
 
