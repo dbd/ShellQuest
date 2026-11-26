@@ -259,6 +259,36 @@ func TestNext_EventActions_PerActor(t *testing.T) {
 	}
 }
 
+// The UI appends each frame's log to what it shows, so a frame built without
+// a snapshot must be a new frame carrying no log.
+func TestNext_EventActions_NewFrameWithoutLog(t *testing.T) {
+	current, other := types.ActorID(1), types.ActorID(2)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{current}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	snap := combatSnapshot(current, other)
+	snap.LogEvents = []trace.Event{trace.ErrorEvent("logged once", nil)}
+	evts <- game.EventSnapshot{Snapshot: snap}
+	prev := c.Next()
+	c.SetFrame(prev)
+
+	evts <- game.EventActions{ActorID: current, Options: []types.FeatureOption{{Name: "Rage"}}}
+	f := c.Next()
+	if f == prev {
+		t.Fatal("EventActions returned the current frame itself")
+	}
+	if len(f.Log) != 0 {
+		t.Errorf("want no log on the new frame, got %d entries", len(f.Log))
+	}
+	if len(prev.Log) != 1 {
+		t.Errorf("previous frame's log changed: got %d entries", len(prev.Log))
+	}
+	if len(prev.CurrentActorFrame.ActivatableFeatures) != 0 {
+		t.Error("previous frame's actors changed")
+	}
+}
+
 // --- Actor map ---
 
 func TestApplySnapshot_ActorMap_PlayerPos(t *testing.T) {

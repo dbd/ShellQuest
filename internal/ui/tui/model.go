@@ -175,6 +175,9 @@ func (m Model) View() tea.View {
 	sideW := w / 4
 	mapW := w - sideW*2
 
+	if m.frame != nil {
+		m.rctx.frame = *m.frame
+	}
 	m.rctx.TilePickPending = m.tilePickPending
 	m.rctx.CursorPos = m.cursorPos
 	m.rctx.HighlightedTiles = nil
