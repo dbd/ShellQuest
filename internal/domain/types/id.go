@@ -10,6 +10,10 @@ type CastInstanceID uint64
 type AreaID uint64
 type ItemInstanceID uint64
 
+// OperationID identifies one resolution operation. game assigns them; they
+// never span a save, so they aren't saved.
+type OperationID uint64
+
 const InvalidFeatureInstanceID FeatureInstanceID = 0
 const InvalidActorID ActorID = 0
 const InvalidClassInstanceID ClassInstanceID = 0

@@ -90,10 +90,10 @@ func TestResolveEquipIntent_ReplacesWeapon(t *testing.T) {
 	})
 
 	// Equip second weapon — should unequip first.
-	evts, err := ResolveEquipIntent(ctx, intent.IntentEquip{
+	evts, err := eventsOf(ResolveEquipIntent(ctx, intent.IntentEquip{
 		TargetActorID:  actor.ID(),
 		ItemInstanceID: second.ID(),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("unexpected error equipping second: %v", err)
 	}

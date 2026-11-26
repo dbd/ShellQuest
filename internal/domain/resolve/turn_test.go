@@ -15,7 +15,7 @@ func TestResolveEndTurnIntent(t *testing.T) {
 	actor := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 1, Y: 1})
 	actorID := actor.ID()
 
-	evts, err := ResolveEndTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentEndTurn{TargetActorID: actorID})
+	evts, err := eventsOf(ResolveEndTurnIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentEndTurn{TargetActorID: actorID}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -198,14 +198,33 @@ func TestResolveReactIntent_UnknownFeature(t *testing.T) {
 	wantReject(t, err, "not found")
 }
 
+// schedulesAttack reports whether res schedules exactly one reaction-cost
+// attack from attacker on defender, and decides nothing itself.
+func schedulesAttack(res Result, attacker, defender types.ActorID) bool {
+	if len(res.Events) != 0 || len(res.Next) != 1 {
+		return false
+	}
+	ai, ok := res.Next[0].(intent.IntentAttack)
+	return ok && ai.AttackerID == attacker && ai.DefenderID == defender && ai.Cost == types.CostReaction
+}
+
 // TestResolveReactIntent_OpportunityAttack verifies the reactor's real
-// Opportunity Attack fires when the initiator leaves its reach.
+// Opportunity Attack schedules its attack as a follow-up, and that driving it
+// attacks with the reaction.
 func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 
-	evts, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
+	res, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if !schedulesAttack(res, reactorID, initiatorID) {
+		t.Fatalf("want one reaction attack on the initiator in Next and no events, got %+v", res)
+	}
+
+	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID), nil)
+	if err != nil {
+		t.Fatalf("drive: %v", err)
 	}
 	var attacked, spentReaction bool
 	for _, e := range evts {
@@ -249,18 +268,12 @@ func TestResolveReactIntent_DisengagedReactor_StillAttacks(t *testing.T) {
 	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 	disengage(t, s, reactorID)
 
-	evts, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
+	res, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var attacked bool
-	for _, e := range evts {
-		if _, ok := e.(events.Attack); ok {
-			attacked = true
-		}
-	}
-	if !attacked {
-		t.Errorf("want an Attack from a disengaged reactor, got %v", evts)
+	if !schedulesAttack(res, reactorID, initiatorID) {
+		t.Errorf("want an attack from a disengaged reactor, got %+v", res)
 	}
 }
 
@@ -317,7 +330,7 @@ func TestResolveReactIntent_OnlySelectedRuns(t *testing.T) {
 	other.err = errHook
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, selected, other)
 
-	evts, err := ResolveReactIntent(ctx, stubIntent(selected, reactorID, initiatorID))
+	res, err := ResolveReactIntent(ctx, stubIntent(selected, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -327,8 +340,8 @@ func TestResolveReactIntent_OnlySelectedRuns(t *testing.T) {
 	if other.reacted {
 		t.Error("an unselected reaction ran")
 	}
-	if len(evts) != 0 {
-		t.Errorf("want no events from a reaction with an empty result, got %v", evts)
+	if len(res.Events) != 0 || len(res.Next) != 0 {
+		t.Errorf("want an empty result from a reaction with an empty result, got %+v", res)
 	}
 }
 
@@ -346,7 +359,7 @@ func TestResolveReactIntent_Negate(t *testing.T) {
 	stub.result = hooks.ReactionResult{Negate: true, NegateReason: "shield"}
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
 
-	evts, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	evts, err := eventsOf(ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -367,11 +380,11 @@ func TestResolveReactIntent_HookCancels(t *testing.T) {
 	stub.result = hooks.ReactionResult{Cancel: true}
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
 
-	evts, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	res, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(evts) != 0 {
-		t.Errorf("expected 0 events when hook cancels, got %d", len(evts))
+	if len(res.Events) != 0 || len(res.Next) != 0 {
+		t.Errorf("want an empty result when the hook cancels, got %+v", res)
 	}
 }

@@ -10,11 +10,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/utils"
 )
 
-func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, error) {
+func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) (Result, error) {
 	var err error
 	actor, ok := ctx.TurnEnderLookup(i.TargetActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup turn ender: %d", i.TargetActorID)
+		return Result{}, fmt.Errorf("failed to lookup turn ender: %d", i.TargetActorID)
 	}
 	budget := actor.TurnBudget()
 	tctx := hooks.TurnCtx{
@@ -42,5 +42,8 @@ func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) ([]events.Event, erro
 			})
 		}
 	}
-	return evts, err
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Events: evts}, nil
 }

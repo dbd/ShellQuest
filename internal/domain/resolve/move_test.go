@@ -27,10 +27,10 @@ func TestResolveMoveIntent_Adjacent(t *testing.T) {
 	to := types.Pos{X: 6, Y: 5}
 
 	ctx := makeMoveCtx(map[types.ActorID]types.Pos{actorID: from})
-	evts, err := ResolveMoveIntent(ctx, intent.IntentMove{
+	evts, err := eventsOf(ResolveMoveIntent(ctx, intent.IntentMove{
 		TargetActorID: actorID,
 		TargetPos:     to,
-	})
+	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

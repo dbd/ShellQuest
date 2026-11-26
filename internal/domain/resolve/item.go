@@ -9,17 +9,17 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func ResolveEquipIntent(ctx Ctx, i intent.IntentEquip) ([]events.Event, error) {
+func ResolveEquipIntent(ctx Ctx, i intent.IntentEquip) (Result, error) {
 	actor, ok := ctx.HoarderLookup(i.TargetActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup actor: %d", i.TargetActorID)
+		return Result{}, fmt.Errorf("failed to lookup actor: %d", i.TargetActorID)
 	}
 	item := actor.Inventory().GetItem(i.ItemInstanceID)
 	if item == nil {
-		return nil, fmt.Errorf("failed to lookup inventory item on actor: %d", i.ItemInstanceID)
+		return Result{}, fmt.Errorf("failed to lookup inventory item on actor: %d", i.ItemInstanceID)
 	}
 	if _, ok := item.(items.Equipable); !ok {
-		return nil, fmt.Errorf("item is not equipable: %d", i.ItemInstanceID)
+		return Result{}, fmt.Errorf("item is not equipable: %d", i.ItemInstanceID)
 	}
 	var evts []events.Event
 	switch item.Type() {
@@ -34,20 +34,20 @@ func ResolveEquipIntent(ctx Ctx, i intent.IntentEquip) ([]events.Event, error) {
 	}
 	evts = append(evts, events.EquipItem{TargetID: actor.ID(), Item: item})
 
-	return evts, nil
+	return Result{Events: evts}, nil
 }
 
-func ResolveUnequipIntent(ctx Ctx, i intent.IntentUnequip) ([]events.Event, error) {
+func ResolveUnequipIntent(ctx Ctx, i intent.IntentUnequip) (Result, error) {
 	actor, ok := ctx.HoarderLookup(i.TargetActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup actor: %d", i.TargetActorID)
+		return Result{}, fmt.Errorf("failed to lookup actor: %d", i.TargetActorID)
 	}
 	item := actor.Inventory().GetItem(i.ItemInstanceID)
 	if item == nil {
-		return nil, fmt.Errorf("failed to lookup inventory item on actor: %d", i.ItemInstanceID)
+		return Result{}, fmt.Errorf("failed to lookup inventory item on actor: %d", i.ItemInstanceID)
 	}
 	if _, ok := item.(items.Equipable); !ok {
-		return nil, fmt.Errorf("item is not equipable: %d", i.ItemInstanceID)
+		return Result{}, fmt.Errorf("item is not equipable: %d", i.ItemInstanceID)
 	}
 	var evts []events.Event
 	switch item.Type() {
@@ -61,5 +61,5 @@ func ResolveUnequipIntent(ctx Ctx, i intent.IntentUnequip) ([]events.Event, erro
 		}
 	}
 
-	return evts, nil
+	return Result{Events: evts}, nil
 }

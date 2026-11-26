@@ -116,25 +116,64 @@ func stateCtx(s *state.State, rng RNG) Ctx {
 	}
 }
 
-// applyEvents reduces evts into s the way game.Apply does: each event's
-// follow-ups are applied before the next queued event. Reactions are not
-// collected; that needs turn order and controllers, which live in game.
-func applyEvents(s *state.State, evts []events.Event) {
+// applyEvents reduces evts into s the way game does: each event's reducer
+// follow-ups are applied before the next queued event. It returns every
+// event applied.
+func applyEvents(s *state.State, evts []events.Event) []events.Event {
+	var applied []events.Event
 	queue := append([]events.Event{}, evts...)
 	for len(queue) > 0 {
 		ev := queue[0]
 		queue = queue[1:]
-		queue = append(state.Reduce(s, ev), queue...)
+		applied = append(applied, ev)
+		queue = append(s.Reduce(state.ReduceCtx{Sink: trace.NopSink{}}, ev), queue...)
 	}
+	return applied
 }
 
-// route resolves i, applies the events to s and returns them.
+// window scripts a test's reaction windows: given an applied event, it
+// returns the reactions to apply, in order.
+type window func(ev events.Event) []intent.Intent
+
+// drive resolves i the way game.Apply does: it applies each event, then the
+// reactions w scripts for it, then the follow-ups, each nested operation
+// finishing before the next. It returns every event applied, and only i's
+// own resolver error; a nested error ends only that nested operation.
+func drive(s *state.State, ctx Ctx, i intent.Intent, w window) ([]events.Event, error) {
+	res, err := Route(ctx, i)
+	if err != nil {
+		return nil, err
+	}
+	var applied []events.Event
+	for _, ev := range res.Events {
+		applied = append(applied, applyEvents(s, []events.Event{ev})...)
+		if w == nil {
+			continue
+		}
+		for _, r := range w(ev) {
+			nested, _ := drive(s, ctx, r, w)
+			applied = append(applied, nested...)
+		}
+	}
+	for _, next := range res.Next {
+		nested, _ := drive(s, ctx, next, w)
+		applied = append(applied, nested...)
+	}
+	return applied, nil
+}
+
+// route drives i with no reaction windows and returns every event applied.
 func route(t *testing.T, s *state.State, ctx Ctx, i intent.Intent) []events.Event {
 	t.Helper()
-	evts, err := Route(ctx, i)
+	evts, err := drive(s, ctx, i, nil)
 	if err != nil {
 		t.Fatalf("Route(%T): %v", i, err)
 	}
-	applyEvents(s, evts)
 	return evts
+}
+
+// eventsOf unwraps a resolver's events, for tests that check them without
+// applying.
+func eventsOf(res Result, err error) ([]events.Event, error) {
+	return res.Events, err
 }

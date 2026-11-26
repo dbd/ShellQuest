@@ -66,9 +66,12 @@ type Caster interface {
 	TotalLevel() int
 }
 
+// Ctx is what a resolver runs with. Sink is the operation's span, and
+// OperationID identifies the operation being resolved.
 type Ctx struct {
 	RNG              RNG
 	Sink             trace.Sink
+	OperationID      types.OperationID
 	World            *world.World
 	CombatantLookup  func(id types.ActorID) (Combatant, bool)
 	ActivatorLookup  func(id types.ActorID) (Activator, bool)

@@ -53,7 +53,7 @@ func TestResolveAttackIntent_Hit(t *testing.T) {
 	// Roll 20 = natural 20, always hits.
 	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 20}, nil, nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestResolveAttackIntent_Miss(t *testing.T) {
 	// Roll 1: natural 1, always misses.
 	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 1}, nil, nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestResolveAttackIntent_Natural1_HighModifierMisses(t *testing.T) {
 		[]feature.Feature{&testutil.StubBeforeAttack{StubFeature: stub("test.attack.nat1.bonus"), HitBonus: 15}},
 		nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestResolveAttackIntent_Natural20_HighACHits(t *testing.T) {
 	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 20}, nil,
 		[]feature.Feature{&testutil.StubModifyAC{StubFeature: stub("test.attack.nat20.ac"), AC: 30}})
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestResolveAttackIntent_HitBonusReachesRoll(t *testing.T) {
 		[]feature.Feature{&testutil.StubBeforeAttack{StubFeature: stub("test.attack.hitbonus"), HitBonus: 5}},
 		nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestResolveAttackIntent_DamageCancelled(t *testing.T) {
 		[]feature.Feature{&testutil.StubBeforeDamage{StubFeature: stub("test.attack.beforedamage.cancel"), Cancel: true}},
 		nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err == nil {
 		t.Fatalf("expected error but didn't get one")
 	}
@@ -298,7 +298,7 @@ func TestResolveAttackIntent_ConvertDamageType(t *testing.T) {
 		[]feature.Feature{&testutil.StubModifyAttackingDamage{StubFeature: stub("test.attack.convert"), ConvertTo: types.DamageFire}},
 		nil)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 5)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestResolveAttackIntent_ConcentrationSave_Failed(t *testing.T) {
 	// SeqRNG: roll 20 (attack hits), then roll 1 (concentration check fails, DC=10 for 21 damage).
 	ctx, attacker, defender := concentratingDefender(t, &testutil.SeqRNG{Vals: []int{20, 1}}, castID)
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 20))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 20)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -357,7 +357,7 @@ func TestResolveAttackIntent_ConcentrationSave_Passed(t *testing.T) {
 	// SeqRNG: roll 20 (attack hits), then roll 15 (concentration check passes, DC=10 for 21 damage).
 	ctx, attacker, defender := concentratingDefender(t, &testutil.SeqRNG{Vals: []int{20, 15}}, types.NewCastInstanceID())
 
-	evts, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender, 20))
+	evts, err := eventsOf(ResolveAttackIntent(ctx, attackIntent(attacker, defender, 20)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
