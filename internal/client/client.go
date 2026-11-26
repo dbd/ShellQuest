@@ -2,7 +2,9 @@ package client
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
@@ -104,10 +106,22 @@ func (c *Client) Next() *Frame {
 		return f
 	case game.EventActions:
 		c.activationOptions[e.ActorID] = e.Options
-		c.applyActivationOptions(c.frame)
-		return c.frame
+		f := c.reframe()
+		c.applyActivationOptions(f)
+		return f
 	}
-	return c.frame
+	return c.reframe()
+}
+
+// reframe copies the current frame without its log. The UI appends each
+// frame's log to what it already shows, so returning the current frame
+// itself would duplicate the log.
+func (c *Client) reframe() *Frame {
+	f := *c.frame
+	f.Log = nil
+	f.Actors = slices.Clone(c.frame.Actors)
+	f.ActorMap = maps.Clone(c.frame.ActorMap)
+	return &f
 }
 
 // applyActivationOptions sets each actor's activation options on f from the
