@@ -17,7 +17,7 @@ func TestReduceEquipItem_Weapon(t *testing.T) {
 	actor.inventory = inv
 
 	before := len(actor.Features())
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedWeapon() == nil {
@@ -35,7 +35,7 @@ func TestReduceEquipItem_Armor(t *testing.T) {
 	actor.inventory = inv
 
 	before := len(actor.Features())
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedArmor() == nil {
@@ -49,14 +49,14 @@ func TestReduceEquipItem_Armor(t *testing.T) {
 func TestReduceEquipItem_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.EquipItem{TargetID: 99})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: 99})
 }
 
 func TestReduceEquipItem_NilItem_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, a := newActorInState(t, actorID, 10)
 	before := a.Equipment()
-	Reduce(s, events.EquipItem{TargetID: actorID})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID})
 	after := a.Equipment()
 	if after.Weapon != before.Weapon || after.Armor != before.Armor {
 		t.Error("expected equipment unchanged for a nil item")
@@ -72,7 +72,7 @@ func TestReduceEquipItem_ItemNotInInventory_IsNoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWeapon: %v", err)
 	}
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: stray})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: stray})
 	a, _ = s.Actor(actorID)
 	after := a.Equipment()
 	if after.Weapon != before.Weapon || after.Armor != before.Armor {
@@ -86,7 +86,7 @@ func TestReduceEquipItem_NotEquipable_IsNoop(t *testing.T) {
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
 
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedWeapon() != nil || a.EquippedArmor() != nil {
@@ -104,8 +104,8 @@ func TestReduceUnequipItem_Weapon(t *testing.T) {
 	item := inv.GetItem(itemID)
 
 	baseline := len(actor.Features())
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: item})
-	Reduce(s, events.UnequipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID, Item: item})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedWeapon() != nil {
@@ -124,8 +124,8 @@ func TestReduceUnequipItem_Armor(t *testing.T) {
 	item := inv.GetItem(itemID)
 
 	baseline := len(actor.Features())
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: item})
-	Reduce(s, events.UnequipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID, Item: item})
 
 	a, _ := s.Actor(actorID)
 	if a.EquippedArmor() != nil {
@@ -139,13 +139,13 @@ func TestReduceUnequipItem_Armor(t *testing.T) {
 func TestReduceUnequipItem_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.UnequipItem{TargetID: 99})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: 99})
 }
 
 func TestReduceUnequipItem_NilItem_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
-	Reduce(s, events.UnequipItem{TargetID: actorID})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID})
 }
 
 func TestReduceUnequipItem_ItemNotInInventory_IsNoop(t *testing.T) {
@@ -155,7 +155,7 @@ func TestReduceUnequipItem_ItemNotInInventory_IsNoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWeapon: %v", err)
 	}
-	Reduce(s, events.UnequipItem{TargetID: actorID, Item: stray})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID, Item: stray})
 }
 
 func TestReduceUnequipItem_NotEquipable_IsNoop(t *testing.T) {
@@ -163,7 +163,7 @@ func TestReduceUnequipItem_NotEquipable_IsNoop(t *testing.T) {
 	inv, itemID := makeItemInventory()
 	s, actor := newActorInState(t, actorID, 10)
 	actor.inventory = inv
-	Reduce(s, events.UnequipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID, Item: inv.GetItem(itemID)})
 }
 
 // TestReduceUnequipItem_FeatureAlreadyRemoved covers the !ok branch in removeFeature:
@@ -176,7 +176,7 @@ func TestReduceUnequipItem_FeatureAlreadyRemoved_IsNoop(t *testing.T) {
 	actor.inventory = inv
 	item := inv.GetItem(itemID)
 
-	Reduce(s, events.EquipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: actorID, Item: item})
 
 	a, _ := s.Actor(actorID)
 	var featID types.FeatureInstanceID
@@ -184,8 +184,8 @@ func TestReduceUnequipItem_FeatureAlreadyRemoved_IsNoop(t *testing.T) {
 		featID = feat.ID()
 	}
 
-	Reduce(s, events.RemoveFeature{TargetID: actorID, InstanceID: featID})
-	Reduce(s, events.UnequipItem{TargetID: actorID, Item: item})
+	s.Reduce(reduceCtx(s), events.RemoveFeature{TargetID: actorID, InstanceID: featID})
+	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: actorID, Item: item})
 }
 
 // --- reduceDisposeItem / reduceGrantItem (empty stubs) ---
@@ -193,11 +193,11 @@ func TestReduceUnequipItem_FeatureAlreadyRemoved_IsNoop(t *testing.T) {
 func TestReduceDisposeItem_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.DisposeItem{TargetID: 99})
+	s.Reduce(reduceCtx(s), events.DisposeItem{TargetID: 99})
 }
 
 func TestReduceGrantItem_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.GrantItem{TargetID: 99})
+	s.Reduce(reduceCtx(s), events.GrantItem{TargetID: 99})
 }

@@ -23,7 +23,7 @@ func newStateWithRaging(t *testing.T, actorID types.ActorID) *State {
 	}
 	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 20, "maxHp": 20})
 	s.Actors[actorID] = actor
-	Reduce(s, events.ApplyEffect{
+	s.Reduce(reduceCtx(s), events.ApplyEffect{
 		TargetID:   actorID,
 		EffectType: types.EffectRaging,
 		Duration:   types.DurationIndefinite,
@@ -35,8 +35,8 @@ func TestReduceApplyEffect_DuplicateEffect_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 
-	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
-	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
 
 	a, _ := s.Actor(actorID)
 	if !a.HasEffect(types.EffectBlinded) {
@@ -48,7 +48,7 @@ func TestReduceApplyEffect_RegistryMissing_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 
-	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectRaging})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: actorID, EffectType: types.EffectRaging})
 
 	a, _ := s.Actor(actorID)
 	if a.HasEffect(types.EffectRaging) {
@@ -72,7 +72,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 20, "maxHp": 20})
 	s.Actors[actorID] = actor
 
-	Reduce(s, events.ApplyEffect{
+	s.Reduce(reduceCtx(s), events.ApplyEffect{
 		TargetID:        actorID,
 		SourceActorID:   actorID,
 		SourceFeatureID: featureSourceID,
@@ -99,13 +99,13 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 func TestReduceApplyEffect_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.ApplyEffect{TargetID: 99, EffectType: types.EffectBlinded})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: 99, EffectType: types.EffectBlinded})
 }
 
 func TestReduceExpireEffect(t *testing.T) {
 	actorID := types.ActorID(1)
 	s := newStateWithRaging(t, actorID)
-	Reduce(s, events.ExpireEffect{TargetID: actorID, EffectType: types.EffectRaging})
+	s.Reduce(reduceCtx(s), events.ExpireEffect{TargetID: actorID, EffectType: types.EffectRaging})
 	a, _ := s.Actor(actorID)
 	if a.HasEffect(types.EffectRaging) {
 		t.Error("expected EffectRaging removed after ExpireEffect")
@@ -128,7 +128,7 @@ func TestReduceExpireEffect_BySpawnedFeatureID(t *testing.T) {
 		t.Fatal("expected FeatureRaging before expire")
 	}
 
-	Reduce(s, events.ExpireEffect{TargetID: actorID, SpawnedFeatureID: ragingID})
+	s.Reduce(reduceCtx(s), events.ExpireEffect{TargetID: actorID, SpawnedFeatureID: ragingID})
 
 	a, _ = s.Actor(actorID)
 	if a.HasEffect(types.EffectRaging) {
@@ -144,15 +144,15 @@ func TestReduceExpireEffect_BySpawnedFeatureID(t *testing.T) {
 func TestReduceExpireEffect_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.ExpireEffect{TargetID: 99, EffectType: types.EffectRaging})
+	s.Reduce(reduceCtx(s), events.ExpireEffect{TargetID: 99, EffectType: types.EffectRaging})
 }
 
 func TestReduceTickEffects_RemovesFeatureOnExpiry(t *testing.T) {
 	actorID := types.ActorID(1)
 	s := newStateWithRaging(t, actorID)
-	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
 
-	Reduce(s, events.TickEffects{ActorID: actorID})
+	s.Reduce(reduceCtx(s), events.TickEffects{ActorID: actorID})
 
 	a, _ := s.Actor(actorID)
 	if a.HasEffect(types.EffectBlinded) {
@@ -164,8 +164,8 @@ func TestReduceTickEffects_ExpiresEffect(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 10)
 
-	Reduce(s, events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
-	Reduce(s, events.TickEffects{ActorID: actorID})
+	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: actorID, EffectType: types.EffectBlinded})
+	s.Reduce(reduceCtx(s), events.TickEffects{ActorID: actorID})
 
 	a, _ := s.Actor(actorID)
 	if a.HasEffect(types.EffectBlinded) {
@@ -176,7 +176,7 @@ func TestReduceTickEffects_ExpiresEffect(t *testing.T) {
 func TestReduceTickEffects_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	Reduce(s, events.TickEffects{ActorID: 99})
+	s.Reduce(reduceCtx(s), events.TickEffects{ActorID: 99})
 }
 
 func newStateWithConcentrating(t *testing.T, casterID types.ActorID, castID types.CastInstanceID) *State {
@@ -192,7 +192,7 @@ func newStateWithConcentrating(t *testing.T, casterID types.ActorID, castID type
 	}
 	actor, _ := f.NewActor(map[string]any{"id": uint64(casterID), "hp": 20, "maxHp": 20})
 	s.Actors[casterID] = actor
-	Reduce(s, events.ApplyEffect{
+	s.Reduce(reduceCtx(s), events.ApplyEffect{
 		TargetID:       casterID,
 		EffectType:     types.EffectConcentrating,
 		CastInstanceID: castID,
@@ -227,7 +227,7 @@ func TestReduceExpireEffect_Concentrating_RemovesFeature(t *testing.T) {
 	castID := types.NewCastInstanceID()
 	s := newStateWithConcentrating(t, casterID, castID)
 
-	derived := Reduce(s, events.ExpireEffect{
+	derived := s.Reduce(reduceCtx(s), events.ExpireEffect{
 		TargetID:       casterID,
 		EffectType:     types.EffectConcentrating,
 		CastInstanceID: castID,
@@ -271,7 +271,7 @@ func TestReduceDispelEffects_Cascade(t *testing.T) {
 	s.Actors[casterID] = caster
 	s.Actors[targetID] = target
 
-	Reduce(s, events.ApplyEffect{
+	s.Reduce(reduceCtx(s), events.ApplyEffect{
 		TargetID:       targetID,
 		EffectType:     types.EffectBlinded,
 		CastInstanceID: castID,
@@ -282,9 +282,9 @@ func TestReduceDispelEffects_Cascade(t *testing.T) {
 		t.Fatal("expected EffectBlinded before DispelEffects")
 	}
 
-	derived := Reduce(s, events.DispelEffects{CastInstanceID: castID})
+	derived := s.Reduce(reduceCtx(s), events.DispelEffects{CastInstanceID: castID})
 	for _, ev := range derived {
-		Reduce(s, ev)
+		s.Reduce(reduceCtx(s), ev)
 	}
 
 	a, _ = s.Actor(targetID)

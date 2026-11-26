@@ -9,14 +9,14 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-func reduceDealDamage(s *State, ev events.DealDamage) []events.Event {
+func reduceDealDamage(ctx ReduceCtx, s *State, ev events.DealDamage) []events.Event {
 	a := actorFor(s, ev.DefenderID)
 	if a == nil {
 		return nil
 	}
 	wasDead := a.IsDead()
 	a.applyDamage(ev.Amount)
-	s.Sink.Emit(&trace.EventRaw{
+	ctx.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%s took %d damage", a.Name(), ev.Amount),
 	})
 	if a.IsDead() && !wasDead {
@@ -25,13 +25,13 @@ func reduceDealDamage(s *State, ev events.DealDamage) []events.Event {
 	return nil
 }
 
-func reduceHeal(s *State, ev events.HealDamage) []events.Event {
+func reduceHeal(ctx ReduceCtx, s *State, ev events.HealDamage) []events.Event {
 	a := actorFor(s, ev.TargetID)
 	if a == nil {
 		return nil
 	}
 	a.applyHeal(ev.Amount)
-	s.Sink.Emit(&trace.EventRaw{
+	ctx.Sink.Emit(&trace.EventRaw{
 		Name: fmt.Sprintf("%s healed %d damage", a.Name(), ev.Amount),
 	})
 	return nil

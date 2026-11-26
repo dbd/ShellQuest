@@ -10,20 +10,20 @@ import (
 
 // reduceTurnStarted is a skeleton; per-turn budget resets land here once
 // Actor carries action budget state.
-func reduceTurnStarted(s *State, ev events.TurnStarted) []events.Event {
+func reduceTurnStarted(ctx ReduceCtx, s *State, ev events.TurnStarted) []events.Event {
 	a := actorFor(s, ev.ActorID)
 	if a == nil {
 		return nil
 	}
 	a.actionEconomy = types.TurnBudget{}
-	s.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn started for %d", ev.ActorID)})
-	s.Sink.Emit(NewTurnStartedEvent(ev.ActorID))
+	ctx.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn started for %d", ev.ActorID)})
+	ctx.Sink.Emit(NewTurnStartedEvent(ev.ActorID))
 	return nil
 }
 
 // reduceTurnEnded is a skeleton.
-func reduceTurnEnded(s *State, ev events.TurnEnded) []events.Event {
-	s.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn ended for %d", ev.ActorID)})
+func reduceTurnEnded(ctx ReduceCtx, ev events.TurnEnded) []events.Event {
+	ctx.Sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("Turn ended for %d", ev.ActorID)})
 	return nil
 }
 

@@ -17,7 +17,7 @@ func TestReduceMove(t *testing.T) {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 
-	Reduce(s, events.Move{TargetActorID: actorID, FromPos: from, TargetPos: to})
+	s.Reduce(reduceCtx(s), events.Move{TargetActorID: actorID, FromPos: from, TargetPos: to})
 
 	got, ok := s.World.ActorPos[actorID]
 	if !ok {
@@ -39,5 +39,5 @@ func TestReduceMove_InvalidPos_IsNoop(t *testing.T) {
 
 	// Pos outside world bounds should not panic.
 	outOfBounds := types.Pos{X: 999, Y: 999}
-	Reduce(s, events.Move{TargetActorID: actorID, FromPos: from, TargetPos: outOfBounds})
+	s.Reduce(reduceCtx(s), events.Move{TargetActorID: actorID, FromPos: from, TargetPos: outOfBounds})
 }

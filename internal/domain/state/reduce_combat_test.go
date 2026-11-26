@@ -37,7 +37,7 @@ func newTwoActorState(t *testing.T, aliveID types.ActorID, deadID types.ActorID,
 func TestReduceDealDamage(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 20)
-	Reduce(s, events.DealDamage{DefenderID: actorID, Amount: 5})
+	s.Reduce(reduceCtx(s), events.DealDamage{DefenderID: actorID, Amount: 5})
 	a, _ := s.Actor(actorID)
 	if a.HP() != 15 {
 		t.Errorf("expected HP=15, got %d", a.HP())
@@ -46,14 +46,14 @@ func TestReduceDealDamage(t *testing.T) {
 
 func TestReduceDealDamage_UnknownActor_IsNoop(t *testing.T) {
 	s, _ := newActorInState(t, 1, 20)
-	Reduce(s, events.DealDamage{DefenderID: 99, Amount: 5})
+	s.Reduce(reduceCtx(s), events.DealDamage{DefenderID: 99, Amount: 5})
 }
 
 // TestReduceActorDied_IsNoop verifies the no-op stub does not mutate HP.
 func TestReduceActorDied_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 20)
-	Reduce(s, events.ActorDied{ActorID: actorID})
+	s.Reduce(reduceCtx(s), events.ActorDied{ActorID: actorID})
 	a, _ := s.Actor(actorID)
 	if a.IsDead() {
 		t.Error("expected actor not dead (hp unchanged)")
@@ -63,7 +63,7 @@ func TestReduceActorDied_IsNoop(t *testing.T) {
 func TestReduceDealDamage_KillsActor_EmitsActorDied(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 5)
-	evts := Reduce(s, events.DealDamage{DefenderID: actorID, Amount: 10})
+	evts := s.Reduce(reduceCtx(s), events.DealDamage{DefenderID: actorID, Amount: 10})
 	if len(evts) != 1 {
 		t.Fatalf("want 1 ActorDied event, got %d", len(evts))
 	}
@@ -84,7 +84,7 @@ func TestReduceDealDamage_AlreadyDead_NoActorDied(t *testing.T) {
 	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 0, "maxHp": 10})
 	s.Actors[actorID] = actor
 
-	evts := Reduce(s, events.DealDamage{DefenderID: actorID, Amount: 5})
+	evts := s.Reduce(reduceCtx(s), events.DealDamage{DefenderID: actorID, Amount: 5})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events when actor was already dead, got %d", len(evts))
 	}
@@ -100,7 +100,7 @@ func TestReduceActorDied_AwardsXPToHostileRecipients(t *testing.T) {
 		[]types.GroupKey{types.GroupKeyGoblin},
 	)
 
-	evts := Reduce(s, events.ActorDied{ActorID: deadID})
+	evts := s.Reduce(reduceCtx(s), events.ActorDied{ActorID: deadID})
 	if len(evts) != 1 {
 		t.Fatalf("want 1 XpGained event, got %d", len(evts))
 	}
@@ -119,7 +119,7 @@ func TestReduceActorDied_AwardsXPToHostileRecipients(t *testing.T) {
 func TestReduceActorDied_NoLivingRecipients_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 20)
-	evts := Reduce(s, events.ActorDied{ActorID: actorID})
+	evts := s.Reduce(reduceCtx(s), events.ActorDied{ActorID: actorID})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events with no hostile recipients, got %d", len(evts))
 	}
@@ -128,7 +128,7 @@ func TestReduceActorDied_NoLivingRecipients_IsNoop(t *testing.T) {
 func TestReduceActorDied_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
 	s, _ := f.NewState(StateConfig{})
-	evts := Reduce(s, events.ActorDied{ActorID: 99})
+	evts := s.Reduce(reduceCtx(s), events.ActorDied{ActorID: 99})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))
 	}
@@ -138,7 +138,7 @@ func TestReduceActorDied_UnknownActor_IsNoop(t *testing.T) {
 func TestReduceHitPointsChanged_IsNoop(t *testing.T) {
 	actorID := types.ActorID(1)
 	s, _ := newActorInState(t, actorID, 20)
-	Reduce(s, events.HitPointsChanged{ActorID: actorID, Delta: -10, NewHP: 10})
+	s.Reduce(reduceCtx(s), events.HitPointsChanged{ActorID: actorID, Delta: -10, NewHP: 10})
 	a, _ := s.Actor(actorID)
 	if a.HP() != 20 {
 		t.Errorf("expected HP=20 (noop), got %d", a.HP())
