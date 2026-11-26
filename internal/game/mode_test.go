@@ -87,7 +87,7 @@ func TestAllEnemiesDead_False_WhenAlive(t *testing.T) {
 
 func TestAllEnemiesDead_True_WhenDead(t *testing.T) {
 	g, _, bobID := newModeGame(t)
-	g.Apply([]events.Event{events.DealDamage{DefenderID: bobID, Amount: 999}})
+	g.ApplyEvents(events.DealDamage{DefenderID: bobID, Amount: 999})
 	if !g.allEnemiesDead() {
 		t.Error("expected allEnemiesDead=true after killing enemy")
 	}
@@ -116,7 +116,7 @@ func TestAllCombatants_IncludesPlayerAndEnemy(t *testing.T) {
 
 func TestCheckTransition_ToExploration_WhenAllEnemiesDead(t *testing.T) {
 	g, playerID, bobID := newModeGame(t)
-	g.Apply([]events.Event{events.DealDamage{DefenderID: bobID, Amount: 999}})
+	g.ApplyEvents(events.DealDamage{DefenderID: bobID, Amount: 999})
 	g.checkTransition()
 	if g.mode != ExplorationMode {
 		t.Errorf("expected ExplorationMode after all enemies dead, got %v", g.mode)
@@ -162,7 +162,7 @@ func TestModeStart_StartsFirstActorsTurn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			g, aliceID, bobID := newModeGame(t)
 			for _, id := range []types.ActorID{aliceID, bobID} {
-				g.Apply([]events.Event{events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction}})
+				g.ApplyEvents(events.TurnBudgetSpent{ActorID: id, Cost: types.CostBonusAction})
 			}
 
 			order := tc.start(g, []types.ActorID{aliceID, bobID})

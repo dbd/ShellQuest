@@ -31,11 +31,9 @@ func TestRageScenario_ExplorationToCombat(t *testing.T) {
 			g, barbID, enemyID := newRageExplorationGame(t)
 			apply := func(i intent.Intent) {
 				t.Helper()
-				evts, err := g.Route(i)
-				if err != nil {
-					t.Fatalf("Route(%T): %v", i, err)
+				if _, err := g.Apply(g.sink, i); err != nil {
+					t.Fatalf("Apply(%T): %v", i, err)
 				}
-				g.Apply(evts)
 			}
 			barb := g.state.Actors[barbID]
 

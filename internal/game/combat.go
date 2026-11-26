@@ -29,7 +29,7 @@ func (g *Game) StartCombat(participants []types.ActorID) {
 		order: order,
 	}
 	if len(order) > 0 {
-		g.Apply([]events.Event{events.TurnStarted{ActorID: order[0], TurnNumber: 1}})
+		g.reduce(g.sink, events.TurnStarted{ActorID: order[0], TurnNumber: 1})
 	}
 }
 func (g *Game) EndCombat() {}

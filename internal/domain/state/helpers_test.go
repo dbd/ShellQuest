@@ -7,6 +7,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
+// reduceCtx is the ReduceCtx a test reduces s with: it traces to s.Sink.
+func reduceCtx(s *State) ReduceCtx { return ReduceCtx{Sink: s.Sink} }
+
 var testWeaponSpec = types.ItemTemplate{
 	Key:      "weapon.sword",
 	BaseName: "Sword",
