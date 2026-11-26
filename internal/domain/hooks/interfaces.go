@@ -85,6 +85,10 @@ type BeforeTarget interface {
 	BeforeTarget(ctx *TargetCtx) error
 }
 
+// Activatable is a feature an actor activates. CanActivate returns the
+// player-facing reason it can't be activated right now, or nil. It must be
+// side-effect-free: it runs whenever options are listed and again during
+// validation, so it never spends, rolls, prompts or changes feature state.
 type Activatable interface {
 	Feature
 	ActivationSpec(a types.ActorIdentity) ActivationSpec
@@ -108,9 +112,12 @@ type OnEvent interface {
 	OnEvent(ctx *EventCtx) []events.Event
 }
 
-// Reaction is a feature usable as a reaction. CanReact returns an error when
-// the feature's own condition isn't met; the caller checks the reactor's
-// reaction budget (rules.HasReaction) first, so CanReact never does.
+// Reaction is a feature usable as a reaction. Its spec declares the trigger
+// and any spell cost; rules.ReactionEligibility checks those first, so
+// CanReact returns an error only when the feature's own condition isn't met.
+// The error is shown to the player, so it reads as a reason. CanReact must be
+// side-effect-free: it runs while options are listed and again during
+// validation, so it never spends, rolls, prompts or changes feature state.
 type Reaction interface {
 	Feature
 	ReactionSpec() ReactionSpec

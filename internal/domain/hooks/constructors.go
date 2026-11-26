@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -41,6 +42,62 @@ func NewDamageCtxFromAttack(attackCtx *AttackCtx, baseDamage int) *DamageCtx {
 	ctx.Natural20 = attackCtx.Roll.Natural20
 	ctx.Tags = attackCtx.Tags
 	return ctx
+}
+
+// ReactionLookup finds the actors and positions a ReactionCtx is built from.
+type ReactionLookup interface {
+	Actor(id types.ActorID) (ReactionActor, bool)
+	PosOf(id types.ActorID) (types.Pos, bool)
+}
+
+// NewReactionCtx builds reactorID's view of ev. It returns false when ev opens
+// no reaction window for that reactor: the event maps to no trigger, the
+// reactor is the initiator, or an actor or position can't be found. It only
+// maps event fields; rules.Triggered decides whether a trigger matches.
+func NewReactionCtx(ev events.Event, reactorID types.ActorID, l ReactionLookup) (*ReactionCtx, bool) {
+	rctx := &ReactionCtx{Event: ev, ReactorActorID: reactorID}
+	switch e := ev.(type) {
+	case events.Move:
+		rctx.InitiatorActorID = e.TargetActorID
+		rctx.InitiatorFromPos = e.FromPos
+	case events.Attack:
+		rctx.InitiatorActorID = e.AttackerID
+	case events.DealDamage:
+		rctx.InitiatorActorID = e.AttackerID
+	default:
+		return nil, false
+	}
+	if rctx.InitiatorActorID == reactorID {
+		return nil, false
+	}
+	initiator, ok := l.Actor(rctx.InitiatorActorID)
+	if !ok {
+		return nil, false
+	}
+	rctx.Initiator = initiator
+	if rctx.ReactorPos, ok = l.PosOf(reactorID); !ok {
+		return nil, false
+	}
+	if rctx.InitiatorPos, ok = l.PosOf(rctx.InitiatorActorID); !ok {
+		return nil, false
+	}
+	return rctx, true
+}
+
+// NewActivationCtx builds the ActivationCtx for checking and running an
+// activation, with Turn filled from the actor's turn budget. It sets no RNG or
+// prompter: checking availability needs neither, and the resolver adds them
+// before Activate.
+func NewActivationCtx(actor Activator) *ActivationCtx {
+	budget := actor.TurnBudget()
+	return &ActivationCtx{
+		Actor: actor,
+		Turn: &TurnCtx{
+			Actor:        actor,
+			UsedAttack:   budget.AttacksUsed > 0,
+			UsedMovement: budget.MovementUsed > 0,
+		},
+	}
 }
 
 func NewTurnCtx(a TurnActor, turn int) *TurnCtx {

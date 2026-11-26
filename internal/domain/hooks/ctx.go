@@ -158,6 +158,14 @@ type ActivationActor interface {
 	EquippedArmor() items.Armor
 }
 
+// Activator is an ActivationActor on its turn, with the budget an
+// ActivationCtx's Turn is built from.
+type Activator interface {
+	ActivationActor
+	TurnActor
+	TurnBudget() types.TurnBudget
+}
+
 // ActivationCtx provides context for ability activation (read-only)
 type ActivationCtx struct {
 	Actor    ActivationActor
@@ -209,9 +217,11 @@ type ReactionActor interface {
 	HasEffect(types.EffectType) bool
 }
 
-// ReactionCtx provides context for reaction ability (read-only)
+// ReactionCtx is one reactor's view of the event that may open a reaction
+// window. Build it with NewReactionCtx; rules.Triggered decides whether a
+// reaction's trigger matches it.
 type ReactionCtx struct {
-	Trigger          types.ReactionTrigger
+	Event            events.Event
 	ReactorActorID   types.ActorID
 	InitiatorActorID types.ActorID
 	Initiator        ReactionActor
@@ -220,11 +230,15 @@ type ReactionCtx struct {
 	InitiatorFromPos types.Pos
 }
 
+// ReactionSpec declares a reaction: what triggers it and what it costs beyond
+// the reaction itself. Spell names the spell a reaction casts, so its slot can
+// be checked before it is offered; the cast resolver spends it.
 type ReactionSpec struct {
 	Trigger           types.ReactionTrigger
 	FeatureInstanceID types.FeatureInstanceID
 	Name              string
 	Description       string
+	Spell             types.SpellKey
 	Tags              types.Tags
 }
 

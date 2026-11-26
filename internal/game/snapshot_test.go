@@ -42,7 +42,7 @@ func TestSnapshot_CombatMode_ActorFields(t *testing.T) {
 }
 
 // newBarbarianGame creates a combat game with a single level 1 Barbarian.
-func newBarbarianGame(t *testing.T) (*game.Game, types.ActorID) {
+func newBarbarianGame(t *testing.T) (*game.Game, *state.State, types.ActorID) {
 	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
@@ -65,38 +65,42 @@ func newBarbarianGame(t *testing.T) (*game.Game, types.ActorID) {
 	}
 	g.AddController(a.ID(), controller.NewPlayer(a.ID(), nil))
 	g.StartCombat([]types.ActorID{a.ID()})
-	return g, a.ID()
+	return g, s, a.ID()
 }
 
-func activationNames(snap game.Snapshot, id types.ActorID) []string {
+// availableActivations returns the names of the actor's activation options
+// that can be chosen now.
+func availableActivations(s *state.State, id types.ActorID) []string {
 	var names []string
-	for _, f := range snap.Actors[id].ActivateableFeatures {
-		names = append(names, f.Name)
+	for _, o := range controller.ActivationOptions(controller.TurnCtx{ActorID: id, State: s}) {
+		if o.Available() {
+			names = append(names, o.Name)
+		}
 	}
 	return names
 }
 
-// TestSnapshot_OffersOnlyAvailableActivations: Rage and Extend Rage are never
-// offered together, and neither is offered once the Bonus Action is spent.
-func TestSnapshot_OffersOnlyAvailableActivations(t *testing.T) {
-	g, id := newBarbarianGame(t)
+// TestActivationOptions_RageLifecycle: Rage and Extend Rage are never both
+// available, and neither is once the Bonus Action is spent.
+func TestActivationOptions_RageLifecycle(t *testing.T) {
+	g, s, id := newBarbarianGame(t)
 	check := func(step string, wantRage, wantExtend bool) {
 		t.Helper()
-		names := activationNames(g.Snapshot(), id)
+		names := availableActivations(s, id)
 		if got := slices.Contains(names, "Rage"); got != wantRage {
-			t.Errorf("%s: Rage offered = %v, want %v (offered %v)", step, got, wantRage, names)
+			t.Errorf("%s: Rage available = %v, want %v (available %v)", step, got, wantRage, names)
 		}
 		if got := slices.Contains(names, "Extend Rage"); got != wantExtend {
-			t.Errorf("%s: Extend Rage offered = %v, want %v (offered %v)", step, got, wantExtend, names)
+			t.Errorf("%s: Extend Rage available = %v, want %v (available %v)", step, got, wantExtend, names)
 		}
 	}
 
 	check("before raging", true, false)
 
 	var rageID types.FeatureInstanceID
-	for _, f := range g.Snapshot().Actors[id].ActivateableFeatures {
-		if f.Name == "Rage" {
-			rageID = f.ID
+	for _, o := range controller.ActivationOptions(controller.TurnCtx{ActorID: id, State: s}) {
+		if o.Name == "Rage" {
+			rageID = o.ID
 		}
 	}
 	evts, err := g.Route(intent.IntentActivate{TargetActorID: id, FeatureInstanceID: rageID})

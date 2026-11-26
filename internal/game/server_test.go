@@ -9,7 +9,6 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
@@ -35,58 +34,6 @@ func combatIdx(g *Game, actorID types.ActorID) int {
 		}
 	}
 	return 0
-}
-
-// --- reactionCtxFor ---
-
-func TestReactionCtxFor_Attack(t *testing.T) {
-	ctx := reactionCtxFor(events.Attack{AttackerID: 1, DefenderID: 2})
-	if ctx == nil {
-		t.Fatal("expected non-nil ctx")
-	}
-	if ctx.Trigger != types.TriggerAfterAttack {
-		t.Errorf("expected TriggerAfterAttack, got %v", ctx.Trigger)
-	}
-	if ctx.InitiatorActorID != 1 || ctx.ReactorActorID != 2 {
-		t.Errorf("wrong actor IDs: initiator=%d reactor=%d", ctx.InitiatorActorID, ctx.ReactorActorID)
-	}
-}
-
-func TestReactionCtxFor_DealDamage(t *testing.T) {
-	ctx := reactionCtxFor(events.DealDamage{AttackerID: 3, DefenderID: 4})
-	if ctx == nil {
-		t.Fatal("expected non-nil ctx")
-	}
-	if ctx.Trigger != types.TriggerAfterDamage {
-		t.Errorf("expected TriggerAfterDamage, got %v", ctx.Trigger)
-	}
-	if ctx.InitiatorActorID != 3 || ctx.ReactorActorID != 4 {
-		t.Errorf("wrong actor IDs: initiator=%d reactor=%d", ctx.InitiatorActorID, ctx.ReactorActorID)
-	}
-}
-
-func TestReactionCtxFor_Move(t *testing.T) {
-	from := types.Pos{X: 2, Y: 1}
-	ctx := reactionCtxFor(events.Move{TargetActorID: 5, FromPos: from})
-	if ctx == nil {
-		t.Fatal("expected non-nil ctx")
-	}
-	if ctx.Trigger != types.TriggerAfterMove {
-		t.Errorf("expected TriggerAfterMove, got %v", ctx.Trigger)
-	}
-	if ctx.InitiatorActorID != 5 {
-		t.Errorf("expected InitiatorActorID=5, got %d", ctx.InitiatorActorID)
-	}
-	if ctx.InitiatorFromPos != from {
-		t.Errorf("expected FromPos=%v, got %v", from, ctx.InitiatorFromPos)
-	}
-}
-
-func TestReactionCtxFor_Other(t *testing.T) {
-	ctx := reactionCtxFor(events.TurnEnded{})
-	if ctx != nil {
-		t.Errorf("expected nil ctx for TurnEnded, got %+v", ctx)
-	}
 }
 
 // --- Run ---
@@ -282,25 +229,6 @@ func TestProcessEvents_TurnEnded(t *testing.T) {
 	defer close(cmds)
 	if err := s.processEvents([]events.Event{events.TurnEnded{ActorID: aliceID}}); err != nil {
 		t.Fatalf("processEvents(TurnEnded): %v", err)
-	}
-}
-
-// --- collectReactions ---
-
-func TestCollectReactions_NoReactionHooks(t *testing.T) {
-	g, _, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterAttack,
-		InitiatorActorID: types.ActorID(999),
-	}
-	result, err := s.collectReactions(rctx)
-	if err != nil {
-		t.Fatalf("collectReactions: %v", err)
-	}
-	if len(result) != 0 {
-		t.Errorf("expected 0 reactions with no hooks, got %d", len(result))
 	}
 }
 
@@ -510,60 +438,6 @@ func TestProcessEvents_WithReactionCtx(t *testing.T) {
 	}
 }
 
-// --- collectReactions with actors present ---
-
-// TestCollectReactions_FullLoop exercises the inner loop body (actor/position lookups,
-// hook check) with Alice as initiator so Bob is evaluated as reactor candidate.
-// Neither actor has reaction hooks registered so available remains empty.
-func TestCollectReactions_FullLoop(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: aliceID,
-	}
-	result, err := s.collectReactions(rctx)
-	if err != nil {
-		t.Fatalf("collectReactions: %v", err)
-	}
-	if len(result) != 0 {
-		t.Errorf("expected 0 reactions, got %d", len(result))
-	}
-}
-
-// TestCollectReactions_PlayerReacts exercises the player-controller branch of
-// collectReactions. Bob moves away from Alice (from adjacent), so Alice's OA
-// triggers. Alice declines via InvalidFeatureInstanceID.
-func TestCollectReactions_PlayerReacts(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	// Move Bob to (2,3) so after the event, ipos=(2,3) is non-adjacent to Alice(1,1).
-	// FromPos=(2,1) is adjacent to Alice(1,1), triggering OA eligibility.
-	if err := g.state.World.PlaceActor(bobID, types.Pos{X: 2, Y: 1}); err != nil {
-		t.Fatalf("setup PlaceActor Bob: %v", err)
-	}
-	s, cmds, evts := newTestServer(g)
-	defer close(cmds)
-	s.events = evts
-	s.snapshot()
-	// Preload Alice's reaction intent: declining (zero FeatureInstanceID = invalid).
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentReact{
-		ReactorActorID:   aliceID,
-		InitiatorActorID: bobID,
-	}
-	// Move event: Bob moves FROM (2,1) [adjacent to Alice] TO (2,3) [not adjacent].
-	// This triggers Alice's OA check (she's a PlayerController).
-	evts2 := []events.Event{events.Move{
-		TargetActorID: bobID,
-		TargetPos:     types.Pos{X: 2, Y: 3},
-		FromPos:       types.Pos{X: 2, Y: 1},
-	}}
-	if err := s.processEvents(evts2); err != nil {
-		t.Fatalf("processEvents(Move→player OA): %v", err)
-	}
-}
-
 // TestSaveDeferredPastPendingReaction requests a save while Alice's OA prompt is
 // pending. A reaction wait is not an action boundary, so the save must stay
 // queued until the reaction resolves and the turn loop reaches a boundary.
@@ -603,7 +477,7 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 		t.Fatal("saved while the reaction was pending")
 	}
 
-	s.playerInputs[aliceID] <- intent.IntentReact{ReactorActorID: aliceID, InitiatorActorID: bobID}
+	s.playerInputs[aliceID] <- intent.IntentReact{ReactorActorID: aliceID}
 	select {
 	case err := <-done:
 		if err != nil {
@@ -619,129 +493,6 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 	s.handleSaves()
 	if !fileExists(path) {
 		t.Error("expected save at the next boundary")
-	}
-}
-
-func TestCollectReactions_ExplorationMode(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	g.StartExploration([]types.ActorID{aliceID})
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: types.ActorID(999),
-	}
-	result, err := s.collectReactions(rctx)
-	if err != nil {
-		t.Fatalf("collectReactions exploration: %v", err)
-	}
-	if len(result) != 0 {
-		t.Errorf("expected 0 reactions, got %d", len(result))
-	}
-}
-
-// TestCollectReactions_ReactorMissingFromState covers the continue at line 126:
-// actor is in combat.order but not in state.Actors.
-func TestCollectReactions_ReactorMissingFromState(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	fakeID := types.ActorID(9999)
-	g.combat.order = append(g.combat.order, fakeID)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterAttack,
-		InitiatorActorID: aliceID,
-	}
-	if _, err := s.collectReactions(rctx); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestCollectReactions_ReactorMissingFromWorld covers the continue at line 130:
-// actor is in state.Actors but not in world.
-func TestCollectReactions_ReactorMissingFromWorld(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	delete(g.state.World.ActorPos, bobID)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterAttack,
-		InitiatorActorID: aliceID,
-	}
-	if _, err := s.collectReactions(rctx); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestCollectReactions_InitiatorMissingFromState covers the continue at line 138:
-// initiator is in world but not in state.Actors.
-func TestCollectReactions_InitiatorMissingFromState(t *testing.T) {
-	g, aliceID, _ := newModeGame(t)
-	delete(g.state.Actors, aliceID)
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: aliceID,
-	}
-	if _, err := s.collectReactions(rctx); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestCollectReactions_NoController covers lines 200-201: reactor has eligible hooks
-// but its controller entry is absent so ri stays nil and is skipped.
-func TestCollectReactions_NoController(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	delete(g.controllers, aliceID) // Alice is eligible reactor but has no controller
-	s, cmds, _ := newTestServer(g)
-	defer close(cmds)
-	// Bob (initiator) moved FROM (2,1) adjacent to Alice (1,1) TO current pos (3,3)
-	// non-adjacent — Alice's OA is eligible, but she has no controller.
-	rctx := &hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterMove,
-		InitiatorActorID: bobID,
-		InitiatorFromPos: types.Pos{X: 2, Y: 1},
-	}
-	if _, err := s.collectReactions(rctx); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestCollectReactions_PlayerAcceptsReaction covers lines 185-188: the player
-// accepts the OA with a valid FeatureInstanceID so the intent is forwarded to Route.
-func TestCollectReactions_PlayerAcceptsReaction(t *testing.T) {
-	g, aliceID, bobID := newModeGame(t)
-	// Place Bob adjacent to Alice so FromPos qualifies.
-	if err := g.state.World.PlaceActor(bobID, types.Pos{X: 2, Y: 1}); err != nil {
-		t.Fatalf("setup PlaceActor: %v", err)
-	}
-	s, cmds, evts := newTestServer(g)
-	defer close(cmds)
-	s.events = evts
-	s.snapshot()
-
-	oaHooks := hooks.Of[hooks.Reaction](g.state.Actors[aliceID].Hooks())
-	if len(oaHooks) == 0 {
-		t.Fatal("Alice has no reaction hooks")
-	}
-	oaID := oaHooks[0].ID()
-
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentReact{
-		ReactorActorID:    aliceID,
-		FeatureInstanceID: oaID,
-		Trigger:           types.TriggerAfterMove,
-	}
-
-	// Bob moves FROM (2,1) [adjacent to Alice (1,1)] TO (2,3) [non-adjacent].
-	evtList := []events.Event{events.Move{
-		TargetActorID: bobID,
-		TargetPos:     types.Pos{X: 2, Y: 3},
-		FromPos:       types.Pos{X: 2, Y: 1},
-	}}
-	if err := s.processEvents(evtList); err != nil {
-		t.Fatalf("processEvents: %v", err)
 	}
 }
 

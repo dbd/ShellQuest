@@ -196,7 +196,7 @@ func (m Model) View() tea.View {
 
 	if m.frame != nil && m.frame.ReactionPending {
 		var items []list.Item
-		for _, o := range m.frame.ReactionOptions {
+		for _, o := range client.FeatureItems(m.frame.ReactionOptions) {
 			items = append(items, o)
 		}
 		m.rctx.reactionsList.SetItems(items)

@@ -69,11 +69,7 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if len(caf.ActivatableFeatures) == 0 {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no features available", nil))
 		} else {
-			var opts []client.FeatureItem
-			for _, f := range caf.ActivatableFeatures {
-				opts = append(opts, client.FeatureItem{FeatureSnapshot: f})
-			}
-			m.frame.FeatureOptions = opts
+			m.frame.FeatureOptions = client.FeatureItems(caf.ActivatableFeatures)
 			m.frame.FeatureSelectPending = true
 		}
 	case ".":

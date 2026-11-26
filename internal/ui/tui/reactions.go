@@ -4,18 +4,22 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
-		if sel, ok := m.rctx.reactionsList.SelectedItem().(game.ReactionOption); ok {
+		if sel, ok := m.rctx.reactionsList.SelectedItem().(client.FeatureItem); ok {
+			if !sel.Available() {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent(sel.Name+": "+sel.Unavailable, nil))
+				return m, nil
+			}
 			m.sink.Emit(&trace.EventRaw{Name: "sending intent",
-				Fields: map[string]any{"featureID": sel.FeatureInstanceID}})
-			err := m.cl.React(sel.FeatureInstanceID)
+				Fields: map[string]any{"featureID": sel.ID}})
+			err := m.cl.React(sel.ID)
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to react", err))
 			}

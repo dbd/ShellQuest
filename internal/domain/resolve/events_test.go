@@ -10,15 +10,15 @@ import (
 )
 
 func TestNewReactedEvent(t *testing.T) {
-	e := NewReactedEvent(1, 2, types.TriggerAfterMove)
+	e := NewReactedEvent(1, 2, types.TriggerLeavesReach)
 	if e.Initiator != 1 {
 		t.Errorf("Initiator: expected 1, got %d", e.Initiator)
 	}
 	if e.Reactor != 2 {
 		t.Errorf("Reactor: expected 2, got %d", e.Reactor)
 	}
-	if e.Trigger != types.TriggerAfterMove {
-		t.Errorf("Trigger: expected TriggerAfterMove, got %v", e.Trigger)
+	if e.Trigger != types.TriggerLeavesReach {
+		t.Errorf("Trigger: expected TriggerLeavesReach, got %v", e.Trigger)
 	}
 	if e.Kind() != "Reacted Event" {
 		t.Errorf("Kind: expected 'Reacted Event', got %q", e.Kind())

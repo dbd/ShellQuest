@@ -12,6 +12,10 @@ func handleFeatureSelectInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
 		if sel, ok := m.rctx.featureList.SelectedItem().(client.FeatureItem); ok {
+			if !sel.Available() {
+				m.frame.Log = append(m.frame.Log, trace.ErrorEvent(sel.Name+": "+sel.Unavailable, nil))
+				return m, nil
+			}
 			err := m.cl.Activate(sel.ID)
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to activate feature", err))

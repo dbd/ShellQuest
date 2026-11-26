@@ -380,7 +380,6 @@ func TestSpellAttackBonus(t *testing.T) {
 	}
 }
 
-
 func TestCanTarget(t *testing.T) {
 	aID := types.ActorID(1)
 	tID := types.ActorID(2)

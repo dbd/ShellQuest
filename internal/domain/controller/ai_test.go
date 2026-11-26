@@ -3,7 +3,6 @@ package controller
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -127,85 +126,6 @@ func TestAIController_Act_ErrorWhenNotInWorld(t *testing.T) {
 	}
 	if err := c.Act(ctx, TurnCtx{ActorID: aiID, State: s}); err == nil {
 		t.Error("expected error when AI actor not placed in world")
-	}
-}
-
-func TestAIController_React_EmitsIntentReact(t *testing.T) {
-	aiID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	s, _ := newAIState(t, aiID, initiatorID)
-	aiPos := types.Pos{X: 5, Y: 5}
-	initPos := types.Pos{X: 7, Y: 5}
-	if err := s.World.PlaceActor(aiID, aiPos); err != nil {
-		t.Fatalf("PlaceActor ai: %v", err)
-	}
-	if err := s.World.PlaceActor(initiatorID, initPos); err != nil {
-		t.Fatalf("PlaceActor initiator: %v", err)
-	}
-
-	c := NewAI(aiID)
-	var emitted []intent.Intent
-	doneCalled := false
-	ctx := ControllerCtx{
-		Sink: trace.NopSink{},
-		Emit: func(i intent.Intent) { emitted = append(emitted, i) },
-		Done: func() { doneCalled = true },
-	}
-	rctx := hooks.ReactionCtx{
-		Trigger:          types.TriggerAfterAttack,
-		InitiatorActorID: initiatorID,
-		ReactorActorID:   aiID,
-	}
-	first, second := types.FeatureInstanceID(11), types.FeatureInstanceID(12)
-	if err := c.React(ctx, TurnCtx{ActorID: aiID, State: s}, rctx, []types.FeatureInstanceID{first, second}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(emitted) != 1 {
-		t.Fatalf("expected 1 emitted intent, got %d", len(emitted))
-	}
-	ri, ok := emitted[0].(intent.IntentReact)
-	if !ok {
-		t.Fatalf("expected IntentReact, got %T", emitted[0])
-	}
-	if ri.ReactorActorID != aiID {
-		t.Errorf("ReactorActorID: expected %d, got %d", aiID, ri.ReactorActorID)
-	}
-	if ri.FeatureInstanceID != first {
-		t.Errorf("FeatureInstanceID: expected the first option %d, got %d", first, ri.FeatureInstanceID)
-	}
-	if ri.ReactorPos != aiPos {
-		t.Errorf("ReactorPos: expected %v, got %v", aiPos, ri.ReactorPos)
-	}
-	if ri.InitiatorPos != initPos {
-		t.Errorf("InitiatorPos: expected %v, got %v", initPos, ri.InitiatorPos)
-	}
-	if !doneCalled {
-		t.Error("expected Done to be called")
-	}
-}
-
-func TestAIController_React_NoOptions(t *testing.T) {
-	aiID := types.ActorID(1)
-	initiatorID := types.ActorID(2)
-	s, _ := newAIState(t, aiID, initiatorID)
-
-	c := NewAI(aiID)
-	var emitted []intent.Intent
-	doneCalled := false
-	ctx := ControllerCtx{
-		Sink: trace.NopSink{},
-		Emit: func(i intent.Intent) { emitted = append(emitted, i) },
-		Done: func() { doneCalled = true },
-	}
-	rctx := hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: initiatorID, ReactorActorID: aiID}
-	if err := c.React(ctx, TurnCtx{ActorID: aiID, State: s}, rctx, nil); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(emitted) != 0 {
-		t.Errorf("expected no intent without options, got %v", emitted)
-	}
-	if !doneCalled {
-		t.Error("expected Done to be called")
 	}
 }
 

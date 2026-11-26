@@ -4,9 +4,7 @@ import (
 	"maps"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
-	"github.com/dbd/ShellQuest/internal/domain/resolve"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -22,24 +20,23 @@ type Snapshot struct {
 }
 
 type ActorSnapshot struct {
-	ID                   types.ActorID
-	Name                 string
-	HP                   int
-	MaxHP                int
-	XP                   int
-	Dead                 bool
-	Weapon               WeaponSnapshot
-	Armor                ArmorSnapshot
-	Groups               []types.GroupKey
-	PreparedSpells       []types.PreparedSpellEntry
-	Effects              []types.Effect
-	TurnBudget           types.TurnBudget
-	SpellSlots           [10]int
-	ActivateableFeatures []FeatureSnapshot
-	Classes              []ClassSnapshot
-	Inventory            []InventoryItem
-	Stats                types.Stats
-	Species              types.SpeciesKey
+	ID             types.ActorID
+	Name           string
+	HP             int
+	MaxHP          int
+	XP             int
+	Dead           bool
+	Weapon         WeaponSnapshot
+	Armor          ArmorSnapshot
+	Groups         []types.GroupKey
+	PreparedSpells []types.PreparedSpellEntry
+	Effects        []types.Effect
+	TurnBudget     types.TurnBudget
+	SpellSlots     [10]int
+	Classes        []ClassSnapshot
+	Inventory      []InventoryItem
+	Stats          types.Stats
+	Species        types.SpeciesKey
 }
 
 type InventoryItem struct {
@@ -62,13 +59,6 @@ type WeaponSnapshot struct {
 type ArmorSnapshot struct {
 	Name string
 	AC   int
-}
-
-type FeatureSnapshot struct {
-	ID          types.FeatureInstanceID
-	Name        string
-	Key         types.FeatureKey
-	Description string
 }
 
 type ClassSnapshot struct {
@@ -167,13 +157,6 @@ func (g *Game) Snapshot() Snapshot {
 				Level: cp.Level,
 			}
 			as.Classes = append(as.Classes, cs)
-		}
-		for _, f := range hooks.Of[hooks.Activatable](a.Hooks()) {
-			if resolve.CanActivate(a, f) != nil {
-				continue
-			}
-			spec := f.ActivationSpec(a)
-			as.ActivateableFeatures = append(as.ActivateableFeatures, FeatureSnapshot{ID: f.ID(), Description: spec.Description, Name: spec.Name})
 		}
 		mas[a.ID()] = as
 	}

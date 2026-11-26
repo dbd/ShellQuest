@@ -3,6 +3,7 @@ package client
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -167,11 +168,11 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	opts := []game.ReactionOption{{Name: "Opportunity Attack"}}
+	opts := []types.FeatureOption{{Name: "Opportunity Attack"}}
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
+		ActorID:         playerID,
 		ReactionOptions: opts,
-		Trigger:         types.TriggerAfterMove,
 	}
 	frame := c.Next()
 
@@ -181,8 +182,80 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 	if len(frame.ReactionOptions) != 1 {
 		t.Errorf("ReactionOptions: expected 1, got %d", len(frame.ReactionOptions))
 	}
-	if frame.ReactionTrigger != types.TriggerAfterMove {
-		t.Errorf("ReactionTrigger: expected TriggerAfterMove, got %v", frame.ReactionTrigger)
+	if frame.ReactionActorID != playerID {
+		t.Errorf("ReactionActorID: expected %d, got %d", playerID, frame.ReactionActorID)
+	}
+}
+
+// TestReact_SendsForTheReactor: with two player actors, a reaction prompt for
+// the one whose turn it isn't is answered for that actor.
+func TestReact_SendsForTheReactor(t *testing.T) {
+	current, reactor := types.ActorID(1), types.ActorID(2)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{current, reactor}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	featID := types.NewFeatureInstanceID()
+	evts <- game.EventReaction{
+		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(current, reactor)},
+		ActorID:         reactor,
+		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
+	}
+	c.SetFrame(c.Next())
+	if err := c.React(featID); err != nil {
+		t.Fatalf("React: %v", err)
+	}
+	cmd, ok := (<-cmds).(game.CommandIntent)
+	if !ok {
+		t.Fatal("expected a CommandIntent")
+	}
+	ri, ok := cmd.Intent.(intent.IntentReact)
+	if cmd.ActorID != reactor || !ok || ri.ReactorActorID != reactor || ri.FeatureInstanceID != featID {
+		t.Errorf("want the reaction sent for actor %d, got %+v", reactor, cmd)
+	}
+}
+
+// TestNext_EventActions_PerActor: activation options are kept per actor,
+// replaced by each push for that actor, and survive the next snapshot.
+func TestNext_EventActions_PerActor(t *testing.T) {
+	current, other := types.ActorID(1), types.ActorID(2)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{current, other}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
+	c.SetFrame(c.Next())
+	push := func(id types.ActorID, names ...string) {
+		var opts []types.FeatureOption
+		for _, n := range names {
+			opts = append(opts, types.FeatureOption{Name: n})
+		}
+		evts <- game.EventActions{ActorID: id, Options: opts}
+		c.SetFrame(c.Next())
+	}
+	names := func(opts []types.FeatureOption) []string {
+		var out []string
+		for _, o := range opts {
+			out = append(out, o.Name)
+		}
+		return out
+	}
+
+	push(current, "Rage")
+	push(other, "Second Wind")
+	push(current, "Extend Rage")
+
+	if got := names(c.CurrentActorFrame().ActivatableFeatures); len(got) != 1 || got[0] != "Extend Rage" {
+		t.Errorf("current actor: want only the latest list [Extend Rage], got %v", got)
+	}
+	if got := names(c.frame.ActorMap[other].ActivatableFeatures); len(got) != 1 || got[0] != "Second Wind" {
+		t.Errorf("other actor: want [Second Wind], got %v", got)
+	}
+
+	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
+	c.SetFrame(c.Next())
+	if got := names(c.CurrentActorFrame().ActivatableFeatures); len(got) != 1 || got[0] != "Extend Rage" {
+		t.Errorf("after a snapshot: want the options kept, got %v", got)
 	}
 }
 
@@ -382,8 +455,8 @@ func TestReact_ClearsFlags(t *testing.T) {
 	featID := types.NewFeatureInstanceID()
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
-		ReactionOptions: []game.ReactionOption{{FeatureInstanceID: featID, Name: "OA"}},
-		Trigger:         types.TriggerAfterMove,
+		ActorID:         playerID,
+		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
 	}
 	frame := c.Next()
 	c.SetFrame(frame)

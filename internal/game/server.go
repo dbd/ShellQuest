@@ -7,9 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/savedata"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -61,6 +59,13 @@ func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 			s.playerInputs[actorID] = ch
 			id := actorID
 			pc.PromptFunc = func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) }
+			pc.ActionsFunc = func(opts []types.FeatureOption) {
+				s.events <- EventActions{ActorID: id, Options: opts}
+			}
+			pc.ReactionFunc = func(opts []types.FeatureOption) {
+				s.snapshot()
+				s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ActorID: id, ReactionOptions: opts}
+			}
 		}
 	}
 	return s
@@ -98,103 +103,26 @@ func (s *Server) processEvents(evts []events.Event) error {
 		ev := stack[0]
 		stack = stack[1:]
 		s.game.Apply([]events.Event{ev})
-		if rctx := reactionCtxFor(ev); rctx != nil {
-			reactions, err := s.collectReactions(rctx)
-			if err != nil {
-				return err
-			}
-			stack = append(reactions, stack...)
-		}
+		stack = append(s.offerReactions(ev), stack...)
 	}
 	return nil
 }
 
-func reactionCtxFor(ev events.Event) *hooks.ReactionCtx {
-	switch e := ev.(type) {
-	case events.Attack:
-		return &hooks.ReactionCtx{Trigger: types.TriggerAfterAttack, InitiatorActorID: e.AttackerID, ReactorActorID: e.DefenderID}
-	case events.DealDamage:
-		return &hooks.ReactionCtx{Trigger: types.TriggerAfterDamage, InitiatorActorID: e.AttackerID, ReactorActorID: e.DefenderID}
-	case events.Move:
-		return &hooks.ReactionCtx{Trigger: types.TriggerAfterMove, InitiatorActorID: e.TargetActorID, InitiatorFromPos: e.FromPos}
-	}
-	return nil
-}
-
-func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, error) {
+// offerReactions offers an applied event to every controller in turn order
+// and routes the reactions they choose. The controllers decide whether the
+// event opens a window for their actor; the server only pins the reactor and
+// the event on what comes back, and drops anything that isn't a reaction.
+func (s *Server) offerReactions(ev events.Event) []events.Event {
 	var result []events.Event
 	order := s.game.combat.order
 	if s.game.mode == ExplorationMode {
 		order = s.game.exploration.order
 	}
 	for _, actorID := range order {
-		if rctx.InitiatorActorID == actorID {
-			continue
-		}
-		actor, ok := s.game.state.Actors[actorID]
-		if !ok {
-			continue
-		}
-		if !rules.HasReaction(actor) {
-			continue
-		}
-		rpos, ok := s.game.state.World.ActorPos[actorID]
-		if !ok {
-			continue
-		}
-		ipos, ok := s.game.state.World.ActorPos[rctx.InitiatorActorID]
-		if !ok {
-			continue
-		}
-		initiator, ok := s.game.state.Actors[rctx.InitiatorActorID]
-		if !ok {
-			continue
-		}
-		actx := *rctx
-		actx.ReactorActorID = actorID
-		actx.Initiator = initiator
-		actx.ReactorPos = rpos
-		actx.InitiatorPos = ipos
-
-		var available []ReactionOption
-		var optionIDs []types.FeatureInstanceID
-		for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
-			spec := h.ReactionSpec()
-			if spec.Trigger != rctx.Trigger {
-				continue
-			}
-			if err := h.CanReact(&actx); err != nil {
-				continue
-			}
-			available = append(available, ReactionOption{
-				FeatureInstanceID: spec.FeatureInstanceID,
-				Name:              spec.Name,
-				Desc:              spec.Description,
-			})
-			optionIDs = append(optionIDs, spec.FeatureInstanceID)
-		}
-		if len(available) == 0 {
-			continue
-		}
 		ctrl := s.game.controllers[actorID]
 		if ctrl == nil {
 			continue
 		}
-		tctx := s.game.turnCtxs[actorID]
-
-		if ctrl.IsPlayer() {
-			s.snapshot()
-			s.game.sink.Emit(&trace.EventRaw{
-				Name: "sending event reaction",
-				Fields: map[string]any{
-					"InitiatorActorID": rctx.InitiatorActorID,
-					"CurrentActorID":   s.game.CurrentActor(),
-					"OrderActorID":     actorID,
-				},
-			})
-			s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ReactionOptions: available, Trigger: rctx.Trigger}
-		}
-
 		var ri intent.Intent
 		cctx := controller.ControllerCtx{
 			Sink:       s.game.sink,
@@ -202,31 +130,26 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 			Done:       func() {},
 			NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
 		}
-		if err := ctrl.React(cctx, tctx, actx, optionIDs); err != nil {
+		if err := ctrl.React(cctx, s.game.turnCtxs[actorID], ev); err != nil {
+			s.game.sink.Emit(trace.ErrorEvent("react failed", err))
 			continue
 		}
-		if ri != nil {
-			s.game.sink.Emit(&trace.EventRaw{Name: fmt.Sprintf("%d reacted: %s", actorID, ri.Name())})
-		}
-
-		if ctrl.IsPlayer() {
-			i, ok := ri.(intent.IntentReact)
-			if !ok || i.FeatureInstanceID == types.InvalidFeatureInstanceID {
-				continue
-			}
-			i.ReactorActorID = actorID
-			i.InitiatorActorID = rctx.InitiatorActorID
-			i.InitiatorFromPos = rctx.InitiatorFromPos
-			i.Trigger = rctx.Trigger
-			ri = i
-		}
-
 		if ri == nil {
 			continue
 		}
-		evts, err := s.game.Route(ri)
+		react, ok := ri.(intent.IntentReact)
+		if !ok {
+			s.game.sink.Emit(NewRouteError(fmt.Errorf("%s sent while waiting for a reaction", ri.Name())))
+			continue
+		}
+		if react.FeatureInstanceID == types.InvalidFeatureInstanceID {
+			continue
+		}
+		react.ReactorActorID = actorID
+		react.Event = ev
+		evts, err := s.game.Route(react)
 		s.game.sink.Emit(&trace.EventRaw{
-			Name: fmt.Sprintf("%d reacted: %s", actorID, ri.Name()),
+			Name: fmt.Sprintf("%d reacted: %s", actorID, react.Name()),
 			Fields: map[string]any{
 				"events": evts,
 				"err":    err,
@@ -237,7 +160,17 @@ func (s *Server) collectReactions(rctx *hooks.ReactionCtx) ([]events.Event, erro
 		}
 		result = append(result, evts...)
 	}
-	return result, nil
+	return result
+}
+
+// isReaction reports whether a controller sent a reaction while the server was
+// waiting for an action; it is rejected there.
+func (s *Server) isReaction(i intent.Intent) bool {
+	if _, ok := i.(intent.IntentReact); ok {
+		s.game.sink.Emit(NewRouteError(fmt.Errorf("reaction sent outside a reaction window")))
+		return true
+	}
+	return false
 }
 
 func (s *Server) runCombatTurn(ctx ServerCtx) error {
@@ -259,6 +192,9 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 		}
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
+		}
+		if s.isReaction(emitted) {
+			continue
 		}
 		emitted = endTurnFor(actor, emitted)
 		s.game.sink.Emit(&trace.EventRaw{
@@ -312,6 +248,9 @@ func (s *Server) runExplorationTurn(ctx ServerCtx) error {
 		}
 		if err := ctrl.Act(cctx, tctx); err != nil {
 			return err
+		}
+		if s.isReaction(emitted) {
+			continue
 		}
 		emitted = endTurnFor(actor, emitted)
 		s.game.sink.Emit(&trace.EventRaw{

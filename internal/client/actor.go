@@ -20,7 +20,7 @@ type ActorFrame struct {
 	Effects             []types.Effect
 	Budget              types.TurnBudget
 	SpellSlots          [10]int
-	ActivatableFeatures []game.FeatureSnapshot
+	ActivatableFeatures []types.FeatureOption
 	Classes             []game.ClassSnapshot
 	Inventory           []game.InventoryItem
 	Stats               types.Stats
