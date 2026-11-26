@@ -12,30 +12,47 @@ import (
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
 
-// stubReaction is a local test-only implementation of hooks.Reaction.
+// stubReaction is a local test-only implementation of hooks.Reaction. It
+// reacts to TriggerAfterMove unless spec says otherwise.
 type stubReaction struct {
 	testutil.StubFeature
-	spec   hooks.ReactionSpec
-	result hooks.ReactionResult
-	err    error
+	spec    hooks.ReactionSpec
+	canErr  error
+	result  hooks.ReactionResult
+	err     error
+	reacted bool
 }
 
 func (s *stubReaction) ReactionSpec() hooks.ReactionSpec { return s.spec }
+func (s *stubReaction) CanReact(_ *hooks.ReactionCtx) error {
+	return s.canErr
+}
 func (s *stubReaction) React(_ *hooks.ReactionCtx) (hooks.ReactionResult, error) {
+	s.reacted = true
 	return s.result, s.err
 }
 
 func newStubReaction(key types.FeatureKey) *stubReaction {
-	return &stubReaction{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: key}}
+	id := types.NewFeatureInstanceID()
+	return &stubReaction{
+		StubFeature: testutil.StubFeature{FeatureID: id, FeatureKey: key},
+		spec:        hooks.ReactionSpec{FeatureInstanceID: id, Name: string(key), Trigger: types.TriggerAfterMove},
+	}
 }
 
 // reactState places a reactor (with optional extra features) and an initiator.
-// Both are real actors, so the reactor also has Opportunity Attack; stubs
-// dispatch before it. A nil pos leaves that actor out of the world.
+// Both are real actors, so the reactor also has Opportunity Attack. A nil pos
+// leaves that actor out of the world.
 func reactState(t *testing.T, reactorPos, initiatorPos *types.Pos, feats ...*stubReaction) (*state.State, Ctx, types.ActorID, types.ActorID) {
 	t.Helper()
+	return reactStateWith(t, dummies.Actor(), reactorPos, initiatorPos, feats...)
+}
+
+// reactStateWith is reactState with the reactor built from b.
+func reactStateWith(t *testing.T, b *dummies.ActorBuilder, reactorPos, initiatorPos *types.Pos, feats ...*stubReaction) (*state.State, Ctx, types.ActorID, types.ActorID) {
+	t.Helper()
 	fac, s := newTestState(t)
-	b := dummies.Actor().HP(20).Stats(types.Stats{Str: 10, Dex: 10})
+	b = b.HP(20).Stats(types.Stats{Str: 10, Dex: 10})
 	for _, f := range feats {
 		b.Feature(f)
 	}
@@ -72,6 +89,38 @@ var (
 	oaInitiatorPos = pos(3, 1)
 	oaFromPos      = types.Pos{X: 2, Y: 1}
 )
+
+// oaIntent is the reactor's Opportunity Attack against the initiator's move
+// out of reach.
+func oaIntent(t *testing.T, s *state.State, reactorID, initiatorID types.ActorID) intent.IntentReact {
+	t.Helper()
+	return intent.IntentReact{
+		ReactorActorID:    reactorID,
+		InitiatorActorID:  initiatorID,
+		Trigger:           types.TriggerAfterMove,
+		InitiatorFromPos:  oaFromPos,
+		FeatureInstanceID: featureID(t, s.Actors[reactorID], types.FeatureOpportunityAttack),
+	}
+}
+
+// stubIntent selects stub as the reactor's reaction to the initiator's move.
+func stubIntent(stub *stubReaction, reactorID, initiatorID types.ActorID) intent.IntentReact {
+	return intent.IntentReact{
+		ReactorActorID:    reactorID,
+		InitiatorActorID:  initiatorID,
+		Trigger:           types.TriggerAfterMove,
+		InitiatorFromPos:  oaFromPos,
+		FeatureInstanceID: stub.ID(),
+	}
+}
+
+func disengage(t *testing.T, s *state.State, id types.ActorID) {
+	t.Helper()
+	applyEvents(s, []events.Event{events.ApplyEffect{TargetID: id, EffectType: types.EffectDisengaged, Duration: types.DurationIndefinite}})
+	if !s.Actors[id].HasEffect(types.EffectDisengaged) {
+		t.Fatalf("actor %d: Disengaged was not applied", id)
+	}
+}
 
 func TestResolveReactIntent_ReactorNotFound(t *testing.T) {
 	_, s := newTestState(t)
@@ -118,36 +167,26 @@ func TestResolveReactIntent_InitiatorPosNotFound(t *testing.T) {
 	}
 }
 
-// TestResolveReactIntent_NoReactionApplies verifies a move that stays in reach
-// produces no events: the reactor's Opportunity Attack can't react.
-func TestResolveReactIntent_NoReactionApplies(t *testing.T) {
-	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1))
-
-	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: types.Pos{X: 2, Y: 2},
+func TestResolveReactIntent_UnknownFeature(t *testing.T) {
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	_, err := ResolveReactIntent(ctx, intent.IntentReact{
+		ReactorActorID:    reactorID,
+		InitiatorActorID:  initiatorID,
+		Trigger:           types.TriggerAfterMove,
+		InitiatorFromPos:  oaFromPos,
+		FeatureInstanceID: types.NewFeatureInstanceID(),
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(evts) != 0 {
-		t.Errorf("expected 0 events, got %d: %v", len(evts), evts)
+	if err == nil {
+		t.Error("expected error when the selected feature isn't the reactor's")
 	}
 }
 
 // TestResolveReactIntent_OpportunityAttack verifies the reactor's real
 // Opportunity Attack fires when the initiator leaves its reach.
 func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
-	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
 
-	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: oaFromPos,
-	})
+	evts, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -170,34 +209,112 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 	}
 }
 
-func TestResolveReactIntent_HookReturnsError(t *testing.T) {
-	stub := newStubReaction("test.react.error")
-	stub.err = errHook
-	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), stub)
+// TestResolveReactIntent_OpportunityAttack_StaysInReach verifies a move that
+// stays in reach is rejected: Opportunity Attack's CanReact refuses.
+func TestResolveReactIntent_OpportunityAttack_StaysInReach(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1))
+	i := oaIntent(t, s, reactorID, initiatorID)
+	i.InitiatorFromPos = types.Pos{X: 2, Y: 2}
 
-	_, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterMove,
-	})
-	wantHookErr(t, err)
+	if _, err := ResolveReactIntent(ctx, i); err == nil {
+		t.Error("expected error when the mover stays in reach")
+	}
 }
 
-func TestResolveReactIntent_CannotReact_Skips(t *testing.T) {
-	// Hook doesn't cancel, but TriggerAfterAttack → CanReact returns false.
-	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), newStubReaction("test.react.cannot"))
+func TestResolveReactIntent_DisengagedMover_NoOpportunityAttack(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	disengage(t, s, initiatorID)
 
-	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterAttack, // CanReact always false for this trigger
-	})
+	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
+		t.Error("expected error when the mover is disengaged")
+	}
+}
+
+func TestResolveReactIntent_DisengagedReactor_StillAttacks(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	disengage(t, s, reactorID)
+
+	evts, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(evts) != 0 {
-		t.Errorf("expected 0 events when CanReact=false, got %d", len(evts))
+	var attacked bool
+	for _, e := range evts {
+		if _, ok := e.(events.Attack); ok {
+			attacked = true
+		}
 	}
+	if !attacked {
+		t.Errorf("want an Attack from a disengaged reactor, got %v", evts)
+	}
+}
+
+func TestResolveReactIntent_ReactionUsed_Rejected(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactStateWith(t,
+		dummies.Actor().Budget(types.TurnBudget{ReactionUsed: true}),
+		oaReactorPos, oaInitiatorPos)
+
+	if _, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID)); err == nil {
+		t.Error("expected error when the reactor has used their reaction")
+	}
+}
+
+func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
+	stub := newStubReaction("test.react.trigger")
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
+	i := stubIntent(stub, reactorID, initiatorID)
+	i.Trigger = types.TriggerAfterAttack
+
+	if _, err := ResolveReactIntent(ctx, i); err == nil {
+		t.Error("expected error when the reaction doesn't answer this trigger")
+	}
+	if stub.reacted {
+		t.Error("a mismatched reaction must not run")
+	}
+}
+
+func TestResolveReactIntent_CanReactRefuses_Rejected(t *testing.T) {
+	stub := newStubReaction("test.react.refuse")
+	stub.canErr = errHook
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
+
+	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	wantHookErr(t, err)
+	if stub.reacted {
+		t.Error("a refused reaction must not run")
+	}
+}
+
+// TestResolveReactIntent_OnlySelectedRuns verifies only the selected reaction
+// runs: neither the other stub nor the reactor's Opportunity Attack fires.
+func TestResolveReactIntent_OnlySelectedRuns(t *testing.T) {
+	selected := newStubReaction("test.react.selected")
+	other := newStubReaction("test.react.other")
+	other.err = errHook
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, selected, other)
+
+	evts, err := ResolveReactIntent(ctx, stubIntent(selected, reactorID, initiatorID))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !selected.reacted {
+		t.Error("the selected reaction did not run")
+	}
+	if other.reacted {
+		t.Error("an unselected reaction ran")
+	}
+	if len(evts) != 0 {
+		t.Errorf("want no events from a reaction with an empty result, got %v", evts)
+	}
+}
+
+func TestResolveReactIntent_HookReturnsError(t *testing.T) {
+	stub := newStubReaction("test.react.error")
+	stub.err = errHook
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
+
+	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
+	wantHookErr(t, err)
 }
 
 func TestResolveReactIntent_Negate(t *testing.T) {
@@ -205,12 +322,7 @@ func TestResolveReactIntent_Negate(t *testing.T) {
 	stub.result = hooks.ReactionResult{Negate: true, NegateReason: "shield"}
 	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
 
-	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: oaFromPos,
-	})
+	evts, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -226,18 +338,12 @@ func TestResolveReactIntent_Negate(t *testing.T) {
 }
 
 // TestResolveReactIntent_HookCancels verifies a cancelling hook adds nothing.
-// The move stays in reach, so Opportunity Attack doesn't fire either.
 func TestResolveReactIntent_HookCancels(t *testing.T) {
 	stub := newStubReaction("test.react.cancel")
 	stub.result = hooks.ReactionResult{Cancel: true}
-	_, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1), stub)
+	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
 
-	evts, err := ResolveReactIntent(ctx, intent.IntentReact{
-		ReactorActorID:   reactorID,
-		InitiatorActorID: initiatorID,
-		Trigger:          types.TriggerAfterMove,
-		InitiatorFromPos: types.Pos{X: 2, Y: 2},
-	})
+	evts, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

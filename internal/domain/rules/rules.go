@@ -8,7 +8,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 var (
@@ -62,12 +61,6 @@ type Factioner interface {
 	Groups() []faction.Group
 }
 
-type Reactor interface {
-	TurnBudget() types.TurnBudget
-	HasEffect(e types.EffectType) bool
-	HasAnyEffect(e []types.EffectType) bool
-}
-
 type Targeter interface {
 	IsDead() bool
 	ID() types.ActorID
@@ -78,16 +71,6 @@ type Caster interface {
 	TurnActor
 	SpellSlotsRemaining() [10]int
 	TurnBudget() types.TurnBudget
-}
-
-type ReactionCtx struct {
-	Trigger          types.ReactionTrigger
-	InitiatorPos     types.Pos
-	InitiatorFromPos types.Pos
-	ReactorPos       types.Pos
-	Range            types.DistanceFeet
-	RequiresLOS      bool
-	Sink             trace.Sink
 }
 
 type ArmorClassCtx struct {
@@ -116,25 +99,6 @@ func AC(actor Equipper, actx ArmorClassCtx) int {
 	ac := base
 	ac += actor.Stats().Modifier(types.Dexterity)
 	return ac
-}
-
-func CanReact(attacker, reactor Reactor, ctx ReactionCtx) bool {
-	switch ctx.Trigger {
-	case types.TriggerAfterMove:
-		if reactor.HasEffect(types.EffectDisengaged) {
-			if ctx.Sink != nil {
-				ctx.Sink.Emit(&trace.EventRaw{Name: "reacter is disengaged"})
-			}
-			return false
-		}
-		if ctx.InitiatorFromPos.IsAdjacent8(ctx.ReactorPos) && !ctx.InitiatorPos.IsAdjacent8(ctx.ReactorPos) {
-			if ctx.Sink != nil {
-				ctx.Sink.Emit(&trace.EventRaw{Name: "initiator is moving away"})
-			}
-			return HasReaction(reactor)
-		}
-	}
-	return false
 }
 
 func AttackBonus(actor Stater, tags types.Tags, proficient bool) int {

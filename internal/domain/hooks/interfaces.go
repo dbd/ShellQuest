@@ -108,9 +108,13 @@ type OnEvent interface {
 	OnEvent(ctx *EventCtx) []events.Event
 }
 
+// Reaction is a feature usable as a reaction. CanReact returns an error when
+// the feature's own condition isn't met; the caller checks the reactor's
+// reaction budget (rules.HasReaction) first, so CanReact never does.
 type Reaction interface {
 	Feature
 	ReactionSpec() ReactionSpec
+	CanReact(ctx *ReactionCtx) error
 	React(ctx *ReactionCtx) (ReactionResult, error)
 }
 

@@ -40,18 +40,23 @@ func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 	return nil
 }
 
-func (c AIController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error {
+// React takes the first offered reaction. With no options it emits nothing.
+func (c AIController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx, options []types.FeatureInstanceID) error {
+	defer ctx.Done()
+	if len(options) == 0 {
+		return nil
+	}
 	rpos := turn.State.World.ActorPos[c.actorID]
 	ipos := turn.State.World.ActorPos[rctx.InitiatorActorID]
 	ctx.Emit(intent.IntentReact{
-		ReactorActorID:   c.actorID,
-		InitiatorActorID: rctx.InitiatorActorID,
-		ReactorPos:       rpos,
-		InitiatorPos:     ipos,
-		InitiatorFromPos: rctx.InitiatorFromPos,
-		Trigger:          rctx.Trigger,
+		ReactorActorID:    c.actorID,
+		InitiatorActorID:  rctx.InitiatorActorID,
+		ReactorPos:        rpos,
+		InitiatorPos:      ipos,
+		InitiatorFromPos:  rctx.InitiatorFromPos,
+		Trigger:           rctx.Trigger,
+		FeatureInstanceID: options[0],
 	})
-	ctx.Done()
 	return nil
 }
 

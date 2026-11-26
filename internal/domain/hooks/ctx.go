@@ -203,11 +203,20 @@ type ActivationResult struct {
 	CancelReason string
 }
 
+// ReactionActor is the actor whose action triggered a reaction.
+type ReactionActor interface {
+	types.ActorIdentity
+	HasEffect(types.EffectType) bool
+}
+
 // ReactionCtx provides context for reaction ability (read-only)
 type ReactionCtx struct {
 	Trigger          types.ReactionTrigger
 	ReactorActorID   types.ActorID
 	InitiatorActorID types.ActorID
+	Initiator        ReactionActor
+	ReactorPos       types.Pos
+	InitiatorPos     types.Pos
 	InitiatorFromPos types.Pos
 }
 

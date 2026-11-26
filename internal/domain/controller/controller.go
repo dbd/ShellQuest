@@ -12,7 +12,7 @@ import (
 type Controller interface {
 	ID() types.ActorID
 	Act(ctx ControllerCtx, turn TurnCtx) error
-	React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error
+	React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx, options []types.FeatureInstanceID) error
 	Prompt(prompt *types.PromptCtx)
 	IsPlayer() bool
 }

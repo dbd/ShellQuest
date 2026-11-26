@@ -32,7 +32,7 @@ func (c PlayerController) Act(ctx ControllerCtx, turn TurnCtx) error {
 	return nil
 }
 
-func (c PlayerController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx) error {
+func (c PlayerController) React(ctx ControllerCtx, turn TurnCtx, rctx hooks.ReactionCtx, options []types.FeatureInstanceID) error {
 	i := ctx.NextIntent()
 	ctx.Emit(i)
 	ctx.Done()

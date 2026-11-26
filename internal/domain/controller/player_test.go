@@ -91,7 +91,7 @@ func TestPlayerController_React_EmitsSingleIntent(t *testing.T) {
 		Done:       func() { doneCalled = true },
 		NextIntent: func() intent.Intent { return react },
 	}
-	if err := c.React(ctx, TurnCtx{}, hooks.ReactionCtx{}); err != nil {
+	if err := c.React(ctx, TurnCtx{}, hooks.ReactionCtx{}, nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(emitted) != 1 {
