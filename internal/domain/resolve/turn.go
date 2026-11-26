@@ -10,6 +10,15 @@ import (
 	"github.com/dbd/ShellQuest/internal/utils"
 )
 
+// ResolveStartTurnIntent starts the actor's turn. Start-of-turn hooks, such as
+// a death save or ongoing damage, belong here: they will return the work they
+// need resolved as intents in Next, so it is rolled in its own operation.
+func ResolveStartTurnIntent(ctx Ctx, i intent.IntentStartTurn) (Result, error) {
+	return Result{Events: []events.Event{
+		events.TurnStarted{ActorID: i.ActorID, TurnNumber: i.TurnNumber},
+	}}, nil
+}
+
 func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) (Result, error) {
 	var err error
 	actor, ok := ctx.TurnEnderLookup(i.TargetActorID)
