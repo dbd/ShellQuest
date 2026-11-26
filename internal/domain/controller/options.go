@@ -1,0 +1,94 @@
+package controller
+
+import (
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/state"
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
+
+// ActivationOptions lists every activatable the turn's actor has, each marked
+// with the reason it can't be activated right now, if any. Nothing is hidden:
+// a player sees what they have and why it isn't usable.
+func ActivationOptions(turn TurnCtx) []types.FeatureOption {
+	actor := turnActor(turn)
+	if actor == nil {
+		return nil
+	}
+	var opts []types.FeatureOption
+	for _, a := range hooks.Of[hooks.Activatable](actor.Hooks()) {
+		spec := a.ActivationSpec(actor)
+		opt := types.FeatureOption{ID: a.ID(), Name: spec.Name, Description: spec.Description}
+		if err := rules.ActivationEligibility(actor, a); err != nil {
+			opt.Unavailable = err.Error()
+		}
+		opts = append(opts, opt)
+	}
+	return opts
+}
+
+// ReactionOptions lists the turn's actor's reactions to ev. A reaction whose
+// trigger doesn't match ev for this actor is left out; the rest are marked
+// with the reason they can't be used, if any. It returns nil when ev opens no
+// window for the actor.
+func ReactionOptions(turn TurnCtx, ev events.Event) []types.FeatureOption {
+	actor := turnActor(turn)
+	if actor == nil {
+		return nil
+	}
+	rctx, ok := hooks.NewReactionCtx(ev, actor.ID(), stateLookup{turn.State})
+	if !ok {
+		return nil
+	}
+	var opts []types.FeatureOption
+	for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
+		triggered, err := rules.ReactionEligibility(actor, h, rctx)
+		if !triggered {
+			continue
+		}
+		spec := h.ReactionSpec()
+		opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description}
+		if err != nil {
+			opt.Unavailable = err.Error()
+		}
+		opts = append(opts, opt)
+	}
+	return opts
+}
+
+// FirstAvailable returns the first option that can be chosen.
+func FirstAvailable(opts []types.FeatureOption) (types.FeatureOption, bool) {
+	for _, o := range opts {
+		if o.Available() {
+			return o, true
+		}
+	}
+	return types.FeatureOption{}, false
+}
+
+func turnActor(turn TurnCtx) *state.Actor {
+	if turn.State == nil {
+		return nil
+	}
+	return turn.State.Actors[turn.ActorID]
+}
+
+// stateLookup adapts a State to hooks.ReactionLookup.
+type stateLookup struct{ s *state.State }
+
+func (l stateLookup) Actor(id types.ActorID) (hooks.ReactionActor, bool) {
+	a, ok := l.s.Actors[id]
+	if !ok || a == nil {
+		return nil, false
+	}
+	return a, true
+}
+
+func (l stateLookup) PosOf(id types.ActorID) (types.Pos, bool) {
+	if l.s.World == nil {
+		return types.Pos{}, false
+	}
+	p, ok := l.s.World.ActorPos[id]
+	return p, ok
+}
