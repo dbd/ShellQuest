@@ -356,6 +356,72 @@ func TestApply_ReducerFollowUpsBeforeWindow(t *testing.T) {
 	}
 }
 
+// TestAdvanceTurn_StartsTurnAsOperation: the next actor's turn starts as its
+// own operation, which resets their budget and offers TurnStarted to every
+// actor.
+func TestAdvanceTurn_StartsTurnAsOperation(t *testing.T) {
+	sc := newOpScene(t, nil, nil, 20)
+	sc.g.ApplyEvents(events.TurnBudgetSpent{ActorID: sc.mo, Cost: types.CostBonusAction})
+	var offered []types.ActorID
+	sc.g.react = func(_ trace.Sink, actorID types.ActorID, ev events.Event) (intent.Intent, bool) {
+		if ts, ok := ev.(events.TurnStarted); ok && ts.ActorID == sc.mo {
+			offered = append(offered, actorID)
+		}
+		return nil, false
+	}
+	sc.g.capture.Reset()
+
+	if err := sc.g.AdvanceTurn(); err != nil {
+		t.Fatalf("AdvanceTurn: %v", err)
+	}
+
+	if sc.g.CurrentActor() != sc.mo {
+		t.Fatalf("current actor = %d, want Mo %d", sc.g.CurrentActor(), sc.mo)
+	}
+	wantSpans(t, operationSpans(sc.g.capture), []string{"IntentStartTurn"})
+	if sc.g.state.Actors[sc.mo].TurnBudget().BonusActionUsed {
+		t.Error("want Mo's budget reset when his turn starts")
+	}
+	if len(offered) != 3 {
+		t.Errorf("want TurnStarted offered to all 3 actors, got %v", offered)
+	}
+}
+
+// TestStartCombat_StartsFirstTurnAsOperation: the first combat turn starts
+// through Apply like any other.
+func TestStartCombat_StartsFirstTurnAsOperation(t *testing.T) {
+	sc := newOpScene(t, nil, nil, 20)
+	sc.g.capture.Reset()
+
+	sc.g.StartCombat([]types.ActorID{sc.rhea, sc.mo, sc.cy})
+
+	wantSpans(t, operationSpans(sc.g.capture), []string{"IntentStartTurn"})
+}
+
+// TestRunCombatTurn_StartTurnFromController_Dropped: only game starts turns.
+// Rhea sends a start of her own turn mid-turn; it is dropped, so the budget
+// she spent stays spent.
+func TestRunCombatTurn_StartTurnFromController_Dropped(t *testing.T) {
+	sc := newOpScene(t, nil, nil, 20)
+	sc.g.controllers[sc.rhea] = controller.NewPlayer(sc.rhea, nil)
+	sc.g.ApplyEvents(events.TurnBudgetSpent{ActorID: sc.rhea, Cost: types.CostBonusAction})
+	s, _, evts := newTestServer(sc.g)
+	s.events = evts
+	s.playerInputs[sc.rhea] = make(chan intent.Intent, 2)
+	s.playerInputs[sc.rhea] <- intent.IntentStartTurn{ActorID: sc.rhea, TurnNumber: 1}
+	s.playerInputs[sc.rhea] <- intent.IntentEndTurn{TargetActorID: sc.rhea}
+
+	if err := s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn: %v", err)
+	}
+	if !sc.g.state.Actors[sc.rhea].TurnBudget().BonusActionUsed {
+		t.Error("a controller's IntentStartTurn was applied: Rhea's budget was reset")
+	}
+	if sc.g.CurrentActor() != sc.mo {
+		t.Errorf("want the turn ended by the end-turn intent that followed, current actor %d", sc.g.CurrentActor())
+	}
+}
+
 // TestApply_ReactionUsedInNestedWindow_NotOfferedAgain runs real AI
 // controllers. Mo attacks Rhea; Rhea answers the Attack with a counter-attack
 // that spends her reaction. When the damage's window opens later in the same

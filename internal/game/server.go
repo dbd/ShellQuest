@@ -139,11 +139,16 @@ func (s *Server) beginTurn(actor types.ActorID) (trace.Sink, func(map[string]any
 	return s.game.sink.BeginSpan(&trace.EventRaw{Name: "turn", Fields: map[string]any{"actor": actor}})
 }
 
-// isReaction reports whether a controller sent a reaction while the server was
-// waiting for an action; it is rejected there.
-func (s *Server) isReaction(i intent.Intent) bool {
-	if _, ok := i.(intent.IntentReact); ok {
+// rejectedFromAct reports whether a controller sent an intent it may not send
+// as an action: a reaction outside a reaction window, or a turn start, which
+// only game's sequencer sends. Step 5's controller boundary replaces this.
+func (s *Server) rejectedFromAct(i intent.Intent) bool {
+	switch i.(type) {
+	case intent.IntentReact:
 		s.game.sink.Emit(NewRouteError(fmt.Errorf("reaction sent outside a reaction window")))
+		return true
+	case intent.IntentStartTurn:
+		s.game.sink.Emit(NewRouteError(fmt.Errorf("a turn can only be started by the game")))
 		return true
 	}
 	return false
@@ -188,7 +193,7 @@ func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.Ac
 	if err := ctrl.Act(cctx, s.game.turnCtxs[actor]); err != nil {
 		return nil, err
 	}
-	if s.isReaction(emitted) {
+	if s.rejectedFromAct(emitted) {
 		return nil, nil
 	}
 	emitted = endTurnFor(actor, emitted)

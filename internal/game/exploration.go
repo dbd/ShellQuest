@@ -1,9 +1,9 @@
 package game
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 // ExplorationState is a stub for non-combat mode.
@@ -13,7 +13,7 @@ type ExplorationState struct {
 }
 
 // StartExploration sets the exploration order and starts the first actor's
-// turn with TurnStarted, like any other turn.
+// turn, like any other turn.
 func (g *Game) StartExploration(participants []types.ActorID) {
 	var actors []roll.InitiativeRoller
 	for _, id := range participants {
@@ -26,7 +26,9 @@ func (g *Game) StartExploration(participants []types.ActorID) {
 		order: order,
 	}
 	if len(order) > 0 {
-		g.reduce(g.sink, events.TurnStarted{ActorID: order[0]})
+		if err := g.startTurn(0); err != nil {
+			g.sink.Emit(trace.ErrorEvent("failed to start the first exploration turn", err))
+		}
 	}
 }
 func (g *Game) EndExploration() {}

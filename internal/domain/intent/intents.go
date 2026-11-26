@@ -6,6 +6,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
+// Intent is an instruction to the domain. It may come from a controller, a
+// resolver's follow-ups or game's turn sequencing; which intents a controller
+// may send is decided at the controller boundary.
 type Intent interface {
 	Name() string
 }
@@ -131,6 +134,15 @@ type IntentEndTurn struct {
 }
 
 func (IntentEndTurn) Name() string { return "IntentEndTurn" }
+
+// IntentStartTurn starts an actor's turn. game's sequencer sends it when the
+// turn order advances; a controller never does.
+type IntentStartTurn struct {
+	ActorID    types.ActorID
+	TurnNumber int
+}
+
+func (IntentStartTurn) Name() string { return "IntentStartTurn" }
 
 type IntentPromptResponse struct {
 	Prompt types.PromptCtx
