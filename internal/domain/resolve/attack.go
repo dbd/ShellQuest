@@ -10,26 +10,23 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, error) {
-	var evts []events.Event
+func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) (Result, error) {
 	// PHASE 1: Basic setup
 	// 1. Lookup actors
 	attacker, ok := ctx.CombatantLookup(intent.AttackerID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
+		return Result{}, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
 	if !rules.HasAction(attacker) || !rules.HasAttack(attacker) {
-		return evts, fmt.Errorf("out of actions/attacks")
+		return Result{}, fmt.Errorf("out of actions/attacks")
 	}
 	defender, ok := ctx.CombatantLookup(intent.DefenderID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
+		return Result{}, fmt.Errorf("failed to lookup attacker: %d", intent.AttackerID)
 	}
 
-	// 2. Start a span for all the log messages
-	span, end := ctx.Sink.BeginSpan(NewAttackEvent(attacker.ID(), defender.ID()))
-	ctx.Sink = span
-	defer end(nil)
+	// 2. Log the attack inside the operation's span
+	ctx.Sink.Emit(NewAttackEvent(attacker.ID(), defender.ID()))
 
 	// 3. Create hooks.AttackCtx
 	// 6: Check cost
@@ -41,21 +38,20 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	}
 
 	// 7: Base events
-	evts = []events.Event{
+	evts := []events.Event{
 		events.Targeted{SourceActorID: intent.AttackerID, TargetActorID: intent.DefenderID},
 		events.Attack{AttackerID: intent.AttackerID, DefenderID: intent.DefenderID},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: cost},
 		events.TurnBudgetSpent{ActorID: intent.AttackerID, Cost: types.CostAttack},
 	}
-	// actx := hooks.NewAttackCtx(attacker, defender, ctx.RNG)
 	actx, hit, err := rollAttack(ctx, attacker, defender, types.RollTypeAttack, nil)
 	if err != nil {
-		return evts, err
+		return Result{}, err
 	}
 
 	// PHASE 3: The hit
 	if !hit {
-		return evts, nil
+		return Result{Events: evts}, nil
 	}
 	// 1. Create the damage context using the attack context
 	dctx := hooks.NewDamageCtxFromAttack(actx, intent.BaseDamage)
@@ -63,6 +59,8 @@ func ResolveAttackIntent(ctx Ctx, intent intent.IntentAttack) ([]events.Event, e
 	dctx.Tags.Add(types.AttackWeapon)
 
 	dmgEvents, err := rollDamage(ctx, attacker, defender, dctx)
-
-	return append(evts, dmgEvents...), err
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Events: append(evts, dmgEvents...)}, nil
 }

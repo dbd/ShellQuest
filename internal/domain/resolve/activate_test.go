@@ -39,10 +39,10 @@ func TestResolveActivateIntent_Rage(t *testing.T) {
 	_, actor, ctx := activateWith(t, dummies.Actor().Class(types.ClassBarbarian, 1))
 	rageID := featureID(t, actor, types.FeatureRage)
 
-	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	evts, err := eventsOf(ResolveActivateIntent(ctx, intent.IntentActivate{
 		TargetActorID:     actor.ID(),
 		FeatureInstanceID: rageID,
-	})
+	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -100,10 +100,10 @@ func TestResolveActivateIntent_RecklessAttack(t *testing.T) {
 				Class(types.ClassBarbarian, 2).
 				Budget(types.TurnBudget{AttacksUsed: d.attacksUsed}))
 
-			evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+			evts, err := eventsOf(ResolveActivateIntent(ctx, intent.IntentActivate{
 				TargetActorID:     actor.ID(),
 				FeatureInstanceID: featureID(t, actor, types.FeatureRecklessAttack),
-			})
+			}))
 			if d.wantErr {
 				if err == nil {
 					t.Fatalf("want error, got events %v", evts)
@@ -133,10 +133,10 @@ func TestResolveActivateIntent_Rage_NoUses(t *testing.T) {
 		Class(types.ClassBarbarian, 1).
 		ResourceUsed(types.ClassBarbarian, types.ResourceRage, uses))
 
-	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	evts, err := eventsOf(ResolveActivateIntent(ctx, intent.IntentActivate{
 		TargetActorID:     actor.ID(),
 		FeatureInstanceID: featureID(t, actor, types.FeatureRage),
-	})
+	}))
 	if err == nil {
 		t.Fatalf("expected error when no uses remain, got events %v", evts)
 	}
@@ -250,10 +250,10 @@ func TestResolveActivateIntent_LevelUp(t *testing.T) {
 	fac, s := newTestState(t)
 	addActor(t, fac, s, dummies.Actor().ID(actorID).HP(20).Feature(stub), types.Pos{X: 1, Y: 1})
 
-	evts, err := ResolveActivateIntent(stateCtx(s, testutil.FixedRNGVal{Val: 5}), intent.IntentActivate{
+	evts, err := eventsOf(ResolveActivateIntent(stateCtx(s, testutil.FixedRNGVal{Val: 5}), intent.IntentActivate{
 		TargetActorID:     actorID,
 		FeatureInstanceID: stub.ID(),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -385,10 +385,10 @@ func TestResolveActivateIntent_ExtendRage_NoBonusAction(t *testing.T) {
 	s, actor, ctx := rageThenNextTurn(t)
 	applyEvents(s, []events.Event{events.TurnBudgetSpent{ActorID: actor.ID(), Cost: types.CostBonusAction}})
 
-	evts, err := ResolveActivateIntent(ctx, intent.IntentActivate{
+	evts, err := eventsOf(ResolveActivateIntent(ctx, intent.IntentActivate{
 		TargetActorID:     actor.ID(),
 		FeatureInstanceID: featureID(t, actor, types.FeatureRaging),
-	})
+	}))
 	if err == nil {
 		t.Fatalf("expected error with the Bonus Action spent, got events %v", evts)
 	}

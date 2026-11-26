@@ -8,17 +8,16 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func ResolveMoveIntent(ctx Ctx, i intent.IntentMove) ([]events.Event, error) {
-	evts := []events.Event{
-		events.TurnBudgetSpent{ActorID: i.TargetActorID, Cost: types.CostMovement, Distance: types.DistanceTiles(1)},
-	}
+func ResolveMoveIntent(ctx Ctx, i intent.IntentMove) (Result, error) {
 	pos, ok := ctx.World.PosOf(i.TargetActorID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup mover in the world: %d", i.TargetActorID)
+		return Result{}, fmt.Errorf("failed to lookup mover in the world: %d", i.TargetActorID)
 	}
 	if ok := i.TargetPos.IsAdjacent8(pos); !ok {
-		return nil, fmt.Errorf("actor is trying to move to a non adjacent tile")
+		return Result{}, fmt.Errorf("actor is trying to move to a non adjacent tile")
 	}
-	evts = append(evts, events.Move{TargetActorID: i.TargetActorID, TargetPos: i.TargetPos, FromPos: pos})
-	return evts, nil
+	return Result{Events: []events.Event{
+		events.TurnBudgetSpent{ActorID: i.TargetActorID, Cost: types.CostMovement, Distance: types.DistanceTiles(1)},
+		events.Move{TargetActorID: i.TargetActorID, TargetPos: i.TargetPos, FromPos: pos},
+	}}, nil
 }

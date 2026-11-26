@@ -12,23 +12,23 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, error) {
+func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) (Result, error) {
 	var evts []events.Event
 	if ctx.ActivatorLookup == nil {
-		return nil, fmt.Errorf("ctx is missing ActivatorLookup")
+		return Result{}, fmt.Errorf("ctx is missing ActivatorLookup")
 	}
 	actor, ok := ctx.ActivatorLookup(i.TargetActorID)
 	if !ok {
-		return nil, fmt.Errorf("actor %d not found", i.TargetActorID)
+		return Result{}, fmt.Errorf("actor %d not found", i.TargetActorID)
 	}
 
 	feat, activatable, err := findActivatable(actor, i.FeatureInstanceID)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 
 	if err := rules.ActivationEligibility(actor, activatable); err != nil {
-		return nil, fmt.Errorf("cannot activate: %w", err)
+		return Result{}, fmt.Errorf("cannot activate: %w", err)
 	}
 
 	actx := hooks.NewActivationCtx(actor)
@@ -39,10 +39,10 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 
 	result, err := activatable.Activate(actx)
 	if err != nil {
-		return nil, fmt.Errorf("activation failed: %w", err)
+		return Result{}, fmt.Errorf("activation failed: %w", err)
 	}
 	if result.Cancel {
-		return nil, fmt.Errorf("activation cancelled: %s", result.CancelReason)
+		return Result{}, fmt.Errorf("activation cancelled: %s", result.CancelReason)
 	}
 
 	if result.Cost > 0 {
@@ -78,7 +78,7 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 	for _, lu := range result.LevelUpIntents {
 		spec, ok := registry.GlobalRegistry.Classes.Get(lu.ClassKey)
 		if !ok {
-			return nil, fmt.Errorf("unknown class key: %s", lu.ClassKey)
+			return Result{}, fmt.Errorf("unknown class key: %s", lu.ClassKey)
 		}
 		roll := spec.HitDie.Roll(ctx.RNG)
 		hpGain := roll + actor.Stats().Modifier(types.Constitution)
@@ -97,10 +97,9 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) ([]events.Event, er
 			TargetID:         actor.ID(),
 			SpawnedFeatureID: feat.ID(),
 		})
-
 	}
 
-	return evts, nil
+	return Result{Events: evts}, nil
 }
 
 func findActivatable(activator Activator, id types.FeatureInstanceID) (feature.Feature, hooks.Activatable, error) {

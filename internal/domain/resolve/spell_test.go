@@ -190,7 +190,7 @@ func pushEvent(t *testing.T, evts []events.Event) events.Push {
 func TestResolveCastIntent_AttackHit(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestResolveCastIntent_AttackHit(t *testing.T) {
 func TestResolveCastIntent_AttackMiss(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 1}, wizard(1, types.SpellFireBolt), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -299,7 +299,7 @@ func TestResolveCastIntent_OutOfActions(t *testing.T) {
 func TestResolveCastIntent_MultiTarget(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack), 2)
 
-	evts, err := ResolveCastIntent(ctx, multiCastIntent(caster, targets, testSpellAttack, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, multiCastIntent(caster, targets, testSpellAttack, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestResolveCastIntent_MultiTarget(t *testing.T) {
 func TestResolveCastIntent_DirectDamage(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 4}, wizard(1, testSpellDirect), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellDirect, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellDirect, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -352,7 +352,7 @@ func TestResolveCastIntent_CantripScaling(t *testing.T) {
 	// FixedRNGVal{20}: natural 20 hits, base D10 = 20, scaling D10 = 20 → total 40.
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(5, types.SpellFireBolt), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -369,7 +369,7 @@ func TestResolveCastIntent_SpellLevelScaling(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20},
 		wizard(3, testSpellLevelScaled).SpellSlots([10]int{1: 4, 2: 2}), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellLevelScaled, 2))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellLevelScaled, 2)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -384,7 +384,7 @@ func TestResolveCastIntent_SpellLevelScaling(t *testing.T) {
 func TestResolveCastIntent_StubHandlers(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 10}, wizard(1, testSpellEffect), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellEffect, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellEffect, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -445,7 +445,7 @@ func TestResolveCastIntent_SaveSuccess_Half(t *testing.T) {
 	// Val=20: D20=20 ≥ DC 13 → saved; D4=20 → base=20, halved=10
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellSave), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSave, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSave, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -468,7 +468,7 @@ func TestResolveCastIntent_SaveSuccess_Half(t *testing.T) {
 func TestResolveCastIntent_SaveSuccess_Zero(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellSaveZero), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSaveZero, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSaveZero, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -483,7 +483,7 @@ func TestResolveCastIntent_SaveSuccess_Zero(t *testing.T) {
 func TestResolveCastIntent_SavingThrowEvent(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 1}, wizard(1, testSpellSave), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSave, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellSave, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -525,13 +525,13 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 		wizard(1, testSpellSaveAOE), types.Pos{X: 0, Y: 0},
 		types.Pos{X: 5, Y: 5}, types.Pos{X: 5, Y: 6})
 
-	evts, err := ResolveCastIntent(ctx, intent.IntentCast{
+	evts, err := eventsOf(ResolveCastIntent(ctx, intent.IntentCast{
 		CasterID:  caster.ID(),
 		SpellKey:  testSpellSaveAOE,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
 		Pos:       types.Pos{X: 5, Y: 5},
-	})
+	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -556,7 +556,7 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 func fireBoltDamage(t *testing.T, level int) int {
 	t.Helper()
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(level, types.SpellFireBolt), 1)
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -581,7 +581,7 @@ func TestFireBolt_Level17Scales(t *testing.T) {
 func TestMagicMissile_AlwaysHits(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 4}, wizard(1, types.SpellMagicMissile), 3)
 
-	evts, err := ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -603,7 +603,7 @@ func TestMagicMissile_DartDamage(t *testing.T) {
 	// FixedRNG{4}: D4 = 4, +1 = 5 force per dart.
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 4}, wizard(1, types.SpellMagicMissile), 3)
 
-	evts, err := ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -626,7 +626,7 @@ func TestMagicMissile_UpcastLevel2(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 4},
 		wizard(3, types.SpellMagicMissile).SpellSlots([10]int{1: 4, 2: 2}), 4)
 
-	evts, err := ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 2))
+	evts, err := eventsOf(ResolveCastIntent(ctx, multiCastIntent(caster, targets, types.SpellMagicMissile, 2)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -665,7 +665,7 @@ func TestResolveCastIntent_PushOnFail(t *testing.T) {
 	// Val=1: CON save total = 1 + 0 = 1 < DC 13 → fail → full push 2 tiles
 	_, ctx, caster, _ := thunderwaveState(t, testutil.FixedRNGVal{Val: 1}, types.Pos{X: 6, Y: 5})
 
-	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(caster))
+	evts, err := eventsOf(ResolveCastIntent(ctx, thunderwaveIntent(caster)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -685,7 +685,7 @@ func TestResolveCastIntent_NoPushOnSave(t *testing.T) {
 	// Val=20: CON save total = 20 + 0 = 20 ≥ DC 13 → success; HalfMove=false → dist=0
 	_, ctx, caster, _ := thunderwaveState(t, testutil.FixedRNGVal{Val: 20}, types.Pos{X: 6, Y: 5})
 
-	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(caster))
+	evts, err := eventsOf(ResolveCastIntent(ctx, thunderwaveIntent(caster)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -701,7 +701,7 @@ func TestResolveCastIntent_PushHalfOnSave(t *testing.T) {
 	// Val=20: CON save succeeds; HalfMove=true → dist=2/2=1
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellPushHalf), 1)
 
-	evts, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellPushHalf, 1))
+	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellPushHalf, 1)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -719,7 +719,7 @@ func TestResolveCastIntent_PushBlockedByWall(t *testing.T) {
 	_, ctx, caster, _ := thunderwaveState(t, testutil.FixedRNGVal{Val: 1}, types.Pos{X: 6, Y: 5})
 	ctx.World.SetWall(types.Pos{X: 7, Y: 5})
 
-	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(caster))
+	evts, err := eventsOf(ResolveCastIntent(ctx, thunderwaveIntent(caster)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -735,7 +735,7 @@ func TestResolveCastIntent_PushBlockedByWall(t *testing.T) {
 func TestResolveCastIntent_ExcludesCaster(t *testing.T) {
 	_, ctx, caster, _ := thunderwaveState(t, testutil.FixedRNGVal{Val: 1}, types.Pos{X: 5, Y: 6})
 
-	evts, err := ResolveCastIntent(ctx, thunderwaveIntent(caster))
+	evts, err := eventsOf(ResolveCastIntent(ctx, thunderwaveIntent(caster)))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

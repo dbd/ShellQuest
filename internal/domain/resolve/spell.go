@@ -16,7 +16,17 @@ import (
 	"github.com/dbd/ShellQuest/internal/utils"
 )
 
-func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
+// ResolveCastIntent validates and resolves a cast. Any failure, including one
+// on a single target, discards the whole result.
+func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
+	evts, err := resolveCast(ctx, i)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Events: evts}, nil
+}
+
+func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 	var err error
 	evts := []events.Event{}
 
@@ -28,10 +38,8 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		return nil, fmt.Errorf("failed to lookup turn ender: %d", i.CasterID)
 	}
 
-	// 2. Start a span for all the log messages
-	span, end := ctx.Sink.BeginSpan(NewCastEvent(caster.ID(), i.SpellKey))
-	ctx.Sink = span
-	defer end(nil)
+	// 2. Log the cast inside the operation's span
+	ctx.Sink.Emit(NewCastEvent(caster.ID(), i.SpellKey))
 
 	// 3: Check cost
 	spec, ok := registry.GlobalRegistry.Spells.Get(i.SpellKey)

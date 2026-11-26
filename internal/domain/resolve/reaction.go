@@ -14,67 +14,55 @@ import (
 // ResolveReactIntent runs the reaction the reactor selected for the event on
 // the intent. It rebuilds the reactor's view of the event and runs the same
 // eligibility check the options are listed with, so a reaction that wasn't
-// available is rejected.
-func ResolveReactIntent(ctx Ctx, i intent.IntentReact) ([]events.Event, error) {
+// available is rejected. The work a reaction schedules, such as an
+// Opportunity Attack's attack, is returned in Next.
+func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 	reactor, ok := ctx.ReactorLookup(i.ReactorActorID)
 	if !ok {
 		err := fmt.Errorf("failed to lookup reactor: %d", i.ReactorActorID)
 		ctx.Sink.Emit(trace.ErrorEvent("failed to lookup actor", err))
-		return nil, err
+		return Result{}, err
 	}
 	h, err := findReaction(reactor, i.FeatureInstanceID)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to find reaction", err))
-		return nil, err
+		return Result{}, err
 	}
 	hctx, ok := hooks.NewReactionCtx(i.Event, i.ReactorActorID, reactionLookup{ctx})
 	if !ok {
-		return nil, fmt.Errorf("cannot react: %v opens no reaction window for actor %d", i.Event, i.ReactorActorID)
+		return Result{}, fmt.Errorf("cannot react: %v opens no reaction window for actor %d", i.Event, i.ReactorActorID)
 	}
 	spec := h.ReactionSpec()
 	triggered, err := rules.ReactionEligibility(reactor, h, hctx)
 	if !triggered {
-		return nil, fmt.Errorf("cannot react: %s doesn't answer this event", spec.Name)
+		return Result{}, fmt.Errorf("cannot react: %s doesn't answer this event", spec.Name)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("cannot react: %w", err)
+		return Result{}, fmt.Errorf("cannot react: %w", err)
 	}
 
 	res, err := h.React(hctx)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to react", err))
-		return nil, err
+		return Result{}, err
 	}
 	if res.Cancel {
 		ctx.Sink.Emit(&trace.EventRaw{Name: "reaction returned cancel"})
-		return nil, nil
+		return Result{}, nil
 	}
+	ctx.Sink.Emit(NewReactedEvent(hctx.InitiatorActorID, reactor.ID(), spec.Trigger))
 	if res.Negate {
-		return []events.Event{
+		return Result{Events: []events.Event{
 			events.Negate{SourceActorID: reactor.ID(), Reason: res.NegateReason},
 			events.TurnBudgetSpent{ActorID: reactor.ID(), Cost: types.CostReaction},
-		}, nil
+		}}, nil
 	}
-	var evts []events.Event
+	var next []intent.Intent
 	for _, ai := range res.AttackIntent {
 		ai.Cost = types.CostReaction
-		revts, err := resolveReactionAttack(ctx, hctx.InitiatorActorID, reactor.ID(), spec.Trigger, ai)
-		if err != nil {
-			ctx.Sink.Emit(trace.ErrorEvent("failed to resolve attack intent on reaction", err))
-			continue
-		}
-		evts = append(evts, revts...)
+		next = append(next, ai)
 	}
-	return evts, nil
-}
-
-// resolveReactionAttack resolves one attack from a reaction inside its own
-// span.
-func resolveReactionAttack(ctx Ctx, initiatorID, reactorID types.ActorID, trigger types.ReactionTrigger, ai intent.IntentAttack) ([]events.Event, error) {
-	span, end := ctx.Sink.BeginSpan(NewReactedEvent(initiatorID, reactorID, trigger))
-	ctx.Sink = span
-	defer end(nil)
-	return ResolveAttackIntent(ctx, ai)
+	return Result{Next: next}, nil
 }
 
 func findReaction(reactor Reactor, id types.FeatureInstanceID) (hooks.Reaction, error) {
