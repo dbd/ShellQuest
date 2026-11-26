@@ -218,8 +218,14 @@ triggering attack, and you take no damage from Magic Missile.
     `NewReactedEvent` become ordinary `Emit`s inside the operation span. They still go
     to the UI (`SendToBridge`).
   - `resolveCtx` takes the sink and the operation ID instead of hardcoding `g.sink`
-    (`game/game.go:70`). `state.Reduce` takes the sink as a parameter instead of reading
-    `State.Sink`.
+    (`game/game.go:70`). Reducing becomes a method, `(*State).Reduce(ctx ReduceCtx, e)`,
+    and takes the sink on a `state.ReduceCtx` instead of reading `State.Sink`. The
+    state is the receiver because it is what a reduce changes. The ctx holds only the
+    environment the call runs in.
+  - **Ctx structs are built per call and never stored.** `ReduceCtx` and `resolve.Ctx`
+    are built for one call and passed down, never kept on `Game` or `State`. So when
+    timeouts bring in `context.Context`, it can be a field on them, the way
+    `http.Request` carries its request's context.
   - `game` builds no domain events for spans; it uses only `intent.Name()` and the
     operation ID.
 - **The event opens the window.** Resolvers don't return windows. Every applied event
@@ -722,13 +728,13 @@ Test files: `hooks/reaction_ctx_test.go`, `rules/triggers_test.go`,
 `resolve/options_agree_test.go`, `game/reaction_options_test.go`,
 `game/snapshot_test.go`, `client/client_test.go`.
 
-## Step 4 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans
+## Step 4 — `resolve/route.go`, `resolve/resolve.go`, all resolvers, `resolve/reaction.go`, `state/reduce.go`, `game/apply.go`, `game/game.go`, `game/server.go`, `resolve/helpers_test.go`: `Result`, operations and spans ✅ Done
 
 - `Route` returns `(Result, error)`. Every resolver returns a `Result`; most return no
   `Next`. A resolver that fails returns no events; `ResolveCastIntent` stops returning
   partial events with its error.
 - `resolve.Ctx` gains `OperationID`. `resolveCtx` takes the sink and the operation ID.
-  `state.Reduce` takes the sink.
+  `state.Reduce` becomes `(*State).Reduce(ctx ReduceCtx, e)`, with the sink on the ctx.
 - Resolvers stop calling `BeginSpan` and emit their start events (`NewAttackEvent`,
   `NewCastEvent`, `NewReactedEvent`) as ordinary events.
 - `ResolveReactIntent` returns the reaction's intents in `Next` instead of calling
@@ -766,6 +772,54 @@ Tests:
 - An internal intent from a controller is rejected, and a controller-set cost is
   ignored.
 
+As built:
+- **Moved to Step 5:** rejecting internal intents and pinning controller costs (open
+  question 5), with its test. No internal intent exists until `IntentAttackRoll`, and
+  the `Cost <= 0 → CostAction` default that makes a controller cost matter goes in Step 5.
+- **Tested in Step 5:** "follow-ups run after their parent's windows". No resolver
+  returns both events and follow-ups until `ResolveAttackIntent` returns
+  `IntentAttackRoll`. `Apply` already reduces and windows every event before the first
+  follow-up. The span-tree test runs move → reaction → attack until the attack-roll
+  stage exists.
+- `types.OperationID` is a `uint64`. `Game` counts operations in a field; nothing saves
+  it.
+- `Game.react` is a `game.ReactFunc` field that `NewServer` sets to `Server.react`.
+  Without a server (most game tests) no window opens. `Server.react` builds the
+  `ControllerCtx` with the operation span, calls `Controller.React`, drops anything but
+  an `IntentReact` and a declined (`InvalidFeatureInstanceID`) answer, and pins the
+  reactor and the event.
+- `Game.Apply(sink, intent)` replaces `Game.Apply(events)`. `StartCombat`,
+  `StartExploration` and `AdvanceTurn` reduce `TurnStarted` with `g.reduce`, so turn
+  starts still open no window. `export_test.go` gives tests `ApplyEvents(evs...)` for
+  setting up state.
+- On a resolver error `Apply` emits an error event in the operation span and closes it
+  with the error in its fields. The turn loop also emits a `RouteError` for its own
+  operation, as before, so the player sees it.
+- `Server.act` is the shared action step of both turn loops: read the action, reject a
+  reaction, pin the end turn, `Apply` under the turn span. `Server.beginTurn` opens the
+  turn span.
+- `Game.Route` stays as the resolve-without-applying entry point, returns a `Result`,
+  and is used only by tests.
+- `ResolveCastIntent` wraps an unexported `resolveCast` and returns an empty `Result`
+  on any error. `ResolveEndTurnIntent` does the same when an `OnTurnEnd` hook errors.
+- `ResolveReactIntent` emits `NewReactedEvent` once the reaction has run (not when it
+  cancels).
+- `state.ReduceCtx` holds only `Sink` for now. `reduceEvent` and the six reducers that
+  log take it; the others are unchanged. `state.State.Sink` stays for the AI
+  controller's traces. State tests reduce with `reduceCtx(s)`, which traces to
+  `s.Sink`.
+- The resolve test driver is `drive(s, ctx, i, w window)`. `route` drives with no
+  windows, and `eventsOf` unwraps a `Result` for tests that check a resolver's events
+  without applying them.
+- The server's `processEvents` tests were removed. The reaction window tests
+  (`TestWindow_*`) and the save-during-reaction test now open their window by applying
+  the mover's `IntentMove`.
+- An Opportunity Attack still fails "out of actions/attacks" for a reactor who has used
+  their action. That is the Step 5 cost fix.
+
+Test files: `game/operation_test.go`, `game/reaction_options_test.go`,
+`game/server_test.go`, `resolve/reaction_test.go`, `resolve/helpers_test.go`.
+
 ## Step 5 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`: attack → attack roll, explicit costs
 
 - `ResolveAttackIntent` validates and spends `intent.Cost`.
@@ -790,6 +844,8 @@ Tests:
   roll (open question 4 decides the intent shape).
 - `hitByAttack` in `rules/triggers.go` also requires the roll on `events.Attack` to hit
   the reactor's current AC, so Shield isn't offered against a miss.
+- From Step 4: reject internal intents from `Act` and `React`, and pin controller costs
+  (open question 5).
 
 Tests:
 - A hit deals damage; a miss returns no damage events.
@@ -799,6 +855,11 @@ Tests:
   attacks this turn, and it spends only the reaction.
 - A multi-target spell rolls each target after the previous target's window.
 - `TriggerHitByAttack` matches a hit and not a miss.
+- From Step 4: follow-ups run after their parent's windows (the attack-roll stage runs
+  after the `events.Attack` window), and the span tree for an attack with a reaction is
+  turn → attack operation → (reaction, attack roll).
+- From Step 4: an internal intent from a controller is rejected, and a controller-set
+  cost is ignored.
 
 ## Step 6 — `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/`, reaction-to-cast path: Shield
 
@@ -881,8 +942,8 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
 | 3 | `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/` | server only offers events and pins; options event; snapshot drops `ActivateableFeatures` |
 | 4 | `resolve/route.go`, `resolve/resolve.go`, all resolvers | `Result{Events, Next}`; `Ctx.OperationID`; no `BeginSpan` |
 | 4 | `game/apply.go`, `game/game.go` | `Apply` drives operations and spans, returns applied events and error; `resolveCtx(sink, opID)` |
-| 4 | `game/server.go` | turn spans; `g.react`; reject internal intents; pin costs |
-| 4 | `state/reduce.go` | `Reduce` takes the sink |
+| 4 | `game/server.go` | turn spans; `g.react` (rejecting internal intents and pinning costs moved to 5) |
+| 4 | `state/reduce.go` | `(*State).Reduce(ctx ReduceCtx, e)`; `ReduceCtx{Sink}` |
 | 4 | `resolve/helpers_test.go` | driver loop |
 | 5 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go` | attack-roll stage; explicit costs; per-target spell attacks; `hitByAttack` checks the hit |
 | 6 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
