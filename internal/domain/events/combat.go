@@ -4,12 +4,16 @@ import "github.com/dbd/ShellQuest/internal/domain/types"
 
 const TypeAttack = "TypeAttack"
 
-// Attack records that an attack was made, hit or miss. The reducer is a no-op
-// on a miss, but the controller uses this event to open reaction windows (e.g.
-// Shield).
+// Attack records that an attack was rolled. Whether it hits is decided after
+// its reaction window, by the attack-roll stage nested under OperationID, so a
+// reaction such as Shield can still change the outcome. Cost is how the attack
+// was paid; a granted or spell attack has none.
 type Attack struct {
-	AttackerID types.ActorID
-	DefenderID types.ActorID
+	OperationID types.OperationID
+	AttackerID  types.ActorID
+	DefenderID  types.ActorID
+	Cost        types.ActionCost
+	Roll        types.RollOutcome
 }
 
 func (Attack) EventKind() string {
