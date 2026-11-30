@@ -6,13 +6,14 @@ const TypeAttack = "TypeAttack"
 
 // Attack records that an attack was rolled. Whether it hits is decided after
 // its reaction window, by the attack-roll stage nested under OperationID, so a
-// reaction such as Shield can still change the outcome. Cost is how the attack
-// was paid; a granted or spell attack has none.
+// reaction such as Shield can still change the outcome. Cost is what the
+// attack was paid with; an attack a reaction granted, or a spell attack, has
+// none.
 type Attack struct {
 	OperationID types.OperationID
 	AttackerID  types.ActorID
 	DefenderID  types.ActorID
-	Cost        types.ActionCost
+	Cost        []types.ActionCost
 	Roll        types.RollOutcome
 }
 
