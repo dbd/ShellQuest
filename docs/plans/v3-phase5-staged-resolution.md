@@ -128,8 +128,9 @@ triggering attack, and you take no damage from Magic Missile.
   1. Assign a new operation ID and open the operation's span under the parent sink, with
      a generic start event (`intent.Name()` and the ID).
   2. Route the intent with `resolveCtx(span, opID)`.
-  3. Reduce the result's events in order under the span. When an event opens a window,
-     resolve it one reactor at a time before reducing the next event.
+  3. Reduce all of the result's events in order under the span, then open each event's
+     window in order, resolving it one reactor at a time. The events of one result
+     happen simultaneously (see "A result's events are simultaneous").
   4. Run the follow-ups in order through `Apply`. Each finishes, nested work included,
      before the next sibling.
   5. Return every event applied under this operation, nested work and reducer follow-ups
@@ -148,6 +149,8 @@ triggering attack, and you take no damage from Magic Missile.
       var applied []events.Event
       for _, ev := range res.Events {
           applied = append(applied, g.reduce(span, ev)...)
+      }
+      for _, ev := range res.Events {
           for _, actorID := range g.order() {
               r, ok := g.react(span, actorID, ev)
               if !ok {
@@ -194,6 +197,16 @@ triggering attack, and you take no damage from Magic Missile.
     spans.
   - A continuation whose actor is missing or dead returns an empty `Result`, not an
     error. The game state moved on; nothing is wrong.
+  - **Each stage checks the preconditions of the work it begins.**
+    - `ResolveCastIntent` rejects a dead caster as part of validation.
+    - `ResolveSpellAttackIntent` begins a new beam. It needs the caster and the target
+      present and alive; otherwise it returns an empty result, so no roll, window or
+      damage happens.
+    - `ResolveAttackRollIntent` resolves an attack already made. It needs the defender
+      present and alive, and the attacker only present: the attack was made and its
+      window has passed, so it lands.
+    - Nothing tracks an interrupted cast. When Eldritch Blast's caster dies inside beam
+      1's subtree, beam 2's stage finds them dead and does nothing.
 - **Reducer follow-ups keep today's ordering.**
   - `g.reduce(span, ev)` drains `state.Reduce`'s follow-ups depth-first, as `game.Apply`
     does now, and returns every event it applied.
@@ -234,13 +247,73 @@ triggering attack, and you take no damage from Magic Missile.
   `events.Attack`, so it can't be duplicated. The roadmap's "`TriggerAfterAttack` moves
   from post-event dispatch into the attack window" no longer applies.
 - **Reactions schedule work; they don't resolve it inline.** A reaction returns its
-  attack or cast as `Next`. An Opportunity Attack is an `IntentAttack` follow-up with its
-  own `events.Attack` and window, which is how Shield against an Opportunity Attack
-  works.
+  attack or cast as `Next`. An Opportunity Attack is an `IntentGrantedAttack` follow-up
+  with its own `events.Attack` and window, which is how Shield against an Opportunity
+  Attack works. `ResolveReactIntent` spends the reaction, so what it schedules is
+  already paid (see "The grantor pays"). `hooks.ReactionResult.AttackIntent` becomes
+  `Next []intent.Intent`, matching the resolver's `Result`.
+- **A result's events are simultaneous.** `Apply` reduces every event of one `Result`,
+  then opens their windows in order.
+  - Magic Missile says "the darts all strike simultaneously". Its darts are events in
+    one result, so a defender hit by two darts reacts only after both land, and only
+    if they still can.
+  - A dart is already decided, so the caster dying in a dart's window doesn't stop the
+    others. Area saves and their damage across targets work the same way.
+  - **An actor at 0 HP can't act or react.** `rules.TurnActor` gains `IsDead()`.
+    `rules.PayError` refuses a dead actor for action, bonus action, reaction and attack
+    costs with "can't act at 0 hit points"; movement and free costs are unaffected.
+    - Example: A casts three darts at B. Dart 2 kills B. All three are reduced before
+      any window opens, so B is dead by the time `DealDamage₁`'s window offers Hellish
+      Rebuke. `rules.ReactionEligibility` finds the trigger matching, then fails at
+      `PayError`. The option is unavailable, the AI takes nothing and a player isn't
+      asked. `ResolveReactIntent` runs the same check, so a forced `IntentReact` is
+      rejected too.
+    - Reaction hooks never run while events are reduced. They run only in the window
+      phase, and only for a reactor who passes eligibility.
+    - This also stops a dead actor still in the turn order from being offered an
+      Opportunity Attack, which can happen today.
+    - The 2024 rules separate a PC at 0 HP (Unconscious, dying) from a monster at 0 HP
+      (dead). Neither can react, so one check serves both; modeling Unconscious comes
+      with the `Down` feature.
+  - Anything that needs a window *between* two of its events splits into stages. The
+    attack does this: `events.Attack` in one result, damage in the roll stage.
+  - 5b: Counterspell's window on `SpellCast` has to come before the spell's effects,
+    so casts will split `SpellCast` from their effects then.
 - **Multi-target spell attacks are scheduled one target at a time.** The cast resolver
   spends the cast and returns one spell-attack intent per target in `Next`. Each target
   is rolled only after the previous target's window closes. Saving-throw spells have no
   interruption point in Phase 5 and keep resolving in one pass.
+  - Each beam or ray resolves fully before the next is rolled: roll, attack window,
+    damage, damage windows and anything nested in them. This follows the Sage Advice
+    ruling. The SRD only says to "make a separate attack roll for each beam".
+  - Example: Eldritch Blast at A, then B, cast while concentrating on Bless. If A's
+    Hellish Rebuke breaks Bless, beam 2 is rolled without the d4. If Rebuke drops the
+    caster, beam 2 never fires.
+  - So target order matters, and choosing it is the controller's decision.
+  - **Known gap:** targets are fixed when the spell is cast. Choosing a later beam's
+    target after seeing earlier beams would need that stage to prompt the controller.
+- **Weapon and spell attacks share one roll stage and differ only in their first
+  stage.** This resolves open question 4. No field means anything by being nil:
+
+  ```go
+  IntentAttack      { AttackerID, DefenderID, Cost, ... }                  // a weapon attack
+  IntentSpellAttack { CasterID, TargetID, SpellKey, ClassKey, SlotLevel }  // one beam or ray; internal
+  IntentAttackRoll  { AttackerID, DefenderID, Roll roll.Outcome, Damage DamageSpec }
+
+  DamageSpec { Base int; Dice dice.Dice; Type types.DamageType; Tags types.Tags }
+  ```
+
+  - `ResolveAttackIntent` spends the cost and rolls with the weapon modifier.
+    `ResolveSpellAttackIntent` rolls with the spell attack bonus; the cast already
+    paid. Both emit `Targeted` and `events.Attack`, and return `IntentAttackRoll`.
+    They share one rolling helper.
+  - `DamageSpec` describes the damage on a hit without rolling it. A spell's comes
+    from its spec: base and dice for the slot and caster level, its damage type, and
+    `AttackSpell`. A weapon's is just `AttackWeapon`; the weapon's `BeforeDamage` hook
+    adds its dice when damage is rolled, as now.
+  - `ResolveAttackRollIntent` has no weapon or spell branch. It recomputes AC, decides
+    hit or miss, and on a hit rolls `Damage` through the damage hooks.
+  - `DamageSpec` lives in `intent`, which already imports `dice`.
 - **The attack-roll stage is scheduled on every attack, hit or miss.** It re-checks the
   original roll against current defenses, so it stays correct if a future reaction moves the
   outcome either way. The SRD 5.2.1 reactions found so far all act in this window:
@@ -319,14 +392,36 @@ triggering attack, and you take no damage from Magic Missile.
   `Natural20` and `Total`, and sets `Success = Total >= DC` for every roll. It has no
   automatic success or failure. An attack treats a natural 20 as a hit and a natural 1
   as a miss; other rolls apply their own meaning, or none.
-- **Costs are explicit and committed before the window.**
-  - `ResolveAttackIntent` validates and spends `intent.Cost`:
-    - a normal attack spends the action and an attack (as today);
-    - an Opportunity Attack spends only the reaction;
-    - a cast's per-target attack is `CostFree`.
-  - The `Cost <= 0 → CostAction` default goes away; callers set the cost.
+- **A controller's cost is its choice; the domain validates it.** This resolves the
+  cost half of open question 5.
+  - What an attack costs depends on what allows it: the Attack action, a bonus-action
+    attack such as the Light property's extra attack, a reaction, or a cast. So the
+    controller says which way it is attacking, and the domain decides whether that is
+    allowed. The same pattern covers reactions and activations.
+  - `ResolveAttackIntent` drops the `Cost <= 0 → CostAction` default and runs
+    `rules.AttackEligibility(actor, cost) error`. In Phase 5 only `CostAction` is
+    allowed, priced by `rules.AttackActionCost(actor)` (`[Action, Attack]` today;
+    Extra Attack later spends only from the open pool). Any other cost is refused with
+    a reason. So `IntentAttack{Cost: CostFree}` from a client is refused, not trusted.
+  - `ResolveCastIntent` stops trusting `IntentCast.Cost`. It must match the spell's
+    casting time from its spec, and zero is rejected. Quickened Spell later adds a
+    valid option, priced by the same rule.
+  - The AI and the client send `Cost: CostAction` on attacks.
   - Budget events come before `events.Attack`, so the cost is committed before any
     nested window opens.
+  - `IntentAttack` drops `BaseDamage`, `DamageType` and `Params`, which nothing sets,
+    and `Disadvantage`, which the AI sets but nothing reads. Long-range disadvantage
+    belongs in the resolver as a range rule; that is a gap to fill later.
+- **The grantor pays.** Internal work is paid for by whatever grants it, so the stage
+  that does the work never needs to know who paid.
+  - `ResolveReactIntent` always spends the reaction, as its `Negate` branch already
+    does. An Opportunity Attack's attack is an `IntentGrantedAttack{AttackerID,
+    DefenderID}` with no cost; it rolls through the same helper as `IntentAttack`.
+  - A cast pays for its beams: `IntentSpellAttack` carries no cost.
+  - Step 6's reaction casts (Shield, Hellish Rebuke) are `IntentGrantedCast`s: the
+    slot is spent, the action isn't, because the reaction paid.
+  - A future Flurry of Blows `Activate` pays the bonus action and Focus Point and
+    grants two attacks.
 - **Reaction eligibility belongs to the feature.**
   - `rules.CanReact` and `rules.ReactionCtx` are deleted.
   - `hooks.Reaction` gains `CanReact(ctx *ReactionCtx) error` for the feature's own
@@ -448,12 +543,58 @@ triggering attack, and you take no damage from Magic Missile.
     `InitiatorPos`, `InitiatorActorID` and `InitiatorFromPos`. The server pins it.
     `ResolveReactIntent` finds the selected reaction on the reactor, rebuilds the
     context with `hooks.NewReactionCtx`, and runs `rules.ReactionEligibility`.
-- **Controllers can't submit internal stages.** `game` rejects `IntentAttackRoll`, and any
-  later internal stage, when it comes from `Act` or `React`. The `endTurnFor` guard is
-  the model.
 - **An intent is an instruction to the domain, from any source:** a controller, a
-  resolver's `Next`, or `game`'s turn sequencing. Which intents a controller may send
-  is decided at the controller boundary (open question 5), not by what an intent is.
+  resolver's `Next`, or `game`'s turn sequencing.
+- **Each intent declares its origin and how to pin its actor.** This resolves the
+  recognition half of open question 5.
+
+  ```go
+  type Intent interface {
+      Name() string
+      Origin() Origin
+      WithActor(id types.ActorID) Intent
+  }
+
+  const (
+      OriginController Origin = iota + 1 // a controller's action: attack, cast, move, …
+      OriginReaction                     // a controller's answer in a reaction window
+      OriginGame                         // game's sequencing: IntentStartTurn
+      OriginInternal                     // follow-ups: granted attacks, spell attacks, attack rolls
+  )
+  ```
+
+  - Adding an intent means writing the intent (its name, origin and `WithActor`), its
+    resolver and its `Route` case. `game` doesn't change. Because the methods are on
+    the interface, an intent that doesn't declare its origin doesn't compile.
+  - `WithActor` returns a pinned copy: `IntentAttack` sets `AttackerID`, `IntentCast`
+    sets `CasterID`, `IntentReact` sets `ReactorActorID`, and so on. A copy is
+    required, not just idiomatic. Intents are plain values with no pointers, so they
+    can cross the controller-client boundary, including over a network later.
+  - The boundary in `game`:
+    - action wait: anything that isn't `OriginController` is rejected; then
+      `i = i.WithActor(actor)`;
+    - reaction wait: anything that isn't `OriginReaction` is rejected; then
+      `i = i.WithActor(reactorID)`, and `Server.react` sets the triggering event on the
+      `IntentReact`. That one type-specific line is accepted, because `IntentReact` is
+      the only reaction intent.
+  - This replaces `endTurnFor`, `rejectedFromAct` and the type switch in
+    `Server.react`. Pinning keeps today's behavior: an `IntentEndTurn` naming another
+    actor ends only the current actor's turn.
+  - Prompt responses are read from their own channel and never routed, so they are
+    `OriginController`. Sent as an action, `Route` refuses them as unknown.
+  - Every intent implements the methods, including the legacy ones `Route` doesn't
+    handle (`IntentEffect`, `IntentDamage`, `IntentCapabilities`, `IntentFeatureGrant`,
+    `IntentLevelUp`, `IntentDisposeItem`, `IntentGrantItem`, `IntentHeal`). They are
+    `OriginInternal`; any found unused when this is built are deleted instead.
+- **Effects represent independently managed conditions and their lifetimes. Features
+  implement behavior and may own persistent bookkeeping needed by that behavior.**
+  - Raging fits this: the Raging effect owns Rage's existence and lifetime. The Raging
+    feature checks whether Rage's continuation requirements were met and requests
+    expiry with `ExpireEffect`; it doesn't end anything itself.
+  - Per-turn state that one feature needs, such as which weapon the Attack action
+    used, is that feature's bookkeeping, not an effect. It is kept in the feature's
+    `ToParams` so saves keep it.
+  - This applies beyond Phase 5; Step 8 moves it into `docs/`.
 - **`game` starts turns with `IntentStartTurn`.**
   - `game` is the sequencer, so it decides *when* a turn starts. `StartCombat`,
     `StartExploration` and `AdvanceTurn` apply `IntentStartTurn` through `Apply`.
@@ -516,17 +657,40 @@ triggering attack, and you take no damage from Magic Missile.
    implements `ModifyAC` and returns `ExpireEffect` from `OnEvent` on its owner's
    `TurnStarted`, like `Raging` and `Concentrating`. The alternative is a new `Duration`
    value plus a turn-start tick, which touches the `Ticks` defect.
-4. **The spell-attack intent shape.** Either `IntentAttack` gains spell fields (roll
-   type, spell key, class key, slot level), or there is a separate spell-attack intent.
-   Either way the attack-roll stage looks up the spell spec for damage instead of
-   carrying the dice inputs.
-5. **The controller boundary.** How `game` recognizes an internal intent (an allowlist
-   of controller intents, or a marker method on internal intents), and how it pins the
-   cost of controller-submitted intents. With the `Cost <= 0 → CostAction` default gone
-   and the resolver trusting `intent.Cost`, a client could otherwise send
-   `IntentAttack{Cost: CostFree}` (`client.go:130`). Either `game` pins the cost the way
-   `endTurnFor` pins the actor, or controller intents carry no cost and only follow-ups
-   set one.
+4. ~~**The spell-attack intent shape.**~~ Resolved: see "Weapon and spell attacks share
+   one roll stage" in Decisions.
+5. ~~**The controller boundary.**~~ Resolved: see "Each intent declares its origin and
+   how to pin its actor", "A controller's cost is its choice; the domain validates it"
+   and "The grantor pays" in Decisions.
+   - **Future design: bonus-action attacks (Light property, Two-Weapon Fighting).**
+     Recorded so the Phase 5 shapes leave room for it.
+     - The Light property is a rule every character has: after the Attack action
+       with a Light weapon, one extra attack as a Bonus Action with a different Light
+       weapon, without the ability modifier on its damage unless negative. The Two-Weapon
+       Fighting feat (a Fighting Style) only adds that modifier back.
+     - A default feature, "Light Weapons", on every actor:
+       - bookkeeping: `OnEvent` records the Light weapon used by an
+         `events.Attack{Cost: Action}` and clears it on its owner's `TurnEnded`;
+       - permission: an `AttackGrant` hook reading that bookkeeping;
+       - modification: a damage hook that drops the modifier on that attack.
+     - `hooks.AttackGrant` is the permission hook, separate from `BeforeAttack`.
+       - A non-action attack is denied unless something grants it. `BeforeAttack`
+         proceeds unless something cancels.
+       - Option lists need a check with no side effects; `BeforeAttack` changes the
+         roll context.
+       - `rules.AttackEligibility` asks grant hooks the way `ReactionEligibility` asks
+         `CanReact`, so the resolver and a future `controller.AttackOptions` agree.
+       - `BeforeAttack` keeps adjusting an allowed attack, and can read `actx.Cost`.
+     - The bookkeeping must outlive the attack it enables, because the damage hook
+       runs at the roll stage. It clears at turn end; a second extra attack is
+       already refused because the bonus action is spent.
+     - The Two-Weapon Fighting feat is a damage hook that adds the modifier back.
+       Both features recognize the attack from the damage context's `Cost` and
+       `Weapon`, not from a tag.
+     - Needs, when built: `Weapon` on `IntentAttack`, `AttackCtx`, `events.Attack`
+       and the damage context, plus `Cost` on the damage context; an off-hand
+       equipment slot; the rolling helper and weapon hooks using the chosen weapon
+       instead of `EquippedWeapon()`.
 6. **What start-of-turn hooks return (later, with death saves).**
    - `ResolveStartTurnIntent` already calls the starting actor's `OnTurnStart` hooks,
      which return only an error. Nothing implements them yet.
@@ -806,9 +970,11 @@ Tests:
   ignored.
 
 As built:
-- **Moved to Step 5:** rejecting internal intents and pinning controller costs (open
-  question 5), with its test. No internal intent exists until `IntentAttackRoll`, and
-  the `Cost <= 0 → CostAction` default that makes a controller cost matter goes in Step 5.
+- **Moved to Step 5:** the controller boundary (open question 5), with its test. No
+  internal intent exists until `IntentAttackRoll`, and the `Cost <= 0 → CostAction`
+  default that makes a controller cost matter goes in Step 5. Q5 was later resolved
+  with `Origin()` and `WithActor()` on intents, and with costs as a validated choice
+  rather than pinned.
 - **Tested in Step 5:** "follow-ups run after their parent's windows". No resolver
   returns both events and follow-ups until `ResolveAttackIntent` returns
   `IntentAttackRoll`. `Apply` already reduces and windows every event before the first
@@ -865,33 +1031,50 @@ Test files: `game/operation_test.go`, `game/reaction_options_test.go`,
 `game/server_test.go`, `resolve/reaction_test.go`, `resolve/helpers_test.go`,
 `resolve/turn_test.go`.
 
-## Step 5 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`: attack → attack roll, explicit costs
+## Step 5 — `resolve/attack.go`, `resolve/utils.go`, `resolve/spell.go`, `resolve/reaction.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`, `rules/rules.go`, `game/apply.go`, `game/server.go`, `controller/ai.go`, `client/`: attack → attack roll, validated costs, controller boundary ✅ Done
 
+- `Apply` reduces all of a result's events, then opens their windows in order (see "A
+  result's events are simultaneous").
+- `rules.TurnActor` gains `IsDead()`, and `PayError` refuses a dead actor (see "An actor
+  at 0 HP can't act or react").
 - `ResolveAttackIntent` validates and spends `intent.Cost`.
   - It emits the budget events, then `Targeted`, then
     `events.Attack{OperationID: ctx.OperationID, Roll: rollCtx.Snapshot()}`.
-  - It returns `IntentAttackRoll{AttackerID, DefenderID, Roll, ...}` in `Next`.
-  - Remove the cost default, and set the cost in the AI, the client and Opportunity
-    Attack.
+  - It returns `IntentAttackRoll{AttackerID, DefenderID, Roll, Damage}` in `Next`.
+  - Remove the cost default; validate the cost with `rules.AttackEligibility`. The AI
+    and the client send `CostAction`.
+  - `AttackCtx` and `events.Attack` carry the attack's `Cost`.
+  - `IntentAttack` drops `BaseDamage`, `DamageType`, `Params` and `Disadvantage`.
+- `IntentGrantedAttack{AttackerID, DefenderID}` (internal) rolls through the same helper
+  and spends nothing. `ResolveReactIntent` spends the reaction, and Opportunity Attack
+  returns an `IntentGrantedAttack`. `hooks.ReactionResult.AttackIntent` becomes `Next`.
+- `ResolveCastIntent` validates `IntentCast.Cost` against the spec's casting time.
 - `ResolveAttackRollIntent`:
   - The name says what it resolves. `ResolveAttackIntent` can't know whether the attack
     hits, because a reaction can still change the roll or the AC, and "hit" would be
     ambiguous between weapon and spell attacks. This stage resolves the attack roll for
     both.
-  1. Look both actors up again; stop if either is gone or dead.
+  1. Look both actors up again. Stop with an empty result if the defender is gone or
+     dead; the attacker need only be present.
   2. Recompute AC.
   3. Decide against the current AC without rerolling: a natural 20 hits, a natural 1
      misses, otherwise `Total >= ac`.
   4. Only on a hit, run `OnHit`, roll damage, run the damage hooks and the concentration
      check.
 - `ResolveCastIntent` with an attack-roll spell spends the cast and returns one
-  `CostFree` spell attack per target in `Next`. Remove `handleSpellAttackRoll`'s up-front
-  roll (open question 4 decides the intent shape).
+  `IntentSpellAttack` per target in `Next`. `handleSpellAttackRoll` is removed.
+  - Its damage-from-spec code becomes the function that builds a spell's
+    `DamageSpec`.
+  - `ResolveSpellAttackIntent` stops with an empty result if the caster or target is
+    gone or dead.
 - `hitByAttack` in `rules/triggers.go` also requires the roll on `events.Attack` to hit
   the reactor's current AC, so Shield isn't offered against a miss.
-- From Step 4: reject internal intents from `Act` and `React`, and pin controller costs
-  (open question 5). `IntentStartTurn` is one of them; the mechanism replaces
-  `rejectedFromAct`.
+- From Step 4: the controller boundary.
+  - `intent.Intent` gains `Origin()` and `WithActor()`, and every intent implements
+    them.
+  - `game` checks the origin per wait and pins the actor with `WithActor`.
+  - This replaces `endTurnFor`, `rejectedFromAct` and the type switch in
+    `Server.react`.
 
 Tests:
 - A hit deals damage; a miss returns no damage events.
@@ -900,12 +1083,94 @@ Tests:
 - An Opportunity Attack works for a reactor who has already used their action and
   attacks this turn, and it spends only the reaction.
 - A multi-target spell rolls each target after the previous target's window.
+- A caster killed inside one beam's subtree fires no later beams; the beam already
+  resolved stands.
+- An attacker killed after their attack is made still lands it. A defender killed
+  before the roll stage takes no damage.
+- `Apply` reduces all of a result's events before opening any window: a defender hit by
+  two Magic Missile darts reacts only after both land.
+- `PayError` refuses a dead actor for action, bonus action, reaction and attack costs.
+- Three Magic Missile darts at B, with dart 2 killing B: B is never asked to react, and
+  a forced `IntentReact` from B is rejected.
 - `TriggerHitByAttack` matches a hit and not a miss.
 - From Step 4: follow-ups run after their parent's windows (the attack-roll stage runs
   after the `events.Attack` window), and the span tree for an attack with a reaction is
   turn → attack operation → (reaction, attack roll).
-- From Step 4: an internal intent from a controller is rejected, and a controller-set
-  cost is ignored.
+- From Step 4: an intent of the wrong origin is rejected in each wait. That covers
+  `IntentStartTurn`, `IntentGrantedAttack`, `IntentSpellAttack` and `IntentAttackRoll`
+  from `Act`, and anything but `IntentReact` from `React`. A controller intent naming
+  another actor is pinned to the acting actor.
+- An `IntentAttack` with a cost no rule allows (reaction, free, or bonus action) is
+  refused with a reason. An `IntentCast` whose cost doesn't match the spell's casting
+  time is refused.
+- An Opportunity Attack spends the reaction exactly once.
+
+As built:
+- **Costs are slices the controller names; no granted-attack intent.** This replaces
+  `rules.AttackEligibility`, `rules.AttackActionCost` and `IntentGrantedAttack` above.
+  - `IntentAttack.Cost` and `IntentCast.Cost` are `[]types.ActionCost`. The Attack
+    action is `[CostAction, CostAttack]`; a later Extra Attack swing would send
+    `[CostAttack]`.
+  - `ResolveAttackIntent` runs `rules.PayError` on each cost and spends each, in
+    order. An attack with no cost spends nothing: Opportunity Attack returns
+    `IntentAttack{AttackerID, DefenderID}` and the reaction pays.
+  - `Server.act` refuses an `IntentAttack` with no cost or containing `CostFree`; only
+    the domain schedules a free attack. Any other cost goes to the resolver, since an
+    attack need not be an action.
+  - A cast's cost must be exactly `[spec.Cost]` (an unset spec cost means action).
+  - `events.Attack.Cost` and `AttackCtx.Cost` are slices too, nil for spell attacks.
+  - Open until grant rules land: `PayError` passes `CostMovement`, and the action
+    and attack pools aren't linked, so `[CostAttack]` alone is an attack without the
+    action.
+- **The roller decides the hit; `rules` has no hit rule or second AC function.**
+  - `rollAttack` runs the defender's `ModifyAC` hooks, sets `DC` from `rules.AC`, and
+    after the roll sets `Success` to the hit: a natural 20 hits, a natural 1 misses,
+    otherwise `Total >= DC`.
+  - `hitByAttack` reads `rctx.Roll.Success`. The window opens straight after the
+    attack's result, so that is the reactor's AC when it is asked.
+  - The roll stage runs the `ModifyAC` hooks again, since a reaction such as Shield may
+    have raised the AC, and applies the same rule against the new AC. Both checks stay
+    in `resolve`.
+  - `rules.AC` keeps taking `Equipper`.
+- **Rules.** `rules.Activator`, `resolve.Activator` and `resolve.Reactor` gain
+  `IsDead()` for `PayError`.
+- **Reaction context.** `ReactionCtx` gains `OperationID` and `Roll`, which
+  `NewReactionCtx` maps from `events.Attack`. `hooks.ReactionActor` is unchanged.
+- **`roll.Outcome` moved to `types.RollOutcome`.** `roll.Context` embeds it, so the
+  embedded field is `RollOutcome`. `events` imports only `types` again, and `intent`
+  no longer imports `roll`. Earlier steps' references to `roll.Outcome` mean this type.
+- **`events.Attack` can't be compared with `==`.** It carries a `types.RollOutcome`,
+  whose `Tags` is a map, so comparing it as an `events.Event` panics. No production
+  code compares events; tests use `reflect.DeepEqual`.
+- **Stage hand-off.**
+  - Tags that `BeforeAttack` hooks set travel to the roll stage in `DamageSpec.Tags`.
+  - `OnHit` gets an `AttackCtx` rebuilt from the `Outcome`. Its `Cost` is unset,
+    because `IntentAttackRoll` doesn't carry the cost. That is a gap if a hit hook ever
+    needs the cost.
+  - The roll stage logs the hit or miss against the AC it decides with.
+  - The roll stage is an error if the attacker is missing, and empty if the defender
+    is gone or dead.
+- **Casts.**
+  - A spec with no `Cost` is cast with an action.
+  - An attack-roll spell's cast emits no `Targeted`, because the spell attack stage
+    emits it with the roll.
+  - Half damage on a save for attack-roll spells was dropped, since no spell has both.
+  - `handleDirectDamage` builds its damage from the same `spellDamage` as the spell
+    attack.
+- **Deleted as unused:**
+  - `IntentDamage`, `IntentCapabilities`, `IntentFeatureGrant`, `IntentDisposeItem` and
+    `IntentGrantItem`;
+  - the `ActivationResult` fields that carried them;
+  - every `ReactionResult` field except `Next`, `Negate` and `Cancel`.
+- **Small changes.**
+  - `IntentPromptResponse.WithActor` returns the intent unchanged.
+  - The AI's long-range branch only differed by `Disadvantage`, so it merged into one
+    in-range attack.
+- **Tests.**
+  - The resolve test driver `drive` reduces a result's events together, as `Apply`
+    does.
+  - `testutil`'s mock actor has 0 HP by default, so it is dead. The rules tests give
+    it HP.
 
 ## Step 6 — `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/`, reaction-to-cast path: Shield
 
@@ -988,10 +1253,10 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
 | 3 | `game/server.go`, `game/snapshot.go`, `game/command.go`, `client/`, `ui/tui/` | server only offers events and pins; options event; snapshot drops `ActivateableFeatures` |
 | 4 | `resolve/route.go`, `resolve/resolve.go`, all resolvers | `Result{Events, Next}`; `Ctx.OperationID`; no `BeginSpan` |
 | 4 | `game/apply.go`, `game/game.go` | `Apply` drives operations and spans, returns applied events and error; `resolveCtx(sink, opID)` |
-| 4 | `game/server.go` | turn spans; `g.react` (rejecting internal intents and pinning costs moved to 5) |
+| 4 | `game/server.go` | turn spans; `g.react` (the controller boundary moved to 5) |
 | 4 | `state/reduce.go` | `(*State).Reduce(ctx ReduceCtx, e)`; `ReduceCtx{Sink}` |
 | 4 | `resolve/helpers_test.go` | driver loop |
-| 5 | `resolve/attack.go`, `resolve/spell.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go` | attack-roll stage; explicit costs; per-target spell attacks; `hitByAttack` checks the hit |
+| 5 | `resolve/attack.go`, `resolve/spell.go`, `resolve/reaction.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`, `rules/rules.go`, `game/apply.go`, `game/server.go` | attack-roll stage; validated costs and the grantor pays; per-target spell attacks; `hitByAttack` checks the hit; simultaneous results; dead actors can't act; `Origin()` and `WithActor()` boundary |
 | 6 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
 | 7 | `events/turn.go`, `hooks/ctx.go` | remove `Negate` |
 

@@ -14,8 +14,9 @@ import (
 // ResolveReactIntent runs the reaction the reactor selected for the event on
 // the intent. It rebuilds the reactor's view of the event and runs the same
 // eligibility check the options are listed with, so a reaction that wasn't
-// available is rejected. The work a reaction schedules, such as an
-// Opportunity Attack's attack, is returned in Next.
+// available is rejected. It spends the reaction, so the work the reaction
+// schedules, such as an Opportunity Attack's attack, is returned in Next
+// already paid for.
 func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 	reactor, ok := ctx.ReactorLookup(i.ReactorActorID)
 	if !ok {
@@ -51,18 +52,14 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 		return Result{}, nil
 	}
 	ctx.Sink.Emit(NewReactedEvent(hctx.InitiatorActorID, reactor.ID(), spec.Trigger))
+	spent := events.TurnBudgetSpent{ActorID: reactor.ID(), Cost: types.CostReaction}
 	if res.Negate {
 		return Result{Events: []events.Event{
 			events.Negate{SourceActorID: reactor.ID(), Reason: res.NegateReason},
-			events.TurnBudgetSpent{ActorID: reactor.ID(), Cost: types.CostReaction},
+			spent,
 		}}, nil
 	}
-	var next []intent.Intent
-	for _, ai := range res.AttackIntent {
-		ai.Cost = types.CostReaction
-		next = append(next, ai)
-	}
-	return Result{Next: next}, nil
+	return Result{Events: []events.Event{spent}, Next: res.Next}, nil
 }
 
 func findReaction(reactor Reactor, id types.FeatureInstanceID) (hooks.Reaction, error) {

@@ -135,18 +135,18 @@ func applyEvents(s *state.State, evts []events.Event) []events.Event {
 // returns the reactions to apply, in order.
 type window func(ev events.Event) []intent.Intent
 
-// drive resolves i the way game.Apply does: it applies each event, then the
-// reactions w scripts for it, then the follow-ups, each nested operation
-// finishing before the next. It returns every event applied, and only i's
-// own resolver error; a nested error ends only that nested operation.
+// drive resolves i the way game.Apply does: it applies all of the result's
+// events, then the reactions w scripts for each, then the follow-ups, each
+// nested operation finishing before the next. It returns every event applied,
+// and only i's own resolver error; a nested error ends only that nested
+// operation.
 func drive(s *state.State, ctx Ctx, i intent.Intent, w window) ([]events.Event, error) {
 	res, err := Route(ctx, i)
 	if err != nil {
 		return nil, err
 	}
-	var applied []events.Event
+	applied := applyEvents(s, res.Events)
 	for _, ev := range res.Events {
-		applied = append(applied, applyEvents(s, []events.Event{ev})...)
 		if w == nil {
 			continue
 		}

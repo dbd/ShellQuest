@@ -53,9 +53,16 @@ func (sc *rageScene) rage() {
 	}
 }
 
-func (sc *rageScene) attack(cost types.ActionCost) {
+func (sc *rageScene) attack() {
 	sc.t.Helper()
-	route(sc.t, sc.s, sc.ctx, intent.IntentAttack{AttackerID: sc.barb.ID(), DefenderID: sc.enemyID, Cost: cost})
+	route(sc.t, sc.s, sc.ctx, intent.IntentAttack{AttackerID: sc.barb.ID(), DefenderID: sc.enemyID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}})
+}
+
+// opportunityAttack is the attack an Opportunity Attack grants: the reaction
+// paid, so it has no cost.
+func (sc *rageScene) opportunityAttack() {
+	sc.t.Helper()
+	route(sc.t, sc.s, sc.ctx, intent.IntentAttack{AttackerID: sc.barb.ID(), DefenderID: sc.enemyID})
 }
 
 func (sc *rageScene) endTurn() {
@@ -79,7 +86,7 @@ func TestRageScenario_Maintenance(t *testing.T) {
 	}
 
 	sc.startTurn(2)
-	sc.attack(types.CostAction)
+	sc.attack()
 	sc.endTurn()
 	if !sc.raging() {
 		t.Fatal("turn 2: an attack must extend Rage")
@@ -102,7 +109,7 @@ func TestRageScenario_OpportunityAttackDoesNotExtend(t *testing.T) {
 	sc.endTurn()
 
 	// Enemy's turn: the Barbarian makes an opportunity attack.
-	sc.attack(types.CostReaction)
+	sc.opportunityAttack()
 
 	sc.startTurn(2)
 	sc.endTurn()

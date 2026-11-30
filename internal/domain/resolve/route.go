@@ -24,6 +24,10 @@ func Route(ctx Ctx, i intent.Intent) (Result, error) {
 	switch v := i.(type) {
 	case intent.IntentAttack:
 		return ResolveAttackIntent(ctx, v)
+	case intent.IntentAttackRoll:
+		return ResolveAttackRollIntent(ctx, v)
+	case intent.IntentSpellAttack:
+		return ResolveSpellAttackIntent(ctx, v)
 	case intent.IntentActivate:
 		return ResolveActivateIntent(ctx, v)
 	case intent.IntentMove:

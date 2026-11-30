@@ -28,6 +28,7 @@ type Activator interface {
 	Stats() types.Stats
 	TurnBudget() types.TurnBudget
 	HasAnyEffect(e []types.EffectType) bool
+	IsDead() bool
 	Hooks() []hooks.Feature
 }
 
@@ -38,10 +39,10 @@ type Hoarder interface {
 }
 
 type Reactor interface {
-	types.ActorIdentity
+	hooks.ReactionActor
 	Hooks() []hooks.Feature
-	HasEffect(e types.EffectType) bool
 	HasAnyEffect(e []types.EffectType) bool
+	IsDead() bool
 	TurnBudget() types.TurnBudget
 	SpellSlotsRemaining() [10]int
 }
