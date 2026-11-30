@@ -33,10 +33,11 @@ func leavesReach(rctx *hooks.ReactionCtx) bool {
 	return rctx.InitiatorFromPos.IsAdjacent8(rctx.ReactorPos) && !rctx.InitiatorPos.IsAdjacent8(rctx.ReactorPos)
 }
 
-// hitByAttack: the reactor is the defender of an attack.
+// hitByAttack: the reactor is the defender of an attack whose roll hit. The
+// roller decided the hit against the reactor's AC when it rolled.
 func hitByAttack(rctx *hooks.ReactionCtx) bool {
 	e, ok := rctx.Event.(events.Attack)
-	return ok && e.DefenderID == rctx.ReactorActorID
+	return ok && e.DefenderID == rctx.ReactorActorID && rctx.Roll.Success
 }
 
 // tookDamage: the reactor is the target of damage from another creature.

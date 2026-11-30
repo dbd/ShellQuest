@@ -36,6 +36,7 @@ type Classer interface {
 type TurnActor interface {
 	TurnBudget() types.TurnBudget
 	HasAnyEffect(e []types.EffectType) bool
+	IsDead() bool
 }
 
 type Mover interface {
@@ -223,10 +224,13 @@ func CanPay(actor TurnActor, cost types.ActionCost) bool {
 }
 
 // PayError is CanPay with the player-facing reason the cost can't be paid, or
-// nil when it can.
+// nil when it can. An actor at 0 hit points can't act or react.
 func PayError(actor TurnActor, cost types.ActionCost) error {
 	switch cost {
 	case types.CostAction, types.CostBonusAction, types.CostReaction, types.CostAttack:
+		if actor.IsDead() {
+			return errors.New("can't act at 0 hit points")
+		}
 		if actor.HasAnyEffect(ActionBlockingEffects) {
 			return errors.New("can't act right now")
 		}

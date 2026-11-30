@@ -59,6 +59,7 @@ func (c classer) Classes() map[types.ClassKey]types.ClassProgress { return c.cla
 func actor(stats types.Stats, move types.DistanceFeet, budget types.TurnBudget) *testutil.Actor {
 	a := testutil.NewMockActor(0)
 	a.WithStats(stats).WithMovement(move).WithTurnBudget(budget)
+	a.HP = 10
 	return a
 }
 
@@ -726,5 +727,22 @@ func TestCanPay(t *testing.T) {
 				t.Errorf("CanPay(%v) = %v, want %v", tc.cost, got, tc.want)
 			}
 		})
+	}
+}
+
+// TestPayError_Dead: an actor at 0 hit points can't pay for an action, bonus
+// action, reaction or attack, but movement and free costs are unaffected.
+func TestPayError_Dead(t *testing.T) {
+	dead := actor(types.Stats{}, 30, types.TurnBudget{})
+	dead.HP = 0
+	for _, cost := range []types.ActionCost{types.CostAction, types.CostBonusAction, types.CostReaction, types.CostAttack} {
+		if err := PayError(dead, cost); err == nil || err.Error() != "can't act at 0 hit points" {
+			t.Errorf("cost %v: want refused at 0 hit points, got %v", cost, err)
+		}
+	}
+	for _, cost := range []types.ActionCost{types.CostMovement, types.CostFree} {
+		if err := PayError(dead, cost); err != nil {
+			t.Errorf("cost %v: want allowed, got %v", cost, err)
+		}
 	}
 }
