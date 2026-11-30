@@ -65,10 +65,11 @@ func (f *OpportunityAttack) ToParams() types.Params {
 // CanReact has no conditions beyond the trigger and the reaction budget.
 func (f *OpportunityAttack) CanReact(*hooks.ReactionCtx) error { return nil }
 
-// React grants one attack against the mover. The reaction pays for it.
+// React grants one attack against the mover. The reaction pays for it, so the
+// attack has no cost.
 func (f *OpportunityAttack) React(ctx *hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	return hooks.ReactionResult{
-		Next: []intent.Intent{intent.IntentGrantedAttack{
+		Next: []intent.Intent{intent.IntentAttack{
 			AttackerID: ctx.ReactorActorID,
 			DefenderID: ctx.InitiatorActorID,
 		}},

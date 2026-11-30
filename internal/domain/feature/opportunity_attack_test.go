@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
@@ -57,8 +58,8 @@ func TestOpportunityAttack_React(t *testing.T) {
 	if result.Cancel {
 		t.Error("expected Cancel=false")
 	}
-	want := intent.IntentGrantedAttack{AttackerID: 1, DefenderID: 2}
-	if len(result.Next) != 1 || result.Next[0] != want {
+	want := []intent.Intent{intent.IntentAttack{AttackerID: 1, DefenderID: 2}}
+	if !reflect.DeepEqual(result.Next, want) {
 		t.Errorf("want only %+v in Next, got %+v", want, result.Next)
 	}
 }

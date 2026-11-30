@@ -14,7 +14,7 @@ func TestRoute_Attack(t *testing.T) {
 	res, err := g.Route(intent.IntentAttack{
 		AttackerID: playerID,
 		DefenderID: aiID,
-		Cost:       types.CostAction,
+		Cost:       []types.ActionCost{types.CostAction, types.CostAttack},
 	})
 	if err != nil {
 		t.Fatalf("Route(IntentAttack): %v", err)
