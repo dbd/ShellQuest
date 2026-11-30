@@ -33,3 +33,30 @@ func (t RollType) String() string {
 		return "Unknown"
 	}
 }
+
+// RollOutcome is the data of a roll: its inputs and, once rolled, its result.
+// It has no methods that mutate or reroll, so it is safe to carry on events
+// and intents.
+type RollOutcome struct {
+	RollerID ActorID
+	Type     RollType
+	Tags     Tags
+	DC       int
+
+	StatModifier int
+	FlatBonus    int
+	Advantage    bool
+	Disadvantage bool
+
+	RawRoll         int
+	Rerolled        bool
+	RerolledTrigger string
+	BonusDice       []int
+	BonusRolled     int
+	Total           int
+	Rolled          int
+
+	Natural1  bool
+	Natural20 bool
+	Success   bool
+}

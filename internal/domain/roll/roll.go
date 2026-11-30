@@ -21,37 +21,10 @@ type BeforeRoll func(ctx *Context)
 type ModifyRoll func(ctx *Context)
 type AfterRoll func(ctx *Context)
 
-// Outcome is the data of a roll: its inputs and, once rolled, its result.
-// It has no methods that mutate or reroll, so it is safe to carry on events
-// and intents.
-type Outcome struct {
-	RollerID types.ActorID
-	Type     types.RollType
-	Tags     types.Tags
-	DC       int
-
-	StatModifier int
-	FlatBonus    int
-	Advantage    bool
-	Disadvantage bool
-
-	RawRoll         int
-	Rerolled        bool
-	RerolledTrigger string
-	BonusDice       []int
-	BonusRolled     int
-	Total           int
-	Rolled          int
-
-	Natural1  bool
-	Natural20 bool
-	Success   bool
-}
-
-// Context holds state during roll execution: the Outcome plus the machinery
-// (RNG, hooks, cancellation) that produces it.
+// Context holds state during roll execution: the RollOutcome plus the
+// machinery (RNG, hooks, cancellation) that produces it.
 type Context struct {
-	Outcome
+	types.RollOutcome
 	Rng          Rng
 	Cancel       bool
 	CancelReason string
@@ -60,10 +33,10 @@ type Context struct {
 	AfterHooks   []AfterRoll
 }
 
-// Snapshot returns a copy of the roll's Outcome that shares no memory with
+// Snapshot returns a copy of the roll's outcome that shares no memory with
 // the live context.
-func (c *Context) Snapshot() Outcome {
-	o := c.Outcome
+func (c *Context) Snapshot() types.RollOutcome {
+	o := c.RollOutcome
 	o.Tags = maps.Clone(c.Tags)
 	o.BonusDice = slices.Clone(c.BonusDice)
 	return o
@@ -83,7 +56,7 @@ func (c *Context) Reroll() {
 // NewContext creates a new roll context with AutoDecider (always accepts rerolls)
 func NewContext(rollType types.RollType, rng Rng) *Context {
 	return &Context{
-		Outcome: Outcome{
+		RollOutcome: types.RollOutcome{
 			Type:      rollType,
 			Tags:      make(types.Tags),
 			BonusDice: make([]int, 0),
