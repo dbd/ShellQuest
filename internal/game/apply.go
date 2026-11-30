@@ -16,10 +16,12 @@ type ReactFunc func(sink trace.Sink, actorID types.ActorID, ev events.Event) (in
 
 // Apply resolves i as one operation, under its own span in sink:
 //  1. Route i with a new operation ID.
-//  2. Reduce the result's events in order. After each, offer it to every
-//     actor in turn order and apply each chosen reaction as a nested
-//     operation before the next actor is offered it.
-//  3. Apply the follow-ups in order, each as a nested operation.
+//  2. Reduce all of the result's events in order: they happen at once, so
+//     every window sees all of them applied.
+//  3. Offer each event, in order, to every actor in turn order, and apply
+//     each chosen reaction as a nested operation before the next actor is
+//     offered it.
+//  4. Apply the follow-ups in order, each as a nested operation.
 //
 // It returns every event applied under this operation, nested work and
 // reducer follow-ups included. A resolver error discards that call's result;
@@ -38,6 +40,8 @@ func (g *Game) Apply(sink trace.Sink, i intent.Intent) ([]events.Event, error) {
 	var applied []events.Event
 	for _, ev := range res.Events {
 		applied = append(applied, g.reduce(span, ev)...)
+	}
+	for _, ev := range res.Events {
 		applied = append(applied, g.window(span, ev)...)
 	}
 	for _, next := range res.Next {

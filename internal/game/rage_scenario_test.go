@@ -52,7 +52,7 @@ func TestRageScenario_ExplorationToCombat(t *testing.T) {
 			s, _, evts := newTestServer(g)
 			s.events = evts
 			s.playerInputs[barbID] = make(chan intent.Intent, 1)
-			s.playerInputs[barbID] <- intent.IntentAttack{AttackerID: barbID, DefenderID: enemyID}
+			s.playerInputs[barbID] <- intent.IntentAttack{AttackerID: barbID, DefenderID: enemyID, Cost: types.CostAction}
 			errCh := make(chan error, 1)
 			go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
 			select {
@@ -75,7 +75,7 @@ func TestRageScenario_ExplorationToCombat(t *testing.T) {
 			}
 
 			if tc.attack {
-				apply(intent.IntentAttack{AttackerID: barbID, DefenderID: enemyID})
+				apply(intent.IntentAttack{AttackerID: barbID, DefenderID: enemyID, Cost: types.CostAction})
 			}
 			apply(intent.IntentEndTurn{TargetActorID: barbID})
 

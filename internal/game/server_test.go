@@ -16,7 +16,9 @@ import (
 // bogusIntent is an intent type unknown to Route, causing ErrUnknownIntent.
 type bogusIntent struct{}
 
-func (bogusIntent) Name() string { return "bogus" }
+func (bogusIntent) Name() string                            { return "bogus" }
+func (bogusIntent) Origin() intent.Origin                   { return intent.OriginController }
+func (b bogusIntent) WithActor(types.ActorID) intent.Intent { return b }
 
 // newTestServer creates a Server with buffered channels for testing.
 func newTestServer(g *Game) (*Server, chan Command, chan ServerEvent) {
@@ -274,7 +276,7 @@ func TestRunCombatTurn_SnapshotEmittedMidTurn(t *testing.T) {
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack (produces no TurnEnded) → then EndTurn
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
 	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
@@ -307,7 +309,7 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	s, _, evts := newTestServer(g)
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
