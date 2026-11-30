@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -56,18 +57,9 @@ func TestOpportunityAttack_React(t *testing.T) {
 	if result.Cancel {
 		t.Error("expected Cancel=false")
 	}
-	if len(result.AttackIntent) != 1 {
-		t.Fatalf("expected 1 AttackIntent, got %d", len(result.AttackIntent))
-	}
-	ai := result.AttackIntent[0]
-	if ai.AttackerID != types.ActorID(1) {
-		t.Errorf("AttackerID: expected 1, got %d", ai.AttackerID)
-	}
-	if ai.DefenderID != types.ActorID(2) {
-		t.Errorf("DefenderID: expected 2, got %d", ai.DefenderID)
-	}
-	if ai.Cost != types.CostReaction {
-		t.Errorf("Cost: expected CostReaction, got %v", ai.Cost)
+	want := intent.IntentGrantedAttack{AttackerID: 1, DefenderID: 2}
+	if len(result.Next) != 1 || result.Next[0] != want {
+		t.Errorf("want only %+v in Next, got %+v", want, result.Next)
 	}
 }
 
