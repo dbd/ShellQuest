@@ -25,7 +25,7 @@ const (
 	OriginController Origin = iota + 1 // a controller's action: attack, cast, move, …
 	OriginReaction                     // a controller's answer in a reaction window
 	OriginGame                         // game's sequencing: IntentStartTurn
-	OriginInternal                     // follow-ups: granted attacks, spell attacks, attack rolls
+	OriginInternal                     // follow-ups: spell attacks, attack rolls
 )
 
 // IntentEffect represents a request to apply an effect to an actor
@@ -57,31 +57,19 @@ func (i IntentLevelUp) WithActor(id types.ActorID) Intent {
 	return i
 }
 
-// IntentAttack is a weapon attack. Cost is how the controller is paying for
-// it; the resolver refuses a cost no rule allows.
+// IntentAttack is a weapon attack. Cost is everything the attacker pays for
+// it, such as [CostAction, CostAttack]; the resolver checks and spends each.
+// An attack with no cost has been paid for by whatever scheduled it, such as a
+// reaction, and the server refuses one from a controller.
 type IntentAttack struct {
 	AttackerID types.ActorID
 	DefenderID types.ActorID
-	Cost       types.ActionCost
+	Cost       []types.ActionCost
 }
 
 func (IntentAttack) Name() string   { return "IntentAttack" }
 func (IntentAttack) Origin() Origin { return OriginController }
 func (i IntentAttack) WithActor(id types.ActorID) Intent {
-	i.AttackerID = id
-	return i
-}
-
-// IntentGrantedAttack is a weapon attack something else has already paid
-// for, such as a reaction.
-type IntentGrantedAttack struct {
-	AttackerID types.ActorID
-	DefenderID types.ActorID
-}
-
-func (IntentGrantedAttack) Name() string   { return "IntentGrantedAttack" }
-func (IntentGrantedAttack) Origin() Origin { return OriginInternal }
-func (i IntentGrantedAttack) WithActor(id types.ActorID) Intent {
 	i.AttackerID = id
 	return i
 }
@@ -234,7 +222,7 @@ type IntentCast struct {
 	SpellKey  types.SpellKey
 	ClassKey  types.ClassKey
 	SlotLevel int
-	Cost      types.ActionCost
+	Cost      []types.ActionCost
 }
 
 func (IntentCast) Name() string   { return "IntentCast" }

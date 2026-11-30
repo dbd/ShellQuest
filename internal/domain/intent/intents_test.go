@@ -1,6 +1,7 @@
 package intent
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -14,7 +15,6 @@ func TestIntentNames(t *testing.T) {
 		{IntentEffect{}, "IntentEffect"},
 		{IntentLevelUp{}, "IntentLevelUp"},
 		{IntentAttack{}, "IntentAttack"},
-		{IntentGrantedAttack{}, "IntentGrantedAttack"},
 		{IntentSpellAttack{}, "IntentSpellAttack"},
 		{IntentAttackRoll{}, "IntentAttackRoll"},
 		{IntentActivate{}, "IntentActivate"},
@@ -52,7 +52,6 @@ func TestOrigins(t *testing.T) {
 		{IntentPromptResponse{}, OriginController},
 		{IntentReact{}, OriginReaction},
 		{IntentStartTurn{}, OriginGame},
-		{IntentGrantedAttack{}, OriginInternal},
 		{IntentSpellAttack{}, OriginInternal},
 		{IntentAttackRoll{}, OriginInternal},
 		{IntentEffect{}, OriginInternal},
@@ -69,10 +68,10 @@ func TestOrigins(t *testing.T) {
 // TestWithActor_ReturnsPinnedCopy: WithActor sets the acting actor on a copy
 // and leaves the original and the other fields alone.
 func TestWithActor_ReturnsPinnedCopy(t *testing.T) {
-	orig := IntentAttack{AttackerID: 1, DefenderID: 2, Cost: types.CostAction}
+	orig := IntentAttack{AttackerID: 1, DefenderID: 2, Cost: []types.ActionCost{types.CostAction}}
 	got := orig.WithActor(9)
-	want := IntentAttack{AttackerID: 9, DefenderID: 2, Cost: types.CostAction}
-	if got != want {
+	want := IntentAttack{AttackerID: 9, DefenderID: 2, Cost: []types.ActionCost{types.CostAction}}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("want %+v, got %+v", want, got)
 	}
 	if orig.AttackerID != 1 {

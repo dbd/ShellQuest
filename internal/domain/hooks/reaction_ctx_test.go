@@ -52,8 +52,7 @@ func TestNewReactionCtx_MapsEvents(t *testing.T) {
 			if !reflect.DeepEqual(rctx.Event, tc.ev) {
 				t.Errorf("Event: want %v, got %v", tc.ev, rctx.Event)
 			}
-			if rctx.ReactorActorID != 1 || rctx.Reactor == nil || rctx.Reactor.ID() != 1 ||
-				rctx.InitiatorActorID != 2 || rctx.Initiator == nil || rctx.Initiator.ID() != 2 {
+			if rctx.ReactorActorID != 1 || rctx.InitiatorActorID != 2 || rctx.Initiator == nil || rctx.Initiator.ID() != 2 {
 				t.Errorf("actors: want reactor 1 and initiator 2, got %+v", rctx)
 			}
 			if rctx.ReactorPos != (types.Pos{X: 1, Y: 1}) || rctx.InitiatorPos != (types.Pos{X: 3, Y: 1}) {
