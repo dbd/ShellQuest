@@ -1,7 +1,9 @@
 package game
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/dbd/ShellQuest/internal/adapters/save"
@@ -184,6 +186,10 @@ func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.Ac
 	}
 	if emitted.Origin() != intent.OriginController {
 		span.Emit(NewRouteError(fmt.Errorf("%s can't be sent as an action", emitted.Name())))
+		return nil, nil
+	}
+	if a, ok := emitted.(intent.IntentAttack); ok && (len(a.Cost) == 0 || slices.Contains(a.Cost, types.CostFree)) {
+		span.Emit(NewRouteError(errors.New("an attack sent as an action must be paid for")))
 		return nil, nil
 	}
 	emitted = emitted.WithActor(actor)

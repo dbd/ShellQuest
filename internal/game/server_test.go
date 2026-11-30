@@ -276,7 +276,7 @@ func TestRunCombatTurn_SnapshotEmittedMidTurn(t *testing.T) {
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack (produces no TurnEnded) → then EndTurn
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
 	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
@@ -309,7 +309,7 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	s, _, evts := newTestServer(g)
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()

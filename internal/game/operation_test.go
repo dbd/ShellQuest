@@ -178,7 +178,7 @@ func TestApply_ReactionNestsUnderItsOperation(t *testing.T) {
 	}
 
 	spans := operationSpans(c)
-	wantSpans(t, spans, []string{"IntentMove", "IntentReact", "IntentGrantedAttack", "IntentAttackRoll"})
+	wantSpans(t, spans, []string{"IntentMove", "IntentReact", "IntentAttack", "IntentAttackRoll"})
 	move, react, attack, roll := spans[0], spans[1], spans[2], spans[3]
 	if move.parentSpan != 0 || react.parentSpan != move.id || attack.parentSpan != react.id || roll.parentSpan != attack.id {
 		t.Errorf("want move → reaction → attack → attack roll, got %+v", spans)
@@ -202,8 +202,8 @@ func TestApply_FollowUpsInOrder_NestedFinishesFirst(t *testing.T) {
 	parry := newScriptedReaction("test.react.parry", types.TriggerHitByAttack, hooks.ReactionResult{})
 	sc := newOpScene(t, []*scriptedReaction{double}, []*scriptedReaction{parry}, 20)
 	double.result.Next = []intent.Intent{
-		intent.IntentGrantedAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
-		intent.IntentGrantedAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
+		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
+		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
 	}
 
 	var attacksSeen int
@@ -233,8 +233,8 @@ func TestApply_FollowUpsInOrder_NestedFinishesFirst(t *testing.T) {
 	spans := operationSpans(c)
 	wantSpans(t, spans, []string{
 		"IntentMove", "IntentReact",
-		"IntentGrantedAttack", "IntentReact", "IntentAttackRoll",
-		"IntentGrantedAttack", "IntentAttackRoll",
+		"IntentAttack", "IntentReact", "IntentAttackRoll",
+		"IntentAttack", "IntentAttackRoll",
 	})
 	react, first, parried, firstRoll, second := spans[1], spans[2], spans[3], spans[4], spans[5]
 	if first.parentSpan != react.id || second.parentSpan != react.id {
@@ -257,8 +257,8 @@ func TestApply_FailedFollowUpLeavesSiblings(t *testing.T) {
 	double := newScriptedReaction("test.react.double", types.TriggerLeavesReach, hooks.ReactionResult{})
 	sc := newOpScene(t, []*scriptedReaction{double}, nil, 20)
 	double.result.Next = []intent.Intent{
-		intent.IntentGrantedAttack{AttackerID: sc.rhea, DefenderID: 9999},
-		intent.IntentGrantedAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
+		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: 9999},
+		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
 	}
 	sc.g.react = func(_ trace.Sink, actorID types.ActorID, ev events.Event) (intent.Intent, bool) {
 		if _, ok := ev.(events.Move); ok && actorID == sc.rhea {
@@ -344,7 +344,7 @@ func TestApply_ReducerFollowUpsBeforeWindow(t *testing.T) {
 		return nil, false
 	}
 
-	evts, err := sc.g.Apply(trace.NopSink{}, intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo, Cost: types.CostAction})
+	evts, err := sc.g.Apply(trace.NopSink{}, intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo, Cost: []types.ActionCost{types.CostAction, types.CostAttack}})
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
@@ -433,10 +433,10 @@ func TestApply_ReactionUsedInNestedWindow_NotOfferedAgain(t *testing.T) {
 	counter := newScriptedReaction("test.react.counter", types.TriggerHitByAttack, hooks.ReactionResult{})
 	rebuke := newScriptedReaction("test.react.rebuke", types.TriggerTookDamage, hooks.ReactionResult{})
 	sc := newOpScene(t, []*scriptedReaction{counter, rebuke}, nil, 20)
-	counter.result.Next = []intent.Intent{intent.IntentGrantedAttack{AttackerID: sc.rhea, DefenderID: sc.mo}}
+	counter.result.Next = []intent.Intent{intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo}}
 	newTestServer(sc.g)
 
-	evts, err := sc.g.Apply(trace.NopSink{}, intent.IntentAttack{AttackerID: sc.mo, DefenderID: sc.rhea, Cost: types.CostAction})
+	evts, err := sc.g.Apply(trace.NopSink{}, intent.IntentAttack{AttackerID: sc.mo, DefenderID: sc.rhea, Cost: []types.ActionCost{types.CostAction, types.CostAttack}})
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
