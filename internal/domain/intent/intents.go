@@ -7,13 +7,28 @@ import (
 )
 
 // Intent is an instruction to the domain. It may come from a controller, a
-// resolver's follow-ups or game's turn sequencing; which intents a controller
-// may send is decided at the controller boundary.
+// resolver's follow-ups or game's turn sequencing. Origin says which, so game
+// can refuse an intent sent from the wrong place, and WithActor returns a copy
+// acting as id, so game can pin a controller's intent to its own actor.
+// Intents are plain values with no pointers, so they can cross the
+// controller-client boundary.
 type Intent interface {
 	Name() string
+	Origin() Origin
+	WithActor(id types.ActorID) Intent
 }
 
-// EffectIntent represents a request to apply an effect to an actor
+// Origin is where an intent may come from.
+type Origin int
+
+const (
+	OriginController Origin = iota + 1 // a controller's action: attack, cast, move, …
+	OriginReaction                     // a controller's answer in a reaction window
+	OriginGame                         // game's sequencing: IntentStartTurn
+	OriginInternal                     // follow-ups: granted attacks, spell attacks, attack rolls
+)
+
+// IntentEffect represents a request to apply an effect to an actor
 type IntentEffect struct {
 	TargetActorID types.ActorID
 	EffectType    types.EffectType
@@ -23,100 +38,142 @@ type IntentEffect struct {
 	Params        map[string]any
 }
 
-func (IntentEffect) Name() string { return "IntentEffect" }
-
-// DamageIntent represents a request to deal direct damage
-type IntentDamage struct {
-	AttackerID types.ActorID
-	DefenderID types.ActorID
-	BaseDamage int
-	DamageType types.DamageType
-	Tags       types.Tags
+func (IntentEffect) Name() string   { return "IntentEffect" }
+func (IntentEffect) Origin() Origin { return OriginInternal }
+func (i IntentEffect) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
 }
-
-func (IntentDamage) Name() string { return "IntentDamage" }
-
-// CapabilitiesIntent represents a request request to update capabilties
-type IntentCapabilities struct {
-	TargetActorID types.ActorID
-	Tags          types.Tags
-}
-
-func (IntentCapabilities) Name() string { return "IntentCapabilities" }
-
-type IntentFeatureGrant struct {
-	TargetActorID types.ActorID
-
-	TypeKey types.EffectType
-
-	Params map[string]any
-	Unique bool
-	Source string
-}
-
-func (IntentFeatureGrant) Name() string { return "IntentFeatureGrant" }
 
 type IntentLevelUp struct {
 	ActorID  types.ActorID
 	ClassKey types.ClassKey
 }
 
-func (IntentLevelUp) Name() string { return "IntentLevelUp" }
-
-// EffectIntent represents a request to apply an effect to an actor
-type IntentAttack struct {
-	AttackerID   types.ActorID
-	DefenderID   types.ActorID
-	BaseDamage   int
-	DamageType   types.DamageType
-	Cost         types.ActionCost
-	Disadvantage bool
-	Params       map[string]any
+func (IntentLevelUp) Name() string   { return "IntentLevelUp" }
+func (IntentLevelUp) Origin() Origin { return OriginInternal }
+func (i IntentLevelUp) WithActor(id types.ActorID) Intent {
+	i.ActorID = id
+	return i
 }
 
-func (IntentAttack) Name() string { return "IntentAttack" }
+// IntentAttack is a weapon attack. Cost is how the controller is paying for
+// it; the resolver refuses a cost no rule allows.
+type IntentAttack struct {
+	AttackerID types.ActorID
+	DefenderID types.ActorID
+	Cost       types.ActionCost
+}
+
+func (IntentAttack) Name() string   { return "IntentAttack" }
+func (IntentAttack) Origin() Origin { return OriginController }
+func (i IntentAttack) WithActor(id types.ActorID) Intent {
+	i.AttackerID = id
+	return i
+}
+
+// IntentGrantedAttack is a weapon attack something else has already paid
+// for, such as a reaction.
+type IntentGrantedAttack struct {
+	AttackerID types.ActorID
+	DefenderID types.ActorID
+}
+
+func (IntentGrantedAttack) Name() string   { return "IntentGrantedAttack" }
+func (IntentGrantedAttack) Origin() Origin { return OriginInternal }
+func (i IntentGrantedAttack) WithActor(id types.ActorID) Intent {
+	i.AttackerID = id
+	return i
+}
+
+// IntentSpellAttack is one spell attack roll against one target: a beam or a
+// ray. The cast that schedules it has already paid.
+type IntentSpellAttack struct {
+	CasterID  types.ActorID
+	TargetID  types.ActorID
+	SpellKey  types.SpellKey
+	ClassKey  types.ClassKey
+	SlotLevel int
+}
+
+func (IntentSpellAttack) Name() string   { return "IntentSpellAttack" }
+func (IntentSpellAttack) Origin() Origin { return OriginInternal }
+func (i IntentSpellAttack) WithActor(id types.ActorID) Intent {
+	i.CasterID = id
+	return i
+}
+
+// DamageSpec describes an attack's damage on a hit, before it is rolled.
+type DamageSpec struct {
+	Base int
+	Dice dice.Dice
+	Type types.DamageType
+	Tags types.Tags
+}
+
+// IntentAttackRoll decides an attack that has been rolled: it compares Roll
+// against the defender's AC at the time it runs and, on a hit, rolls Damage.
+type IntentAttackRoll struct {
+	AttackerID types.ActorID
+	DefenderID types.ActorID
+	Roll       types.RollOutcome
+	Damage     DamageSpec
+}
+
+func (IntentAttackRoll) Name() string   { return "IntentAttackRoll" }
+func (IntentAttackRoll) Origin() Origin { return OriginInternal }
+func (i IntentAttackRoll) WithActor(id types.ActorID) Intent {
+	i.AttackerID = id
+	return i
+}
 
 type IntentActivate struct {
 	TargetActorID     types.ActorID
 	FeatureInstanceID types.FeatureInstanceID
 }
 
-func (IntentActivate) Name() string { return "IntentActivate" }
+func (IntentActivate) Name() string   { return "IntentActivate" }
+func (IntentActivate) Origin() Origin { return OriginController }
+func (i IntentActivate) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
 
 type IntentEquip struct {
 	TargetActorID  types.ActorID
 	ItemInstanceID types.ItemInstanceID
 }
 
-func (IntentEquip) Name() string { return "IntentEquip" }
+func (IntentEquip) Name() string   { return "IntentEquip" }
+func (IntentEquip) Origin() Origin { return OriginController }
+func (i IntentEquip) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
 
 type IntentUnequip struct {
 	TargetActorID  types.ActorID
 	ItemInstanceID types.ItemInstanceID
 }
 
-func (IntentUnequip) Name() string { return "IntentUnequip" }
-
-type IntentDisposeItem struct {
-	TargetActorID  types.ActorID
-	ItemInstanceID types.ItemInstanceID
+func (IntentUnequip) Name() string   { return "IntentUnequip" }
+func (IntentUnequip) Origin() Origin { return OriginController }
+func (i IntentUnequip) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
 }
-
-func (IntentDisposeItem) Name() string { return "IntentDisposeItem" }
-
-type IntentGrantItem struct {
-	TargetActorID  types.ActorID
-	ItemInstanceID types.ItemInstanceID
-}
-
-func (IntentGrantItem) Name() string { return "IntentGrantItem" }
 
 type IntentMove struct {
 	TargetActorID types.ActorID
 	TargetPos     types.Pos
 }
 
-func (IntentMove) Name() string { return "IntentMove" }
+func (IntentMove) Name() string   { return "IntentMove" }
+func (IntentMove) Origin() Origin { return OriginController }
+func (i IntentMove) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
 
 // IntentReact uses FeatureInstanceID as ReactorActorID's reaction to Event.
 // The server pins ReactorActorID and Event, so a controller can't claim
@@ -127,13 +184,23 @@ type IntentReact struct {
 	Event             events.Event
 }
 
-func (IntentReact) Name() string { return "IntentReact" }
+func (IntentReact) Name() string   { return "IntentReact" }
+func (IntentReact) Origin() Origin { return OriginReaction }
+func (i IntentReact) WithActor(id types.ActorID) Intent {
+	i.ReactorActorID = id
+	return i
+}
 
 type IntentEndTurn struct {
 	TargetActorID types.ActorID
 }
 
-func (IntentEndTurn) Name() string { return "IntentEndTurn" }
+func (IntentEndTurn) Name() string   { return "IntentEndTurn" }
+func (IntentEndTurn) Origin() Origin { return OriginController }
+func (i IntentEndTurn) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
 
 // IntentStartTurn starts an actor's turn. game's sequencer sends it when the
 // turn order advances; a controller never does.
@@ -142,14 +209,24 @@ type IntentStartTurn struct {
 	TurnNumber int
 }
 
-func (IntentStartTurn) Name() string { return "IntentStartTurn" }
+func (IntentStartTurn) Name() string   { return "IntentStartTurn" }
+func (IntentStartTurn) Origin() Origin { return OriginGame }
+func (i IntentStartTurn) WithActor(id types.ActorID) Intent {
+	i.ActorID = id
+	return i
+}
 
+// IntentPromptResponse answers a prompt. It is read from the prompt's own
+// channel and never routed.
 type IntentPromptResponse struct {
 	Prompt types.PromptCtx
 }
 
-func (IntentPromptResponse) Name() string { return "IntentPromptResponse" }
+func (IntentPromptResponse) Name() string                     { return "IntentPromptResponse" }
+func (IntentPromptResponse) Origin() Origin                   { return OriginController }
+func (i IntentPromptResponse) WithActor(types.ActorID) Intent { return i }
 
+// IntentCast casts a spell. Cost must match the spell's casting time.
 type IntentCast struct {
 	CasterID  types.ActorID
 	TargetIDs []types.ActorID
@@ -160,7 +237,12 @@ type IntentCast struct {
 	Cost      types.ActionCost
 }
 
-func (IntentCast) Name() string { return "IntentCast" }
+func (IntentCast) Name() string   { return "IntentCast" }
+func (IntentCast) Origin() Origin { return OriginController }
+func (i IntentCast) WithActor(id types.ActorID) Intent {
+	i.CasterID = id
+	return i
+}
 
 type IntentHeal struct {
 	TargetID types.ActorID
@@ -168,4 +250,9 @@ type IntentHeal struct {
 	Base     int
 }
 
-func (IntentHeal) Name() string { return "IntentHeal" }
+func (IntentHeal) Name() string   { return "IntentHeal" }
+func (IntentHeal) Origin() Origin { return OriginInternal }
+func (i IntentHeal) WithActor(id types.ActorID) Intent {
+	i.TargetID = id
+	return i
+}
