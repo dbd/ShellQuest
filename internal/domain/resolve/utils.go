@@ -2,12 +2,14 @@ package resolve
 
 import (
 	"fmt"
+	"maps"
 
+	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
-	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -50,68 +52,88 @@ func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against 
 	return rctx
 }
 
-func rollAttack(ctx Ctx, attacker, target Combatant, rollType types.RollType, attackerClass *class.ClassSpec) (*hooks.AttackCtx, bool, error) {
-	// 1. Create the roll and attack contexts and run BeforeAttack hooks
-	attackerHooks := attacker.Hooks()
-	targetHooks := target.Hooks()
-	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, target)
-	actx := hooks.NewAttackCtx(attacker, target, rollCtx, ctx.RNG)
-	if err := executeBeforeAttack(ctx, actx, attacker, attackerHooks); err != nil {
-		ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: BeforeAttack hook failed", err))
-		return actx, false, err
+// rollAttack makes the attack roll shared by weapon and spell attacks. It runs
+// the BeforeAttack hooks, lets setup set the modifier particular to the kind of
+// attack, and rolls against the defender's current AC. It returns Targeted and
+// events.Attack carrying the roll, and schedules the attack-roll stage, which
+// decides the hit after the attack's window and rolls dmg. It rolls no damage.
+func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, dmg intent.DamageSpec, setup func(*roll.Context) error) (Result, error) {
+	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, defender)
+	actx := hooks.NewAttackCtx(attacker, defender, rollCtx, ctx.RNG)
+	actx.Cost = cost
+	if err := executeBeforeAttack(ctx, actx, attacker, attacker.Hooks()); err != nil {
+		ctx.Sink.Emit(trace.ErrorEvent("BeforeAttack hook failed", err))
+		return Result{}, err
 	}
 	if actx.Cancel {
 		ctx.Sink.Emit(&trace.EventRaw{Name: "attack cancelled", Fields: map[string]any{"reason": actx.CancelReason}})
-		return actx, false, fmt.Errorf("attack cancelled: %s", actx.CancelReason)
+		return Result{}, fmt.Errorf("attack cancelled: %s", actx.CancelReason)
 	}
-
-	// 2. Resolve target AC
 	hactx := hooks.ArmorClassCtx{
-		HasArmor:  target.EquippedArmor() != nil,
-		HasShield: target.EquippedShield() != nil,
-		Stats:     target.Stats(),
+		HasArmor:  defender.EquippedArmor() != nil,
+		HasShield: defender.EquippedShield() != nil,
+		Stats:     defender.Stats(),
 	}
-	for _, h := range hooks.Of[hooks.ModifyAC](targetHooks) {
+	for _, h := range hooks.Of[hooks.ModifyAC](defender.Hooks()) {
 		if err := h.ModifyAC(&hactx); err != nil {
-			ctx.Sink.Emit(trace.ErrorEvent("handleAttackRoll: ModifyAC hook failed", err))
-			return actx, false, err
+			ctx.Sink.Emit(trace.ErrorEvent("ModifyAC hook failed", err))
+			return Result{}, err
 		}
 	}
-	defenderAC := rules.AC(target, rules.ArmorClassCtx(hactx))
+	if err := setup(rollCtx); err != nil {
+		return Result{}, err
+	}
+	rollCtx.DC = rules.AC(defender, rules.ArmorClassCtx(hactx))
+	rollCtx.RollD20()
+	// Success is the hit: a natural 20 hits and a natural 1 misses.
+	rollCtx.Success = rollCtx.Natural20 || (!rollCtx.Natural1 && rollCtx.Success)
 
-	switch rollType {
-	case types.RollTypeSpellAttack:
-		rollCtx.StatModifier = rules.SpellAttackBonus(attacker, attackerClass.SpellcastingProfile.Ability)
-	case types.RollTypeAttack:
+	outcome := rollCtx.Snapshot()
+	tags := maps.Clone(actx.Tags)
+	maps.Copy(tags, dmg.Tags)
+	dmg.Tags = tags
+	return Result{
+		Events: []events.Event{
+			events.Targeted{SourceActorID: attacker.ID(), TargetActorID: defender.ID()},
+			events.Attack{OperationID: ctx.OperationID, AttackerID: attacker.ID(), DefenderID: defender.ID(), Cost: cost, Roll: outcome},
+		},
+		Next: []intent.Intent{intent.IntentAttackRoll{AttackerID: attacker.ID(), DefenderID: defender.ID(), Roll: outcome, Damage: dmg}},
+	}, nil
+}
+
+// spend is a TurnBudgetSpent for each of cost, in order.
+func spend(actorID types.ActorID, cost []types.ActionCost) []events.Event {
+	evts := make([]events.Event, 0, len(cost))
+	for _, c := range cost {
+		evts = append(evts, events.TurnBudgetSpent{ActorID: actorID, Cost: c})
+	}
+	return evts
+}
+
+// weaponAttack sets a weapon attack's modifier: the weapon's ability and
+// proficiency, with disadvantage in armor the attacker isn't proficient with.
+func weaponAttack(attacker Combatant) func(*roll.Context) error {
+	return func(r *roll.Context) error {
 		w := attacker.EquippedWeapon()
 		if w == nil {
-			return actx, false, fmt.Errorf("attacker has no weapon")
+			return fmt.Errorf("attacker has no weapon")
 		}
-		rollCtx.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
+		r.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
 		if a := attacker.EquippedArmor(); a != nil && !rules.IsProficientWithAny(attacker, a.Tags()) {
-			rollCtx.Disadvantage = true
+			r.Disadvantage = true
 		}
+		return nil
 	}
-	rollCtx.DC = defenderAC
+}
 
-	// 4. Roll D20
-	rollCtx.RollD20()
-	hit := rollCtx.Natural20 || !rollCtx.Natural1 && rollCtx.Success
-	ctx.Sink.Emit(NewAttackRollEvent(
-		attacker.ID(), target.ID(),
-		rollCtx.RawRoll, rollCtx.StatModifier, rollCtx.DC,
-		hit, rollCtx.Rerolled, rollCtx.RerolledTrigger,
-	))
-
-	if hit {
-		if err := executeOnHit(ctx, actx, attacker, attackerHooks); err != nil {
-			ctx.Sink.Emit(trace.ErrorEvent("onHit hook failed", err))
-			return actx, hit, err
-		}
+// rollDice rolls d into dctx's damage, recording each die and roll.
+func rollDice(dctx *hooks.DamageCtx, d dice.Dice) {
+	for _, die := range d {
+		dctx.Dice = append(dctx.Dice, die)
+		r := die.Roll(dctx.Rng)
+		dctx.Rolls = append(dctx.Rolls, r)
+		dctx.Damage += r
 	}
-
-	return actx, hit, nil
-
 }
 
 func rollDamage(ctx Ctx, attacker, target Combatant, dctx *hooks.DamageCtx) ([]events.Event, error) {

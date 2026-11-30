@@ -8,8 +8,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
-	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -17,89 +17,68 @@ import (
 )
 
 // ResolveCastIntent validates and resolves a cast. Any failure, including one
-// on a single target, discards the whole result.
+// on a single target, discards the whole result. An attack-roll spell spends
+// the cast and schedules one IntentSpellAttack per target, in target order,
+// so each is rolled after the previous target's attack has resolved.
 func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
-	evts, err := resolveCast(ctx, i)
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Events: evts}, nil
-}
-
-func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 	var err error
 	evts := []events.Event{}
+	var next []intent.Intent
 
 	// PHASE 1: Validation
 
 	// 1. lookup
 	caster, ok := ctx.CasterLookup(i.CasterID)
 	if !ok {
-		return nil, fmt.Errorf("failed to lookup turn ender: %d", i.CasterID)
+		return Result{}, fmt.Errorf("failed to lookup caster: %d", i.CasterID)
 	}
 
 	// 2. Log the cast inside the operation's span
 	ctx.Sink.Emit(NewCastEvent(caster.ID(), i.SpellKey))
 
-	// 3: Check cost
+	// 3: Check the cost against the casting time, then the economy
 	spec, ok := registry.GlobalRegistry.Spells.Get(i.SpellKey)
 	if !ok {
-		return evts, fmt.Errorf("%s is not registered", i.SpellKey)
+		return Result{}, fmt.Errorf("%s is not registered", i.SpellKey)
 	}
-	cost := i.Cost
-	if cost <= 0 {
-		// Default to action until there is evidence that there
-		// are free attacks
-		cost = types.CostAction
-		if spec.Cost > 0 {
-			cost = spec.Cost
-		}
+	if err := castCost(caster, spec, i.Cost); err != nil {
+		return Result{}, fmt.Errorf("cannot cast: %w", err)
 	}
 
-	// 4: Check the economy
-	switch {
-	case cost == types.CostAction && !rules.HasAction(caster):
-		return evts, fmt.Errorf("out of actions")
-	case cost == types.CostBonusAction && !rules.HasBonusAct(caster):
-		return evts, fmt.Errorf("out of bonus actions")
-	case cost == types.CostReaction && !rules.HasReaction(caster):
-		return evts, fmt.Errorf("out of reactions")
-	}
-
-	// 5: Block spellcasting in non-proficient armor
+	// 4: Block spellcasting in non-proficient armor
 	if a := caster.EquippedArmor(); a != nil && !rules.IsProficientWithAny(caster, a.Tags()) {
-		return evts, fmt.Errorf("cannot cast spells while wearing non-proficient armor")
+		return Result{}, fmt.Errorf("cannot cast spells while wearing non-proficient armor")
 	}
 
-	// 6: Check if the spell is known by the class
+	// 5: Check if the spell is known by the class
 	sClasses, ok := caster.SpellClass(i.SpellKey)
 	if !ok || !slices.ContainsFunc(sClasses, func(c types.ClassKey) bool {
 		return c == i.ClassKey
 	}) {
-		return evts, fmt.Errorf("%s is not known by %s", i.SpellKey, i.ClassKey)
+		return Result{}, fmt.Errorf("%s is not known by %s", i.SpellKey, i.ClassKey)
 	}
 
-	// 7. Check if the spell is prepared
+	// 6. Check if the spell is prepared
 	if !slices.ContainsFunc(caster.PreparedSpells(), func(c types.SpellKey) bool {
 		return c == i.SpellKey
 	}) {
-		return evts, fmt.Errorf("%s is not prepared", i.SpellKey)
+		return Result{}, fmt.Errorf("%s is not prepared", i.SpellKey)
 	}
 
 	// 7. Check if the specs exists
 	class, ok := registry.GlobalRegistry.Classes.Get(i.ClassKey)
 	if !ok {
-		return evts, fmt.Errorf("%s is not registered", i.ClassKey)
+		return Result{}, fmt.Errorf("%s is not registered", i.ClassKey)
 	}
 
 	// 8. check if we have the slot
 	if i.SlotLevel > 0 && caster.SpellSlotsRemaining()[i.SlotLevel] < 1 {
-		return evts, fmt.Errorf("not enough spell slots to cast %d", i.SlotLevel)
+		return Result{}, fmt.Errorf("not enough spell slots to cast %d", i.SlotLevel)
 	}
 
 	// 9. Make sure we have enough targets
 	if spec.Scaling.TargetPerLevel[i.SlotLevel] > 0 && spec.Scaling.TargetPerLevel[i.SlotLevel] != len(i.TargetIDs) {
-		return evts, fmt.Errorf("target count does not match spell level target count")
+		return Result{}, fmt.Errorf("target count does not match spell level target count")
 	}
 
 	// 10. Make sure we have unique targets if that is required
@@ -108,28 +87,27 @@ func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 			if slices.ContainsFunc(i.TargetIDs[j+1:], func(stid types.ActorID) bool {
 				return stid == tid
 			}) {
-				return evts, fmt.Errorf("must contain unique target ids")
+				return Result{}, fmt.Errorf("must contain unique target ids")
 			}
 		}
 	}
 
 	// PHASE 2: Base events
+	evts = append(evts, spend(i.CasterID, i.Cost)...)
 	evts = append(evts,
-		events.TurnBudgetSpent{ActorID: i.CasterID, Cost: cost},
 		events.SpellCast{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
 	targets := i.TargetIDs
 	cPos, ok := ctx.World.PosOf(i.CasterID)
 	if !ok {
-		return nil, fmt.Errorf("caster does not exist in world")
+		return Result{}, fmt.Errorf("caster does not exist in world")
 	}
 	if spec.TargetingSpec.Mode == targeting.TargetArea && spec.TargetingSpec.AreaSpec.Shape != types.AreaNone {
 		var er error
 		targets, er = ctx.World.ActorsInArea(cPos, i.Pos, spec.TargetingSpec.AreaSpec)
 		if er != nil {
-			err = utils.WrapError(err, er)
-			return nil, err
+			return Result{}, utils.WrapError(err, er)
 		}
 	}
 
@@ -145,10 +123,21 @@ func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 		}
 		tPos, ok := ctx.World.PosOf(targetID)
 		if !ok {
-			return nil, fmt.Errorf("target does not exist in world")
+			return Result{}, fmt.Errorf("target does not exist in world")
 		}
 		if !spec.TargetingSpec.LOEExempt && !ctx.World.HasLineOfSight(cPos, tPos) {
-			return nil, fmt.Errorf("spell must have clear path to target")
+			return Result{}, fmt.Errorf("spell must have clear path to target")
+		}
+		if spec.AttackRoll {
+			// The spell attack stage emits Targeted with its roll.
+			next = append(next, intent.IntentSpellAttack{
+				CasterID:  i.CasterID,
+				TargetID:  targetID,
+				SpellKey:  i.SpellKey,
+				ClassKey:  i.ClassKey,
+				SlotLevel: i.SlotLevel,
+			})
+			continue
 		}
 		evts = append(evts,
 			events.Targeted{SourceActorID: i.CasterID, TargetActorID: targetID},
@@ -169,15 +158,8 @@ func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 				Success: roll.Success,
 			})
 		}
-		if spec.AttackRoll {
-			aEvts, er := handleSpellAttackRoll(ctx, caster, target, i, spec, class, saved)
-			if er != nil {
-				err = utils.WrapError(err, er)
-			}
-			evts = append(evts, aEvts...)
-		}
 		if spec.DirectDamage {
-			aEvts, er := handleDirectDamage(ctx, caster, target, i, spec, class, saved)
+			aEvts, er := handleDirectDamage(ctx, caster, target, i, spec, saved)
 			if er != nil {
 				err = utils.WrapError(err, er)
 			}
@@ -199,89 +181,77 @@ func resolveCast(ctx Ctx, i intent.IntentCast) ([]events.Event, error) {
 			evts = append(evts, aEvts...)
 		}
 	}
-
-	return evts, err
-}
-
-func handleSpellAttackRoll(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
-	var evts []events.Event
-
-	actx, hit, err := rollAttack(ctx, caster, target, types.RollTypeSpellAttack, &class)
 	if err != nil {
-		return evts, err
+		return Result{}, err
 	}
-
-	// 5. Attack event emitted hit or miss — opens reaction windows (e.g. Shield)
-	evts = append(evts, events.Attack{AttackerID: i.CasterID, DefenderID: target.ID()})
-
-	if !hit {
-		return evts, nil
-	}
-
-	// 6. Roll spell damage
-	base := spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
-	base += spec.BaseDamage
-	for _, d := range spec.DamageDice {
-		base += d.Roll(ctx.RNG)
-	}
-	if spec.Scaling.ByCasterLevel {
-		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
-			base += d.Roll(ctx.RNG)
-		}
-	}
-	if spec.Scaling.BySpellLevel && i.SlotLevel > 0 {
-		for _, d := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
-			base += d.Roll(ctx.RNG)
-		}
-	}
-
-	// 7. Damage hooks
-	dctx := hooks.NewDamageCtxFromAttack(actx, base)
-	dctx.DamageType = spec.DamageType
-	dctx.Tags.Add(types.AttackSpell)
-
-	if saved {
-		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {
-			return evts, nil
-		}
-		dctx.BaseDamage /= 2
-	}
-
-	dmgEvents, err := rollDamage(ctx, caster, target, dctx)
-
-	return append(evts, dmgEvents...), err
+	return Result{Events: evts, Next: next}, nil
 }
 
-func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, class class.ClassSpec, saved bool) ([]events.Event, error) {
-	dctx := hooks.NewDamageCtx(caster, target, 0, ctx.RNG)
-	dctx.Tags.Add(types.AttackDirectDamage)
-	dctx.DamageType = spec.DamageType
-	dctx.BaseDamage = spec.BaseDamage
-	dctx.BaseDamage += spec.Scaling.BaseDmgPerLevel[i.SlotLevel]
-	for _, die := range spec.DamageDice {
-		dctx.Dice = append(dctx.Dice, die)
-		roll := die.Roll(dctx.Rng)
-		dctx.Rolls = append(dctx.Rolls, roll)
-		dctx.Damage += roll
+// castCost checks that cost is the spell's casting time, then that the caster
+// can pay it.
+func castCost(caster Caster, spec spell.SpellSpec, cost []types.ActionCost) error {
+	want := spec.Cost
+	if want <= 0 {
+		want = types.CostAction
 	}
+	if !slices.Equal(cost, []types.ActionCost{want}) {
+		return fmt.Errorf("%s isn't cast that way", spec.Name)
+	}
+	return rules.PayError(caster, want)
+}
+
+// ResolveSpellAttackIntent rolls one spell attack: a beam or a ray. The cast
+// has already paid. It stops with an empty result if the caster or target is
+// gone or dead, so a caster dropped by an earlier beam's reaction fires no more
+// beams.
+func ResolveSpellAttackIntent(ctx Ctx, i intent.IntentSpellAttack) (Result, error) {
+	caster, ok := ctx.CasterLookup(i.CasterID)
+	if !ok || caster.IsDead() {
+		return Result{}, nil
+	}
+	target, ok := ctx.CasterLookup(i.TargetID)
+	if !ok || target.IsDead() {
+		return Result{}, nil
+	}
+	spec, ok := registry.GlobalRegistry.Spells.Get(i.SpellKey)
+	if !ok {
+		return Result{}, fmt.Errorf("%s is not registered", i.SpellKey)
+	}
+	class, ok := registry.GlobalRegistry.Classes.Get(i.ClassKey)
+	if !ok {
+		return Result{}, fmt.Errorf("%s is not registered", i.ClassKey)
+	}
+	dmg := spellDamage(spec, caster, i.SlotLevel)
+	dmg.Tags = types.Tags{types.AttackSpell: true}
+	return rollAttack(ctx, caster, target, nil, dmg, func(r *roll.Context) error {
+		r.StatModifier = rules.SpellAttackBonus(caster, class.SpellcastingProfile.Ability)
+		return nil
+	})
+}
+
+// spellDamage is a spell's damage at slotLevel, cast by caster, before it is
+// rolled: its base and dice for the slot and caster level, and its type.
+func spellDamage(spec spell.SpellSpec, caster Caster, slotLevel int) intent.DamageSpec {
+	d := intent.DamageSpec{
+		Base: spec.BaseDamage + spec.Scaling.BaseDmgPerLevel[slotLevel],
+		Type: spec.DamageType,
+	}
+	d.Dice = append(d.Dice, spec.DamageDice...)
 	if spec.Scaling.ByCasterLevel {
-		if d := spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]; len(d) != 0 {
-			for _, die := range d {
-				dctx.Dice = append(dctx.Dice, die)
-				roll := die.Roll(dctx.Rng)
-				dctx.Rolls = append(dctx.Rolls, roll)
-				dctx.Damage += roll
-			}
-		}
+		d.Dice = append(d.Dice, spec.Scaling.DicePerCasterLevel[caster.TotalLevel()]...)
 	}
-	if spec.Scaling.BySpellLevel && i.SlotLevel > 0 {
-		for _, die := range spec.Scaling.DicePerSpellLevel[i.SlotLevel] {
-			dctx.Dice = append(dctx.Dice, die)
-			roll := die.Roll(dctx.Rng)
-			dctx.Rolls = append(dctx.Rolls, roll)
-			dctx.Damage += roll
-		}
+	if spec.Scaling.BySpellLevel && slotLevel > 0 {
+		d.Dice = append(d.Dice, spec.Scaling.DicePerSpellLevel[slotLevel]...)
 	}
+	return d
+}
+
+func handleDirectDamage(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.SpellSpec, saved bool) ([]events.Event, error) {
+	dmg := spellDamage(spec, caster, i.SlotLevel)
+	dctx := hooks.NewDamageCtx(caster, target, dmg.Base, ctx.RNG)
+	dctx.Tags.Add(types.AttackDirectDamage)
+	dctx.DamageType = dmg.Type
+	rollDice(dctx, dmg.Dice)
 
 	if saved {
 		if spec.SavingThrow == nil || !spec.SavingThrow.HalfDamage {

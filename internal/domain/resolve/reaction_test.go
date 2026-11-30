@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -198,14 +199,16 @@ func TestResolveReactIntent_UnknownFeature(t *testing.T) {
 	wantReject(t, err, "not found")
 }
 
-// schedulesAttack reports whether res schedules exactly one reaction-cost
-// attack from attacker on defender, and decides nothing itself.
+// schedulesAttack reports whether res spends attacker's reaction and
+// schedules exactly one attack, with no cost, from attacker on defender.
 func schedulesAttack(res Result, attacker, defender types.ActorID) bool {
-	if len(res.Events) != 0 || len(res.Next) != 1 {
-		return false
-	}
-	ai, ok := res.Next[0].(intent.IntentAttack)
-	return ok && ai.AttackerID == attacker && ai.DefenderID == defender && ai.Cost == types.CostReaction
+	return spendsReaction(res, attacker) &&
+		reflect.DeepEqual(res.Next, []intent.Intent{intent.IntentAttack{AttackerID: attacker, DefenderID: defender}})
+}
+
+// spendsReaction reports whether res's only event spends reactor's reaction.
+func spendsReaction(res Result, reactor types.ActorID) bool {
+	return len(res.Events) == 1 && res.Events[0] == events.TurnBudgetSpent{ActorID: reactor, Cost: types.CostReaction}
 }
 
 // TestResolveReactIntent_OpportunityAttack verifies the reactor's real
@@ -219,29 +222,51 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !schedulesAttack(res, reactorID, initiatorID) {
-		t.Fatalf("want one reaction attack on the initiator in Next and no events, got %+v", res)
+		t.Fatalf("want the reaction spent and one granted attack on the initiator, got %+v", res)
 	}
 
 	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID), nil)
 	if err != nil {
 		t.Fatalf("drive: %v", err)
 	}
-	var attacked, spentReaction bool
+	var attacked bool
+	var spent []events.TurnBudgetSpent
 	for _, e := range evts {
 		switch ev := e.(type) {
 		case events.Attack:
 			attacked = ev.AttackerID == reactorID && ev.DefenderID == initiatorID
 		case events.TurnBudgetSpent:
-			if ev.ActorID == reactorID && ev.Cost == types.CostReaction {
-				spentReaction = true
-			}
+			spent = append(spent, ev)
 		}
 	}
 	if !attacked {
 		t.Errorf("want an Attack from the reactor on the initiator, got %v", evts)
 	}
-	if !spentReaction {
-		t.Errorf("want the reactor's reaction spent, got %v", evts)
+	if want := (events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostReaction}); len(spent) != 1 || spent[0] != want {
+		t.Errorf("want only the reaction spent, once, got %v", spent)
+	}
+}
+
+// TestResolveReactIntent_OpportunityAttack_AfterAttackAction: a reactor who
+// has used their action and attack this turn can still make an Opportunity
+// Attack, and it spends only the reaction.
+func TestResolveReactIntent_OpportunityAttack_AfterAttackAction(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	applyEvents(s, []events.Event{
+		events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostAction},
+		events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostAttack},
+	})
+
+	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID), nil)
+	if err != nil {
+		t.Fatalf("drive: %v", err)
+	}
+	if indexOfType[events.Attack](evts) < 0 {
+		t.Fatalf("want the Opportunity Attack made, got %v", evts)
+	}
+	budget := s.Actors[reactorID].TurnBudget()
+	if !budget.ReactionUsed || budget.ActionsUsed != 1 || budget.AttacksUsed != 1 {
+		t.Errorf("want only the reaction spent, got %+v", budget)
 	}
 }
 
@@ -284,6 +309,17 @@ func TestResolveReactIntent_ReactionUsed_Rejected(t *testing.T) {
 
 	_, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
 	wantReject(t, err, "reaction already used")
+}
+
+// TestResolveReactIntent_DeadReactor_Rejected: a reactor at 0 hit points
+// can't react, even if a controller sends the reaction anyway.
+func TestResolveReactIntent_DeadReactor_Rejected(t *testing.T) {
+	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
+	i := oaIntent(t, s, reactorID, initiatorID)
+	applyEvents(s, []events.Event{events.DealDamage{AttackerID: initiatorID, DefenderID: reactorID, Amount: 1000}})
+
+	_, err := ResolveReactIntent(ctx, i)
+	wantReject(t, err, "can't act at 0 hit points")
 }
 
 func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
@@ -340,8 +376,8 @@ func TestResolveReactIntent_OnlySelectedRuns(t *testing.T) {
 	if other.reacted {
 		t.Error("an unselected reaction ran")
 	}
-	if len(res.Events) != 0 || len(res.Next) != 0 {
-		t.Errorf("want an empty result from a reaction with an empty result, got %+v", res)
+	if !spendsReaction(res, reactorID) || len(res.Next) != 0 {
+		t.Errorf("want only the reaction spent by a reaction with an empty result, got %+v", res)
 	}
 }
 

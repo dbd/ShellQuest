@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
@@ -148,6 +149,7 @@ func castIntent(caster, target *state.Actor, spellKey types.SpellKey, slotLevel 
 		SpellKey:  spellKey,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: slotLevel,
+		Cost:      []types.ActionCost{types.CostAction},
 	}
 }
 
@@ -157,6 +159,7 @@ func multiCastIntent(caster *state.Actor, targets []*state.Actor, spellKey types
 		SpellKey:  spellKey,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: slotLevel,
+		Cost:      []types.ActionCost{types.CostAction},
 	}
 	for _, tg := range targets {
 		i.TargetIDs = append(i.TargetIDs, tg.ID())
@@ -186,45 +189,116 @@ func pushEvent(t *testing.T, evts []events.Event) events.Push {
 	return events.Push{}
 }
 
-// TestResolveCastIntent_AttackHit verifies a hit produces the full event sequence.
-func TestResolveCastIntent_AttackHit(t *testing.T) {
+// TestResolveCastIntent_AttackSpell_SchedulesSpellAttack: an attack-roll spell
+// spends the cast and schedules the spell attack; it rolls nothing itself.
+func TestResolveCastIntent_AttackSpell_SchedulesSpellAttack(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
 
-	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
+	res, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
-	assertEventOrder(t, evts,
+	assertEventOrder(t, res.Events,
 		events.TurnBudgetSpent{},
 		events.SpellCast{},
 		events.SpellSlotUsed{},
-		events.Targeted{},
-		events.Attack{},
-		events.DealDamage{},
 	)
+	want := intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard}
+	if len(res.Next) != 1 || res.Next[0] != want {
+		t.Errorf("want only %+v in Next, got %+v", want, res.Next)
+	}
+}
+
+// TestResolveCastIntent_AttackHit verifies a hit targets, attacks, then deals damage.
+func TestResolveCastIntent_AttackHit(t *testing.T) {
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
+
+	evts := route(t, s, ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+
+	targeted, attack, dealt := indexOfType[events.Targeted](evts), indexOfType[events.Attack](evts), indexOfType[events.DealDamage](evts)
+	if targeted < 0 || attack < targeted || dealt < attack {
+		t.Errorf("want Targeted, Attack, then DealDamage, got %v", evts)
+	}
 }
 
 // TestResolveCastIntent_AttackMiss verifies a miss emits Attack but no DealDamage.
 func TestResolveCastIntent_AttackMiss(t *testing.T) {
-	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 1}, wizard(1, types.SpellFireBolt), 1)
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 1}, wizard(1, types.SpellFireBolt), 1)
 
-	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	evts := route(t, s, ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
+
+	if indexOfType[events.Attack](evts) < 0 {
+		t.Errorf("want an Attack, got %v", evts)
 	}
-
-	assertEventOrder(t, evts,
-		events.TurnBudgetSpent{},
-		events.SpellCast{},
-		events.SpellSlotUsed{},
-		events.Targeted{},
-		events.Attack{},
-	)
-
 	if _, ok := dealtDamage(evts); ok {
 		t.Error("expected no DealDamage on miss")
 	}
+}
+
+// TestResolveSpellAttackIntent_NoDamageBeforeWindow: the spell attack rolls
+// only the d20; its damage dice are rolled by the attack-roll stage.
+func TestResolveSpellAttackIntent_NoDamageBeforeWindow(t *testing.T) {
+	rng := &countRNG{val: 20}
+	_, ctx, caster, targets := castState(t, rng, wizard(1, types.SpellFireBolt), 1)
+
+	res, err := ResolveSpellAttackIntent(ctx, intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := dealtDamage(res.Events); ok || rng.n != 1 {
+		t.Errorf("want only the d20 rolled, got %d rolls and %v", rng.n, res.Events)
+	}
+	roll, ok := res.Next[0].(intent.IntentAttackRoll)
+	if !ok || len(roll.Damage.Dice) != 1 || roll.Damage.Type != types.DamageFire || !roll.Damage.Tags.Has(types.AttackSpell) {
+		t.Errorf("want the roll stage with Fire Bolt's d10 of fire, got %+v", res.Next)
+	}
+}
+
+// TestResolveSpellAttackIntent_DeadCasterOrTarget: a beam whose caster or
+// target is dead by the time it is rolled does nothing.
+func TestResolveSpellAttackIntent_DeadCasterOrTarget(t *testing.T) {
+	for _, killCaster := range []bool{true, false} {
+		s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
+		dead := targets[0]
+		if killCaster {
+			dead = caster
+		}
+		applyEvents(s, []events.Event{events.DealDamage{DefenderID: dead.ID(), Amount: 100}})
+
+		res, err := ResolveSpellAttackIntent(ctx, intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard})
+		if err != nil || len(res.Events) != 0 || len(res.Next) != 0 {
+			t.Errorf("killCaster=%v: want an empty result, got %+v, %v", killCaster, res, err)
+		}
+	}
+}
+
+// TestResolveCastIntent_CostMustMatchCastingTime: a cast whose cost isn't the
+// spell's casting time is refused, including no cost and the casting time
+// with something else added.
+func TestResolveCastIntent_CostMustMatchCastingTime(t *testing.T) {
+	for _, cost := range [][]types.ActionCost{
+		nil,
+		{types.CostBonusAction},
+		{types.CostReaction},
+		{types.CostFree},
+		{types.CostAction, types.CostAttack},
+	} {
+		_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
+		i := castIntent(caster, targets[0], types.SpellFireBolt, 0)
+		i.Cost = cost
+		if _, err := ResolveCastIntent(ctx, i); err == nil {
+			t.Errorf("cost %v: want the cast refused", cost)
+		}
+	}
+}
+
+func indexOfType[T events.Event](evts []events.Event) int {
+	for i, e := range evts {
+		if _, ok := e.(T); ok {
+			return i
+		}
+	}
+	return -1
 }
 
 // TestResolveCastIntent_SlotConsumed verifies SpellSlotUsed carries the slot
@@ -297,12 +371,9 @@ func TestResolveCastIntent_OutOfActions(t *testing.T) {
 
 // TestResolveCastIntent_MultiTarget verifies each target gets independent Targeted/Attack/DealDamage events.
 func TestResolveCastIntent_MultiTarget(t *testing.T) {
-	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack), 2)
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack), 2)
 
-	evts, err := eventsOf(ResolveCastIntent(ctx, multiCastIntent(caster, targets, testSpellAttack, 1)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	evts := route(t, s, ctx, multiCastIntent(caster, targets, testSpellAttack, 1))
 
 	var targeted, attacks, damage int
 	for _, e := range evts {
@@ -324,6 +395,72 @@ func TestResolveCastIntent_MultiTarget(t *testing.T) {
 	}
 	if damage != 2 {
 		t.Errorf("want 2 DealDamage events, got %d", damage)
+	}
+}
+
+// TestResolveCastIntent_BeamsResolveInTurn: each beam resolves fully, its
+// window and damage included, before the next beam is rolled.
+func TestResolveCastIntent_BeamsResolveInTurn(t *testing.T) {
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack), 2)
+	var windows []events.Event
+	w := func(ev events.Event) []intent.Intent {
+		if _, ok := ev.(events.Attack); ok {
+			windows = append(windows, ev)
+		}
+		return nil
+	}
+
+	evts, err := drive(s, ctx, multiCastIntent(caster, targets, testSpellAttack, 1), w)
+	if err != nil {
+		t.Fatalf("drive: %v", err)
+	}
+	if len(windows) != 2 {
+		t.Fatalf("want a window per beam, got %v", windows)
+	}
+	var order []types.ActorID
+	for _, e := range evts {
+		switch e := e.(type) {
+		case events.Attack:
+			order = append(order, e.DefenderID)
+		case events.DealDamage:
+			order = append(order, -e.DefenderID)
+		}
+	}
+	a, b := targets[0].ID(), targets[1].ID()
+	if want := []types.ActorID{a, -a, b, -b}; !slices.Equal(order, want) {
+		t.Errorf("want beam 1's attack and damage before beam 2's, got %v (negative is damage)", order)
+	}
+}
+
+// TestResolveCastIntent_CasterKilledMidCast_NoLaterBeams: a caster dropped by
+// a reaction to the first beam fires no later beams; the first beam stands.
+func TestResolveCastIntent_CasterKilledMidCast_NoLaterBeams(t *testing.T) {
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack).HP(1), 2)
+	w := func(ev events.Event) []intent.Intent {
+		if d, ok := ev.(events.DealDamage); ok && d.DefenderID == targets[0].ID() {
+			return []intent.Intent{intent.IntentAttack{AttackerID: targets[0].ID(), DefenderID: caster.ID()}}
+		}
+		return nil
+	}
+
+	evts, err := drive(s, ctx, multiCastIntent(caster, targets, testSpellAttack, 1), w)
+	if err != nil {
+		t.Fatalf("drive: %v", err)
+	}
+	if !caster.IsDead() {
+		t.Fatal("setup: want the caster killed by the reaction")
+	}
+	var hitFirst bool
+	for _, e := range evts {
+		if a, ok := e.(events.Attack); ok && a.DefenderID == targets[1].ID() {
+			t.Errorf("want no beam at the second target, got %v", evts)
+		}
+		if d, ok := e.(events.DealDamage); ok && d.DefenderID == targets[0].ID() {
+			hitFirst = true
+		}
+	}
+	if !hitFirst {
+		t.Errorf("want the first beam's damage to stand, got %v", evts)
 	}
 }
 
@@ -350,12 +487,9 @@ func TestResolveCastIntent_DirectDamage(t *testing.T) {
 func TestResolveCastIntent_CantripScaling(t *testing.T) {
 	// Fire Bolt at level 5: DicePerCasterLevel[5] = {D10}.
 	// FixedRNGVal{20}: natural 20 hits, base D10 = 20, scaling D10 = 20 → total 40.
-	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(5, types.SpellFireBolt), 1)
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(5, types.SpellFireBolt), 1)
 
-	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	evts := route(t, s, ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
 
 	// base D10(20) + cantrip D10(20) = 40; without scaling it would be 20
 	if dmg, _ := dealtDamage(evts); dmg.Amount != 40 {
@@ -366,13 +500,10 @@ func TestResolveCastIntent_CantripScaling(t *testing.T) {
 // TestResolveCastIntent_SpellLevelScaling verifies BySpellLevel adds dice when upcast.
 func TestResolveCastIntent_SpellLevelScaling(t *testing.T) {
 	// SlotLevel 2: base D8(20) + DicePerSpellLevel[2]={D6}(20) = 40; without scaling it would be 20.
-	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20},
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20},
 		wizard(3, testSpellLevelScaled).SpellSlots([10]int{1: 4, 2: 2}), 1)
 
-	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellLevelScaled, 2)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	evts := route(t, s, ctx, castIntent(caster, targets[0], testSpellLevelScaled, 2))
 
 	// base D8(20) + level-2 D6(20) = 40
 	if dmg, _ := dealtDamage(evts); dmg.Amount != 40 {
@@ -531,6 +662,7 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
 		Pos:       types.Pos{X: 5, Y: 5},
+		Cost:      []types.ActionCost{types.CostAction},
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -555,11 +687,8 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 
 func fireBoltDamage(t *testing.T, level int) int {
 	t.Helper()
-	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(level, types.SpellFireBolt), 1)
-	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(level, types.SpellFireBolt), 1)
+	evts := route(t, s, ctx, castIntent(caster, targets[0], types.SpellFireBolt, 0))
 	dmg, _ := dealtDamage(evts)
 	return dmg.Amount
 }
@@ -656,6 +785,7 @@ func thunderwaveIntent(caster *state.Actor) intent.IntentCast {
 		SpellKey:  types.SpellThunderwave,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
+		Cost:      []types.ActionCost{types.CostAction},
 	}
 }
 

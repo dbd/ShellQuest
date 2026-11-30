@@ -54,8 +54,7 @@ func TestRouteDriver_AppliesFollowUps(t *testing.T) {
 	evts := route(t, s, stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentAttack{
 		AttackerID: hero.ID(),
 		DefenderID: goblin.ID(),
-		BaseDamage: 5,
-		DamageType: types.DamageBludgeoning,
+		Cost:       []types.ActionCost{types.CostAction, types.CostAttack},
 	})
 
 	var dealt bool
