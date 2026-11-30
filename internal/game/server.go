@@ -100,8 +100,8 @@ func (s *Server) Run(ctx ServerCtx) error {
 
 // react is the Game's ReactFunc. It offers ev to the actor's controller and
 // returns the reaction chosen. The controller decides whether ev opens a
-// window for its actor; react only pins the reactor and the event on what
-// comes back, and drops anything that isn't a reaction.
+// window for its actor; react drops anything that isn't a reaction, and pins
+// the reactor and the event on what comes back.
 func (s *Server) react(sink trace.Sink, actorID types.ActorID, ev events.Event) (intent.Intent, bool) {
 	ctrl := s.game.controllers[actorID]
 	if ctrl == nil {
@@ -121,15 +121,14 @@ func (s *Server) react(sink trace.Sink, actorID types.ActorID, ev events.Event) 
 	if ri == nil {
 		return nil, false
 	}
-	r, ok := ri.(intent.IntentReact)
-	if !ok {
+	if ri.Origin() != intent.OriginReaction {
 		sink.Emit(NewRouteError(fmt.Errorf("%s sent while waiting for a reaction", ri.Name())))
 		return nil, false
 	}
-	if r.FeatureInstanceID == types.InvalidFeatureInstanceID {
+	r, ok := ri.WithActor(actorID).(intent.IntentReact)
+	if !ok || r.FeatureInstanceID == types.InvalidFeatureInstanceID {
 		return nil, false
 	}
-	r.ReactorActorID = actorID
 	r.Event = ev
 	return r, true
 }
@@ -137,21 +136,6 @@ func (s *Server) react(sink trace.Sink, actorID types.ActorID, ev events.Event) 
 // beginTurn opens the span every operation of actor's turn nests under.
 func (s *Server) beginTurn(actor types.ActorID) (trace.Sink, func(map[string]any)) {
 	return s.game.sink.BeginSpan(&trace.EventRaw{Name: "turn", Fields: map[string]any{"actor": actor}})
-}
-
-// rejectedFromAct reports whether a controller sent an intent it may not send
-// as an action: a reaction outside a reaction window, or a turn start, which
-// only game's sequencer sends. Step 5's controller boundary replaces this.
-func (s *Server) rejectedFromAct(i intent.Intent) bool {
-	switch i.(type) {
-	case intent.IntentReact:
-		s.game.sink.Emit(NewRouteError(fmt.Errorf("reaction sent outside a reaction window")))
-		return true
-	case intent.IntentStartTurn:
-		s.game.sink.Emit(NewRouteError(fmt.Errorf("a turn can only be started by the game")))
-		return true
-	}
-	return false
 }
 
 func (s *Server) runCombatTurn(ctx ServerCtx) error {
@@ -180,8 +164,10 @@ func (s *Server) runCombatTurn(ctx ServerCtx) error {
 }
 
 // act reads one action from actor's controller and applies it under the turn
-// span. It returns the events applied; a rejected or failed action is logged
-// and applies nothing. Only the controller's own error is returned.
+// span. Only a controller intent is accepted, and it is pinned to actor, so a
+// controller can't act for another actor. It returns the events applied; a
+// rejected or failed action is logged and applies nothing. Only the
+// controller's own error is returned.
 func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.ActorID) ([]events.Event, error) {
 	var emitted intent.Intent
 	cctx := controller.ControllerCtx{
@@ -193,10 +179,14 @@ func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.Ac
 	if err := ctrl.Act(cctx, s.game.turnCtxs[actor]); err != nil {
 		return nil, err
 	}
-	if s.rejectedFromAct(emitted) {
+	if emitted == nil {
 		return nil, nil
 	}
-	emitted = endTurnFor(actor, emitted)
+	if emitted.Origin() != intent.OriginController {
+		span.Emit(NewRouteError(fmt.Errorf("%s can't be sent as an action", emitted.Name())))
+		return nil, nil
+	}
+	emitted = emitted.WithActor(actor)
 	span.Emit(&trace.EventRaw{
 		Lvl:    trace.Debug,
 		Name:   "controller intent",
@@ -207,15 +197,6 @@ func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.Ac
 		span.Emit(NewRouteError(err))
 	}
 	return evts, nil
-}
-
-// endTurnFor pins an end-turn intent to the actor whose turn it is, so a
-// controller can't end another actor's turn.
-func endTurnFor(actor types.ActorID, i intent.Intent) intent.Intent {
-	if _, ok := i.(intent.IntentEndTurn); ok {
-		return intent.IntentEndTurn{TargetActorID: actor}
-	}
-	return i
 }
 
 func (s *Server) runExplorationTurn(ctx ServerCtx) error {
