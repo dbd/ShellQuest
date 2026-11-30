@@ -48,6 +48,7 @@ type AttackCtx struct {
 	Tags     types.Tags
 	Rng      RNG
 	Roll     *roll.Context
+	Cost     types.ActionCost
 
 	Cancel       bool
 	CancelReason string
@@ -186,13 +187,6 @@ type ActivationResult struct {
 	// Effect intents to apply
 	ApplyEffects []intent.IntentEffect
 
-	// Direct damage intents
-	DirectDamage []intent.IntentDamage
-
-	CapabilitiesIntent []intent.IntentCapabilities
-
-	FeatureGrantIntent []intent.IntentFeatureGrant
-
 	HealIntent []intent.IntentHeal
 
 	LevelUpIntents []intent.IntentLevelUp
@@ -211,23 +205,33 @@ type ActivationResult struct {
 	CancelReason string
 }
 
-// ReactionActor is the actor whose action triggered a reaction.
+// ReactionActor is an actor in a reaction window: the reactor, or the actor
+// whose action triggered it. It has what the triggers need, including what the
+// reactor's current AC is computed from.
 type ReactionActor interface {
 	types.ActorIdentity
 	HasEffect(types.EffectType) bool
+	Stats() types.Stats
+	EquippedArmor() items.Armor
+	EquippedShield() items.Shield
+	Hooks() []Feature
 }
 
 // ReactionCtx is one reactor's view of the event that may open a reaction
 // window. Build it with NewReactionCtx; rules.Triggered decides whether a
-// reaction's trigger matches it.
+// reaction's trigger matches it. For an attack, OperationID and Roll are the
+// attack's.
 type ReactionCtx struct {
 	Event            events.Event
 	ReactorActorID   types.ActorID
+	Reactor          ReactionActor
 	InitiatorActorID types.ActorID
 	Initiator        ReactionActor
 	ReactorPos       types.Pos
 	InitiatorPos     types.Pos
 	InitiatorFromPos types.Pos
+	OperationID      types.OperationID
+	Roll             types.RollOutcome
 }
 
 // ReactionSpec declares a reaction: what triggers it and what it costs beyond
@@ -251,20 +255,11 @@ type ArmorClassCtx struct {
 	Bonus     int
 }
 
+// ReactionResult is what a reaction does. Next is the work it schedules, such
+// as an Opportunity Attack's IntentGrantedAttack; the reaction has already
+// paid for it.
 type ReactionResult struct {
-	// Effect intents to apply
-	ApplyEffects []intent.IntentEffect
-
-	// Direct damage intents
-	DirectDamage []intent.IntentDamage
-
-	CapabilitiesIntent []intent.IntentCapabilities
-
-	FeatureGrantIntent []intent.IntentFeatureGrant
-	AttackIntent       []intent.IntentAttack
-
-	RequiresLOS bool
-	Range       types.DistanceFeet
+	Next []intent.Intent
 
 	Negate       bool
 	NegateReason string

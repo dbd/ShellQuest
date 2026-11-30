@@ -62,6 +62,8 @@ func NewReactionCtx(ev events.Event, reactorID types.ActorID, l ReactionLookup) 
 		rctx.InitiatorFromPos = e.FromPos
 	case events.Attack:
 		rctx.InitiatorActorID = e.AttackerID
+		rctx.OperationID = e.OperationID
+		rctx.Roll = e.Roll
 	case events.DealDamage:
 		rctx.InitiatorActorID = e.AttackerID
 	default:
@@ -70,6 +72,11 @@ func NewReactionCtx(ev events.Event, reactorID types.ActorID, l ReactionLookup) 
 	if rctx.InitiatorActorID == reactorID {
 		return nil, false
 	}
+	reactor, ok := l.Actor(reactorID)
+	if !ok {
+		return nil, false
+	}
+	rctx.Reactor = reactor
 	initiator, ok := l.Actor(rctx.InitiatorActorID)
 	if !ok {
 		return nil, false
