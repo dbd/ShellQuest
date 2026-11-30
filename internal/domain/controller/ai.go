@@ -90,27 +90,14 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 			"eco":      actor.TurnBudget(),
 			"movement": actor.Movement(),
 		}})
+	attack := intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: types.CostAction}
 	distance := turn.State.World.Distance(aPos, tPos)
 	if distance <= 1 {
-		return intent.IntentAttack{
-			AttackerID: c.actorID,
-			DefenderID: target.ID(),
-		}, nil
+		return attack, nil
 	}
 	if w := actor.EquippedWeapon(); w != nil {
-		n, f := w.Range()
-		if distance <= n.Tiles() {
-			return intent.IntentAttack{
-				AttackerID: c.actorID,
-				DefenderID: target.ID(),
-			}, nil
-		}
-		if distance <= f.Tiles() {
-			return intent.IntentAttack{
-				AttackerID:   c.actorID,
-				DefenderID:   target.ID(),
-				Disadvantage: true,
-			}, nil
+		if _, long := w.Range(); distance <= long.Tiles() {
+			return attack, nil
 		}
 	}
 	if rules.HasMovement(actor) {

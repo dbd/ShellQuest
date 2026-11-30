@@ -171,6 +171,7 @@ func (c *Client) Attack(target types.ActorID) error {
 	i := intent.IntentAttack{
 		AttackerID: c.currentActor,
 		DefenderID: target,
+		Cost:       types.CostAction,
 	}
 	c.frame.TargetingPending = false
 	c.frame.TargetingOptions = []TargetItem{}
