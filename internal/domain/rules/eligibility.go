@@ -17,6 +17,7 @@ import (
 type Activator interface {
 	hooks.Activator
 	HasAnyEffect(e []types.EffectType) bool
+	IsDead() bool
 }
 
 // ReactionEligibility checks whether reactor can use reaction h for rctx's

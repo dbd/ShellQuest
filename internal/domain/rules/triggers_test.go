@@ -58,8 +58,9 @@ func TestTriggered_TargetedTriggers(t *testing.T) {
 		ev      events.Event
 		want    bool
 	}{
-		{"attacked", types.TriggerHitByAttack, events.Attack{AttackerID: 2, DefenderID: 1}, true},
-		{"someone else attacked", types.TriggerHitByAttack, events.Attack{AttackerID: 2, DefenderID: 3}, false},
+		{"hit", types.TriggerHitByAttack, events.Attack{AttackerID: 2, DefenderID: 1, Roll: types.RollOutcome{Success: true}}, true},
+		{"missed", types.TriggerHitByAttack, events.Attack{AttackerID: 2, DefenderID: 1}, false},
+		{"someone else attacked", types.TriggerHitByAttack, events.Attack{AttackerID: 2, DefenderID: 3, Roll: types.RollOutcome{Success: true}}, false},
 		{"damaged", types.TriggerTookDamage, events.DealDamage{AttackerID: 2, DefenderID: 1}, true},
 		{"someone else damaged", types.TriggerTookDamage, events.DealDamage{AttackerID: 2, DefenderID: 3}, false},
 		{"damage is not an attack", types.TriggerHitByAttack, events.DealDamage{AttackerID: 2, DefenderID: 1}, false},
@@ -68,6 +69,9 @@ func TestTriggered_TargetedTriggers(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rctx := &hooks.ReactionCtx{Event: tc.ev, ReactorActorID: 1, InitiatorActorID: 2}
+			if a, ok := tc.ev.(events.Attack); ok {
+				rctx.Roll = a.Roll
+			}
 			if got := Triggered(tc.trigger, rctx); got != tc.want {
 				t.Errorf("Triggered = %v, want %v", got, tc.want)
 			}
