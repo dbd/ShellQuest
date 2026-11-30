@@ -72,11 +72,6 @@ func NewReactionCtx(ev events.Event, reactorID types.ActorID, l ReactionLookup) 
 	if rctx.InitiatorActorID == reactorID {
 		return nil, false
 	}
-	reactor, ok := l.Actor(reactorID)
-	if !ok {
-		return nil, false
-	}
-	rctx.Reactor = reactor
 	initiator, ok := l.Actor(rctx.InitiatorActorID)
 	if !ok {
 		return nil, false

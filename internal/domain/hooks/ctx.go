@@ -48,7 +48,7 @@ type AttackCtx struct {
 	Tags     types.Tags
 	Rng      RNG
 	Roll     *roll.Context
-	Cost     types.ActionCost
+	Cost     []types.ActionCost
 
 	Cancel       bool
 	CancelReason string
@@ -205,16 +205,11 @@ type ActivationResult struct {
 	CancelReason string
 }
 
-// ReactionActor is an actor in a reaction window: the reactor, or the actor
-// whose action triggered it. It has what the triggers need, including what the
-// reactor's current AC is computed from.
+// ReactionActor is the actor whose action opened a reaction window, with what
+// the triggers need to know about it.
 type ReactionActor interface {
 	types.ActorIdentity
 	HasEffect(types.EffectType) bool
-	Stats() types.Stats
-	EquippedArmor() items.Armor
-	EquippedShield() items.Shield
-	Hooks() []Feature
 }
 
 // ReactionCtx is one reactor's view of the event that may open a reaction
@@ -224,7 +219,6 @@ type ReactionActor interface {
 type ReactionCtx struct {
 	Event            events.Event
 	ReactorActorID   types.ActorID
-	Reactor          ReactionActor
 	InitiatorActorID types.ActorID
 	Initiator        ReactionActor
 	ReactorPos       types.Pos
@@ -256,8 +250,7 @@ type ArmorClassCtx struct {
 }
 
 // ReactionResult is what a reaction does. Next is the work it schedules, such
-// as an Opportunity Attack's IntentGrantedAttack; the reaction has already
-// paid for it.
+// as an Opportunity Attack's attack; the reaction has already paid for it.
 type ReactionResult struct {
 	Next []intent.Intent
 
