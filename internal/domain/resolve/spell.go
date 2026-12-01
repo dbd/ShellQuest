@@ -232,10 +232,16 @@ func ResolveSpellAttackIntent(ctx Ctx, i intent.IntentSpellAttack) (Result, erro
 	}
 	dmg := spellDamage(spec, caster, i.SlotLevel)
 	dmg.Tags = types.Tags{types.AttackSpell: true}
-	return rollAttack(ctx, caster, target, nil, dmg, func(r *roll.Context) error {
-		r.StatModifier = rules.SpellAttackBonus(caster, class.SpellcastingProfile.Ability)
+	return rollAttack(ctx, caster, target, nil, dmg, spellAttackModifier(caster, class.SpellcastingProfile.Ability))
+}
+
+// spellAttackModifier sets a spell attack's modifier: the caster's spell
+// attack bonus with ability, its class's spellcasting ability.
+func spellAttackModifier(caster Caster, ability types.Stat) attackModifier {
+	return func(r *roll.Context) error {
+		r.StatModifier = rules.SpellAttackBonus(caster, ability)
 		return nil
-	})
+	}
 }
 
 // spellDamage is a spell's damage at slotLevel, cast by caster, before it is
