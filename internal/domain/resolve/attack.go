@@ -18,6 +18,23 @@ func weaponDamage() intent.DamageSpec {
 	return intent.DamageSpec{Tags: types.Tags{types.AttackWeapon: true}}
 }
 
+// weaponAttackModifier sets a weapon attack's modifier: the weapon's ability
+// and proficiency, with disadvantage in armor the attacker isn't proficient
+// with.
+func weaponAttackModifier(attacker Combatant) attackModifier {
+	return func(r *roll.Context) error {
+		w := attacker.EquippedWeapon()
+		if w == nil {
+			return fmt.Errorf("attacker has no weapon")
+		}
+		r.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
+		if a := attacker.EquippedArmor(); a != nil && !rules.IsProficientWithAny(attacker, a.Tags()) {
+			r.Disadvantage = true
+		}
+		return nil
+	}
+}
+
 // ResolveAttackIntent checks that the attacker can pay each cost on the
 // intent, spends them, and rolls the attack. The budget events come first, so
 // the cost is committed before the attack's window opens. An attack with no
@@ -37,7 +54,7 @@ func ResolveAttackIntent(ctx Ctx, i intent.IntentAttack) (Result, error) {
 		}
 	}
 	ctx.Sink.Emit(NewAttackEvent(attacker.ID(), defender.ID()))
-	res, err := rollAttack(ctx, attacker, defender, i.Cost, weaponDamage(), weaponAttack(attacker))
+	res, err := rollAttack(ctx, attacker, defender, i.Cost, weaponDamage(), weaponAttackModifier(attacker))
 	if err != nil {
 		return Result{}, err
 	}

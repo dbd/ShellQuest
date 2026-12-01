@@ -52,12 +52,17 @@ func newRollContextWith(ctx Ctx, rollType types.RollType, rng roll.Rng, against 
 	return rctx
 }
 
+// attackModifier sets the part of an attack roll that depends on the kind of
+// attack, such as the stat modifier and disadvantage, before the d20 is rolled.
+// weaponAttackModifier and spellAttackModifier are the two kinds.
+type attackModifier func(*roll.Context) error
+
 // rollAttack makes the attack roll shared by weapon and spell attacks. It runs
-// the BeforeAttack hooks, lets setup set the modifier particular to the kind of
-// attack, and rolls against the defender's current AC. It returns Targeted and
-// events.Attack carrying the roll, and schedules the attack-roll stage, which
-// decides the hit after the attack's window and rolls dmg. It rolls no damage.
-func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, dmg intent.DamageSpec, setup func(*roll.Context) error) (Result, error) {
+// the BeforeAttack hooks, applies modifier, and rolls against the defender's
+// current AC. It returns Targeted and events.Attack carrying the roll, and
+// schedules the attack-roll stage, which decides the hit after the attack's
+// window and rolls dmg. It rolls no damage.
+func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, dmg intent.DamageSpec, modifier attackModifier) (Result, error) {
 	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, defender)
 	actx := hooks.NewAttackCtx(attacker, defender, rollCtx, ctx.RNG)
 	actx.Cost = cost
@@ -80,7 +85,7 @@ func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, 
 			return Result{}, err
 		}
 	}
-	if err := setup(rollCtx); err != nil {
+	if err := modifier(rollCtx); err != nil {
 		return Result{}, err
 	}
 	rollCtx.DC = rules.AC(defender, rules.ArmorClassCtx(hactx))
@@ -108,22 +113,6 @@ func spend(actorID types.ActorID, cost []types.ActionCost) []events.Event {
 		evts = append(evts, events.TurnBudgetSpent{ActorID: actorID, Cost: c})
 	}
 	return evts
-}
-
-// weaponAttack sets a weapon attack's modifier: the weapon's ability and
-// proficiency, with disadvantage in armor the attacker isn't proficient with.
-func weaponAttack(attacker Combatant) func(*roll.Context) error {
-	return func(r *roll.Context) error {
-		w := attacker.EquippedWeapon()
-		if w == nil {
-			return fmt.Errorf("attacker has no weapon")
-		}
-		r.StatModifier = rules.AttackBonus(attacker, w.Tags(), rules.IsProficientWithAny(attacker, w.Tags()))
-		if a := attacker.EquippedArmor(); a != nil && !rules.IsProficientWithAny(attacker, a.Tags()) {
-			r.Disadvantage = true
-		}
-		return nil
-	}
 }
 
 // rollDice rolls d into dctx's damage, recording each die and roll.
