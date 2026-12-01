@@ -13,6 +13,7 @@ func NewWizard(factory *state.Factory) (*state.Actor, error) {
 		types.SpellMagicMissile,
 		types.SpellThunderwave,
 		types.SpellBurningHands,
+		types.SpellShield,
 	}
 	return Actor().
 		Name("Bobert").

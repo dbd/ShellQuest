@@ -36,7 +36,7 @@ type Model struct {
 	targetPicksLeft      int
 	tilePickPending      bool
 	slotPickPending      bool
-	reactClassPick       *reactClassPick
+	reactSpellPick       *reactSpellPick
 	inventoryPending     bool
 	cursorPos            types.Pos
 }
@@ -205,8 +205,8 @@ func (m Model) View() tea.View {
 		}
 		m.rctx.reactionsList.SetItems(items)
 		modal := renderReactionsPicker(m.rctx, w/3, h/2)
-		if m.reactClassPick != nil {
-			modal = renderReactClassPicker(m.reactClassPick, w/3, h/2)
+		if m.reactSpellPick != nil {
+			modal = renderReactSpellPicker(m.reactSpellPick, m.reactorSlots(), w/3, h/2)
 		}
 		body = PlaceOverlayCentered(m.width/2, m.height/2, modal, body)
 	}
