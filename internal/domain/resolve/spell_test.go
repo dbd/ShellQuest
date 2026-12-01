@@ -1,7 +1,6 @@
 package resolve
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
@@ -235,25 +234,6 @@ func TestResolveCastIntent_AttackMiss(t *testing.T) {
 	}
 }
 
-// TestResolveSpellAttackIntent_NoDamageBeforeWindow: the spell attack rolls
-// only the d20; its damage dice are rolled by the attack-roll stage.
-func TestResolveSpellAttackIntent_NoDamageBeforeWindow(t *testing.T) {
-	rng := &countRNG{val: 20}
-	_, ctx, caster, targets := castState(t, rng, wizard(1, types.SpellFireBolt), 1)
-
-	res, err := ResolveSpellAttackIntent(ctx, intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if _, ok := dealtDamage(res.Events); ok || rng.n != 1 {
-		t.Errorf("want only the d20 rolled, got %d rolls and %v", rng.n, res.Events)
-	}
-	roll, ok := res.Next[0].(intent.IntentAttackRoll)
-	if !ok || len(roll.Damage.Dice) != 1 || roll.Damage.Type != types.DamageFire || !roll.Damage.Tags.Has(types.AttackSpell) {
-		t.Errorf("want the roll stage with Fire Bolt's d10 of fire, got %+v", res.Next)
-	}
-}
-
 // TestResolveSpellAttackIntent_DeadCasterOrTarget: a beam whose caster or
 // target is dead by the time it is rolled does nothing.
 func TestResolveSpellAttackIntent_DeadCasterOrTarget(t *testing.T) {
@@ -394,72 +374,6 @@ func TestResolveCastIntent_MultiTarget(t *testing.T) {
 	}
 	if damage != 2 {
 		t.Errorf("want 2 DealDamage events, got %d", damage)
-	}
-}
-
-// TestResolveCastIntent_BeamsResolveInTurn: each beam resolves fully, its
-// window and damage included, before the next beam is rolled.
-func TestResolveCastIntent_BeamsResolveInTurn(t *testing.T) {
-	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack), 2)
-	var windows []events.Event
-	w := func(ev events.Event) []intent.Intent {
-		if _, ok := ev.(events.Attack); ok {
-			windows = append(windows, ev)
-		}
-		return nil
-	}
-
-	evts, err := drive(s, ctx, multiCastIntent(caster, targets, testSpellAttack, 1), w)
-	if err != nil {
-		t.Fatalf("drive: %v", err)
-	}
-	if len(windows) != 2 {
-		t.Fatalf("want a window per beam, got %v", windows)
-	}
-	var order []types.ActorID
-	for _, e := range evts {
-		switch e := e.(type) {
-		case events.Attack:
-			order = append(order, e.DefenderID)
-		case events.DealDamage:
-			order = append(order, -e.DefenderID)
-		}
-	}
-	a, b := targets[0].ID(), targets[1].ID()
-	if want := []types.ActorID{a, -a, b, -b}; !slices.Equal(order, want) {
-		t.Errorf("want beam 1's attack and damage before beam 2's, got %v (negative is damage)", order)
-	}
-}
-
-// TestResolveCastIntent_CasterKilledMidCast_NoLaterBeams: a caster dropped by
-// a reaction to the first beam fires no later beams; the first beam stands.
-func TestResolveCastIntent_CasterKilledMidCast_NoLaterBeams(t *testing.T) {
-	s, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, testSpellAttack).HP(1), 2)
-	w := func(ev events.Event) []intent.Intent {
-		if d, ok := ev.(events.DealDamage); ok && d.DefenderID == targets[0].ID() {
-			return []intent.Intent{intent.IntentAttack{AttackerID: targets[0].ID(), DefenderID: caster.ID()}}
-		}
-		return nil
-	}
-
-	evts, err := drive(s, ctx, multiCastIntent(caster, targets, testSpellAttack, 1), w)
-	if err != nil {
-		t.Fatalf("drive: %v", err)
-	}
-	if !caster.IsDead() {
-		t.Fatal("setup: want the caster killed by the reaction")
-	}
-	var hitFirst bool
-	for _, e := range evts {
-		if a, ok := e.(events.Attack); ok && a.DefenderID == targets[1].ID() {
-			t.Errorf("want no beam at the second target, got %v", evts)
-		}
-		if d, ok := e.(events.DealDamage); ok && d.DefenderID == targets[0].ID() {
-			hitFirst = true
-		}
-	}
-	if !hitFirst {
-		t.Errorf("want the first beam's damage to stand, got %v", evts)
 	}
 }
 

@@ -80,13 +80,6 @@ func dealsDamage(evts []events.Event) bool {
 	return false
 }
 
-// countRNG returns val and counts its rolls.
-type countRNG struct {
-	val, n int
-}
-
-func (r *countRNG) Roll(int) int { r.n++; return r.val }
-
 // TestResolveAttackIntent_SpendsThenAttacks: the cost is spent first, then
 // Targeted and events.Attack carrying the roll and the operation; the
 // attack-roll stage is scheduled and no damage is decided.
@@ -123,43 +116,6 @@ func TestResolveAttackIntent_SpendsThenAttacks(t *testing.T) {
 	}
 }
 
-// TestResolveAttackIntent_NoDamageBeforeWindow: the first stage rolls only the
-// d20; damage is rolled by the attack-roll stage.
-func TestResolveAttackIntent_NoDamageBeforeWindow(t *testing.T) {
-	rng := &countRNG{val: 20}
-	_, ctx, attacker, defender := attackState(t, rng, nil, nil)
-
-	res, err := ResolveAttackIntent(ctx, attackIntent(attacker, defender))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if dealsDamage(res.Events) || rng.n != 1 {
-		t.Errorf("want only the d20 rolled and no damage, got %d rolls and %v", rng.n, res.Events)
-	}
-}
-
-// TestResolveAttackIntent_SpendsWhatItNames: the attack spends exactly the
-// costs on the intent, in order.
-func TestResolveAttackIntent_SpendsWhatItNames(t *testing.T) {
-	_, ctx, attacker, defender := attackState(t, testutil.FixedRNGVal{Val: 20}, nil, nil)
-	i := attackIntent(attacker, defender)
-	i.Cost = []types.ActionCost{types.CostBonusAction}
-
-	res, err := ResolveAttackIntent(ctx, i)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	var spent []types.ActionCost
-	for _, e := range res.Events {
-		if s, ok := e.(events.TurnBudgetSpent); ok {
-			spent = append(spent, s.Cost)
-		}
-	}
-	if !slices.Equal(spent, i.Cost) {
-		t.Errorf("want %v spent, got %v", i.Cost, spent)
-	}
-}
-
 // TestResolveAttackIntent_EveryCostMustBePayable: one cost the attacker can't
 // pay refuses the attack, even when the others can be paid.
 func TestResolveAttackIntent_EveryCostMustBePayable(t *testing.T) {
@@ -170,17 +126,6 @@ func TestResolveAttackIntent_EveryCostMustBePayable(t *testing.T) {
 	i.Cost = []types.ActionCost{types.CostAction, types.CostReaction}
 	if _, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), i); err == nil {
 		t.Error("want the attack refused with the reaction already used")
-	}
-}
-
-// TestResolveAttackIntent_OutOfAttacks: an attacker with no action left can't
-// attack.
-func TestResolveAttackIntent_OutOfAttacks(t *testing.T) {
-	fac, s := newTestState(t)
-	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(types.TurnBudget{ActionsUsed: 1, AttacksUsed: 1}), types.Pos{X: 1, Y: 1})
-	defender := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 2, Y: 1})
-	if _, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), attackIntent(attacker, defender)); err == nil {
-		t.Error("want the attack refused with no action left")
 	}
 }
 

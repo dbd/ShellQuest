@@ -147,11 +147,11 @@ would create a cycle:
 - `newTestState(t)` / `newTestStateIn(t, world)`: a fresh factory and state.
 - `addActor(t, fac, s, builder, pos)`: build, add and place an actor.
 - `stateCtx(s, rng)`: a `resolve.Ctx` whose lookups read `s.Actors`, as `game.Game`'s do.
-- `drive(s, ctx, intent, w)`: resolves an intent the way `game.Apply` does: applies all of
-  the result's events, then the reactions the `window` func `w` scripts for each event, then
-  the follow-ups in `Next`, each nested operation finishing before the next. Returns every
-  event applied and only the intent's own resolver error.
-- `route(t, s, ctx, intent)`: `drive` with no reaction windows; fails the test on an error.
+- `drive(s, ctx, intent)`: resolves an intent the way `game.Apply` does, with no reaction
+  windows: applies the result's events, then the follow-ups in `Next`, each nested
+  operation finishing before the next. Returns every event applied and only the intent's
+  own resolver error. Reaction windows are tested end to end in `game`.
+- `route(t, s, ctx, intent)`: `drive`, failing the test on an error.
 - `eventsOf(res, err)`: a resolver's events, for event-shaped assertions on one stage.
 - `applyEvents(s, evts)`: reduces each event and applies its reducer follow-ups first, as
   `game.Apply` does.

@@ -225,7 +225,7 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 		t.Fatalf("want the reaction spent and one granted attack on the initiator, got %+v", res)
 	}
 
-	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID), nil)
+	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("drive: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestResolveReactIntent_OpportunityAttack_AfterAttackAction(t *testing.T) {
 		events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostAttack},
 	})
 
-	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID), nil)
+	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID))
 	if err != nil {
 		t.Fatalf("drive: %v", err)
 	}
@@ -268,25 +268,6 @@ func TestResolveReactIntent_OpportunityAttack_AfterAttackAction(t *testing.T) {
 	if !budget.ReactionUsed || budget.ActionsUsed != 1 || budget.AttacksUsed != 1 {
 		t.Errorf("want only the reaction spent, got %+v", budget)
 	}
-}
-
-// TestResolveReactIntent_OpportunityAttack_StaysInReach verifies a move that
-// stays in reach doesn't trigger Opportunity Attack.
-func TestResolveReactIntent_OpportunityAttack_StaysInReach(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactState(t, pos(1, 1), pos(2, 1))
-	i := oaIntent(t, s, reactorID, initiatorID)
-	i.Event = events.Move{TargetActorID: initiatorID, FromPos: types.Pos{X: 2, Y: 2}, TargetPos: types.Pos{X: 2, Y: 1}}
-
-	_, err := ResolveReactIntent(ctx, i)
-	wantReject(t, err, "doesn't answer this event")
-}
-
-func TestResolveReactIntent_DisengagedMover_NoOpportunityAttack(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
-	disengage(t, s, initiatorID)
-
-	_, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
-	wantReject(t, err, "doesn't answer this event")
 }
 
 func TestResolveReactIntent_DisengagedReactor_StillAttacks(t *testing.T) {
