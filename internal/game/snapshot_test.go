@@ -63,7 +63,7 @@ func newBarbarianGame(t *testing.T) (*game.Game, *state.State, types.ActorID) {
 	if err := s.World.PlaceActor(a.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
-	g.AddController(a.ID(), controller.NewPlayer(a.ID(), nil))
+	g.AddController(a.ID(), testPlayer(a.ID()))
 	g.StartCombat([]types.ActorID{a.ID()})
 	return g, s, a.ID()
 }

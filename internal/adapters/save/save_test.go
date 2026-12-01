@@ -26,6 +26,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+// testPlayer is a player controller whose callbacks do nothing.
+func testPlayer(id types.ActorID) *controller.PlayerController {
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.FeatureOption) {}, func([]types.FeatureOption) {})
+}
+
 func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
@@ -49,7 +54,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	if err := s.World.PlaceActor(ba.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor Alice: %v", err)
 	}
-	g.AddController(ba.ID(), controller.NewPlayer(ba.ID(), nil))
+	g.AddController(ba.ID(), testPlayer(ba.ID()))
 
 	ga, err := fac.NewActor(map[string]any{"name": "Bob", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30)})
 	if err != nil {
@@ -124,7 +129,7 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 	}
 	for id := range s2.Actors {
 		if playerSet[id] {
-			g2.AddController(id, controller.NewPlayer(id, nil))
+			g2.AddController(id, testPlayer(id))
 		} else {
 			g2.AddController(id, controller.NewAI(id))
 		}

@@ -47,6 +47,8 @@ func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
 	s.game.sink.Emit(trace.ErrorEvent("pulled the wrong event off the intent channel!", nil))
 }
 
+// NewServer creates the server for g. It adds the controller of each of g's
+// player actors, wired to the client through the server's channels.
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 	s := &Server{
 		game:         g,
@@ -55,20 +57,18 @@ func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 		playerInputs: make(map[types.ActorID]chan intent.Intent),
 		saveReqs:     make(chan CommandSave, saveQueueSize),
 	}
-	for actorID, ctrl := range g.controllers {
-		if pc, ok := ctrl.(*controller.PlayerController); ok {
-			ch := make(chan intent.Intent)
-			s.playerInputs[actorID] = ch
-			id := actorID
-			pc.PromptFunc = func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) }
-			pc.ActionsFunc = func(opts []types.FeatureOption) {
+	for _, id := range g.PlayerIDs() {
+		s.playerInputs[id] = make(chan intent.Intent)
+		g.AddController(id, controller.NewPlayer(id,
+			func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) },
+			func(opts []types.FeatureOption) {
 				s.events <- EventActions{ActorID: id, Options: opts}
-			}
-			pc.ReactionFunc = func(opts []types.FeatureOption) {
+			},
+			func(opts []types.FeatureOption) {
 				s.snapshot()
 				s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ActorID: id, ReactionOptions: opts}
-			}
-		}
+			},
+		))
 	}
 	g.react = s.react
 	return s

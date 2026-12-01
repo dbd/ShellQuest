@@ -406,7 +406,7 @@ func TestStartCombat_StartsFirstTurnAsOperation(t *testing.T) {
 // she spent stays spent.
 func TestRunCombatTurn_StartTurnFromController_Dropped(t *testing.T) {
 	sc := newOpScene(t, nil, nil, 20)
-	sc.g.controllers[sc.rhea] = controller.NewPlayer(sc.rhea, nil)
+	sc.g.controllers[sc.rhea] = testPlayer(sc.rhea)
 	sc.g.ApplyEvents(events.TurnBudgetSpent{ActorID: sc.rhea, Cost: types.CostBonusAction})
 	s, _, evts := newTestServer(sc.g)
 	s.events = evts

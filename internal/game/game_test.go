@@ -3,7 +3,6 @@ package game_test
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
@@ -149,7 +148,7 @@ func TestAddController_Unknown(t *testing.T) {
 	g := game.NewGame(game.Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
 	id := types.ActorID(99)
 	// Adding an unknown (non-player, non-AI) type via the concrete types still registers.
-	g.AddController(id, controller.NewPlayer(id, nil))
+	g.AddController(id, testPlayer(id))
 	_, ok := g.ControllerLookup(id)
 	if !ok {
 		t.Error("expected player controller to be registered")

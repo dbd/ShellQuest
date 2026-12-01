@@ -118,7 +118,7 @@ func newRageExplorationGame(t *testing.T) (*Game, types.ActorID, types.ActorID) 
 	barbID := add(dummies.Actor().Name("Barb").HP(30).Groups(playerGroups...).Class(types.ClassBarbarian, 1), types.Pos{X: 1, Y: 1})
 	enemyID := add(dummies.Actor().Name("Enemy").HP(500).Groups(enemyGroups...), types.Pos{X: 2, Y: 1})
 
-	g.AddController(barbID, controller.NewPlayer(barbID, nil))
+	g.AddController(barbID, testPlayer(barbID))
 	g.AddController(enemyID, controller.NewAI(enemyID))
 	g.SetPlayerIDs([]types.ActorID{barbID})
 	g.StartExploration([]types.ActorID{barbID})

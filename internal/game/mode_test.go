@@ -40,7 +40,7 @@ func newModeGame(t *testing.T) (*Game, types.ActorID, types.ActorID) {
 	if err := s.World.PlaceActor(alice.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor Alice: %v", err)
 	}
-	g.AddController(alice.ID(), controller.NewPlayer(alice.ID(), nil))
+	g.AddController(alice.ID(), testPlayer(alice.ID()))
 
 	bob, err := fac.NewActor(map[string]any{"name": "Bob", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30), "groups": enemyGroups})
 	if err != nil {

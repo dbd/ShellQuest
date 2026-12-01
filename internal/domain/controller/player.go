@@ -5,38 +5,30 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// PlayerController reads its actor's choices from the client. The server
-// wires the callbacks that reach the client: PromptFunc for prompts,
-// ActionsFunc for the activation options sent before each action, and
-// ReactionFunc for the reaction options sent when a window opens with at
-// least one available.
+// PlayerController reads its actor's choices from the client, through the
+// callbacks that reach it.
 type PlayerController struct {
-	actorID      types.ActorID
-	PromptFunc   func(*types.PromptCtx)
-	ActionsFunc  func([]types.FeatureOption)
-	ReactionFunc func([]types.FeatureOption)
+	actorID  types.ActorID
+	prompt   func(*types.PromptCtx)
+	actions  func([]types.FeatureOption)
+	reaction func([]types.FeatureOption)
 }
 
-func NewPlayer(id types.ActorID, fn func(*types.PromptCtx)) *PlayerController {
-	return &PlayerController{actorID: id, PromptFunc: fn}
+// NewPlayer creates the controller for player actor id. prompt asks the
+// player and fills in the answer; actions sends the activation options before
+// each action; reaction sends the reaction options when a window opens with at
+// least one available. None may be nil.
+func NewPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.FeatureOption)) *PlayerController {
+	return &PlayerController{actorID: id, prompt: prompt, actions: actions, reaction: reaction}
 }
 
-func (c PlayerController) ID() types.ActorID { return c.actorID }
-func (c PlayerController) Prompt(prompt *types.PromptCtx) {
-	if c.PromptFunc != nil {
-		c.PromptFunc(prompt)
-	} else {
-		prompt.Yes = false
-		prompt.Choice = 0
-	}
-}
-func (c PlayerController) IsPlayer() bool { return true }
+func (c PlayerController) ID() types.ActorID              { return c.actorID }
+func (c PlayerController) Prompt(prompt *types.PromptCtx) { c.prompt(prompt) }
+func (c PlayerController) IsPlayer() bool                 { return true }
 
 // Act sends the actor's activation options, then reads the next intent.
 func (c PlayerController) Act(ctx ControllerCtx, turn TurnCtx) error {
-	if c.ActionsFunc != nil {
-		c.ActionsFunc(ActivationOptions(turn))
-	}
+	c.actions(ActivationOptions(turn))
 	i := ctx.NextIntent()
 	ctx.Emit(i)
 	ctx.Done()
@@ -51,9 +43,7 @@ func (c PlayerController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event
 	if _, ok := FirstAvailable(opts); !ok {
 		return nil
 	}
-	if c.ReactionFunc != nil {
-		c.ReactionFunc(opts)
-	}
+	c.reaction(opts)
 	ctx.Emit(ctx.NextIntent())
 	return nil
 }

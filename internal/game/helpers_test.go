@@ -11,6 +11,13 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+// testPlayer is a player controller whose callbacks do nothing. NewServer
+// replaces it, for an actor in the game's player IDs, with one wired to the
+// client.
+func testPlayer(id types.ActorID) *controller.PlayerController {
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.FeatureOption) {}, func([]types.FeatureOption) {})
+}
+
 // newCombatGame creates a minimal game with two actors in combat for testing.
 func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	t.Helper()
@@ -35,7 +42,7 @@ func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	if err := s.World.PlaceActor(alice.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor Alice: %v", err)
 	}
-	g.AddController(alice.ID(), controller.NewPlayer(alice.ID(), nil))
+	g.AddController(alice.ID(), testPlayer(alice.ID()))
 
 	bob, err := fac.NewActor(map[string]any{"name": "Bob", "hp": 20, "maxHp": 20, "baseMoveSpeed": types.DistanceFeet(30)})
 	if err != nil {
@@ -79,7 +86,7 @@ func newExplorationGame(t *testing.T) (*game.Game, types.ActorID) {
 	if err := s.World.PlaceActor(actor.ID(), types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
-	g.AddController(actor.ID(), controller.NewPlayer(actor.ID(), nil))
+	g.AddController(actor.ID(), testPlayer(actor.ID()))
 	g.StartExploration([]types.ActorID{actor.ID()})
 	g.SetPlayerIDs([]types.ActorID{actor.ID()})
 	return g, actor.ID()
