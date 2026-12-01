@@ -696,3 +696,65 @@ func TestRestoreKeepsEquippedWeapon(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacySpellReactionsCollapseOnRestore(t *testing.T) {
+	g, s, fac := setupCombatGame(t)
+	path := filepath.Join(t.TempDir(), "legacy.json")
+	a, fi, ci, sp, ii, ar := types.CurrentIDCounters()
+	counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
+	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, types.FlattenParams(g.ToParams()), counters, path); err != nil {
+		t.Fatal(err)
+	}
+	sf, err := save.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sf.Version != 1 {
+		t.Fatalf("version changed: %d", sf.Version)
+	}
+	entry := &sf.Actors[0]
+	id := types.ActorID(entry.ID)
+	feats := entry.Params["features"].([]any)
+	var retained types.FeatureInstanceID
+	for _, raw := range feats {
+		spec := raw.(map[string]any)
+		if spec["Type"] == string(types.FeatureSpellReaction) {
+			retained = types.FeatureInstanceID(spec["ID"].(float64))
+			spec["Params"].(map[string]any)["spell"] = string(types.SpellShield)
+		}
+	}
+	if retained == 0 {
+		t.Fatal("missing spell-reaction feature")
+	}
+	// A legacy instance can refer to an unavailable, unprepared spell. It must
+	// not become a catalog dependency or allocate an instance during restore.
+	entry.Params["features"] = append(feats, map[string]any{
+		"Type": string(types.FeatureSpellReaction), "ID": float64(retained + 10000),
+		"Params": map[string]any{"spell": "test.deleted_reaction"},
+	})
+	restored, _, err := save.Reconstruct(sf, fac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(actor *state.Actor) {
+		t.Helper()
+		count := 0
+		for _, spec := range actor.ToParams()["features"].Get().([]feature.FeatureSpec) {
+			if spec.Type != types.FeatureSpellReaction {
+				continue
+			}
+			count++
+			if spec.ID != retained {
+				t.Errorf("retained ID = %d, want %d", spec.ID, retained)
+			}
+			if _, ok := spec.Params["spell"]; ok {
+				t.Error("generic feature still saves spell key")
+			}
+		}
+		if count != 1 {
+			t.Errorf("got %d spell-reaction features", count)
+		}
+	}
+	check(restored.Actors[id])
+	check(roundTrip(t, restored, id))
+}
