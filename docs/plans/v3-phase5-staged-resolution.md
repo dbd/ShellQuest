@@ -1236,12 +1236,12 @@ As built:
   no-prompt test has a concentrating Wiz that prompts on its own rolls: the hit
   prompts through the concentration save, and the Shielded miss doesn't.
 
-## Step 7 — remove `Negate`
+## Step 7 — remove `Negate` ✅ Done
 
 Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` branch in
 `ResolveReactIntent`, and `TestResolveReactIntent_Negate`.
 
-## Step 8 — docs
+## Step 8 — docs ✅ Done
 
 - `README.md`:
   - Invariant 1's resolve signature.
