@@ -257,9 +257,6 @@ type ArmorClassCtx struct {
 type ReactionResult struct {
 	Next []intent.Intent
 
-	Negate       bool
-	NegateReason string
-
 	// Control flags
 	Cancel       bool
 	CancelReason string

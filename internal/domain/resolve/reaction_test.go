@@ -391,26 +391,6 @@ func TestResolveReactIntent_HookReturnsError(t *testing.T) {
 	wantHookErr(t, err)
 }
 
-func TestResolveReactIntent_Negate(t *testing.T) {
-	stub := newStubReaction("test.react.negate")
-	stub.result = hooks.ReactionResult{Negate: true, NegateReason: "shield"}
-	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
-
-	evts, err := eventsOf(ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID)))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	var negated bool
-	for _, e := range evts {
-		if _, ok := e.(events.Negate); ok {
-			negated = true
-		}
-	}
-	if !negated {
-		t.Errorf("expected a Negate event, got %v", evts)
-	}
-}
-
 // TestResolveReactIntent_HookCancels verifies a cancelling hook adds nothing.
 func TestResolveReactIntent_HookCancels(t *testing.T) {
 	stub := newStubReaction("test.react.cancel")

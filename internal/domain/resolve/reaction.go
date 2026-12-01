@@ -55,12 +55,6 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 	}
 	ctx.Sink.Emit(NewReactedEvent(hctx.InitiatorActorID, reactor.ID(), spec.Trigger))
 	spent := events.TurnBudgetSpent{ActorID: reactor.ID(), Cost: types.CostReaction}
-	if res.Negate {
-		return Result{Events: []events.Event{
-			events.Negate{SourceActorID: reactor.ID(), Reason: res.NegateReason},
-			spent,
-		}}, nil
-	}
 	return Result{Events: []events.Event{spent}, Next: res.Next}, nil
 }
 

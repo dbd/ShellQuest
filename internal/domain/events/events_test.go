@@ -27,7 +27,6 @@ func TestEvents(t *testing.T) {
 		{TurnEnded{}, TypeTurnEnded},
 		{TurnBudgetSpent{}, TypeTurnBudgetSpent},
 		{Move{}, TypeMove},
-		{Negate{}, TypeNegate},
 		{HealDamage{}, TypeHealDamage},
 		{Targeted{}, TypeTargeted},
 		{SavingThrow{}, TypeSavingThrow},
