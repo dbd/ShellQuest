@@ -1230,8 +1230,11 @@ As built:
   end-of-turn tick doesn't remove it; the `Shielded` feature's `OnEvent` ends it.
 - **Cast effects.** A target that made its saving throw gets no effect.
 - **Tests:** `game/shield_test.go` (miss, hit stands, spend, duration, Opportunity
-  Attack, no slot), `rules` (`AC` bonus after override), `resolve` (`AppliesEffect`, `NoCost`). "No prompt from the prevented damage" is
-  covered only by no `DealDamage` being emitted; there's no prompt-specific test.
+  Attack, Unarmored Defense, no prompt once the hit is prevented, no slot), `rules`
+  (`AC` bonus after override), `resolve` (`AppliesEffect`, `NoCost`), `controller`
+  (unprepared spell hidden, `Classes`, the AI's class and slot, `lowestSlot`). The
+  no-prompt test has a concentrating Wiz that prompts on its own rolls: the hit
+  prompts through the concentration save, and the Shielded miss doesn't.
 
 ## Step 7 — remove `Negate`
 

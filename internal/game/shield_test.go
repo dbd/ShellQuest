@@ -7,9 +7,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
+	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -25,6 +27,13 @@ type shieldScene struct {
 }
 
 func newShieldScene(t *testing.T, d20 int, slots [10]int) *shieldScene {
+	t.Helper()
+	return newShieldSceneWith(t, d20, slots, nil)
+}
+
+// newShieldSceneWith is newShieldScene with Wiz's builder passed to extra
+// before Wiz is built.
+func newShieldSceneWith(t *testing.T, d20 int, slots [10]int, extra func(*dummies.ActorBuilder)) *shieldScene {
 	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
@@ -51,12 +60,16 @@ func newShieldScene(t *testing.T, d20 int, slots [10]int) *shieldScene {
 		g.AddController(a.ID(), controller.NewAI(a.ID()))
 		return a
 	}
-	wiz := place(dummies.Actor().Name("Wiz").HP(30).Groups(playerGroups...).
+	wb := dummies.Actor().Name("Wiz").HP(30).Groups(playerGroups...).
 		Stats(types.Stats{Str: 10, Dex: 10, Con: 10, Int: 16, Wis: 10, Cha: 10}).
 		Class(types.ClassWizard, 1).
 		KnownSpells(types.ClassWizard, types.SpellShield).
 		PreparedSpells(types.ClassWizard, types.SpellShield).
-		SpellSlots(slots), types.Pos{X: 2, Y: 1})
+		SpellSlots(slots)
+	if extra != nil {
+		extra(wb)
+	}
+	wiz := place(wb, types.Pos{X: 2, Y: 1})
 	gob := place(dummies.Actor().Name("Gob").HP(30).Groups(enemyGroups...), types.Pos{X: 3, Y: 1})
 	sc.wiz, sc.gob = wiz.ID(), gob.ID()
 	for _, h := range hooks.Of[hooks.Reaction](wiz.Hooks()) {
@@ -254,6 +267,83 @@ func TestShield_AgainstOpportunityAttack(t *testing.T) {
 	}
 	if hits(evts, sc.wiz) {
 		t.Errorf("want Shield to turn the Opportunity Attack into a miss, got %v", evts)
+	}
+}
+
+// TestShield_WithUnarmoredDefense: Unarmored Defense with Con 16 sets Wiz's AC
+// to 13, and Shield's +5 goes on top of it. A 17 hits AC 13, and would hit the
+// 15 that Shield gives over the base 10, but misses 18.
+func TestShield_WithUnarmoredDefense(t *testing.T) {
+	unarmored := func(b *dummies.ActorBuilder) {
+		b.Stats(types.Stats{Str: 10, Dex: 10, Con: 16, Int: 16, Wis: 10, Cha: 10}).
+			FeatureSpec(types.FeatureUnarmoredDefense, map[string]any{"class": string(types.ClassBarbarian)})
+	}
+	probe := newShieldSceneWith(t, 17, [10]int{1: 2}, unarmored)
+	probe.decline()
+	evts := probe.attack(t)
+	if !hits(evts, probe.wiz) {
+		t.Fatal("setup: want the 17 to hit Wiz without Shield")
+	}
+	if rolls := attackRolls(evts); len(rolls) != 1 || rolls[0].Roll.DC != 13 {
+		t.Fatalf("setup: want the attack rolled against Unarmored Defense's AC 13, got %v", rolls)
+	}
+
+	sc := newShieldSceneWith(t, 17, [10]int{1: 2}, unarmored)
+	sc.castShield()
+	if evts := sc.attack(t); hits(evts, sc.wiz) {
+		t.Errorf("want Shield on top of Unarmored Defense to turn the 17 into a miss, got %v", evts)
+	}
+}
+
+// promptOnRoll prompts its owner's controller on every roll its owner makes.
+type promptOnRoll struct{ testutil.StubFeature }
+
+func (f *promptOnRoll) AfterRoll(ctx *hooks.RollContext) roll.AfterRoll {
+	return func(rctx *roll.Context) {
+		if rctx.RollerID == ctx.Actor.ID() && ctx.Prompter != nil {
+			ctx.Prompter.Prompt(&types.PromptCtx{Title: "test", Boolean: true})
+		}
+	}
+}
+
+// promptCounter is the AI, counting the prompts it gets.
+type promptCounter struct {
+	*controller.AIController
+	prompts int
+}
+
+func (c *promptCounter) Prompt(p *types.PromptCtx) {
+	c.prompts++
+	c.AIController.Prompt(p)
+}
+
+// TestShield_PreventedHitPromptsNothing: Wiz is concentrating and prompts on
+// every roll it makes. Without Shield the hit forces a concentration save,
+// which prompts. With Shield there is no damage, so no save and no prompt.
+func TestShield_PreventedHitPromptsNothing(t *testing.T) {
+	scene := func() (*shieldScene, *promptCounter) {
+		sc := newShieldSceneWith(t, 11, [10]int{1: 2}, func(b *dummies.ActorBuilder) {
+			b.FeatureSpec(types.FeatureConcentrating, map[string]any{"castInstanceID": uint64(types.NewCastInstanceID())}).
+				Feature(&promptOnRoll{testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.prompt_on_roll"}})
+		})
+		pc := &promptCounter{AIController: controller.NewAI(sc.wiz)}
+		sc.g.AddController(sc.wiz, pc)
+		return sc, pc
+	}
+
+	probe, probePrompts := scene()
+	probe.decline()
+	if !hits(probe.attack(t), probe.wiz) || probePrompts.prompts == 0 {
+		t.Fatalf("setup: want the hit to prompt Wiz through the concentration save, got %d prompts", probePrompts.prompts)
+	}
+
+	sc, prompts := scene()
+	sc.castShield()
+	if evts := sc.attack(t); hits(evts, sc.wiz) {
+		t.Fatalf("setup: want Shield to turn the hit into a miss, got %v", evts)
+	}
+	if prompts.prompts != 0 {
+		t.Errorf("want no prompt once Shield prevents the hit, got %d", prompts.prompts)
 	}
 }
 
