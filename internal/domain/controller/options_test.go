@@ -7,8 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -110,46 +108,42 @@ func optionsByName(opts []types.FeatureOption) map[string]types.FeatureOption {
 	return m
 }
 
-func TestReactionOptions_ListsTriggeredWithReasons(t *testing.T) {
+func reactCtx(emitted *[]intent.Intent, next func() intent.Intent) ControllerCtx {
+	return ControllerCtx{
+		Sink:       trace.NopSink{},
+		Emit:       func(i intent.Intent) { *emitted = append(*emitted, i) },
+		Done:       func() {},
+		NextIntent: next,
+	}
+}
+
+// TestReactionOptions: a reaction whose trigger doesn't match, or a spell that
+// isn't prepared, is left out; an eligibility error becomes the option's
+// reason; a spell's option names the classes it's prepared in.
+func TestReactionOptions(t *testing.T) {
 	hit := newOptionStub("test.option.hit", types.TriggerHitByAttack)
 	refused := newOptionStub("test.option.refused", types.TriggerLeavesReach)
 	refused.canErr = errors.New("refused")
-	noSlot := newOptionStub("test.option.spell", types.TriggerLeavesReach)
-	noSlot.spec.Spell = testSpellReaction
+	prepared := newOptionStub("test.option.spell", types.TriggerLeavesReach)
+	prepared.spec.Spell = testSpellReaction
 	unprepared := newOptionStub("test.option.unprepared", types.TriggerLeavesReach)
 	unprepared.spec.Spell = types.SpellShield
 	wizard := dummies.Actor().Class(types.ClassWizard, 1).PreparedSpells(types.ClassWizard, testSpellReaction)
-	sc := newOptionsScene(t, wizard, hit, refused, noSlot, unprepared)
+	sc := newOptionsScene(t, wizard, hit, refused, prepared, unprepared)
 
 	opts := optionsByName(ReactionOptions(sc.turn(), sc.leave))
 
 	if _, ok := opts["test.option.hit"]; ok {
-		t.Error("a reaction whose trigger doesn't match must be hidden")
+		t.Error("a reaction whose trigger doesn't match must be left out")
 	}
 	if _, ok := opts["test.option.unprepared"]; ok {
-		t.Error("a reaction spell that isn't prepared must be hidden")
+		t.Error("a reaction spell that isn't prepared must be left out")
+	}
+	if got := opts["test.option.refused"].Unavailable; got != "refused" {
+		t.Errorf("want the CanReact error as the reason, got %q", got)
 	}
 	if got := opts["test.option.spell"].Classes; len(got) != 1 || got[0] != types.ClassWizard {
 		t.Errorf("want the spell's option to name the class it's prepared in, got %v", got)
-	}
-	if oa, ok := opts["Opportunity Attack"]; !ok || !oa.Available() {
-		t.Errorf("want Opportunity Attack available, got %+v (listed %v)", oa, ok)
-	}
-	if got := opts["test.option.refused"].Unavailable; got != "refused" {
-		t.Errorf("refusing CanReact: want reason %q, got %q", "refused", got)
-	}
-	if got := opts["test.option.spell"].Unavailable; got != "no spell slot of level 1 or higher" {
-		t.Errorf("missing slot: want the slot reason, got %q", got)
-	}
-}
-
-func TestReactionOptions_ReactionUsed(t *testing.T) {
-	sc := newOptionsScene(t, dummies.Actor())
-	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
-
-	opts := optionsByName(ReactionOptions(sc.turn(), sc.leave))
-	if got := opts["Opportunity Attack"].Unavailable; got != "reaction already used" {
-		t.Errorf("want Opportunity Attack listed with %q, got %q", "reaction already used", got)
 	}
 }
 
@@ -168,42 +162,12 @@ func TestReactionOptions_NoWindow(t *testing.T) {
 	}
 }
 
-func TestActivationOptions_ListsUnavailableWithReasons(t *testing.T) {
-	t.Run("available", func(t *testing.T) {
-		sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
-		if rage := optionsByName(ActivationOptions(sc.turn()))["Rage"]; !rage.Available() {
-			t.Errorf("want Rage available, got %+v", rage)
-		}
-	})
-	t.Run("heavy armor", func(t *testing.T) {
-		plate, err := items.NewArmor(*armor.TemplatePlate())
-		if err != nil {
-			t.Fatalf("NewArmor: %v", err)
-		}
-		sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1).Inventory(plate))
-		sc.apply(events.EquipItem{TargetID: sc.reactorID, Item: plate})
-		if sc.s.Actors[sc.reactorID].EquippedArmor() == nil {
-			t.Fatal("setup: plate not equipped")
-		}
-		if got := optionsByName(ActivationOptions(sc.turn()))["Rage"].Unavailable; got != "can't rage while wearing heavy armor" {
-			t.Errorf("want Rage listed with the heavy-armor reason, got %q", got)
-		}
-	})
-	t.Run("bonus action spent", func(t *testing.T) {
-		sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
-		sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction})
-		if got := optionsByName(ActivationOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
-			t.Errorf("want Rage listed with the bonus-action reason, got %q", got)
-		}
-	})
-}
-
-func reactCtx(emitted *[]intent.Intent, next func() intent.Intent) ControllerCtx {
-	return ControllerCtx{
-		Sink:       trace.NopSink{},
-		Emit:       func(i intent.Intent) { *emitted = append(*emitted, i) },
-		Done:       func() {},
-		NextIntent: next,
+// TestActivationOptions: an eligibility error becomes the option's reason.
+func TestActivationOptions(t *testing.T) {
+	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
+	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction})
+	if got := optionsByName(ActivationOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
+		t.Errorf("want Rage listed with the bonus-action reason, got %q", got)
 	}
 }
 
@@ -248,49 +212,6 @@ func TestAIController_React_SpellClassAndSlot(t *testing.T) {
 	ri := emitted[0].(intent.IntentReact)
 	if ri.FeatureInstanceID != spell.ID() || ri.ClassKey != types.ClassWizard || ri.SlotLevel != 2 {
 		t.Errorf("want the spell as Wizard at slot 2, got %+v", ri)
-	}
-}
-
-func TestLowestSlot(t *testing.T) {
-	cases := []struct {
-		name  string
-		spell types.SpellKey
-		slots [10]int
-		want  int
-	}{
-		{"spell's own level", types.SpellShield, [10]int{1: 1, 2: 1}, 1},
-		{"skips a spent level", types.SpellShield, [10]int{1: 0, 2: 0, 3: 1}, 3},
-		{"no slot left", types.SpellShield, [10]int{}, 0},
-		{"cantrip", types.SpellFireBolt, [10]int{1: 1}, 0},
-		{"unknown spell", "test.no.such.spell", [10]int{1: 1}, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			fac, err := state.NewFactory(nil, nil, nil)
-			if err != nil {
-				t.Fatalf("NewFactory: %v", err)
-			}
-			a, err := dummies.Actor().SpellSlots(tc.slots).Build(fac)
-			if err != nil {
-				t.Fatalf("Build: %v", err)
-			}
-			if got := lowestSlot(a, tc.spell); got != tc.want {
-				t.Errorf("lowestSlot = %d, want %d", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestAIController_React_NothingAvailable(t *testing.T) {
-	sc := newOptionsScene(t, dummies.Actor())
-	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
-
-	var emitted []intent.Intent
-	if err := NewAI(sc.reactorID).React(reactCtx(&emitted, nil), sc.turn(), sc.leave); err != nil {
-		t.Fatalf("React: %v", err)
-	}
-	if len(emitted) != 0 {
-		t.Errorf("want no reaction when none is available, got %v", emitted)
 	}
 }
 

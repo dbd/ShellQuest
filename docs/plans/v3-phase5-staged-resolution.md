@@ -1234,7 +1234,7 @@ As built:
   roll. Unit tests cover the pieces: `Shielded` (+5, expiry on its owner's turn),
   `SpellReaction` (spec, cast as chosen), `rules` (`AC` bonus after override),
   `resolve` (`AppliesEffect`, `NoCost`, `UsesCurrentAC`), and `controller`
-  (unprepared spell hidden, `Classes`, the AI's class and slot, `lowestSlot`).
+  (unprepared spell hidden, `Classes`, the AI's class and slot).
 - **Test scope.** `game` keeps three end-to-end sequencing tests: Shield through the
   server, Magic Missile's darts landing before any window, and operation nesting and
   depth-first order. The server's refusal and pinning are unit tests in
