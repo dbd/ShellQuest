@@ -13,6 +13,7 @@ func TestIntentNames(t *testing.T) {
 		out string
 	}{
 		{IntentEffect{}, "IntentEffect"},
+		{IntentFeatureGrant{}, "IntentFeatureGrant"},
 		{IntentLevelUp{}, "IntentLevelUp"},
 		{IntentAttack{}, "IntentAttack"},
 		{IntentSpellAttack{}, "IntentSpellAttack"},
@@ -20,6 +21,8 @@ func TestIntentNames(t *testing.T) {
 		{IntentActivate{}, "IntentActivate"},
 		{IntentEquip{}, "IntentEquip"},
 		{IntentUnequip{}, "IntentUnequip"},
+		{IntentDisposeItem{}, "IntentDisposeItem"},
+		{IntentGrantItem{}, "IntentGrantItem"},
 		{IntentMove{}, "IntentMove"},
 		{IntentReact{}, "IntentReact"},
 		{IntentEndTurn{}, "IntentEndTurn"},
@@ -46,6 +49,7 @@ func TestOrigins(t *testing.T) {
 		{IntentActivate{}, OriginController},
 		{IntentEquip{}, OriginController},
 		{IntentUnequip{}, OriginController},
+		{IntentDisposeItem{}, OriginController},
 		{IntentMove{}, OriginController},
 		{IntentEndTurn{}, OriginController},
 		{IntentCast{}, OriginController},
@@ -55,6 +59,8 @@ func TestOrigins(t *testing.T) {
 		{IntentSpellAttack{}, OriginInternal},
 		{IntentAttackRoll{}, OriginInternal},
 		{IntentEffect{}, OriginInternal},
+		{IntentFeatureGrant{}, OriginInternal},
+		{IntentGrantItem{}, OriginInternal},
 		{IntentLevelUp{}, OriginInternal},
 		{IntentHeal{}, OriginInternal},
 	}

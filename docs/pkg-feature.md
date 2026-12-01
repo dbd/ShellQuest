@@ -129,7 +129,7 @@ Not yet: casting a second concentration spell ending the first (casting doesn't 
 - `Activate(ctx)` — **pure**: returns `ActivationResult` describing what should happen.
 - `Use(ctx *UseCtx)` — called by the reducer after the `ActivateFeature` event to spend the use.
 
-`ActivationResult` fields: `ApplyEffects`, `DirectDamage`, `HealIntent`, `FeatureGrantIntent`, `CapabilitiesIntent`, `LevelUpIntents`, `Log`, `Cost`, `Dispel`, `Cancel`.
+`ActivationResult` fields: `ApplyEffects`, `HealIntent`, `FeatureGrantIntent`, `LevelUpIntents`, `Log`, `Cost`, `Dispel`, `Cancel`.
 
 The player controller lists every activatable through `controller.ActivationOptions`, each marked with the reason `rules.ActivationEligibility` (cost, then `CanActivate`) gives for why it can't be used right now; the resolver runs the same check and refuses with the same reason.
 

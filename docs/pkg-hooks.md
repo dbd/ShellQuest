@@ -145,7 +145,7 @@ Each hook category gets its own context type:
 - `Activate(ctx)` — **pure**: returns `ActivationResult` describing what should happen. Must not mutate state.
 - `Use(ctx *UseCtx)` — called by the reducer after the `ActivateFeature` event to spend the use.
 
-`ActivationResult` fields: `ApplyEffects`, `DirectDamage`, `HealIntent`, `FeatureGrantIntent`, `CapabilitiesIntent`, `Log`, `Cost`, `Cancel`.
+`ActivationResult` fields: `ApplyEffects`, `HealIntent`, `FeatureGrantIntent`, `Log`, `Cost`, `Cancel`.
 
 ---
 

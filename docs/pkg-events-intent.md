@@ -73,7 +73,7 @@ All intents implement `Intent`: `Name()` for logging, `Origin()` — where it ma
 - `IntentPromptResponse` — the player's answer to an `EventPrompt`.
 
 **Used internally by resolvers (not routed directly):**
-`IntentEffect`, `IntentDamage`, `IntentCapabilities`, `IntentFeatureGrant`, `IntentHeal`, `IntentLevelUp` — returned in `ActivationResult` / `ReactionResult` and converted to domain events by the resolver. `IntentLevelUp{ActorID, ClassKey}` is returned by `LevelUpAvailable.Activate()` and handled by `ResolveActivateIntent` to emit `ClassLevelGained`.
+`IntentEffect`, `IntentFeatureGrant`, `IntentHeal`, `IntentLevelUp` — returned in `ActivationResult` and converted to domain events by the resolver. `IntentDisposeItem` and `IntentGrantItem` have no resolver yet. `IntentLevelUp{ActorID, ClassKey}` is returned by `LevelUpAvailable.Activate()` and handled by `ResolveActivateIntent` to emit `ClassLevelGained`.
 
 ---
 
