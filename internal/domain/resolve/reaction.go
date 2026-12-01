@@ -33,10 +33,23 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("cannot react: %v opens no reaction window for actor %d", i.Event, i.ReactorActorID)
 	}
+	hctx.Reactor = reactor
+	hctx.SpellKey = i.SpellKey
 	hctx.ClassKey = i.ClassKey
 	hctx.SlotLevel = i.SlotLevel
-	spec := h.ReactionSpec()
-	triggered, err := rules.ReactionEligibility(reactor, h, hctx)
+	var spec hooks.ReactionSpec
+	found := false
+	for _, candidate := range h.ReactionSpecs(hctx) {
+		if candidate.Spell == i.SpellKey {
+			spec = candidate
+			found = true
+			break
+		}
+	}
+	if !found {
+		return Result{}, fmt.Errorf("cannot react: selected choice is unavailable")
+	}
+	triggered, err := rules.ReactionEligibility(reactor, h, spec, hctx)
 	if !triggered {
 		return Result{}, fmt.Errorf("cannot react: %s doesn't answer this event", spec.Name)
 	}
@@ -44,6 +57,13 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 		return Result{}, fmt.Errorf("cannot react: %w", err)
 	}
 
+	if spec.Spell != "" {
+		if err := rules.ValidateReactionSpellChoice(reactor, spec.Spell, i.ClassKey, i.SlotLevel); err != nil {
+			return Result{}, fmt.Errorf("cannot react: %w", err)
+		}
+	} else if i.ClassKey != "" || i.SlotLevel != 0 {
+		return Result{}, fmt.Errorf("cannot react: non-spell reaction has spell parameters")
+	}
 	res, err := h.React(hctx)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to react", err))

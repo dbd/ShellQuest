@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -237,7 +238,7 @@ func TestAIController_React_SpellClassAndSlot(t *testing.T) {
 	sc := newOptionsScene(t, wizard)
 	var shield types.FeatureInstanceID
 	for _, h := range hooks.Of[hooks.Reaction](sc.s.Actors[sc.reactorID].Hooks()) {
-		if h.ReactionSpec().Spell == types.SpellShield {
+		if _, ok := h.(*feature.SpellReaction); ok {
 			shield = h.ID()
 		}
 	}
@@ -251,7 +252,7 @@ func TestAIController_React_SpellClassAndSlot(t *testing.T) {
 		t.Fatalf("want one reaction, got %v", emitted)
 	}
 	ri := emitted[0].(intent.IntentReact)
-	if ri.FeatureInstanceID != shield || ri.ClassKey != types.ClassWizard || ri.SlotLevel != 2 {
+	if ri.SpellKey != types.SpellShield || ri.FeatureInstanceID != shield || ri.ClassKey != types.ClassWizard || ri.SlotLevel != 2 {
 		t.Errorf("want Shield as Wizard at slot 2, got %+v", ri)
 	}
 }

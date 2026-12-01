@@ -38,7 +38,7 @@ func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if sel.Spell == "" {
-			return sendReact(m, sel.ID, "", 0), nil
+			return sendReact(m, sel.ID, "", "", 0), nil
 		}
 		spellLevel := 0
 		if spec, ok := m.frame.Registry.Spells.Get(sel.Spell); ok {
@@ -50,7 +50,7 @@ func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "q":
-		return sendReact(m, types.InvalidFeatureInstanceID, "", 0), nil
+		return sendReact(m, types.InvalidFeatureInstanceID, "", "", 0), nil
 	default:
 		rl, cmd := m.rctx.reactionsList.Update(msg)
 		m.rctx.reactionsList = &rl
@@ -95,7 +95,7 @@ func pickReactSlot(m Model, level int) Model {
 	if len(p.option.Classes) == 1 {
 		ck = p.option.Classes[0]
 	}
-	return sendReact(m, p.option.ID, ck, level)
+	return sendReact(m, p.option.ID, p.option.Spell, ck, level)
 }
 
 // handleReactClassInput picks, by its number in the list, the class that casts
@@ -119,13 +119,13 @@ func handleReactClassInput(m Model, key string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.reactSpellPick = nil
-	return sendReact(m, p.option.ID, p.option.Classes[n], p.level), nil
+	return sendReact(m, p.option.ID, p.option.Spell, p.option.Classes[n], p.level), nil
 }
 
-func sendReact(m Model, id types.FeatureInstanceID, ck types.ClassKey, level int) Model {
+func sendReact(m Model, id types.FeatureInstanceID, spell types.SpellKey, ck types.ClassKey, level int) Model {
 	m.sink.Emit(&trace.EventRaw{Name: "sending intent",
-		Fields: map[string]any{"featureID": id, "classKey": ck, "slotLevel": level}})
-	if err := m.cl.React(id, ck, level); err != nil {
+		Fields: map[string]any{"featureID": id, "spellKey": spell, "classKey": ck, "slotLevel": level}})
+	if err := m.cl.React(id, spell, ck, level); err != nil {
 		m.frame.Log = append(m.frame.Log, trace.ErrorEvent("Failed to react", err))
 	}
 	return m

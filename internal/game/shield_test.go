@@ -1,6 +1,7 @@
 package game
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
@@ -54,13 +55,13 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 
 	var shield types.FeatureInstanceID
 	for _, h := range hooks.Of[hooks.Reaction](wiz.Hooks()) {
-		if h.ReactionSpec().Spell == types.SpellShield {
+		if _, ok := h.(*feature.SpellReaction); ok {
 			shield = h.ID()
 		}
 	}
 	s, _, evts := newTestServer(g)
 	s.playerInputs[wiz.ID()] = make(chan intent.Intent, 1)
-	s.playerInputs[wiz.ID()] <- intent.IntentReact{FeatureInstanceID: shield, ClassKey: types.ClassWizard, SlotLevel: 1}
+	s.playerInputs[wiz.ID()] <- intent.IntentReact{FeatureInstanceID: shield, SpellKey: types.SpellShield, ClassKey: types.ClassWizard, SlotLevel: 1}
 
 	applied, err := g.Apply(trace.NopSink{}, intent.IntentAttack{
 		AttackerID: gob.ID(), DefenderID: wiz.ID(),

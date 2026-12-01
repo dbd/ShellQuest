@@ -25,7 +25,7 @@ func TestOpportunityAttack_Identity(t *testing.T) {
 
 func TestOpportunityAttack_ReactionSpec(t *testing.T) {
 	oa := feature.NewOpportunityAttack()
-	spec := oa.ReactionSpec()
+	spec := oa.ReactionSpecs(nil)[0]
 	if spec.Trigger != types.TriggerLeavesReach {
 		t.Errorf("Trigger: expected TriggerLeavesReach, got %v", spec.Trigger)
 	}

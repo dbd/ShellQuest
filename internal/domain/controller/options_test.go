@@ -6,6 +6,8 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
@@ -27,7 +29,9 @@ func newOptionStub(key types.FeatureKey, trigger types.ReactionTrigger) *optionS
 	}
 }
 
-func (s *optionStub) ReactionSpec() hooks.ReactionSpec  { return s.spec }
+func (s *optionStub) ReactionSpecs(*hooks.ReactionCtx) []hooks.ReactionSpec {
+	return []hooks.ReactionSpec{s.spec}
+}
 func (s *optionStub) CanReact(*hooks.ReactionCtx) error { return s.canErr }
 func (s *optionStub) React(*hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	return hooks.ReactionResult{}, nil
@@ -137,5 +141,61 @@ func TestActivationOptions(t *testing.T) {
 	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction})
 	if got := optionsByName(ActivationOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
 		t.Errorf("want Rage listed with the bonus-action reason, got %q", got)
+	}
+}
+
+const testHitSpell types.SpellKey = "test.reaction.hit"
+const testDamageSpell types.SpellKey = "test.reaction.damage"
+
+func init() {
+	for _, entry := range []struct {
+		key     types.SpellKey
+		trigger types.ReactionTrigger
+	}{
+		{testHitSpell, types.TriggerHitByAttack}, {testDamageSpell, types.TriggerTookDamage},
+	} {
+		spec := levelOne.Shield()
+		spec.Key, spec.Name, spec.ReactionTrigger = entry.key, string(entry.key), entry.trigger
+		registry.GlobalRegistry.Spells.MustRegister(spec)
+	}
+}
+
+func TestReactionOptions_OneFeatureMultipleSpells(t *testing.T) {
+	b := dummies.Actor().Class(types.ClassWizard, 1).
+		PreparedSpells(types.ClassWizard, testDamageSpell, testHitSpell, types.SpellShield, types.SpellShield, types.SpellFireBolt).
+		SpellSlots([10]int{1: 1})
+	sc := newOptionsScene(t, b)
+	actor := sc.s.Actors[sc.reactorID]
+	count := 0
+	var featureID types.FeatureInstanceID
+	for _, h := range actor.Hooks() {
+		if f, ok := h.(interface{ Type() types.FeatureKey }); ok && f.Type() == types.FeatureSpellReaction {
+			count++
+			featureID = h.ID()
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d spell-reaction features", count)
+	}
+	hit := events.Attack{AttackerID: sc.moverID, DefenderID: sc.reactorID, Roll: types.RollOutcome{Success: true}}
+	opts := ReactionOptions(sc.turn(), hit)
+	if len(opts) != 2 {
+		t.Fatalf("want Shield and synthetic hit spell, got %+v", opts)
+	}
+	for i, key := range []types.SpellKey{types.SpellShield, testHitSpell} {
+		opt := opts[i]
+		if opt.ID != featureID || opt.Spell != key || !opt.Available() || len(opt.Classes) != 1 || opt.Classes[0] != types.ClassWizard {
+			t.Errorf("choice %d: %+v", i, opt)
+		}
+	}
+	damage := events.DealDamage{AttackerID: sc.moverID, DefenderID: sc.reactorID}
+	if opts := ReactionOptions(sc.turn(), damage); len(opts) != 1 || opts[0].Spell != testDamageSpell || opts[0].ID != featureID {
+		t.Errorf("damage window: %+v", opts)
+	}
+	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
+	for _, opt := range ReactionOptions(sc.turn(), hit) {
+		if opt.Available() {
+			t.Errorf("spent reaction offered as available: %+v", opt)
+		}
 	}
 }

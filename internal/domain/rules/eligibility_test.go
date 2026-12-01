@@ -21,12 +21,18 @@ func (r preparedReactor) PreparedSpells() []types.SpellKey { return r.prepared }
 // stubReaction is a reaction with a fixed spec and CanReact.
 type stubReaction struct {
 	testutil.StubFeature
-	spec   hooks.ReactionSpec
-	canErr error
+	spec      hooks.ReactionSpec
+	canErr    error
+	canCalled bool
 }
 
-func (s *stubReaction) ReactionSpec() hooks.ReactionSpec  { return s.spec }
-func (s *stubReaction) CanReact(*hooks.ReactionCtx) error { return s.canErr }
+func (s *stubReaction) ReactionSpecs(*hooks.ReactionCtx) []hooks.ReactionSpec {
+	return []hooks.ReactionSpec{s.spec}
+}
+func (s *stubReaction) CanReact(*hooks.ReactionCtx) error {
+	s.canCalled = true
+	return s.canErr
+}
 func (s *stubReaction) React(*hooks.ReactionCtx) (hooks.ReactionResult, error) {
 	return hooks.ReactionResult{}, nil
 }
@@ -67,7 +73,7 @@ func TestReactionEligibility(t *testing.T) {
 				canErr: tc.canErr,
 			}
 
-			triggered, err := ReactionEligibility(preparedReactor{a, tc.prepared}, h, rctx)
+			triggered, err := ReactionEligibility(preparedReactor{a, tc.prepared}, h, h.spec, rctx)
 
 			if triggered != tc.wantTriggered {
 				t.Errorf("triggered = %v, want %v", triggered, tc.wantTriggered)
@@ -78,6 +84,10 @@ func TestReactionEligibility(t *testing.T) {
 			}
 			if got != tc.wantErr {
 				t.Errorf("err = %q, want %q", got, tc.wantErr)
+			}
+			wantHook := tc.wantTriggered && (tc.wantErr == "" || tc.canErr != nil)
+			if h.canCalled != wantHook {
+				t.Errorf("CanReact called = %v, want %v", h.canCalled, wantHook)
 			}
 		})
 	}

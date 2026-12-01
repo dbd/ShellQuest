@@ -31,8 +31,8 @@ func newScriptedReaction(key types.FeatureKey, trigger types.ReactionTrigger, re
 	}
 }
 
-func (s *scriptedReaction) ReactionSpec() hooks.ReactionSpec {
-	return hooks.ReactionSpec{FeatureInstanceID: s.FeatureID, Name: string(s.FeatureKey), Trigger: s.trigger}
+func (s *scriptedReaction) ReactionSpecs(*hooks.ReactionCtx) []hooks.ReactionSpec {
+	return []hooks.ReactionSpec{{FeatureInstanceID: s.FeatureID, Name: string(s.FeatureKey), Trigger: s.trigger}}
 }
 func (s *scriptedReaction) CanReact(*hooks.ReactionCtx) error { return nil }
 func (s *scriptedReaction) React(*hooks.ReactionCtx) (hooks.ReactionResult, error) {

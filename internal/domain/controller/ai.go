@@ -53,6 +53,7 @@ func (c AIController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event) er
 	i := intent.IntentReact{
 		ReactorActorID:    c.actorID,
 		FeatureInstanceID: opt.ID,
+		SpellKey:          opt.Spell,
 		Event:             ev,
 		SlotLevel:         lowestSlot(turn.State.Actors[c.actorID], opt.Spell),
 	}

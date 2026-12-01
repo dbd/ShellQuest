@@ -16,7 +16,7 @@ func RegisterAll(r *Registry) error {
 		return fmt.Errorf("failed to register OpportunityAttack factory: %w", err)
 	}
 	if err := r.RegisterFactory(types.FeatureSpellReaction, func(params map[string]any, ctx Ctx) (Feature, error) {
-		f := &SpellReaction{}
+		f := NewSpellReaction(ctx)
 		types.ApplyParams(f.ToParams(), params)
 		return f, nil
 	}); err != nil {
