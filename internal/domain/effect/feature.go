@@ -12,6 +12,8 @@ func FeatureTypeKeyForEffect(t types.EffectType) (types.FeatureKey, bool) {
 		return types.FeatureRecklessAttacking, true
 	case types.EffectConcentrating:
 		return types.FeatureConcentrating, true
+	case types.EffectShielded:
+		return types.FeatureShielded, true
 	}
 	return types.FeatureUnknown, false
 }

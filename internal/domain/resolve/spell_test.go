@@ -273,11 +273,10 @@ func TestResolveSpellAttackIntent_DeadCasterOrTarget(t *testing.T) {
 }
 
 // TestResolveCastIntent_CostMustMatchCastingTime: a cast whose cost isn't the
-// spell's casting time is refused, including no cost and the casting time
-// with something else added.
+// spell's casting time is refused, including the casting time with something
+// else added. A cast with no cost has been paid for; see NoCost.
 func TestResolveCastIntent_CostMustMatchCastingTime(t *testing.T) {
 	for _, cost := range [][]types.ActionCost{
-		nil,
 		{types.CostBonusAction},
 		{types.CostReaction},
 		{types.CostFree},
@@ -511,8 +510,9 @@ func TestResolveCastIntent_SpellLevelScaling(t *testing.T) {
 	}
 }
 
-// TestResolveCastIntent_StubHandlers verifies a spell with only Effect set emits base events and no damage.
-func TestResolveCastIntent_StubHandlers(t *testing.T) {
+// TestResolveCastIntent_AppliesEffect: a spell with Effect set applies it to
+// each target, after the base events, and deals no damage.
+func TestResolveCastIntent_AppliesEffect(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 10}, wizard(1, testSpellEffect), 1)
 
 	evts, err := eventsOf(ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellEffect, 1)))
@@ -523,7 +523,7 @@ func TestResolveCastIntent_StubHandlers(t *testing.T) {
 	for _, e := range evts {
 		switch e.(type) {
 		case events.Attack, events.DealDamage:
-			t.Errorf("unexpected event %T for stub handler", e)
+			t.Errorf("unexpected event %T for an effect spell", e)
 		}
 	}
 
@@ -532,7 +532,31 @@ func TestResolveCastIntent_StubHandlers(t *testing.T) {
 		events.SpellCast{},
 		events.SpellSlotUsed{},
 		events.Targeted{},
+		events.ApplyEffect{},
 	)
+	eff := evts[indexOfType[events.ApplyEffect](evts)].(events.ApplyEffect)
+	if eff.TargetID != targets[0].ID() || eff.SourceActorID != caster.ID() || eff.EffectType != "test.effect" {
+		t.Errorf("want test.effect on the target from the caster, got %+v", eff)
+	}
+}
+
+// TestResolveCastIntent_NoCost: a cast with no cost has been paid for by
+// whatever scheduled it. It spends no action but still spends the slot.
+func TestResolveCastIntent_NoCost(t *testing.T) {
+	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 10}, wizard(1, testSpellEffect), 1)
+	i := castIntent(caster, targets[0], testSpellEffect, 1)
+	i.Cost = nil
+
+	evts, err := eventsOf(ResolveCastIntent(ctx, i))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if indexOfType[events.TurnBudgetSpent](evts) >= 0 {
+		t.Errorf("want nothing spent from the budget, got %v", evts)
+	}
+	if indexOfType[events.SpellSlotUsed](evts) < 0 {
+		t.Errorf("want the slot spent, got %v", evts)
+	}
 }
 
 // assertEventOrder checks that evts contains the given event types in sequence.

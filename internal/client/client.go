@@ -227,12 +227,15 @@ func (c *Client) Unequip(id types.ItemInstanceID) error {
 	return c.sendIntent(intent.IntentUnequip{TargetActorID: c.currentActor, ItemInstanceID: id})
 }
 
-func (c *Client) React(featureID types.FeatureInstanceID) error {
-	i := intent.IntentReact{
+// React answers the pending window with featureID. classKey and slotLevel are
+// the class and slot the player chose for a reaction spell, zero otherwise.
+func (c *Client) React(featureID types.FeatureInstanceID, classKey types.ClassKey, slotLevel int) error {
+	err := c.sendIntent(intent.IntentReact{
 		ReactorActorID:    c.frame.ReactionActorID,
 		FeatureInstanceID: featureID,
-	}
-	err := c.sendIntent(i)
+		ClassKey:          classKey,
+		SlotLevel:         slotLevel,
+	})
 	c.frame.ReactionPending = false
 	c.frame.ReactionOptions = nil
 	return err

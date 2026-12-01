@@ -25,6 +25,11 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
 	}
+	for _, spec := range registry.GlobalRegistry.Spells.All() {
+		if spec.ReactionTrigger != "" && !hasSpellReaction(a, spec.Key) {
+			a.addFeature(feature.NewSpellReaction(spec.Key))
+		}
+	}
 	var w items.Weapon
 	missingUnarmedStrike := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike) == nil
 	if missingUnarmedStrike {
@@ -112,6 +117,17 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	}
 
 	return a, err
+}
+
+// hasSpellReaction reports whether a already has the reaction for key, so a
+// saved actor isn't given a second one.
+func hasSpellReaction(a *Actor, key types.SpellKey) bool {
+	for _, f := range a.features.All() {
+		if sr, ok := f.(*feature.SpellReaction); ok && sr.Spell() == key {
+			return true
+		}
+	}
+	return false
 }
 
 // applyActorParams applies params to the actor and builds its effects,

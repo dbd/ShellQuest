@@ -18,12 +18,16 @@ const (
 // FeatureOption is one feature an actor could use, as shown to whoever is
 // choosing: an activatable on their turn, or a reaction in a window.
 // Unavailable is empty when the option can be chosen; otherwise it is the
-// player-facing reason it can't.
+// player-facing reason it can't. A reaction spell names its Spell and the
+// Classes that have it prepared, so the chooser knows to pick a slot and a
+// class.
 type FeatureOption struct {
 	ID          FeatureInstanceID
 	Name        string
 	Description string
 	Unavailable string
+	Spell       SpellKey
+	Classes     []ClassKey
 }
 
 // Available reports whether the option can be chosen.

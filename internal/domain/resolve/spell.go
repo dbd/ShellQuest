@@ -169,9 +169,14 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 			// stub
 			_ = evts
 		}
-		if spec.Effect != "" {
-			// stub
-			_ = evts
+		if spec.Effect != "" && !saved {
+			evts = append(evts, events.ApplyEffect{
+				TargetID:      targetID,
+				SourceActorID: caster.ID(),
+				EffectType:    spec.Effect,
+				Duration:      spec.Duration,
+				ClassKey:      i.ClassKey,
+			})
 		}
 		if spec.Move != nil {
 			aEvts, er := handleMove(ctx, caster, target, i, spec, saved)
@@ -188,8 +193,12 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 }
 
 // castCost checks that cost is the spell's casting time, then that the caster
-// can pay it.
+// can pay it. A cast with no cost was paid for by whatever scheduled it, such
+// as a reaction.
 func castCost(caster Caster, spec spell.SpellSpec, cost []types.ActionCost) error {
+	if len(cost) == 0 {
+		return nil
+	}
 	want := spec.Cost
 	if want <= 0 {
 		want = types.CostAction

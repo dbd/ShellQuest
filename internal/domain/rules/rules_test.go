@@ -554,6 +554,18 @@ func TestAC_PrecomputedAC(t *testing.T) {
 	}
 }
 
+// TestAC_BonusAfterOverride: a bonus such as Shield's is added to an override
+// such as Unarmored Defense's, and to the base.
+func TestAC_BonusAfterOverride(t *testing.T) {
+	a := actor(types.Stats{Dex: 10}, 30, types.TurnBudget{})
+	if got := AC(a, ArmorClassCtx{AC: 14, Bonus: 5}); got != 19 {
+		t.Errorf("override with bonus: expected 19, got %d", got)
+	}
+	if got := AC(a, ArmorClassCtx{Bonus: 5}); got != 15 {
+		t.Errorf("base with bonus: expected 15, got %d", got)
+	}
+}
+
 func TestAC_CustomBase(t *testing.T) {
 	a := actor(types.Stats{Dex: 10}, 30, types.TurnBudget{})
 	if got := AC(a, ArmorClassCtx{Base: 12}); got != 12 {

@@ -337,7 +337,8 @@ func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
 func TestResolveReactIntent_NoSpellSlot_Rejected(t *testing.T) {
 	stub := newStubReaction("test.react.spell")
 	stub.spec.Spell = testSpellReaction
-	_, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, stub)
+	wizard := dummies.Actor().Class(types.ClassWizard, 1).PreparedSpells(types.ClassWizard, testSpellReaction)
+	_, ctx, reactorID, initiatorID := reactStateWith(t, wizard, oaReactorPos, oaInitiatorPos, stub)
 
 	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
 	wantReject(t, err, "no spell slot of level 1 or higher")

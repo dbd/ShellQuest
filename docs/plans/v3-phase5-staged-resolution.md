@@ -415,11 +415,11 @@ triggering attack, and you take no damage from Magic Missile.
 - **The grantor pays.** Internal work is paid for by whatever grants it, so the stage
   that does the work never needs to know who paid.
   - `ResolveReactIntent` always spends the reaction, as its `Negate` branch already
-    does. An Opportunity Attack's attack is an `IntentGrantedAttack{AttackerID,
-    DefenderID}` with no cost; it rolls through the same helper as `IntentAttack`.
+    does. An Opportunity Attack's attack is an `IntentAttack{AttackerID, DefenderID}`
+    with no cost (see Step 5's "As built").
   - A cast pays for its beams: `IntentSpellAttack` carries no cost.
-  - Step 6's reaction casts (Shield, Hellish Rebuke) are `IntentGrantedCast`s: the
-    slot is spent, the action isn't, because the reaction paid.
+  - Step 6's reaction casts (Shield, Hellish Rebuke) are `IntentCast`s with no cost:
+    the slot is spent, the action isn't, because the reaction paid.
   - A future Flurry of Blows `Activate` pays the bonus action and Focus Point and
     grants two attacks.
 - **Reaction eligibility belongs to the feature.**
@@ -640,22 +640,14 @@ triggering attack, and you take no damage from Magic Missile.
 
 ### Open questions
 
-1. **The reaction-to-cast path.** Proposed:
-   - The spell spec declares its reaction trigger; Shield declares
-     `TriggerHitByAttack`.
-   - A `Spellcasting` feature exposes one `Reaction` per prepared spell that declares a
-     trigger. Its `ReactionSpec` carries that trigger and the spell key, so the cost
-     layer can report "no slot".
-   - Its `React` returns `IntentCast{Cost: CostReaction, SlotLevel: n}` in `Next`.
-     `ResolveCastIntent` already accepts a reaction-cost cast (`spell.go:57`), and it
-     spends the reaction and the slot like any cast. A reaction cast can also be
-     countered like any cast in 5b.
-   - Counterspell in 5b uses the same path with `TriggerSeesCast`.
-2. **Slot selection** when several slot levels are available. The proposed default is
-   the lowest available slot.
-3. **Shield's +5 and its expiry.** The proposal is a `Shielded` effect feature that
-   implements `ModifyAC` and returns `ExpireEffect` from `OnEvent` on its owner's
-   `TurnStarted`, like `Raging` and `Concentrating`. The alternative is a new `Duration`
+1. ~~**The reaction-to-cast path.**~~ Resolved: see Step 6. A reaction spell is a
+   `SpellReaction` feature whose `React` returns an `IntentCast` with no cost; the
+   reaction pays. Counterspell in 5b uses the same path with `TriggerSeesCast`.
+2. ~~**Slot selection.**~~ Resolved: the player decides. `IntentReact` carries the
+   chosen `SlotLevel`; see Step 6.
+3. **Shield's +5 and its expiry.** The proposal is a `Shielded` effect that spawns a
+   `Shielded` feature. The feature has the `ModifyAC` hook and returns `ExpireEffect`
+   from `OnEvent` on its owner's `TurnStarted`, like `Raging` and `Concentrating`. The alternative is a new `Duration`
    value plus a turn-start tick, which touches the `Ticks` defect.
 4. ~~**The spell-attack intent shape.**~~ Resolved: see "Weapon and spell attacks share
    one roll stage" in Decisions.
@@ -1172,13 +1164,38 @@ As built:
   - `testutil`'s mock actor has 0 HP by default, so it is dead. The rules tests give
     it HP.
 
-## Step 6 — `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/`, reaction-to-cast path: Shield
+## Step 6 — `rules/rules.go`, `specs/spell/`, `feature/effects/`, `feature/`, `resolve/spell.go`, `resolve/reaction.go`, `intent/intents.go`, `hooks/ctx.go`, `controller/`: Shield ✅ Done
 
-- `rules.AC` adds bonuses after base or override AC.
-- Add the spell spec, the reaction-to-cast path (open questions 1–2) and the `Shielded`
-  effect (open question 3).
-- The AI casts Shield when it would turn the hit into a miss and it has a slot.
-- Shield's option shows "no spell slot" when the caster has none.
+- **AC bonus order.** `rules.AC` adds `Bonus` after base or override AC. Today it
+  returns `actx.AC` early, so Unarmored Defense, which sets the override, would drop
+  Shield's +5.
+- **Shield's spec.** Level 1, `Cost: CostReaction`, self-targeted, `Effect:
+  EffectShielded`. `SpellSpec` gains `ReactionTrigger`; Shield declares
+  `TriggerHitByAttack`.
+- **The `Shielded` effect spawns the `Shielded` feature** (open question 3), in
+  `feature/effects/` like `Raging` and `Concentrating`. The effect modifies nothing;
+  the feature has the `ModifyAC` hook (+5 `Bonus`) and returns `ExpireEffect` from
+  `OnEvent` on its owner's `TurnStarted`.
+- **Casts apply their effect.** The `spec.Effect` stub in `ResolveCastIntent` emits
+  `events.ApplyEffect` on the target (the caster, for Shield), as `activate.go` does.
+- **Reaction spells.** `hooks.Reaction` has one `ReactionSpec`, so each reaction spell
+  is its own feature: `SpellReaction{spell}`, granted to every actor, like OA, for each
+  spell whose spec declares a `ReactionTrigger`, and offered only when prepared.
+  - Its `ReactionSpec` carries the trigger and `Spell`, so `ReactionEligibility`
+    already reports "no spell slot" through `slotError`.
+  - Its `React` returns `IntentCast{CasterID: reactor, TargetIDs: [reactor], SpellKey,
+    ClassKey, SlotLevel: ctx.SlotLevel}` in `Next`, with no cost. The reaction paid.
+- **A cast with no cost has been paid.** `castCost` treats an empty cost as already
+  paid, as attacks do; otherwise the cost must still be `[spec.Cost]`. The slot is
+  spent either way.
+- **The player picks the slot level and the class.**
+  - `IntentReact` gains `ClassKey` and `SlotLevel`. `ResolveReactIntent` copies them
+    into `ReactionCtx`.
+  - The AI picks the first class with the spell prepared and the lowest available slot.
+  - The cast resolver's existing slot check refuses a level with no slot left.
+
+The +5 lands before the hit is decided: the Shield cast runs in the attack's window,
+and the attack-roll stage runs `ModifyAC` again after it.
 
 Tests:
 - Shield turns a hit into a miss without rerolling the attack.
@@ -1189,6 +1206,32 @@ Tests:
 - Shield works against an Opportunity Attack (a nested window).
 - Shield works with Unarmored Defense.
 - The window opens once per attack.
+- A Shield cast spends the reaction once and a slot of the chosen level, and never
+  the action.
+- Shield's option shows "no spell slot" when the caster has none.
+
+As built:
+- **Everyone gets it, like OA.** The actor factory gives every actor one
+  `SpellReaction{spell}` per registered spell with a `ReactionTrigger`, skipping any it
+  already has. `SpellReaction` carries no class. `ReactionEligibility` (now taking
+  `rules.Reactor`: `Caster` plus `PreparedSpells`) treats a spell that isn't prepared
+  in any class as not triggered, so it isn't offered; then "no spell slot" as before.
+  Preparing a spell later needs no grant.
+- **The chooser picks the class and the slot.** `IntentReact` and `ReactionCtx` gain
+  `ClassKey` beside `SlotLevel`; `SpellReaction.React` casts with both.
+  `types.FeatureOption` gains `Spell` and `Classes` (sorted classes with it prepared).
+  `Client.React(featureID, classKey, slotLevel)` sends the player's choice; in the
+  TUI's reaction picker, 1-9 picks a spell's slot, then a class prompt appears when
+  several classes have it prepared. The AI takes the first class and its lowest slot
+  (`lowestSlot` in `controller/ai.go`).
+- **`SpellReaction`** targets the reactor for a self-targeted spell, and otherwise the
+  actor that triggered the reaction.
+- **Shield's spec** has `Duration: DurationIndefinite`, as Rage's effect does, so the
+  end-of-turn tick doesn't remove it; the `Shielded` feature's `OnEvent` ends it.
+- **Cast effects.** A target that made its saving throw gets no effect.
+- **Tests:** `game/shield_test.go` (miss, hit stands, spend, duration, Opportunity
+  Attack, no slot), `rules` (`AC` bonus after override), `resolve` (`AppliesEffect`, `NoCost`). "No prompt from the prevented damage" is
+  covered only by no `DealDamage` being emitted; there's no prompt-specific test.
 
 ## Step 7 — remove `Negate`
 
@@ -1199,7 +1242,7 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
 
 - `README.md`:
   - Invariant 1's resolve signature.
-  - The event payload rule (line 306): data such as `roll.Outcome` is allowed;
+  - The event payload rule (line 306): data such as `types.RollOutcome` is allowed;
     interfaces and mutable objects such as `roll.Context` are not.
   - Lines 309, 315 and 495-503 (the reaction-window description).
   - Line 372: controllers build option lists with reasons, `rules.CanReact` is gone,
@@ -1226,7 +1269,7 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
   checks and the side-effect-free rule, and the readable cost refusals.
 - `pkg-types.md:63`: the specific triggers and `FeatureOption`.
 - `pkg-hooks.md`: the `AttackCtx` and `Reaction` changes, `ReactionSpec.Spell`,
-  `NewReactionCtx` and `ReactionLookup`, `roll.Outcome`, the `ActivationCtx`
+  `NewReactionCtx` and `ReactionLookup`, `types.RollOutcome`, the `ActivationCtx`
   constructor, and the `CanActivate` note (`:144`).
 - `pkg-trace.md`: the span tree.
 - `v3-foundations.md`:
@@ -1257,7 +1300,8 @@ Delete `events.Negate`, `ReactionResult.Negate` / `NegateReason`, the `Negate` b
 | 4 | `state/reduce.go` | `(*State).Reduce(ctx ReduceCtx, e)`; `ReduceCtx{Sink}` |
 | 4 | `resolve/helpers_test.go` | driver loop |
 | 5 | `resolve/attack.go`, `resolve/spell.go`, `resolve/reaction.go`, `events/combat.go`, `intent/intents.go`, `rules/triggers.go`, `rules/rules.go`, `game/apply.go`, `game/server.go` | attack-roll stage; validated costs and the grantor pays; per-target spell attacks; `hitByAttack` checks the hit; simultaneous results; dead actors can't act; `Origin()` and `WithActor()` boundary |
-| 6 | `rules/rules.go`, `specs/spell/levelOne/shield.go`, `feature/effects/` | AC bonus order; Shield |
+| 6 | `rules/rules.go`, `specs/spell/`, `feature/effects/`, `feature/` | AC bonus order; Shield spec with `ReactionTrigger`; `Shielded`; `SpellReaction` |
+| 6 | `resolve/spell.go`, `resolve/reaction.go`, `intent/intents.go`, `hooks/ctx.go`, `controller/` | cast applies `spec.Effect`; empty cost is paid; `SlotLevel` on `IntentReact` and `ReactionCtx` |
 | 7 | `events/turn.go`, `hooks/ctx.go` | remove `Negate` |
 
 ## Verification

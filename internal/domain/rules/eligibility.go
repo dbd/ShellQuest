@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
@@ -20,14 +21,23 @@ type Activator interface {
 	IsDead() bool
 }
 
+// Reactor is a caster that can be offered reaction spells it has prepared.
+type Reactor interface {
+	Caster
+	PreparedSpells() []types.SpellKey
+}
+
 // ReactionEligibility checks whether reactor can use reaction h for rctx's
 // event. triggered is false when h's trigger doesn't match the event for this
-// reactor; the reaction isn't relevant then and err is nil. Otherwise err is
-// the first unmet requirement: the reaction budget, the slot for the spell the
-// spec names, then the feature's own CanReact.
-func ReactionEligibility(reactor Caster, h hooks.Reaction, rctx *hooks.ReactionCtx) (triggered bool, err error) {
+// reactor, or when the spell the spec names isn't prepared; the reaction isn't
+// relevant then and err is nil. Otherwise err is the first unmet requirement:
+// the reaction budget, the slot for the spell, then the feature's own CanReact.
+func ReactionEligibility(reactor Reactor, h hooks.Reaction, rctx *hooks.ReactionCtx) (triggered bool, err error) {
 	spec := h.ReactionSpec()
 	if !Triggered(spec.Trigger, rctx) {
+		return false, nil
+	}
+	if spec.Spell != "" && !slices.Contains(reactor.PreparedSpells(), spec.Spell) {
 		return false, nil
 	}
 	if err := PayError(reactor, types.CostReaction); err != nil {

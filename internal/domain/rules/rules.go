@@ -84,9 +84,11 @@ type ArmorClassCtx struct {
 	Bonus     int
 }
 
+// AC is actor's armor class. Bonus, such as Shield's, is added to the base or
+// to an override such as Unarmored Defense's.
 func AC(actor Equipper, actx ArmorClassCtx) int {
 	if actx.AC > 0 {
-		return actx.AC
+		return actx.AC + actx.Bonus
 	}
 	var base int
 	if actx.Base > 0 {
