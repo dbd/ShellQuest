@@ -1,11 +1,15 @@
 package controller
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -200,5 +204,54 @@ func TestAIController_Act_DeterministicTarget(t *testing.T) {
 		if ia.DefenderID != first.DefenderID {
 			t.Fatalf("non-deterministic: iteration %d got %d, want %d", i, ia.DefenderID, first.DefenderID)
 		}
+	}
+}
+
+// TestAIController_React_TakesFirstAvailable: the AI skips a reaction that
+// can't be used and takes the first one that can, for the event it was given.
+func TestAIController_React_TakesFirstAvailable(t *testing.T) {
+	refused := newOptionStub("test.option.refused", types.TriggerLeavesReach)
+	refused.canErr = errors.New("refused")
+	sc := newOptionsScene(t, dummies.Actor(), refused)
+	oaID := optionsByName(ReactionOptions(sc.turn(), sc.leave))["Opportunity Attack"].ID
+
+	var emitted []intent.Intent
+	if err := NewAI(sc.reactorID).React(reactCtx(&emitted, nil), sc.turn(), sc.leave); err != nil {
+		t.Fatalf("React: %v", err)
+	}
+	if len(emitted) != 1 {
+		t.Fatalf("want one reaction, got %v", emitted)
+	}
+	ri := emitted[0].(intent.IntentReact)
+	if ri.FeatureInstanceID != oaID || ri.ReactorActorID != sc.reactorID || ri.Event != events.Event(sc.leave) {
+		t.Errorf("want Opportunity Attack by the reactor for the move, got %+v", ri)
+	}
+}
+
+// TestAIController_React_SpellClassAndSlot: hit with Shield prepared, the AI
+// casts it as the class it's prepared in, at the lowest slot it has left.
+func TestAIController_React_SpellClassAndSlot(t *testing.T) {
+	wizard := dummies.Actor().Class(types.ClassWizard, 1).
+		PreparedSpells(types.ClassWizard, types.SpellShield).
+		SpellSlots([10]int{1: 0, 2: 1})
+	sc := newOptionsScene(t, wizard)
+	var shield types.FeatureInstanceID
+	for _, h := range hooks.Of[hooks.Reaction](sc.s.Actors[sc.reactorID].Hooks()) {
+		if h.ReactionSpec().Spell == types.SpellShield {
+			shield = h.ID()
+		}
+	}
+	hit := events.Attack{AttackerID: sc.moverID, DefenderID: sc.reactorID, Roll: types.RollOutcome{Success: true}}
+
+	var emitted []intent.Intent
+	if err := NewAI(sc.reactorID).React(reactCtx(&emitted, nil), sc.turn(), hit); err != nil {
+		t.Fatalf("React: %v", err)
+	}
+	if len(emitted) != 1 {
+		t.Fatalf("want one reaction, got %v", emitted)
+	}
+	ri := emitted[0].(intent.IntentReact)
+	if ri.FeatureInstanceID != shield || ri.ClassKey != types.ClassWizard || ri.SlotLevel != 2 {
+		t.Errorf("want Shield as Wizard at slot 2, got %+v", ri)
 	}
 }
