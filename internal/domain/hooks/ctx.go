@@ -214,12 +214,21 @@ type ReactionActor interface {
 	HasEffect(types.EffectType) bool
 }
 
+// ReactionCaster supplies the prepared spells and resources used to offer reactions.
+type ReactionCaster interface {
+	PreparedSpells() []types.SpellKey
+	PreparedSpellEntries() []types.PreparedSpellEntry
+	SpellSlotsRemaining() [10]int
+}
+
 // ReactionCtx is one reactor's view of the event that may open a reaction
 // window. Build it with NewReactionCtx; rules.Triggered decides whether a
 // reaction's trigger matches it. For an attack, OperationID and Roll are the
-// attack's. ClassKey and SlotLevel are the class and slot the reactor chose for
-// a reaction spell.
+// attack's. SpellKey, ClassKey and SlotLevel carry the selected reaction spell.
+// Controllers and resolvers supply Reactor before discovering choices.
 type ReactionCtx struct {
+	Reactor          ReactionCaster
+	SpellKey         types.SpellKey
 	Event            events.Event
 	ReactorActorID   types.ActorID
 	InitiatorActorID types.ActorID

@@ -112,7 +112,7 @@ type OnEvent interface {
 	OnEvent(ctx *EventCtx) []events.Event
 }
 
-// Reaction is a feature usable as a reaction. Its spec declares the trigger
+// Reaction is a feature usable as a reaction. Its contextual specs declare triggers
 // and any spell cost; rules.ReactionEligibility checks those first, so
 // CanReact returns an error only when the feature's own condition isn't met.
 // The error is shown to the player, so it reads as a reason. CanReact must be
@@ -120,7 +120,7 @@ type OnEvent interface {
 // validation, so it never spends, rolls, prompts or changes feature state.
 type Reaction interface {
 	Feature
-	ReactionSpec() ReactionSpec
+	ReactionSpecs(ctx *ReactionCtx) []ReactionSpec
 	CanReact(ctx *ReactionCtx) error
 	React(ctx *ReactionCtx) (ReactionResult, error)
 }

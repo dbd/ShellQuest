@@ -35,15 +35,15 @@ func (f *OpportunityAttack) Name() string {
 	return "Opportunity Attack"
 }
 
-// ReactionSpec returns details for a reaction. TriggerLeavesReach covers the
+// ReactionSpecs returns details for a reaction. TriggerLeavesReach covers the
 // whole SRD condition, including that a disengaged mover doesn't provoke.
-func (f *OpportunityAttack) ReactionSpec() hooks.ReactionSpec {
-	return hooks.ReactionSpec{
+func (f *OpportunityAttack) ReactionSpecs(*hooks.ReactionCtx) []hooks.ReactionSpec {
+	return []hooks.ReactionSpec{{
 		FeatureInstanceID: f.id,
 		Name:              f.Name(),
 		Description:       "Attack a creature that leaves your reach",
 		Trigger:           types.TriggerLeavesReach,
-	}
+	}}
 }
 func (f *OpportunityAttack) ToParams() types.Params {
 	return types.Params{

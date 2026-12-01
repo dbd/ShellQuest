@@ -8,6 +8,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
@@ -25,7 +27,9 @@ type stubReaction struct {
 	reacted bool
 }
 
-func (s *stubReaction) ReactionSpec() hooks.ReactionSpec { return s.spec }
+func (s *stubReaction) ReactionSpecs(*hooks.ReactionCtx) []hooks.ReactionSpec {
+	return []hooks.ReactionSpec{s.spec}
+}
 func (s *stubReaction) CanReact(_ *hooks.ReactionCtx) error {
 	return s.canErr
 }
@@ -295,5 +299,78 @@ func TestResolveReactIntent_HookCancels(t *testing.T) {
 	}
 	if len(res.Events) != 0 || len(res.Next) != 0 {
 		t.Errorf("want an empty result when the hook cancels, got %+v", res)
+	}
+}
+
+const secondReactionSpell types.SpellKey = "test.react.second_spell"
+
+func init() {
+	spec := levelOne.Shield()
+	spec.Key = secondReactionSpell
+	registry.GlobalRegistry.Spells.MustRegister(spec)
+}
+
+func TestResolveReactIntent_SpellSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name                                string
+		spell                               types.SpellKey
+		class                               types.ClassKey
+		slot                                int
+		mismatch, unprepared, spent, wantOK bool
+	}{
+		{name: "shield", spell: types.SpellShield, class: types.ClassWizard, slot: 1, wantOK: true},
+		{name: "other choice same feature", spell: secondReactionSpell, class: types.ClassWizard, slot: 2, wantOK: true},
+		{name: "missing spell", class: types.ClassWizard, slot: 1},
+		{name: "unknown spell", spell: "test.unknown", class: types.ClassWizard, slot: 1},
+		{name: "not a reaction spell", spell: types.SpellFireBolt, class: types.ClassWizard},
+		{name: "unprepared", spell: types.SpellShield, class: types.ClassWizard, slot: 1, unprepared: true},
+		{name: "wrong trigger", spell: types.SpellShield, class: types.ClassWizard, slot: 1, mismatch: true},
+		{name: "missing class", spell: types.SpellShield, slot: 1},
+		{name: "wrong class", spell: types.SpellShield, class: types.ClassFighter, slot: 1},
+		{name: "zero slot", spell: types.SpellShield, class: types.ClassWizard},
+		{name: "negative slot", spell: types.SpellShield, class: types.ClassWizard, slot: -1},
+		{name: "out of range slot", spell: types.SpellShield, class: types.ClassWizard, slot: 10},
+		{name: "empty selected slot", spell: types.SpellShield, class: types.ClassWizard, slot: 3},
+		{name: "spent reaction", spell: types.SpellShield, class: types.ClassWizard, slot: 1, spent: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := dummies.Actor().Class(types.ClassWizard, 1).
+				KnownSpells(types.ClassWizard, types.SpellShield, secondReactionSpell, types.SpellFireBolt).
+				SpellSlots([10]int{1: 1, 2: 1})
+			if !tc.unprepared {
+				b.PreparedSpells(types.ClassWizard, types.SpellShield, secondReactionSpell, types.SpellFireBolt)
+			}
+			s, ctx, reactor, initiator := reactStateWith(t, b, oaReactorPos, oaInitiatorPos)
+			if tc.spent {
+				s.Reduce(state.ReduceCtx{Sink: s.Sink}, events.TurnBudgetSpent{ActorID: reactor, Cost: types.CostReaction})
+			}
+			actor := s.Actors[reactor]
+			beforeBudget, beforeSlots := actor.TurnBudget(), actor.SpellSlotsRemaining()
+			i := intent.IntentReact{ReactorActorID: reactor, FeatureInstanceID: featureID(t, actor, types.FeatureSpellReaction),
+				SpellKey: tc.spell, ClassKey: tc.class, SlotLevel: tc.slot,
+				Event: events.Attack{AttackerID: initiator, DefenderID: reactor, Roll: types.RollOutcome{Success: true}},
+			}
+			if tc.mismatch {
+				i.Event = leaveReach(initiator)
+			}
+			res, err := ResolveReactIntent(ctx, i)
+			if tc.wantOK {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !spendsReaction(res, reactor) || len(res.Next) != 1 {
+					t.Fatalf("unexpected result: %+v", res)
+				}
+				cast, ok := res.Next[0].(intent.IntentCast)
+				if !ok || cast.SpellKey != tc.spell || cast.ClassKey != tc.class || cast.SlotLevel != tc.slot || len(cast.Cost) != 0 {
+					t.Errorf("wrong cast: %+v", res.Next)
+				}
+			} else if err == nil || len(res.Events) != 0 || len(res.Next) != 0 {
+				t.Errorf("invalid selection returned %+v, %v", res, err)
+			}
+			if actor.TurnBudget() != beforeBudget || actor.SpellSlotsRemaining() != beforeSlots {
+				t.Error("resolution mutated resources")
+			}
+		})
 	}
 }

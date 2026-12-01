@@ -25,10 +25,8 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
 	}
-	for _, spec := range registry.GlobalRegistry.Spells.All() {
-		if spec.ReactionTrigger != "" && !hasSpellReaction(a, spec.Key) {
-			a.addFeature(feature.NewSpellReaction(spec.Key))
-		}
+	if !a.features.HasType(types.FeatureSpellReaction) {
+		a.addFeature(feature.NewSpellReaction(feature.Ctx{OwnerID: a.ID()}))
 	}
 	var w items.Weapon
 	missingUnarmedStrike := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike) == nil
@@ -119,17 +117,6 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	return a, err
 }
 
-// hasSpellReaction reports whether a already has the reaction for key, so a
-// saved actor isn't given a second one.
-func hasSpellReaction(a *Actor, key types.SpellKey) bool {
-	for _, f := range a.features.All() {
-		if sr, ok := f.(*feature.SpellReaction); ok && sr.Spell() == key {
-			return true
-		}
-	}
-	return false
-}
-
 // applyActorParams applies params to the actor and builds its effects,
 // features, inventory and equipment from them. Equipment is applied after
 // inventory so equipped items can be looked up.
@@ -168,6 +155,11 @@ func (f *Factory) applyActorParams(a *Actor, params map[string]any) error {
 				continue
 			}
 			for _, fs := range feats {
+				// Version-1 saves may contain one instance per spell. Retain the first
+				// ID and ignore legacy spell params; new saves contain one generic feature.
+				if fs.Type == types.FeatureSpellReaction && a.features.HasType(fs.Type) {
+					continue
+				}
 				feat, er := f.FeatureRegistry.NewWithParams(fs.Type, fs.Params, feature.Ctx{OwnerID: a.ID(), ID: fs.ID})
 				if er != nil {
 					err = utils.WrapError(err, er)

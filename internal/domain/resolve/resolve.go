@@ -39,6 +39,7 @@ type Hoarder interface {
 }
 
 type Reactor interface {
+	PreparedSpellEntries() []types.PreparedSpellEntry
 	hooks.ReactionActor
 	Hooks() []hooks.Feature
 	HasAnyEffect(e []types.EffectType) bool

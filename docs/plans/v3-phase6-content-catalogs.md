@@ -33,7 +33,11 @@ or new mechanics is outside this phase.
   restore semantics. Existing items retain saved templates; spells use current specs;
   class/species/background grants add missing features without removing saved ones.
 
-## Step 0: reaction features, options, and intents: one generic spell-reaction feature
+## Step 0: reaction features, options, and intents: one generic spell-reaction feature ✅ Done
+
+Implemented and verified with `make test`, `make boundaries`, `make fmt`, `make lint`,
+`make build`, and `make builde`. Reaction choices use `ReactionSpecs(ctx)`; selection
+carries `SpellKey` through the client/UI, AI, intent, and resolver. Save version remains 1.
 
 Replace the per-spell `SpellReaction` instances with one feature per actor, analogous
 to Opportunity Attack. It stores only its instance ID, with no spell key. Actor
@@ -43,9 +47,11 @@ Discover reaction-spell choices from the actor's prepared spell specs. A candida
 must have `CostReaction` and a trigger matching the current event. Use shared,
 side-effect-free eligibility logic for option discovery and resolver validation:
 check preparation by the chosen class, trigger, reaction budget, and available slots.
-`CanReact` checks whether an eligible prepared reaction spell exists when discovering
-availability, and validates the specific choice when resolving. Merely finding a spell
-with `CostReaction` is insufficient. Keep unavailable matching options with their
+`ReactionSpecs(ctx)` discovers prepared reaction-spell candidates. The shared eligibility
+layer checks preparation, trigger, action economy, and spell slots before invoking
+`CanReact`; the hook has no additional conditions and must not repeat those checks.
+The resolver also validates the selected class and exact slot before spending.
+Merely finding a spell with `CostReaction` is insufficient. Keep unavailable matching options with their
 existing explanatory reasons, and leave unrelated triggers out of the menu.
 
 Adapt the reaction hook/spec contract to support multiple contextual choices from

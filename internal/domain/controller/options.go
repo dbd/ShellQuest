@@ -43,21 +43,23 @@ func ReactionOptions(turn TurnCtx, ev events.Event) []types.FeatureOption {
 	if !ok {
 		return nil
 	}
+	rctx.Reactor = actor
 	var opts []types.FeatureOption
 	for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
-		triggered, err := rules.ReactionEligibility(actor, h, rctx)
-		if !triggered {
-			continue
+		for _, spec := range h.ReactionSpecs(rctx) {
+			triggered, err := rules.ReactionEligibility(actor, h, spec, rctx)
+			if !triggered {
+				continue
+			}
+			opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description, Spell: spec.Spell}
+			if err != nil {
+				opt.Unavailable = err.Error()
+			}
+			if spec.Spell != "" {
+				opt.Classes = preparedBy(actor, spec.Spell)
+			}
+			opts = append(opts, opt)
 		}
-		spec := h.ReactionSpec()
-		opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description, Spell: spec.Spell}
-		if err != nil {
-			opt.Unavailable = err.Error()
-		}
-		if spec.Spell != "" {
-			opt.Classes = preparedBy(actor, spec.Spell)
-		}
-		opts = append(opts, opt)
 	}
 	return opts
 }
@@ -71,7 +73,7 @@ func preparedBy(actor *state.Actor, spell types.SpellKey) []types.ClassKey {
 		}
 	}
 	slices.Sort(classes)
-	return classes
+	return slices.Compact(classes)
 }
 
 // FirstAvailable returns the first option that can be chosen.

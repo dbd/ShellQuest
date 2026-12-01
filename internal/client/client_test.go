@@ -202,7 +202,7 @@ func TestReact_SendsForTheReactor(t *testing.T) {
 		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
 	}
 	c.SetFrame(c.Next())
-	if err := c.React(featID, "", 0); err != nil {
+	if err := c.React(featID, "", "", 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
 	cmd, ok := (<-cmds).(game.CommandIntent)
@@ -494,7 +494,7 @@ func TestReact_ClearsFlags(t *testing.T) {
 		t.Fatal("expected ReactionPending before React()")
 	}
 
-	if err := c.React(featID, "", 0); err != nil {
+	if err := c.React(featID, "", "", 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
 	cmd := <-cmds
@@ -520,5 +520,24 @@ func TestSave_SendsCommand(t *testing.T) {
 	cmd := <-cmds
 	if cmd.Type() != game.CommandTypeSave {
 		t.Errorf("expected CommandTypeSave, got %v", cmd.Type())
+	}
+}
+
+func TestReact_PreservesSelectedSpell(t *testing.T) {
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{1}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+	c.frame.ReactionActorID = 1
+	const featureID types.FeatureInstanceID = 42
+	for _, spell := range []types.SpellKey{types.SpellShield, "test.other_reaction"} {
+		c.frame.ReactionPending = true
+		if err := c.React(featureID, spell, types.ClassWizard, 2); err != nil {
+			t.Fatal(err)
+		}
+		cmd := (<-cmds).(game.CommandIntent)
+		got := cmd.Intent.(intent.IntentReact)
+		if got.FeatureInstanceID != featureID || got.SpellKey != spell || got.ClassKey != types.ClassWizard || got.SlotLevel != 2 {
+			t.Fatalf("lost selected spell: %+v", got)
+		}
 	}
 }

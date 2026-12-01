@@ -32,8 +32,9 @@ type Reactor interface {
 // reactor, or when the spell the spec names isn't prepared; the reaction isn't
 // relevant then and err is nil. Otherwise err is the first unmet requirement:
 // the reaction budget, the slot for the spell, then the feature's own CanReact.
-func ReactionEligibility(reactor Reactor, h hooks.Reaction, rctx *hooks.ReactionCtx) (triggered bool, err error) {
-	spec := h.ReactionSpec()
+func ReactionEligibility(reactor Reactor, h hooks.Reaction, spec hooks.ReactionSpec, rctx *hooks.ReactionCtx) (triggered bool, err error) {
+	choice := *rctx
+	choice.SpellKey = spec.Spell
 	if !Triggered(spec.Trigger, rctx) {
 		return false, nil
 	}
@@ -44,11 +45,11 @@ func ReactionEligibility(reactor Reactor, h hooks.Reaction, rctx *hooks.Reaction
 		return true, err
 	}
 	if spec.Spell != "" {
-		if err := slotError(reactor, spec.Spell); err != nil {
+		if err := ReactionSpellSlotError(reactor, spec.Spell); err != nil {
 			return true, err
 		}
 	}
-	return true, h.CanReact(rctx)
+	return true, h.CanReact(&choice)
 }
 
 // ActivationEligibility checks whether actor can activate a now: the cost in
@@ -60,8 +61,8 @@ func ActivationEligibility(actor Activator, a hooks.Activatable) error {
 	return a.CanActivate(hooks.NewActivationCtx(actor))
 }
 
-// slotError reports whether caster has a slot of the spell's level or higher.
-func slotError(caster Caster, key types.SpellKey) error {
+// ReactionSpellSlotError reports whether caster has a slot of the spell's level or higher.
+func ReactionSpellSlotError(caster Caster, key types.SpellKey) error {
 	spec, ok := registry.GlobalRegistry.Spells.Get(key)
 	if !ok {
 		return fmt.Errorf("unknown spell %s", key)
@@ -76,4 +77,31 @@ func slotError(caster Caster, key types.SpellKey) error {
 		}
 	}
 	return fmt.Errorf("no spell slot of level %d or higher", spec.Level)
+}
+
+// ValidateReactionSpellChoice checks the exact class and slot selected by a
+// controller before the reaction is spent. Discovery only requires any usable slot.
+func ValidateReactionSpellChoice(actor hooks.ReactionCaster, key types.SpellKey, class types.ClassKey, slot int) error {
+	spec, ok := registry.GlobalRegistry.Spells.Get(key)
+	if !ok || spec.Cost != types.CostReaction {
+		return fmt.Errorf("not a reaction spell: %s", key)
+	}
+	prepared := false
+	for _, entry := range actor.PreparedSpellEntries() {
+		if entry.SpellKey == key && entry.ClassKey == class && class != "" {
+			prepared = true
+			break
+		}
+	}
+	if !prepared {
+		return fmt.Errorf("%s is not prepared by %s", key, class)
+	}
+	slots := actor.SpellSlotsRemaining()
+	if slot < spec.Level || slot < 0 || slot >= len(slots) || (spec.Level == 0 && slot != 0) {
+		return fmt.Errorf("invalid slot level %d for %s", slot, key)
+	}
+	if slot > 0 && slots[slot] < 1 {
+		return fmt.Errorf("no spell slot of level %d remaining", slot)
+	}
+	return nil
 }
