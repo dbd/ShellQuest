@@ -298,9 +298,8 @@ func TestPlayerController_React_PromptsOnlyWhenAvailable(t *testing.T) {
 	t.Run("nothing available", func(t *testing.T) {
 		sc := newOptionsScene(t, dummies.Actor())
 		sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
-		c := NewPlayer(sc.reactorID, nil)
 		prompted := false
-		c.ReactionFunc = func([]types.FeatureOption) { prompted = true }
+		c := newPlayer(sc.reactorID, nil, nil, func([]types.FeatureOption) { prompted = true })
 		var emitted []intent.Intent
 		next := func() intent.Intent { t.Fatal("must not wait for input"); return nil }
 
@@ -315,9 +314,8 @@ func TestPlayerController_React_PromptsOnlyWhenAvailable(t *testing.T) {
 		refused := newOptionStub("test.option.refused", types.TriggerLeavesReach)
 		refused.canErr = errors.New("refused")
 		sc := newOptionsScene(t, dummies.Actor(), refused)
-		c := NewPlayer(sc.reactorID, nil)
 		var sent []types.FeatureOption
-		c.ReactionFunc = func(opts []types.FeatureOption) { sent = opts }
+		c := newPlayer(sc.reactorID, nil, nil, func(opts []types.FeatureOption) { sent = opts })
 		choice := intent.IntentReact{ReactorActorID: sc.reactorID}
 		var emitted []intent.Intent
 
@@ -335,9 +333,8 @@ func TestPlayerController_React_PromptsOnlyWhenAvailable(t *testing.T) {
 
 func TestPlayerController_Act_SendsActivationOptions(t *testing.T) {
 	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
-	c := NewPlayer(sc.reactorID, nil)
 	var sent []types.FeatureOption
-	c.ActionsFunc = func(opts []types.FeatureOption) { sent = opts }
+	c := newPlayer(sc.reactorID, nil, func(opts []types.FeatureOption) { sent = opts }, nil)
 	var emitted []intent.Intent
 	next := func() intent.Intent { return intent.IntentEndTurn{TargetActorID: sc.reactorID} }
 

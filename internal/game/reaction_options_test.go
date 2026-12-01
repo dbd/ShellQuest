@@ -86,9 +86,9 @@ func newReactionScene(t *testing.T, feats ...*optionStub) *reactionScene {
 			t.Fatalf("PlaceActor: %v", err)
 		}
 	}
-	g.AddController(r.ID(), controller.NewPlayer(r.ID(), nil))
+	g.AddController(r.ID(), testPlayer(r.ID()))
 	g.AddController(m.ID(), controller.NewAI(m.ID()))
-	g.AddController(o.ID(), controller.NewPlayer(o.ID(), nil))
+	g.AddController(o.ID(), testPlayer(o.ID()))
 	g.StartCombat([]types.ActorID{r.ID(), m.ID(), o.ID()})
 	g.SetPlayerIDs([]types.ActorID{r.ID(), o.ID()})
 

@@ -20,6 +20,12 @@ func (bogusIntent) Name() string                            { return "bogus" }
 func (bogusIntent) Origin() intent.Origin                   { return intent.OriginController }
 func (b bogusIntent) WithActor(types.ActorID) intent.Intent { return b }
 
+// testPlayer is a player controller whose callbacks do nothing. NewServer
+// replaces it, for an actor in g's player IDs, with one wired to the client.
+func testPlayer(id types.ActorID) *controller.PlayerController {
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.FeatureOption) {}, func([]types.FeatureOption) {})
+}
+
 // newTestServer creates a Server with buffered channels for testing.
 func newTestServer(g *Game) (*Server, chan Command, chan ServerEvent) {
 	cmds := make(chan Command, 10)
@@ -243,9 +249,9 @@ func TestRunCombatTurn_PlayerEndsTurn(t *testing.T) {
 func TestRunCombatTurn_NoController(t *testing.T) {
 	g, aliceID, _ := newModeGame(t)
 	g.combat.index = combatIdx(g, aliceID)
-	delete(g.controllers, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
+	delete(g.controllers, aliceID)
 
 	if err := s.runCombatTurn(ServerCtx{}); err == nil {
 		t.Error("expected error when controller is nil")
@@ -337,9 +343,9 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 func TestRunExplorationTurn_NoController(t *testing.T) {
 	g, aliceID, _ := newModeGame(t)
 	g.StartExploration([]types.ActorID{aliceID})
-	delete(g.controllers, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
+	delete(g.controllers, aliceID)
 
 	if err := s.runExplorationTurn(ServerCtx{}); err == nil {
 		t.Error("expected error when controller is nil")
@@ -378,9 +384,9 @@ func TestRun_CombatMode_ErrorPropagates(t *testing.T) {
 func TestRun_ExplorationMode_ErrorPropagates(t *testing.T) {
 	g, aliceID, _ := newModeGame(t)
 	g.StartExploration([]types.ActorID{aliceID})
-	delete(g.controllers, aliceID)
 
 	s, cmds, evts := newTestServer(g)
+	delete(g.controllers, aliceID)
 	close(cmds)
 	s.events = evts
 
@@ -615,7 +621,7 @@ func TestAddController_InitializesTurnCtx(t *testing.T) {
 func TestAddController_UsesPlayerController(t *testing.T) {
 	g, _, _ := newModeGame(t)
 	newID := types.ActorID(50)
-	g.AddController(newID, controller.NewPlayer(newID, nil))
+	g.AddController(newID, testPlayer(newID))
 	if _, ok := g.turnCtxs[newID]; !ok {
 		t.Error("expected turnCtx initialized for new player controller")
 	}

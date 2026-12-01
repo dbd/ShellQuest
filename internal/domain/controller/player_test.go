@@ -9,54 +9,56 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
+// newPlayer is a player controller with the given callbacks; nil ones do
+// nothing.
+func newPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.FeatureOption)) *PlayerController {
+	if prompt == nil {
+		prompt = func(*types.PromptCtx) {}
+	}
+	if actions == nil {
+		actions = func([]types.FeatureOption) {}
+	}
+	if reaction == nil {
+		reaction = func([]types.FeatureOption) {}
+	}
+	return NewPlayer(id, prompt, actions, reaction)
+}
+
 func TestPlayerController_ID(t *testing.T) {
-	c := NewPlayer(types.ActorID(7), nil)
+	c := newPlayer(types.ActorID(7), nil, nil, nil)
 	if c.ID() != 7 {
 		t.Errorf("expected ID=7, got %d", c.ID())
 	}
 }
 
-func TestPlayerController_Reroll_DelegatesToCallback(t *testing.T) {
+func TestPlayerController_Prompt_DelegatesToCallback(t *testing.T) {
 	prompt := types.PromptCtx{
 		Title:       "Lucky",
 		Description: "Rolled a natural 1, reroll using the lucky feat?",
 		Boolean:     true,
 	}
-	cTrue := NewPlayer(1, func(p *types.PromptCtx) { p.Yes = true })
+	cTrue := newPlayer(1, func(p *types.PromptCtx) { p.Yes = true }, nil, nil)
 	cTrue.Prompt(&prompt)
 	if !prompt.Yes {
 		t.Error("expected Yes=true from true callback")
 	}
 
-	cFalse := NewPlayer(1, func(p *types.PromptCtx) { p.Yes = false })
+	cFalse := newPlayer(1, func(p *types.PromptCtx) { p.Yes = false }, nil, nil)
 	cFalse.Prompt(&prompt)
 	if prompt.Yes {
 		t.Error("expected Yes=false from false callback")
 	}
 }
 
-func TestPlayerController_Reroll_NilCallback(t *testing.T) {
-	c := NewPlayer(1, nil)
-	prompt := types.PromptCtx{
-		Title:       "Lucky",
-		Description: "Rolled a natural 1, reroll using the lucky feat?",
-		Boolean:     true,
-	}
-	c.Prompt(&prompt)
-	if prompt.Yes {
-		t.Error("expected Yes=false when callback is nil")
-	}
-}
-
 func TestPlayerController_IsPlayer(t *testing.T) {
-	c := NewPlayer(1, nil)
+	c := newPlayer(1, nil, nil, nil)
 	if !c.IsPlayer() {
 		t.Error("expected IsPlayer=true for PlayerController")
 	}
 }
 
 func TestPlayerController_Act_EmitsSingleIntent(t *testing.T) {
-	c := NewPlayer(1, nil)
+	c := newPlayer(1, nil, nil, nil)
 	move := intent.IntentMove{TargetActorID: 1}
 	var emitted []intent.Intent
 	doneCalled := false
@@ -83,7 +85,7 @@ func TestPlayerController_Act_EmitsSingleIntent(t *testing.T) {
 // TestPlayerController_React_NoWindow verifies an event with no window for
 // the actor returns at once, without waiting for input.
 func TestPlayerController_React_NoWindow(t *testing.T) {
-	c := NewPlayer(1, nil)
+	c := newPlayer(1, nil, nil, nil)
 	var emitted []intent.Intent
 	doneCalled := false
 	ctx := ControllerCtx{

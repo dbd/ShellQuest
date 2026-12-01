@@ -67,9 +67,7 @@ func main() {
 			playerSet[id] = true
 		}
 		for id := range s.Actors {
-			if playerSet[id] {
-				g.AddController(id, controller.NewPlayer(id, nil))
-			} else {
+			if !playerSet[id] {
 				g.AddController(id, controller.NewAI(id))
 			}
 		}
@@ -109,7 +107,6 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		g.AddController(ba.ID(), controller.NewPlayer(ba.ID(), nil))
 
 		ga, err := dummies.NewGoblin(fac)
 		if err != nil {
