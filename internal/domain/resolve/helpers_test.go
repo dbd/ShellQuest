@@ -131,32 +131,18 @@ func applyEvents(s *state.State, evts []events.Event) []events.Event {
 	return applied
 }
 
-// window scripts a test's reaction windows: given an applied event, it
-// returns the reactions to apply, in order.
-type window func(ev events.Event) []intent.Intent
-
-// drive resolves i the way game.Apply does: it applies all of the result's
-// events, then the reactions w scripts for each, then the follow-ups, each
-// nested operation finishing before the next. It returns every event applied,
-// and only i's own resolver error; a nested error ends only that nested
-// operation.
-func drive(s *state.State, ctx Ctx, i intent.Intent, w window) ([]events.Event, error) {
+// drive resolves i the way game.Apply does, with no reaction windows: it
+// applies the result's events, then the follow-ups, each nested operation
+// finishing before the next. It returns every event applied, and only i's own
+// resolver error; a nested error ends only that nested operation.
+func drive(s *state.State, ctx Ctx, i intent.Intent) ([]events.Event, error) {
 	res, err := Route(ctx, i)
 	if err != nil {
 		return nil, err
 	}
 	applied := applyEvents(s, res.Events)
-	for _, ev := range res.Events {
-		if w == nil {
-			continue
-		}
-		for _, r := range w(ev) {
-			nested, _ := drive(s, ctx, r, w)
-			applied = append(applied, nested...)
-		}
-	}
 	for _, next := range res.Next {
-		nested, _ := drive(s, ctx, next, w)
+		nested, _ := drive(s, ctx, next)
 		applied = append(applied, nested...)
 	}
 	return applied, nil
@@ -165,7 +151,7 @@ func drive(s *state.State, ctx Ctx, i intent.Intent, w window) ([]events.Event, 
 // route drives i with no reaction windows and returns every event applied.
 func route(t *testing.T, s *state.State, ctx Ctx, i intent.Intent) []events.Event {
 	t.Helper()
-	evts, err := drive(s, ctx, i, nil)
+	evts, err := drive(s, ctx, i)
 	if err != nil {
 		t.Fatalf("Route(%T): %v", i, err)
 	}

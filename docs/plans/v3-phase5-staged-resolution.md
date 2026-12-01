@@ -1229,12 +1229,16 @@ As built:
 - **Shield's spec** has `Duration: DurationIndefinite`, as Rage's effect does, so the
   end-of-turn tick doesn't remove it; the `Shielded` feature's `OnEvent` ends it.
 - **Cast effects.** A target that made its saving throw gets no effect.
-- **Tests:** `game/shield_test.go` (miss, hit stands, spend, duration, Opportunity
-  Attack, Unarmored Defense, no prompt once the hit is prevented, no slot), `rules`
-  (`AC` bonus after override), `resolve` (`AppliesEffect`, `NoCost`), `controller`
-  (unprepared spell hidden, `Classes`, the AI's class and slot, `lowestSlot`). The
-  no-prompt test has a concentrating Wiz that prompts on its own rolls: the hit
-  prompts through the concentration save, and the Shielded miss doesn't.
+- **Tests:** one end-to-end test, `game/shield_test.go`: a player Wiz answers Gob's
+  hit through the server with Shield, and the attack-roll stage misses on the same
+  roll. Unit tests cover the pieces: `Shielded` (+5, expiry on its owner's turn),
+  `SpellReaction` (spec, cast as chosen), `rules` (`AC` bonus after override),
+  `resolve` (`AppliesEffect`, `NoCost`, `UsesCurrentAC`), and `controller`
+  (unprepared spell hidden, `Classes`, the AI's class and slot, `lowestSlot`).
+- **Test scope.** `game` keeps three end-to-end sequencing tests: Shield through the
+  server, Magic Missile's darts landing before any window, and operation nesting and
+  depth-first order. The server's refusal and pinning are unit tests in
+  `server_test.go`. Everything else is tested at the unit level.
 
 ## Step 7 — remove `Negate` ✅ Done
 
