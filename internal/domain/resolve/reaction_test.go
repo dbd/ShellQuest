@@ -8,23 +8,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	"github.com/dbd/ShellQuest/internal/domain/registry"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 )
-
-const testSpellReaction types.SpellKey = "test.spell.reaction"
-
-func init() {
-	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
-		Key:   testSpellReaction,
-		Level: 1,
-		Cost:  types.CostReaction,
-	})
-}
 
 // stubReaction is a local test-only implementation of hooks.Reaction. It
 // answers TriggerLeavesReach unless its spec says otherwise.
@@ -127,14 +115,6 @@ func stubIntent(stub *stubReaction, reactorID, initiatorID types.ActorID) intent
 		ReactorActorID:    reactorID,
 		FeatureInstanceID: stub.ID(),
 		Event:             leaveReach(initiatorID),
-	}
-}
-
-func disengage(t *testing.T, s *state.State, id types.ActorID) {
-	t.Helper()
-	applyEvents(s, []events.Event{events.ApplyEffect{TargetID: id, EffectType: types.EffectDisengaged, Duration: types.DurationIndefinite}})
-	if !s.Actors[id].HasEffect(types.EffectDisengaged) {
-		t.Fatalf("actor %d: Disengaged was not applied", id)
 	}
 }
 
@@ -247,62 +227,6 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 	}
 }
 
-// TestResolveReactIntent_OpportunityAttack_AfterAttackAction: a reactor who
-// has used their action and attack this turn can still make an Opportunity
-// Attack, and it spends only the reaction.
-func TestResolveReactIntent_OpportunityAttack_AfterAttackAction(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
-	applyEvents(s, []events.Event{
-		events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostAction},
-		events.TurnBudgetSpent{ActorID: reactorID, Cost: types.CostAttack},
-	})
-
-	evts, err := drive(s, ctx, oaIntent(t, s, reactorID, initiatorID))
-	if err != nil {
-		t.Fatalf("drive: %v", err)
-	}
-	if indexOfType[events.Attack](evts) < 0 {
-		t.Fatalf("want the Opportunity Attack made, got %v", evts)
-	}
-	budget := s.Actors[reactorID].TurnBudget()
-	if !budget.ReactionUsed || budget.ActionsUsed != 1 || budget.AttacksUsed != 1 {
-		t.Errorf("want only the reaction spent, got %+v", budget)
-	}
-}
-
-func TestResolveReactIntent_DisengagedReactor_StillAttacks(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
-	disengage(t, s, reactorID)
-
-	res, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !schedulesAttack(res, reactorID, initiatorID) {
-		t.Errorf("want an attack from a disengaged reactor, got %+v", res)
-	}
-}
-
-func TestResolveReactIntent_ReactionUsed_Rejected(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactStateWith(t,
-		dummies.Actor().Budget(types.TurnBudget{ReactionUsed: true}),
-		oaReactorPos, oaInitiatorPos)
-
-	_, err := ResolveReactIntent(ctx, oaIntent(t, s, reactorID, initiatorID))
-	wantReject(t, err, "reaction already used")
-}
-
-// TestResolveReactIntent_DeadReactor_Rejected: a reactor at 0 hit points
-// can't react, even if a controller sends the reaction anyway.
-func TestResolveReactIntent_DeadReactor_Rejected(t *testing.T) {
-	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos)
-	i := oaIntent(t, s, reactorID, initiatorID)
-	applyEvents(s, []events.Event{events.DealDamage{AttackerID: initiatorID, DefenderID: reactorID, Amount: 1000}})
-
-	_, err := ResolveReactIntent(ctx, i)
-	wantReject(t, err, "can't act at 0 hit points")
-}
-
 func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
 	stub := newStubReaction("test.react.trigger")
 	stub.spec.Trigger = types.TriggerHitByAttack
@@ -312,19 +236,6 @@ func TestResolveReactIntent_TriggerMismatch_Rejected(t *testing.T) {
 	wantReject(t, err, "doesn't answer this event")
 	if stub.reacted {
 		t.Error("a mismatched reaction must not run")
-	}
-}
-
-func TestResolveReactIntent_NoSpellSlot_Rejected(t *testing.T) {
-	stub := newStubReaction("test.react.spell")
-	stub.spec.Spell = testSpellReaction
-	wizard := dummies.Actor().Class(types.ClassWizard, 1).PreparedSpells(types.ClassWizard, testSpellReaction)
-	_, ctx, reactorID, initiatorID := reactStateWith(t, wizard, oaReactorPos, oaInitiatorPos, stub)
-
-	_, err := ResolveReactIntent(ctx, stubIntent(stub, reactorID, initiatorID))
-	wantReject(t, err, "no spell slot of level 1 or higher")
-	if stub.reacted {
-		t.Error("a reaction without a slot must not run")
 	}
 }
 

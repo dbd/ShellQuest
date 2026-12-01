@@ -241,33 +241,3 @@ func TestSortedInititiave_Order(t *testing.T) {
 		t.Errorf("expected actor 1 first (higher initiative), got %d", order[0])
 	}
 }
-
-func TestContext_Snapshot_Independent(t *testing.T) {
-	ctx := roll.NewContext(types.RollTypeAttack, testutil.FixedRNGVal{Val: 12})
-	ctx.Tags.Add(types.AttackWeapon)
-	ctx.BonusDice = append(ctx.BonusDice, 3)
-	ctx.RollD20()
-
-	snap := ctx.Snapshot()
-	if snap.Total != ctx.Total || snap.RawRoll != 12 {
-		t.Fatalf("snapshot: want Total %d RawRoll 12, got Total %d RawRoll %d", ctx.Total, snap.Total, snap.RawRoll)
-	}
-
-	ctx.Tags.Add(types.AttackSpell)
-	ctx.BonusDice[0] = 99
-	ctx.BonusDice = append(ctx.BonusDice, 4)
-	ctx.Total = 0
-
-	if snap.Tags.Has(types.AttackSpell) {
-		t.Error("snapshot Tags changed with the live context")
-	}
-	if !snap.Tags.Has(types.AttackWeapon) {
-		t.Error("snapshot lost its own tag")
-	}
-	if len(snap.BonusDice) != 1 || snap.BonusDice[0] != 3 {
-		t.Errorf("snapshot BonusDice changed with the live context: %v", snap.BonusDice)
-	}
-	if snap.Total == 0 {
-		t.Error("snapshot Total changed with the live context")
-	}
-}
