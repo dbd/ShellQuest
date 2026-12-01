@@ -33,6 +33,8 @@ func ResolveReactIntent(ctx Ctx, i intent.IntentReact) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("cannot react: %v opens no reaction window for actor %d", i.Event, i.ReactorActorID)
 	}
+	hctx.ClassKey = i.ClassKey
+	hctx.SlotLevel = i.SlotLevel
 	spec := h.ReactionSpec()
 	triggered, err := rules.ReactionEligibility(reactor, h, hctx)
 	if !triggered {

@@ -22,7 +22,8 @@ func TestReactionOptions_AgreeWithResolver(t *testing.T) {
 	noSlot.spec.Spell = testSpellReaction
 	hidden := newStubReaction("test.agree.hidden")
 	hidden.spec.Trigger = types.TriggerHitByAttack
-	s, ctx, reactorID, initiatorID := reactState(t, oaReactorPos, oaInitiatorPos, refused, noSlot, hidden)
+	wizard := dummies.Actor().Class(types.ClassWizard, 1).PreparedSpells(types.ClassWizard, testSpellReaction)
+	s, ctx, reactorID, initiatorID := reactStateWith(t, wizard, oaReactorPos, oaInitiatorPos, refused, noSlot, hidden)
 	ev := leaveReach(initiatorID)
 
 	opts := controller.ReactionOptions(controller.TurnCtx{ActorID: reactorID, State: s}, ev)

@@ -215,7 +215,8 @@ type ReactionActor interface {
 // ReactionCtx is one reactor's view of the event that may open a reaction
 // window. Build it with NewReactionCtx; rules.Triggered decides whether a
 // reaction's trigger matches it. For an attack, OperationID and Roll are the
-// attack's.
+// attack's. ClassKey and SlotLevel are the class and slot the reactor chose for
+// a reaction spell.
 type ReactionCtx struct {
 	Event            events.Event
 	ReactorActorID   types.ActorID
@@ -226,6 +227,8 @@ type ReactionCtx struct {
 	InitiatorFromPos types.Pos
 	OperationID      types.OperationID
 	Roll             types.RollOutcome
+	ClassKey         types.ClassKey
+	SlotLevel        int
 }
 
 // ReactionSpec declares a reaction: what triggers it and what it costs beyond

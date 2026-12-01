@@ -28,6 +28,7 @@ const (
 
 	// Spells
 	EffectHideousLaughter EffectType = "HideousLaughter"
+	EffectShielded        EffectType = "Shielded"
 
 	// Proficiency
 	EffectGrantedProficiency  EffectType = "GrantedProficiency"

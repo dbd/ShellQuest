@@ -20,6 +20,7 @@ const (
 
 	FeatureOpportunityAttack FeatureKey = "feature.generic.opportunity_attack"
 	FeatureUnarmedStrike     FeatureKey = "feature.generic.unarmed_strike"
+	FeatureSpellReaction     FeatureKey = "feature.generic.spell_reaction"
 
 	// Barbarian
 	FeatureRage                 FeatureKey = "feature.barbarian.rage"
@@ -169,6 +170,7 @@ const (
 	FeatureRaging            FeatureKey = "feature.effect.raging"
 	FeatureRecklessAttacking FeatureKey = "feature.effect.reckless_attacking"
 	FeatureConcentrating     FeatureKey = "feature.effect.concentrating"
+	FeatureShielded          FeatureKey = "feature.effect.shielded"
 
 	// Features for the equipment on an actor
 	FeatureWeapon FeatureKey = "feature.item.weapon"

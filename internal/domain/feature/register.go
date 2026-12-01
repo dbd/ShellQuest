@@ -15,6 +15,13 @@ func RegisterAll(r *Registry) error {
 	}); err != nil {
 		return fmt.Errorf("failed to register OpportunityAttack factory: %w", err)
 	}
+	if err := r.RegisterFactory(types.FeatureSpellReaction, func(params map[string]any, ctx Ctx) (Feature, error) {
+		f := &SpellReaction{}
+		types.ApplyParams(f.ToParams(), params)
+		return f, nil
+	}); err != nil {
+		return fmt.Errorf("failed to register SpellReaction factory: %w", err)
+	}
 	if err := r.RegisterFactory(types.FeatureLevelUpAvailable, func(params map[string]any, ctx Ctx) (Feature, error) {
 		f := &LevelUpAvailable{id: types.NewFeatureInstanceID()}
 		types.ApplyParams(f.ToParams(), params)

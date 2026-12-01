@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"slices"
+
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
@@ -48,13 +50,28 @@ func ReactionOptions(turn TurnCtx, ev events.Event) []types.FeatureOption {
 			continue
 		}
 		spec := h.ReactionSpec()
-		opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description}
+		opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description, Spell: spec.Spell}
 		if err != nil {
 			opt.Unavailable = err.Error()
+		}
+		if spec.Spell != "" {
+			opt.Classes = preparedBy(actor, spec.Spell)
 		}
 		opts = append(opts, opt)
 	}
 	return opts
+}
+
+// preparedBy lists, sorted, the classes in which actor has spell prepared.
+func preparedBy(actor *state.Actor, spell types.SpellKey) []types.ClassKey {
+	var classes []types.ClassKey
+	for _, e := range actor.PreparedSpellEntries() {
+		if e.SpellKey == spell {
+			classes = append(classes, e.ClassKey)
+		}
+	}
+	slices.Sort(classes)
+	return classes
 }
 
 // FirstAvailable returns the first option that can be chosen.

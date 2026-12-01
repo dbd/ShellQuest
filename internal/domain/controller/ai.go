@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -40,19 +41,42 @@ func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 	return nil
 }
 
-// React takes the first available reaction to ev. With none it emits nothing.
+// React takes the first available reaction to ev. A reaction spell is cast as
+// the first class with it prepared, at the lowest slot. With none it emits
+// nothing.
 func (c AIController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event) error {
 	defer ctx.Done()
 	opt, ok := FirstAvailable(ReactionOptions(turn, ev))
 	if !ok {
 		return nil
 	}
-	ctx.Emit(intent.IntentReact{
+	i := intent.IntentReact{
 		ReactorActorID:    c.actorID,
 		FeatureInstanceID: opt.ID,
 		Event:             ev,
-	})
+		SlotLevel:         lowestSlot(turn.State.Actors[c.actorID], opt.Spell),
+	}
+	if len(opt.Classes) > 0 {
+		i.ClassKey = opt.Classes[0]
+	}
+	ctx.Emit(i)
 	return nil
+}
+
+// lowestSlot is the AI's choice of slot for a reaction spell: the lowest one
+// it has left at or above the spell's level. 0 for anything else.
+func lowestSlot(actor *state.Actor, key types.SpellKey) int {
+	spec, ok := registry.GlobalRegistry.Spells.Get(key)
+	if !ok || spec.Level == 0 {
+		return 0
+	}
+	slots := actor.SpellSlotsRemaining()
+	for lvl := spec.Level; lvl < len(slots); lvl++ {
+		if slots[lvl] > 0 {
+			return lvl
+		}
+	}
+	return 0
 }
 
 func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {

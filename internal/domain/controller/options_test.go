@@ -116,12 +116,21 @@ func TestReactionOptions_ListsTriggeredWithReasons(t *testing.T) {
 	refused.canErr = errors.New("refused")
 	noSlot := newOptionStub("test.option.spell", types.TriggerLeavesReach)
 	noSlot.spec.Spell = testSpellReaction
-	sc := newOptionsScene(t, dummies.Actor(), hit, refused, noSlot)
+	unprepared := newOptionStub("test.option.unprepared", types.TriggerLeavesReach)
+	unprepared.spec.Spell = types.SpellShield
+	wizard := dummies.Actor().Class(types.ClassWizard, 1).PreparedSpells(types.ClassWizard, testSpellReaction)
+	sc := newOptionsScene(t, wizard, hit, refused, noSlot, unprepared)
 
 	opts := optionsByName(ReactionOptions(sc.turn(), sc.leave))
 
 	if _, ok := opts["test.option.hit"]; ok {
 		t.Error("a reaction whose trigger doesn't match must be hidden")
+	}
+	if _, ok := opts["test.option.unprepared"]; ok {
+		t.Error("a reaction spell that isn't prepared must be hidden")
+	}
+	if got := opts["test.option.spell"].Classes; len(got) != 1 || got[0] != types.ClassWizard {
+		t.Errorf("want the spell's option to name the class it's prepared in, got %v", got)
 	}
 	if oa, ok := opts["Opportunity Attack"]; !ok || !oa.Available() {
 		t.Errorf("want Opportunity Attack available, got %+v (listed %v)", oa, ok)

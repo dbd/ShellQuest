@@ -19,6 +19,7 @@ func RegisterAll(r *feature.Registry) error {
 		{key: types.FeatureRaging, name: "Raging", newFunc: NewRaging},
 		{key: types.FeatureRecklessAttacking, name: "Reckless Attack", newFunc: NewRecklessAttacking},
 		{key: types.FeatureConcentrating, name: "Concentrating", newFunc: NewConcentrating},
+		{key: types.FeatureShielded, name: "Shielded", newFunc: NewShielded},
 	}
 
 	for _, spec := range specs {

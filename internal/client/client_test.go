@@ -202,7 +202,7 @@ func TestReact_SendsForTheReactor(t *testing.T) {
 		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
 	}
 	c.SetFrame(c.Next())
-	if err := c.React(featID); err != nil {
+	if err := c.React(featID, "", 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
 	cmd, ok := (<-cmds).(game.CommandIntent)
@@ -494,7 +494,7 @@ func TestReact_ClearsFlags(t *testing.T) {
 		t.Fatal("expected ReactionPending before React()")
 	}
 
-	if err := c.React(featID); err != nil {
+	if err := c.React(featID, "", 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
 	cmd := <-cmds

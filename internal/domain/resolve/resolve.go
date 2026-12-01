@@ -45,6 +45,7 @@ type Reactor interface {
 	IsDead() bool
 	TurnBudget() types.TurnBudget
 	SpellSlotsRemaining() [10]int
+	PreparedSpells() []types.SpellKey
 }
 
 type Roller interface {

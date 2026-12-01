@@ -165,11 +165,14 @@ func (i IntentMove) WithActor(id types.ActorID) Intent {
 
 // IntentReact uses FeatureInstanceID as ReactorActorID's reaction to Event.
 // The server pins ReactorActorID and Event, so a controller can't claim
-// another actor or event.
+// another actor or event. ClassKey and SlotLevel are the class and slot chosen
+// for a reaction spell.
 type IntentReact struct {
 	ReactorActorID    types.ActorID
 	FeatureInstanceID types.FeatureInstanceID
 	Event             events.Event
+	ClassKey          types.ClassKey
+	SlotLevel         int
 }
 
 func (IntentReact) Name() string   { return "IntentReact" }
