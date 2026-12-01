@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -22,6 +23,15 @@ func newPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reactio
 		reaction = func([]types.FeatureOption) {}
 	}
 	return NewPlayer(id, prompt, actions, reaction)
+}
+
+func reactCtx(emitted *[]intent.Intent, next func() intent.Intent) ControllerCtx {
+	return ControllerCtx{
+		Sink:       trace.NopSink{},
+		Emit:       func(i intent.Intent) { *emitted = append(*emitted, i) },
+		Done:       func() {},
+		NextIntent: next,
+	}
 }
 
 func TestPlayerController_ID(t *testing.T) {
@@ -57,50 +67,69 @@ func TestPlayerController_IsPlayer(t *testing.T) {
 	}
 }
 
-func TestPlayerController_Act_EmitsSingleIntent(t *testing.T) {
-	c := newPlayer(1, nil, nil, nil)
-	move := intent.IntentMove{TargetActorID: 1}
+// TestPlayerController_Act: the actor's activation options are sent before
+// the action, then the player's intent is emitted.
+func TestPlayerController_Act(t *testing.T) {
+	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
+	var sent []types.FeatureOption
+	c := newPlayer(sc.reactorID, nil, func(opts []types.FeatureOption) { sent = opts }, nil)
+	end := intent.IntentEndTurn{TargetActorID: sc.reactorID}
 	var emitted []intent.Intent
-	doneCalled := false
-	ctx := ControllerCtx{
-		Sink:       trace.NopSink{},
-		Emit:       func(i intent.Intent) { emitted = append(emitted, i) },
-		Done:       func() { doneCalled = true },
-		NextIntent: func() intent.Intent { return move },
+
+	if err := c.Act(reactCtx(&emitted, func() intent.Intent { return end }), sc.turn()); err != nil {
+		t.Fatalf("Act: %v", err)
 	}
-	if err := c.Act(ctx, TurnCtx{}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if _, ok := optionsByName(sent)["Rage"]; !ok {
+		t.Errorf("want Rage among the activation options sent, got %v", sent)
 	}
-	if len(emitted) != 1 {
-		t.Fatalf("expected 1 emitted intent, got %d", len(emitted))
-	}
-	if emitted[0] != move {
-		t.Errorf("expected emitted intent to be move")
-	}
-	if !doneCalled {
-		t.Error("expected Done to be called")
+	if len(emitted) != 1 || emitted[0] != intent.Intent(end) {
+		t.Errorf("want the player's intent emitted, got %v", emitted)
 	}
 }
 
-// TestPlayerController_React_NoWindow verifies an event with no window for
-// the actor returns at once, without waiting for input.
-func TestPlayerController_React_NoWindow(t *testing.T) {
-	c := newPlayer(1, nil, nil, nil)
-	var emitted []intent.Intent
-	doneCalled := false
-	ctx := ControllerCtx{
-		Sink:       trace.NopSink{},
-		Emit:       func(i intent.Intent) { emitted = append(emitted, i) },
-		Done:       func() { doneCalled = true },
-		NextIntent: func() intent.Intent { t.Fatal("must not wait for input"); return nil },
+// TestPlayerController_React: the player is sent the options and their choice
+// is emitted only when a reaction is available. With none available, or no
+// window, they aren't asked and nothing is emitted.
+func TestPlayerController_React(t *testing.T) {
+	cases := []struct {
+		name      string
+		used      bool
+		event     func(*optionsScene) events.Event
+		wantAsked bool
+	}{
+		{"available", false, func(sc *optionsScene) events.Event { return sc.leave }, true},
+		{"reaction used", true, func(sc *optionsScene) events.Event { return sc.leave }, false},
+		{"no window", false, func(*optionsScene) events.Event { return events.TurnEnded{} }, false},
 	}
-	if err := c.React(ctx, TurnCtx{}, events.TurnEnded{}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(emitted) != 0 {
-		t.Errorf("expected no intent, got %v", emitted)
-	}
-	if !doneCalled {
-		t.Error("expected Done to be called")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sc := newOptionsScene(t, dummies.Actor())
+			if tc.used {
+				sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
+			}
+			var sent []types.FeatureOption
+			c := newPlayer(sc.reactorID, nil, nil, func(opts []types.FeatureOption) { sent = opts })
+			choice := intent.IntentReact{ReactorActorID: sc.reactorID}
+			next := func() intent.Intent {
+				if !tc.wantAsked {
+					t.Fatal("must not wait for input")
+				}
+				return choice
+			}
+			var emitted []intent.Intent
+
+			if err := c.React(reactCtx(&emitted, next), sc.turn(), tc.event(sc)); err != nil {
+				t.Fatalf("React: %v", err)
+			}
+			if asked := sent != nil; asked != tc.wantAsked {
+				t.Errorf("asked = %v, want %v", asked, tc.wantAsked)
+			}
+			if tc.wantAsked && (len(emitted) != 1 || emitted[0] != intent.Intent(choice)) {
+				t.Errorf("want the player's choice emitted, got %v", emitted)
+			}
+			if !tc.wantAsked && len(emitted) != 0 {
+				t.Errorf("want nothing emitted, got %v", emitted)
+			}
+		})
 	}
 }
