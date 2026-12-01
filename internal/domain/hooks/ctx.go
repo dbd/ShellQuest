@@ -187,6 +187,8 @@ type ActivationResult struct {
 	// Effect intents to apply
 	ApplyEffects []intent.IntentEffect
 
+	FeatureGrantIntent []intent.IntentFeatureGrant
+
 	HealIntent []intent.IntentHeal
 
 	LevelUpIntents []intent.IntentLevelUp

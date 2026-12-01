@@ -45,6 +45,23 @@ func (i IntentEffect) WithActor(id types.ActorID) Intent {
 	return i
 }
 
+type IntentFeatureGrant struct {
+	TargetActorID types.ActorID
+
+	TypeKey types.EffectType
+
+	Params map[string]any
+	Unique bool
+	Source string
+}
+
+func (IntentFeatureGrant) Name() string   { return "IntentFeatureGrant" }
+func (IntentFeatureGrant) Origin() Origin { return OriginInternal }
+func (i IntentFeatureGrant) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
+
 type IntentLevelUp struct {
 	ActorID  types.ActorID
 	ClassKey types.ClassKey
@@ -147,6 +164,30 @@ type IntentUnequip struct {
 func (IntentUnequip) Name() string   { return "IntentUnequip" }
 func (IntentUnequip) Origin() Origin { return OriginController }
 func (i IntentUnequip) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
+
+type IntentDisposeItem struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentDisposeItem) Name() string   { return "IntentDisposeItem" }
+func (IntentDisposeItem) Origin() Origin { return OriginController }
+func (i IntentDisposeItem) WithActor(id types.ActorID) Intent {
+	i.TargetActorID = id
+	return i
+}
+
+type IntentGrantItem struct {
+	TargetActorID  types.ActorID
+	ItemInstanceID types.ItemInstanceID
+}
+
+func (IntentGrantItem) Name() string   { return "IntentGrantItem" }
+func (IntentGrantItem) Origin() Origin { return OriginInternal }
+func (i IntentGrantItem) WithActor(id types.ActorID) Intent {
 	i.TargetActorID = id
 	return i
 }
