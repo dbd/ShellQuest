@@ -226,6 +226,61 @@ func TestAIController_React_TakesFirstAvailable(t *testing.T) {
 	}
 }
 
+// TestAIController_React_SpellClassAndSlot: the AI casts a reaction spell as
+// the class it's prepared in, at the lowest slot it has left at or above the
+// spell's level.
+func TestAIController_React_SpellClassAndSlot(t *testing.T) {
+	spell := newOptionStub("test.option.spell", types.TriggerHitByAttack)
+	spell.spec.Spell = testSpellReaction
+	wizard := dummies.Actor().Class(types.ClassWizard, 1).
+		PreparedSpells(types.ClassWizard, testSpellReaction).
+		SpellSlots([10]int{1: 0, 2: 1})
+	sc := newOptionsScene(t, wizard, spell)
+	hit := events.Attack{AttackerID: sc.moverID, DefenderID: sc.reactorID, Roll: types.RollOutcome{Success: true}}
+
+	var emitted []intent.Intent
+	if err := NewAI(sc.reactorID).React(reactCtx(&emitted, nil), sc.turn(), hit); err != nil {
+		t.Fatalf("React: %v", err)
+	}
+	if len(emitted) != 1 {
+		t.Fatalf("want one reaction, got %v", emitted)
+	}
+	ri := emitted[0].(intent.IntentReact)
+	if ri.FeatureInstanceID != spell.ID() || ri.ClassKey != types.ClassWizard || ri.SlotLevel != 2 {
+		t.Errorf("want the spell as Wizard at slot 2, got %+v", ri)
+	}
+}
+
+func TestLowestSlot(t *testing.T) {
+	cases := []struct {
+		name  string
+		spell types.SpellKey
+		slots [10]int
+		want  int
+	}{
+		{"spell's own level", types.SpellShield, [10]int{1: 1, 2: 1}, 1},
+		{"skips a spent level", types.SpellShield, [10]int{1: 0, 2: 0, 3: 1}, 3},
+		{"no slot left", types.SpellShield, [10]int{}, 0},
+		{"cantrip", types.SpellFireBolt, [10]int{1: 1}, 0},
+		{"unknown spell", "test.no.such.spell", [10]int{1: 1}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fac, err := state.NewFactory(nil, nil, nil)
+			if err != nil {
+				t.Fatalf("NewFactory: %v", err)
+			}
+			a, err := dummies.Actor().SpellSlots(tc.slots).Build(fac)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			if got := lowestSlot(a, tc.spell); got != tc.want {
+				t.Errorf("lowestSlot = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestAIController_React_NothingAvailable(t *testing.T) {
 	sc := newOptionsScene(t, dummies.Actor())
 	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
