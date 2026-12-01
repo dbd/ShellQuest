@@ -397,6 +397,9 @@ func (c *Client) ValidSpells() []SpellItem {
 		if !ok {
 			continue
 		}
+		if spec.Cost != types.CostAction && spec.Cost != types.CostBonusAction {
+			continue
+		}
 		if rules.CanCast(caf, spec.Level, entry.SpellKey) {
 			spells = append(spells, SpellItem{Key: entry.SpellKey, ClassKey: entry.ClassKey, Name: spec.Name, Spec: spec})
 		}
