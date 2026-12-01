@@ -1221,7 +1221,7 @@ As built:
   `ClassKey` beside `SlotLevel`; `SpellReaction.React` casts with both.
   `types.FeatureOption` gains `Spell` and `Classes` (sorted classes with it prepared).
   `Client.React(featureID, classKey, slotLevel)` sends the player's choice; in the
-  TUI's reaction picker, 1-9 picks a spell's slot, then a class prompt appears when
+  TUI's reaction picker, Enter on a spell opens a slot picker, then a class picker when
   several classes have it prepared. The AI takes the first class and its lowest slot
   (`lowestSlot` in `controller/ai.go`).
 - **`SpellReaction`** targets the reactor for a self-targeted spell, and otherwise the

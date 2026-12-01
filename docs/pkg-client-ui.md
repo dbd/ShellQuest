@@ -89,7 +89,7 @@ The TUI is built with [Bubbletea](https://github.com/charmbracelet/bubbletea). T
 
 **Key bindings (targeting mode):** arrow keys cycle through `frame.TargetingOptions`; `enter` sends `Attack` with the selected target; `Esc` exits targeting.
 
-**Key bindings (reaction pending):** `enter` confirms the selected reaction; for a reaction spell, `1`-`9` picks the slot level instead, then a class prompt (`1`-`9`, `q` back) appears when several classes have it prepared; `q` skips; arrow keys navigate the list. An unavailable option logs its reason.
+**Key bindings (reaction pending):** `enter` confirms the selected reaction; for a reaction spell it opens a slot picker instead (`1`-`9` picks a level the reactor has a slot for, `q` back), then a class picker (`1`-`9`, `q` back) when several classes have the spell prepared; `q` skips; arrow keys navigate the list. An unavailable option logs its reason.
 
 ### Three-Panel Layout
 
@@ -103,7 +103,7 @@ The TUI is built with [Bubbletea](https://github.com/charmbracelet/bubbletea). T
 
 ### Reaction Picker (`reactions.go`)
 
-When `frame.ReactionPending` is true, a popup overlays the normal layout. It renders a Bubbletea `list.Model` populated with `client.FeatureItems(frame.ReactionOptions)`, unavailable options shown with their reason. Normal keys are suppressed while the popup is visible. While a reaction spell's class is being chosen, the class picker replaces the list.
+When `frame.ReactionPending` is true, a popup overlays the normal layout. It renders a Bubbletea `list.Model` populated with `client.FeatureItems(frame.ReactionOptions)`, unavailable options shown with their reason. Normal keys are suppressed while the popup is visible. While a reaction spell's slot or class is being chosen, that picker replaces the list.
 
 ### Target Picker (`targets.go`)
 

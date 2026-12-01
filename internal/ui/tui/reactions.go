@@ -10,20 +10,25 @@ import (
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
-// reactClassPick holds a reaction spell, and the slot chosen for it, while the
-// player picks which of several classes casts it.
-type reactClassPick struct {
-	option client.FeatureItem
-	level  int
+// reactSpellPick holds a reaction spell while the player picks its slot level,
+// then, when several classes have it prepared, the class that casts it.
+type reactSpellPick struct {
+	option     client.FeatureItem
+	spellLevel int
+	level      int
+	slotPicked bool
 }
 
 func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
-	if m.reactClassPick != nil {
+	if p := m.reactSpellPick; p != nil {
+		if !p.slotPicked {
+			return handleReactSlotInput(m, key)
+		}
 		return handleReactClassInput(m, key)
 	}
-	switch {
-	case key == "enter" || isDigit(key):
+	switch key {
+	case "enter":
 		sel, ok := m.rctx.reactionsList.SelectedItem().(client.FeatureItem)
 		if !ok {
 			return m, nil
@@ -32,27 +37,19 @@ func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent(sel.Name+": "+sel.Unavailable, nil))
 			return m, nil
 		}
-		level := 0
-		if key != "enter" {
-			level = int(key[0] - '0')
+		if sel.Spell == "" {
+			return sendReact(m, sel.ID, "", 0), nil
 		}
-		if sel.Spell != "" && level == 0 {
-			m.frame.Log = append(m.frame.Log, trace.ErrorEvent(sel.Name+": press 1-9 to choose a slot level", nil))
-			return m, nil
+		spellLevel := 0
+		if spec, ok := m.frame.Registry.Spells.Get(sel.Spell); ok {
+			spellLevel = spec.Level
 		}
-		if sel.Spell == "" && level != 0 {
-			return m, nil
+		m.reactSpellPick = &reactSpellPick{option: sel, spellLevel: spellLevel}
+		if spellLevel == 0 {
+			return pickReactSlot(m, 0), nil
 		}
-		if len(sel.Classes) > 1 {
-			m.reactClassPick = &reactClassPick{option: sel, level: level}
-			return m, nil
-		}
-		var ck types.ClassKey
-		if len(sel.Classes) == 1 {
-			ck = sel.Classes[0]
-		}
-		return sendReact(m, sel.ID, ck, level), nil
-	case key == "q":
+		return m, nil
+	case "q":
 		return sendReact(m, types.InvalidFeatureInstanceID, "", 0), nil
 	default:
 		rl, cmd := m.rctx.reactionsList.Update(msg)
@@ -61,12 +58,57 @@ func handleReactionInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-// handleReactClassInput picks the class, by its number in the list, that casts
-// the pending reaction spell. q goes back to the reaction list.
-func handleReactClassInput(m Model, key string) (tea.Model, tea.Cmd) {
-	p := m.reactClassPick
+// reactorSlots is the reacting actor's remaining spell slots.
+func (m Model) reactorSlots() [10]int {
+	return m.frame.ActorMap[m.frame.ReactionActorID].SpellSlots
+}
+
+// handleReactSlotInput picks the slot level for the pending reaction spell.
+// q goes back to the reaction list.
+func handleReactSlotInput(m Model, key string) (tea.Model, tea.Cmd) {
 	if key == "q" {
-		m.reactClassPick = nil
+		m.reactSpellPick = nil
+		return m, nil
+	}
+	if !isDigit(key) {
+		return m, nil
+	}
+	level := int(key[0] - '0')
+	if level < m.reactSpellPick.spellLevel || m.reactorSlots()[level] < 1 {
+		return m, nil
+	}
+	return pickReactSlot(m, level), nil
+}
+
+// pickReactSlot records the slot, then casts, or asks for the class when
+// several classes have the spell prepared.
+func pickReactSlot(m Model, level int) Model {
+	p := *m.reactSpellPick
+	p.level = level
+	p.slotPicked = true
+	if len(p.option.Classes) > 1 {
+		m.reactSpellPick = &p
+		return m
+	}
+	m.reactSpellPick = nil
+	var ck types.ClassKey
+	if len(p.option.Classes) == 1 {
+		ck = p.option.Classes[0]
+	}
+	return sendReact(m, p.option.ID, ck, level)
+}
+
+// handleReactClassInput picks, by its number in the list, the class that casts
+// the pending reaction spell. q goes back to the slot picker.
+func handleReactClassInput(m Model, key string) (tea.Model, tea.Cmd) {
+	p := m.reactSpellPick
+	if key == "q" {
+		back := *p
+		back.slotPicked = false
+		m.reactSpellPick = &back
+		if back.spellLevel == 0 {
+			m.reactSpellPick = nil
+		}
 		return m, nil
 	}
 	if !isDigit(key) {
@@ -76,7 +118,7 @@ func handleReactClassInput(m Model, key string) (tea.Model, tea.Cmd) {
 	if n >= len(p.option.Classes) {
 		return m, nil
 	}
-	m.reactClassPick = nil
+	m.reactSpellPick = nil
 	return sendReact(m, p.option.ID, p.option.Classes[n], p.level), nil
 }
 
@@ -95,16 +137,25 @@ func isDigit(key string) bool {
 
 func renderReactionsPicker(ctx RenderCtx, width, height int) string {
 	var b strings.Builder
-	b.WriteString("Select a reaction (spell: 1-9 for slot level)\n")
+	b.WriteString("Select a reaction\n")
 	b.WriteString(ctx.reactionsList.View())
 	return PopupBorderStyle.Width(width).Height(height).Render(b.String())
 }
 
-func renderReactClassPicker(p *reactClassPick, width, height int) string {
+func renderReactSpellPicker(p *reactSpellPick, slots [10]int, width, height int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Cast %s as (q=back):\n", p.option.Name)
-	for i, ck := range p.option.Classes {
-		fmt.Fprintf(&b, "  [%d] %s\n", i+1, ck)
+	if !p.slotPicked {
+		fmt.Fprintf(&b, "Cast %s at slot level (q=back):\n", p.option.Name)
+		for lvl := max(p.spellLevel, 1); lvl <= 9; lvl++ {
+			if slots[lvl] > 0 {
+				fmt.Fprintf(&b, "  [%d] %d remaining\n", lvl, slots[lvl])
+			}
+		}
+	} else {
+		fmt.Fprintf(&b, "Cast %s as (q=back):\n", p.option.Name)
+		for i, ck := range p.option.Classes {
+			fmt.Fprintf(&b, "  [%d] %s\n", i+1, ck)
+		}
 	}
 	return PopupBorderStyle.Width(width).Height(height).Render(b.String())
 }
