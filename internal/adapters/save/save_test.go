@@ -14,8 +14,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -23,7 +21,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
-	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -568,7 +566,7 @@ func TestReconstruct_UnknownGroupIsError(t *testing.T) {
 // template it was saved with, so homebrew armor that differs from its
 // registered template keeps its own AC and tags.
 func TestRestoreKeepsArmorInInventory(t *testing.T) {
-	homebrew := armor.TemplatePlate()
+	homebrew := fixtures.TemplatePlate()
 	homebrew.Armor.AC = 19
 	homebrew.Armor.Tags = types.Tags{types.ArmorCategoryHeavy: true, types.DamageCold: true}
 
@@ -576,7 +574,7 @@ func TestRestoreKeepsArmorInInventory(t *testing.T) {
 		name string
 		tmpl *types.ItemTemplate
 	}{
-		{"registered", armor.TemplatePlate()},
+		{"registered", fixtures.TemplatePlate()},
 		{"homebrew", homebrew},
 	}
 	for _, tc := range cases {
@@ -629,7 +627,7 @@ func TestRestoreKeepsArmorInInventory(t *testing.T) {
 // template it was saved with, so a homebrew weapon keeps its own damage and
 // tags, and is still equipped with its weapon feature.
 func TestRestoreKeepsEquippedWeapon(t *testing.T) {
-	homebrew := weapon.TemplateLongsword()
+	homebrew := fixtures.TemplateLongsword()
 	homebrew.Weapon.DamageDice = dice.Dice{dice.D12}
 	homebrew.Weapon.Tags.Add(types.DamageCold)
 
@@ -637,7 +635,7 @@ func TestRestoreKeepsEquippedWeapon(t *testing.T) {
 		name string
 		tmpl *types.ItemTemplate
 	}{
-		{"registered", weapon.TemplateLongsword()},
+		{"registered", fixtures.TemplateLongsword()},
 		{"homebrew", homebrew},
 	}
 	for _, tc := range cases {

@@ -6,13 +6,12 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
-	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 func newFactory(t *testing.T) *state.Factory {
@@ -105,7 +104,7 @@ func TestBuild_BuildsShareNoResourcePools(t *testing.T) {
 
 func TestBuild_InventoryKeepsItemID(t *testing.T) {
 	fac := newFactory(t)
-	dagger, err := items.NewWeapon(*weapon.TemplateDagger())
+	dagger, err := items.NewWeapon(*fixtures.TemplateDagger())
 	if err != nil {
 		t.Fatalf("NewWeapon: %v", err)
 	}

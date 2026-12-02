@@ -2,11 +2,11 @@ package state
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/utils"
@@ -28,21 +28,16 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if !a.features.HasType(types.FeatureSpellReaction) {
 		a.addFeature(feature.NewSpellReaction(feature.Ctx{OwnerID: a.ID()}))
 	}
-	var w items.Weapon
-	missingUnarmedStrike := a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike) == nil
-	if missingUnarmedStrike {
-		t := weapon.TemplateUnarmedStrike()
-		var er error
-		w, er = items.NewWeapon(*t)
+	if a.inventory.GetKey(types.ItemKeyWeaponUnarmedStrike) == nil {
+		unarmed, er := registry.GlobalRegistry.Items.NewWithParams(types.ItemKeyWeaponUnarmedStrike, nil, items.Ctx{OwnerID: a.ID()})
 		if er != nil {
 			err = utils.WrapError(err, er)
 		} else {
-			var itm types.Item = w
-			a.inventory = append(a.inventory, &itm)
+			a.inventory = append(a.inventory, &unarmed)
+			if a.equipment.Weapon == nil {
+				equipItem(a, unarmed.ID())
+			}
 		}
-	}
-	if missingUnarmedStrike && a.equipment.Weapon == nil && w != nil {
-		equipItem(a, w.ID())
 	}
 	grantFeature := func(key types.FeatureKey, params map[string]any, ctx feature.Ctx) {
 		if a.features.HasType(key) {
@@ -61,8 +56,16 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	}
 
 	for ck, cp := range a.classes {
+		spells := slices.Concat(cp.KnownSpells, cp.PreparedSpells)
+		slices.Sort(spells)
+		for _, key := range slices.Compact(spells) {
+			if _, ok := registry.GlobalRegistry.Spells.Get(key); !ok {
+				err = utils.WrapError(err, fmt.Errorf("unknown spell: %v", key))
+			}
+		}
 		cspec, ok := registry.GlobalRegistry.Classes.Get(ck)
 		if !ok {
+			err = utils.WrapError(err, fmt.Errorf("unknown class: %v", ck))
 			continue
 		}
 		for level := 1; level <= cp.Level; level++ {

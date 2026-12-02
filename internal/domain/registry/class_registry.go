@@ -49,9 +49,3 @@ func (r *ClassRegistry) All() []class.ClassSpec {
 	sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
 	return specs
 }
-
-func (r *ClassRegistry) RegisterAll() {
-	r.MustRegister(class.Barbarian())
-	r.MustRegister(class.Wizard())
-	r.MustRegister(class.Fighter())
-}

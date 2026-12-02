@@ -7,7 +7,7 @@ import (
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	featurespecies "github.com/dbd/ShellQuest/internal/domain/feature/species"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -106,10 +106,7 @@ func TestNewActor_WithInventory_NoRegistry_ReturnsError(t *testing.T) {
 }
 
 func TestNewActor_WithInventory_WithRegistry(t *testing.T) {
-	itemReg := items.NewRegistry()
-	if err := weapon.RegisterWeapons(itemReg); err != nil {
-		t.Fatalf("RegisterWeapons: %v", err)
-	}
+	itemReg := registry.GlobalRegistry.Items
 	featReg := feature.NewRegistry()
 	if err := featureeffects.RegisterAll(featReg); err != nil {
 		t.Fatalf("featureeffects.RegisterAll: %v", err)
@@ -136,7 +133,7 @@ func TestNewActor_Classes_KnownSpells_RoundTrip(t *testing.T) {
 		types.ClassWizard: {
 			Class:       types.ClassWizard,
 			Level:       3,
-			KnownSpells: []types.SpellKey{types.SpellFireBolt, types.SpellMageHand},
+			KnownSpells: []types.SpellKey{types.SpellFireBolt, types.SpellShield},
 		},
 	}
 	actor, err := f.NewActor(map[string]any{"hp": 10, "maxHp": 10, "classes": classes})
@@ -147,10 +144,7 @@ func TestNewActor_Classes_KnownSpells_RoundTrip(t *testing.T) {
 	// Flatten and reload to exercise the roundtrip.
 	// The flattened params include inventory/features (unarmed strike), so the
 	// reload factory needs registries.
-	itemReg := items.NewRegistry()
-	if err := weapon.RegisterWeapons(itemReg); err != nil {
-		t.Fatalf("RegisterWeapons: %v", err)
-	}
+	itemReg := registry.GlobalRegistry.Items
 	featReg := feature.NewRegistry()
 	if err := feature.RegisterAll(featReg); err != nil {
 		t.Fatalf("feature.RegisterAll: %v", err)
@@ -175,10 +169,7 @@ func TestNewActor_Classes_KnownSpells_RoundTrip(t *testing.T) {
 }
 
 func TestNewActor_WithEquipment(t *testing.T) {
-	itemReg := items.NewRegistry()
-	if err := weapon.RegisterWeapons(itemReg); err != nil {
-		t.Fatalf("RegisterWeapons: %v", err)
-	}
+	itemReg := registry.GlobalRegistry.Items
 	f := &Factory{ItemRegistry: itemReg}
 	itemID := types.NewItemInstanceID()
 	actor, err := f.NewActor(map[string]any{

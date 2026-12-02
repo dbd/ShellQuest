@@ -6,11 +6,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 // Rage maintenance scenarios (SRD 5.2.1): Rage lasts through the end of the
@@ -126,8 +126,8 @@ func TestRageScenario_ArmorWhileRaging(t *testing.T) {
 		tmpl       *types.ItemTemplate
 		wantRaging bool
 	}{
-		{"heavy ends rage", armor.TemplatePlate(), false},
-		{"light keeps rage", armor.TemplateLeather(), true},
+		{"heavy ends rage", fixtures.TemplatePlate(), false},
+		{"light keeps rage", fixtures.TemplateLeather(), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -48,10 +48,3 @@ func (r *BackgroundRegistry) All() []background.BackgroundSpec {
 	sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
 	return specs
 }
-
-func (r *BackgroundRegistry) RegisterAll() {
-	r.MustRegister(background.Acolyte())
-	r.MustRegister(background.Criminal())
-	r.MustRegister(background.Sage())
-	r.MustRegister(background.Soldier())
-}

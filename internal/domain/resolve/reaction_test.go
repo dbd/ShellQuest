@@ -9,11 +9,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 // stubReaction is a local test-only implementation of hooks.Reaction. It
@@ -305,7 +305,7 @@ func TestResolveReactIntent_HookCancels(t *testing.T) {
 const secondReactionSpell types.SpellKey = "test.react.second_spell"
 
 func init() {
-	spec := levelOne.Shield()
+	spec := fixtures.Shield()
 	spec.Key = secondReactionSpell
 	registry.GlobalRegistry.Spells.MustRegister(spec)
 }
