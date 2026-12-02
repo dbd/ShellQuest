@@ -78,7 +78,7 @@ triggers, class/slot selection, and rejection of stale or invalid choices before
 spending. A legacy save with several per-spell instances loads and resaves as one
 generic feature, preserving the retained ID.
 
-## Step 1: `internal/adapters/content/`, `content/`: decode and validate five catalogs ✅ Done
+## Step 1: `internal/domain/registry/`, `content/`: decode and validate five catalogs ✅ Done
 
 Implemented and verified with `make boundaries`, `make test`, `make lint`, `make fmt`,
 `make build`, and `make builde`. The commands still start from the compiled definitions.
@@ -123,20 +123,27 @@ in the spell tree; name both files for duplicate keys. The repo-root `spells.jso
 is reference data, not runtime input. Migrate only supported spells; do not split,
 modify, or load the reference file wholesale.
 
-Add `content.LoadDir(dir string, mechanics *feature.Registry) (*registry.Registry, error)`.
-Add a non-instantiating `Has(key types.FeatureKey) bool` lookup to the feature registry
-for validating grants. Read and decode every required file into a local registry set;
-only return a set after all entries and cross-references pass. Never install anything
-from the loader. Validate without calling constructors that allocate instance IDs.
+Add `registry.LoadDir(dir string, features Features) (*Registry, error)`. The loader
+lives in the registry package because it builds a registry set; the goal of this phase
+is to move the definitions out of `domain/`, not the code that reads them. `Features`
+is a one-method interface, `Has(key types.FeatureKey) bool`, because the feature
+package imports the registry. Add that non-instantiating lookup to the feature registry.
+Read and decode every required file into a local registry set; only return a set after
+all entries and cross-references pass. Never install anything from the loader. Validate
+without calling constructors that allocate instance IDs.
 
 - Reject invalid JSON, trailing JSON values, unknown fields, duplicate entry keys, and
   unknown enum, die, tag, key, and reference values. Name the file, entry key, and
   field in errors where applicable. Duplicate JSON object members are left to the
   Go 1.27 JSON decoder.
-- The adapter checks typing and existence only: keys are declared, feature grants are
+- Never stop at the first error. Read every file and return all errors together. A
+  file that cannot be decoded contributes one error.
+- The loader checks typing and existence only: keys are declared, feature grants are
   registered, eligible spells are in the loaded spell catalog at the listed level,
   and a spell's level matches its directory. Do not check value ranges, gameplay
   combinations, or what is playable.
+- The one structural check is item kind, because a mismatch is an error in the JSON:
+  `Weapon` is set only for the weapon category and `Armor` only for the armor category.
 - Trim Wizard's eligible-spell lists once when authoring the shipped JSON, preserving
   order and levels. The loader must reject dangling spell references, never silently
   trim them. Omit unimplemented entries instead of making them castable placeholders.
@@ -153,73 +160,102 @@ sets while the current startup path remains unchanged.
 
 Implementation includes the minimal Step 2 prerequisites needed to return the loaded
 set: `registry.NewEmpty()`, an item subregistry, and a `RegisterTemplate` that builds
-weapons, armor, and plain items. Immutable publication and the active accessor remain
-in Step 2. See [Content catalogs](../content-catalogs.md) for the disk format and the
+weapons, armor, and plain items. The active accessor remains in Step 2. See [Content catalogs](../content-catalogs.md) for the disk format and the
 differences from the compiled definitions.
 
-## Step 2: `internal/domain/registry/`, `internal/domain/items/registry.go`: build immutable registry sets
+## Step 2: `internal/domain/registry/`, `internal/testutil/`: one installed registry set
 
 Build on the empty registry constructor and typed item-template registration introduced
 as Step 1 prerequisites. Preserve the current precedence of a saved instance template
 over its catalog default and fresh template copies for each constructed item.
 
-Add `registry.Install(reg *Registry) error` and `registry.Active() *Registry`. Install
-once, after successful validation, and replace direct production reads of the exported
-`GlobalRegistry` variable with the accessor. Freeze all five registries when publishing
-and prevent callers from replacing subregistries or mutating their data. Registration
-must fail after freezing; lookup methods and item factories must not return aliases to
-mutable maps, slices or pointers inside the active set. Where traversal order affects
-creation or rendering, preserve the existing order and use a stable key tie-breaker.
+Add `registry.Install(reg *Registry)` and `registry.Active() *Registry`, and replace
+every read of the exported `GlobalRegistry` variable with the accessor: 22 call sites
+outside tests and 21 in tests. Remove `registry.init()` and the exported variable, so
+nothing is installed before `main` runs. Both commands call
+`registry.Install(registry.New())` until Step 3 switches them to disk.
 
-Keep the built-in Go definitions available long enough for migration parity tests.
-Give each test executable that reads the active registry one frozen fixture containing
-its required built-in and synthetic entries, registered before publication. Use local
-uninstalled sets for loader/registry tests, and subprocesses for integration cases
-requiring different active catalogs. Do not replace a live set or mutate it in parallel
-tests. Synthetic domain fixtures need not pass the disk loader's production key checks.
-Do not move disk reads into domain packages or package initialization.
+The set is not frozen. Registering into the installed set stays allowed, and lookups
+may return values that alias it. Nothing in the game mutates definitions after startup,
+and a rule that refused registration would exist only to be worked around by tests.
 
-Tests pass: registry tests verify both immutability and fresh item instances; fixture
-construction keeps existing behavior during the cutover.
+Tests get their set from a fixture package under `internal/testutil` whose `init()`
+installs it. A test package opts in with one import; there is no `TestMain`. The
+package imports only `registry`, the spec packages, `items` and `types`, so every
+package that needs an active set can import it without a cycle.
 
-## Step 3: `cmd/spsq/main.go`, `cmd/espsq/main.go`, `internal/domain/state/factory.go`: switch both binaries to disk
+| Needs | Packages |
+|---|---|
+| The fixture set, plus synthetic specs registered on top | `domain/resolve`, `domain/controller`, `domain/feature`, `domain/rules`, `domain/state` |
+| The fixture set only | `domain/feature/class`, `domain/feature/effects`, `domain/feature/species`, `client`, `game`, `adapters/save`, `testutil/dummies` |
+| No active set | `domain/registry`, which tests local sets |
+
+In this step the fixture set is `registry.New()` plus the weapon and armor templates;
+Step 3 replaces that with static values. Synthetic specs do not go through the disk
+loader's declared-key checks.
+
+Tests pass: existing behavior is unchanged with the set installed by the fixture
+package instead of `registry.init()`.
+
+## Step 3: `cmd/spsq/main.go`, `cmd/espsq/main.go`, `internal/domain/`: switch both binaries to disk and delete the Go definitions
 
 Give both commands `--content-dir`, default `./content` relative to the working
-directory. Share startup wiring: build the Go feature registry, load and validate
-all five catalogs, check demo requirements for a new game, install the set, and pass
-its item registry and the same feature registry to `state.NewFactory`. Do this before
-world generation, save reconstruction, or UI startup. Missing or invalid disk data
-is fatal; there is no embedded or compiled fallback. Reuse the installed set for game,
-snapshot, resolver and client reads instead of constructing duplicate defaults. Keep
-existing explicit factory inputs for tests.
+directory. Each `main.go` builds the Go feature registry, calls `registry.LoadDir`,
+prints every error and exits if it fails, installs the set, and passes its item
+registry and the same feature registry to `state.NewFactory`. Do this before world
+generation, save reconstruction, or UI startup. The wiring is written out in both
+commands; do not add a shared startup package. Missing or invalid disk data is fatal;
+there is no embedded or compiled fallback. Reuse the installed set for game, snapshot,
+resolver and client reads instead of constructing duplicate defaults.
+
+There is no separate check for what a new game needs. If the demo's Wizard, its spells
+or Unarmed Strike are missing, actor construction fails. Make those construction errors
+name the missing key.
 
 In `state.Factory.NewActor`, replace `weapon.TemplateUnarmedStrike()` with construction
 by `types.ItemKeyWeaponUnarmedStrike` through the factory's item registry. Propagate
 construction errors and preserve the rule that an empty weapon slot on restore stays
 empty if the actor already has Unarmed Strike. Continue to derive equipped-item
 features through the existing equip path. Preserve the single `NewActor` path, its
-idempotent grants, spent pools, and saved custom item templates. After parity checks,
-remove compiled definition tables and `RegisterAll` paths as production defaults;
-retain Go constructors and mechanics registries.
+idempotent grants, spent pools, and saved custom item templates.
 
-Tests pass: the shipped JSON reproduces the previous supported content, apart from
-the one-time Wizard list trim and documented data-only SRD corrections. Both commands
-share startup validation; missing content fails even when `--load` is supplied.
+Delete the definitions from `domain/`: the spell files under `specs/spell/cantrip` and
+`specs/spell/levelOne`, the class, species and background constructors, the 48 weapon
+and armor templates with `RegisterWeapons` and `RegisterArmors`, every `RegisterAll`
+on the catalog registries, and `registry.New()`. The spec types, the registries, the
+loader, and the Go feature and mechanics registries stay.
+
+Move only the definitions tests use into the `testutil` fixture package as static
+values and install those from its `init()`. Delete `TestLoadDir_MatchesCompiled` and
+`TestLoadDir_ItemsMatchCompiled`: they have no Go definitions left to compare with.
+Keep one loader test that the shipped `content/` directory loads without error.
+
+The fixtures and the shipped JSON are then independent. Only the loader's tests read
+`content/`, so a wrong value in a shipped file does not fail a domain test. Whether
+domain tests should run against the shipped JSON is an open question for a later phase.
+
+Tests pass: both commands start from `content/`, and missing content fails even when
+`--load` is supplied. No package under `internal/domain/` defines an item, species,
+background, class or spell.
 
 ## Step 4: `internal/adapters/save/save.go`: validate references before reconstruction
 
-Keep `savedata.CurrentVersion` at 1. Do not add catalog fingerprints, key manifests,
-or archived definitions to `SaveFile`. Existing saves remain loadable when their
-required references resolve. Leave `SaveState`, its action-boundary timing, and the
-actor/RNG payload shapes unchanged apart from Step 0's generic reaction feature params.
+Keep `savedata.CurrentVersion` at 1; this is unreleased work and no format change in
+this phase bumps it. Do not add catalog fingerprints, key manifests, or archived
+definitions to `SaveFile`. Saves written since Step 1 remain loadable when their
+required references resolve; saves written before it that hold items do not load,
+because item templates and effects now write names instead of numbers. Leave
+`SaveState` and its action-boundary timing unchanged.
 
 Add a non-instantiating preflight at the start of `save.Reconstruct`, using the same
 catalog and mechanics registries as its factory. Decode and validate saved references
 before restoring ID counters, generating the world, or constructing any actor. Check
 actor classes, known/prepared spells, inventory item keys, species/background references,
 saved feature keys, and effect references. Inventory keys still require catalog factories
-even when a saved custom template exists; reject an incompatible item kind under the
-same key. Validate saved custom templates without replacing them with current defaults.
+even when a saved custom template exists. Export the loader's item-kind check from the
+registry package and run it on every saved template; also reject a saved template whose
+category differs from the catalog entry under the same key. Validate saved custom
+templates without replacing them with current defaults.
 Ignore empty/unknown species/background sentinels and the existing demo Goblin species
 label; these are not catalog dependencies. Do not silently tolerate other missing
 species or backgrounds. Legacy per-spell reaction params are handled by Step 0 and
@@ -237,19 +273,31 @@ saved item templates take precedence; grants at or below the actor's current lev
 add missing features, which persist on the next save. Removing a grant does not remove
 a saved feature. Do not reconcile saved actors retroactively with every catalog edit.
 
-Tests pass: version-1 saves load; additions, description/value corrections, reformatting,
-and deletion of unused entries remain compatible. Missing required references and
+Tests pass: saves written since Step 1 load; additions, description/value corrections,
+reformatting, and deletion of unused entries remain compatible. Missing required references and
 incompatible item kinds fail before any reconstruction side effects. Multiple missing
 references are reported together. Existing item templates remain intact, and a newly
 added implemented feature grant appears on load and persists after resaving.
 
-## Step 5: `docs/README.md`, `docs/plans/v3-foundations.md`: document content and rollout
+## Step 5: `docs/`: document content and rollout
 
-Document the five catalogs, spell directory layout, field shapes, example entries,
-supported mechanics keys, `--content-dir` for both binaries, and how to ship or point to the disk directory when
-running outside the repo. Explain what strict validation can verify, what still needs
-SRD review, and reference-based save compatibility, including which corrections affect
-existing actors and which saved values remain authoritative. Link this plan from the
+[Content catalogs](../content-catalogs.md) already covers the five catalogs, the spell
+directory layout, the field shapes and what the loader checks. Extend it with
+`--content-dir` for both binaries, how to ship or point to the disk directory when
+running outside the repo, and reference-based save compatibility, including which
+corrections affect existing actors and which saved values remain authoritative. Remove
+its section on differences from the compiled definitions, which no longer exist. Link
+it from `docs/README.md`.
+
+Update the package docs this phase made stale:
+
+| File | Stale statement |
+|---|---|
+| `docs/pkg-save.md` | Describes the removed `effectEntry` and `itemTemplateEntry` |
+| `docs/pkg-registry.md`, `docs/pkg-specs.md` | Say the item registry is not part of the set; no mention of `LoadDir`, `Install` or `Active` |
+| `docs/pkg-items.md` | Describes the old `RegisterTemplate` |
+
+In `docs/plans/v3-foundations.md`, link this plan from the
 foundations roadmap; replace the resource-table/broad balance-value exit criterion with
 loading and correcting existing supported definitions without rebuilding. Update the
 proof-slice prerequisite to allow this migration before Phase 5b, keeping Counterspell
@@ -264,11 +312,11 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 | Step | File | Change |
 |---|---|---|
 | 0 | `internal/domain/{feature,hooks,controller,resolve,intent,state}/`, `internal/client/`, reaction UI call sites | One generic spell-reaction feature, contextual choices, selected spell in intents, legacy restore normalization |
-| 1 | `content/`, `internal/adapters/content/`, `internal/domain/feature/registry.go`, `internal/domain/registry/registry.go`, `internal/domain/items/registry.go` | Ship and validate split catalogs; supply empty-set and typed-item prerequisites |
-| 2 | `internal/domain/registry/`, `internal/domain/items/registry.go` | Publish one frozen set and build typed item instances |
-| 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go` | Load from disk and use the installed definitions for startup and actor construction |
-| 4 | `internal/adapters/save/save.go` | Preflight required saved references without changing version 1 or save timing |
-| 5 | `docs/README.md`, `docs/plans/v3-foundations.md` | Document authoring, deployment, and save compatibility |
+| 1 | `content/`, `internal/domain/registry/{load,check}.go`, `internal/domain/feature/registry.go`, `internal/domain/registry/registry.go`, `internal/domain/items/registry.go` | Ship and validate split catalogs; supply empty-set and typed-item prerequisites |
+| 2 | `internal/domain/registry/registry.go`, `internal/testutil/`, every reader of `GlobalRegistry` | Install one set explicitly; tests get theirs from a fixture package |
+| 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go`, `internal/domain/specs/`, `internal/domain/items/{weapon,armor}/`, `internal/domain/registry/*_registry.go` | Load from disk; delete the Go definitions; keep static test fixtures in `testutil` |
+| 4 | `internal/adapters/save/save.go`, `internal/domain/registry/check.go` | Preflight required saved references without changing version 1 or save timing |
+| 5 | `docs/content-catalogs.md`, `docs/README.md`, `docs/pkg-{save,registry,specs,items}.md`, `docs/plans/v3-foundations.md` | Document deployment and save compatibility; fix stale package docs |
 
 ## Verification
 
@@ -277,13 +325,15 @@ Tests pass: documentation only; examples are exercised using the loader and smok
   working directory with an absolute `--content-dir`.
 - Test invalid syntax, unknown fields, duplicate entry keys, missing files, and
   unknown enum, tag, key, and reference values. Verify a failed load returns no
-  registry set. Test spells filed under the wrong level.
+  registry set and reports every error, not only the first. Test spells filed under
+  the wrong level and items whose category disagrees with their spec.
 - Verify reformatting, entry reordering, renaming a spell file within its level directory,
   and supported description/value corrections preserve save compatibility. With valid
   catalog fixtures, verify adding back an existing supported entry and deleting an
   unused entry are compatible, while deleting a required entry fails before side effects.
-- Compare migrated specs with the prior Go definitions, permitting the one-time
-  Wizard list trim and documented data-only corrections. Exercise an equipped weapon
+- Before deleting the Go definitions in Step 3, compare the migrated specs with them,
+  permitting the one-time Wizard list trim and documented data-only corrections.
+  Afterwards, confirm nothing under `internal/domain/` defines content. Exercise an equipped weapon
   and armor, Shield, a class level-up, and rest. Save and load; check feature IDs, an
   intentionally empty weapon slot, custom equipment templates, resource use, and the
   next RNG rolls.

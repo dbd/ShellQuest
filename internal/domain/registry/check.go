@@ -1,10 +1,8 @@
-package content
+package registry
 
 import (
 	"fmt"
 
-	"github.com/dbd/ShellQuest/internal/domain/feature"
-	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/specs/background"
 	"github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/specs/species"
@@ -13,146 +11,162 @@ import (
 )
 
 // The checks below confirm that keys and references name something that
-// exists. Enums, dice and tags are already resolved by decoding.
+// exists. Enums, dice and tags are already resolved by decoding. Each returns
+// every problem it finds.
 
-func checkItem(tmpl types.ItemTemplate) error {
+func checkItem(tmpl types.ItemTemplate) []error {
+	var errs []error
 	if _, err := types.ItemKeyFromString(string(tmpl.Key)); err != nil {
-		return field("Key", err)
+		errs = append(errs, field("Key", err))
 	}
 	if err := checkTag[types.ItemCategory](tmpl.Category.String()); err != nil {
-		return field("Category", err)
+		errs = append(errs, field("Category", err))
 	}
 	if tmpl.Weapon != nil {
 		if err := checkTag[types.WeaponCategory](tmpl.Weapon.Category.String()); err != nil {
-			return field("Weapon.Category", err)
+			errs = append(errs, field("Weapon.Category", err))
 		}
 		if err := checkTag[types.DamageType](tmpl.Weapon.DamageType.String()); err != nil {
-			return field("Weapon.DamageType", err)
+			errs = append(errs, field("Weapon.DamageType", err))
 		}
 	}
 	if tmpl.Armor != nil {
 		if err := checkTag[types.ArmorCategory](tmpl.Armor.Category.String()); err != nil {
-			return field("Armor.Category", err)
+			errs = append(errs, field("Armor.Category", err))
 		}
 	}
-	return nil
+	return append(errs, checkItemKind(tmpl)...)
 }
 
-func checkSpecies(spec species.SpeciesSpec, features *feature.Registry) error {
+// checkItemKind confirms the item category agrees with the spec the template
+// carries: a weapon has a weapon spec, an armor has an armor spec, and nothing
+// else has either.
+func checkItemKind(tmpl types.ItemTemplate) []error {
+	var errs []error
+	if (tmpl.Category == types.ItemWeapon) != (tmpl.Weapon != nil) {
+		errs = append(errs, field("Weapon", fmt.Errorf("must be set only when Category is %q", types.ItemWeapon)))
+	}
+	if (tmpl.Category == types.ItemArmor) != (tmpl.Armor != nil) {
+		errs = append(errs, field("Armor", fmt.Errorf("must be set only when Category is %q", types.ItemArmor)))
+	}
+	return errs
+}
+
+func checkSpecies(spec species.SpeciesSpec, features Features) []error {
+	var errs []error
 	if _, err := types.SpeciesKeyFromString(string(spec.Key)); err != nil {
-		return field("Key", err)
+		errs = append(errs, field("Key", err))
 	}
 	if _, err := types.SpeciesTypeFromString(string(spec.Type)); err != nil {
-		return field("Type", err)
+		errs = append(errs, field("Type", err))
 	}
 	for _, language := range spec.Languages {
 		if _, err := types.LanguageFromString(string(language)); err != nil {
-			return field("Languages", err)
+			errs = append(errs, field("Languages", err))
 		}
 	}
 	for _, grant := range spec.Features {
-		if err := checkFeatures(grant.GrantFeatures, features); err != nil {
-			return field("Features", err)
-		}
+		errs = append(errs, checkFeatures("Features", grant.GrantFeatures, features)...)
 	}
-	return nil
+	return errs
 }
 
-func checkBackground(spec background.BackgroundSpec, features *feature.Registry) error {
+func checkBackground(spec background.BackgroundSpec, features Features) []error {
+	var errs []error
 	if _, err := types.BackgroundKeyFromString(string(spec.Key)); err != nil {
-		return field("Key", err)
+		errs = append(errs, field("Key", err))
 	}
-	if err := checkFeatures(spec.GrantFeatures, features); err != nil {
-		return field("GrantFeatures", err)
-	}
-	return nil
+	return append(errs, checkFeatures("GrantFeatures", spec.GrantFeatures, features)...)
 }
 
-func checkClass(spec class.ClassSpec, features *feature.Registry) error {
+func checkClass(spec class.ClassSpec, features Features) []error {
+	var errs []error
 	if types.ClassKeyFromString(string(spec.Key)) == types.ClassUnknown {
-		return field("Key", fmt.Errorf("unknown class key %q", spec.Key))
+		errs = append(errs, field("Key", fmt.Errorf("unknown class key %q", spec.Key)))
 	}
 	for _, resource := range spec.Resources {
 		if _, err := types.ResourceKeyFromString(string(resource)); err != nil {
-			return field("Resources", err)
+			errs = append(errs, field("Resources", err))
 		}
 	}
 	if source := spec.SpellcastingProfile.Source; source != "" {
 		if _, err := types.SpellSourceKeyFromString(string(source)); err != nil {
-			return field("SpellcastingProfile.Source", err)
+			errs = append(errs, field("SpellcastingProfile.Source", err))
 		}
 	}
 	for _, grant := range spec.Progression {
-		if err := checkFeatures(grant.GrantFeatures, features); err != nil {
-			return field("Progression", err)
-		}
+		errs = append(errs, checkFeatures("Progression", grant.GrantFeatures, features)...)
 	}
 	for _, keys := range spec.EligibleSpells {
 		for _, key := range keys {
 			if _, err := types.SpellKeyFromString(string(key)); err != nil {
-				return field("EligibleSpells", err)
+				errs = append(errs, field("EligibleSpells", err))
 			}
 		}
 	}
-	return nil
+	return errs
 }
 
-func checkSpell(spec spell.SpellSpec) error {
+func checkSpell(spec spell.SpellSpec) []error {
+	var errs []error
 	if _, err := types.SpellKeyFromString(string(spec.Key)); err != nil {
-		return field("Key", err)
+		errs = append(errs, field("Key", err))
 	}
 	if _, err := types.SpellSchoolFromString(string(spec.School)); err != nil {
-		return field("School", err)
+		errs = append(errs, field("School", err))
 	}
 	if spec.DamageType != "" {
 		if err := checkTag[types.DamageType](spec.DamageType.String()); err != nil {
-			return field("DamageType", err)
+			errs = append(errs, field("DamageType", err))
 		}
 	}
 	if spec.Effect != "" {
 		if _, err := types.EffectTypeFromString(string(spec.Effect)); err != nil {
-			return field("Effect", err)
+			errs = append(errs, field("Effect", err))
 		}
 	}
 	if spec.ReactionTrigger != "" {
 		if _, err := types.ReactionTriggerFromString(string(spec.ReactionTrigger)); err != nil {
-			return field("ReactionTrigger", err)
+			errs = append(errs, field("ReactionTrigger", err))
 		}
 	}
 	if spec.SavingThrow != nil && spec.SavingThrow.Against != "" {
 		if _, err := types.EffectTypeFromString(string(spec.SavingThrow.Against)); err != nil {
-			return field("SavingThrow.Against", err)
+			errs = append(errs, field("SavingThrow.Against", err))
 		}
 	}
-	return nil
+	return errs
 }
 
 // checkEligibleSpells confirms every class's eligible spells were loaded, at
 // the level the class lists them under.
-func checkEligibleSpells(r *registry.Registry) error {
+func checkEligibleSpells(r *Registry) []error {
+	var errs []error
 	for _, spec := range r.Classes.All() {
 		for level, keys := range spec.EligibleSpells {
 			for _, key := range keys {
 				loaded, ok := r.Spells.Get(key)
 				if !ok {
-					return fmt.Errorf("class %q EligibleSpells: spell %q is not in the spell catalog", spec.Key, key)
+					errs = append(errs, fmt.Errorf("class %q EligibleSpells: spell %q is not in the spell catalog", spec.Key, key))
+					continue
 				}
 				if loaded.Level != level {
-					return fmt.Errorf("class %q EligibleSpells: spell %q is level %d, listed under %d", spec.Key, key, loaded.Level, level)
+					errs = append(errs, fmt.Errorf("class %q EligibleSpells: spell %q is level %d, listed under %d", spec.Key, key, loaded.Level, level))
 				}
 			}
 		}
 	}
-	return nil
+	return errs
 }
 
-func checkFeatures(keys []types.FeatureKey, features *feature.Registry) error {
+func checkFeatures(name string, keys []types.FeatureKey, features Features) []error {
+	var errs []error
 	for _, key := range keys {
 		if !features.Has(key) {
-			return fmt.Errorf("unknown feature %q", key)
+			errs = append(errs, field(name, fmt.Errorf("unknown feature %q", key)))
 		}
 	}
-	return nil
+	return errs
 }
 
 // checkTag confirms key names a declared tag of type T

@@ -1,7 +1,7 @@
 # Content catalogs
 
 `content/` holds the item, species, background, class and spell definitions as JSON.
-`content.LoadDir` reads them into a registry set. The commands still use the compiled
+`registry.LoadDir` reads them into a registry set. The commands still use the compiled
 definitions until the Phase 6 Step 3 startup cutover.
 
 ## Layout
@@ -58,9 +58,18 @@ enum, die and tag names. The loader then checks that things exist:
 - Entry keys, and the keys they reference, are declared in `types`.
 - Feature grants name a feature registered in the feature registry.
 - A class's eligible spells are in the loaded spell catalog, at the listed level.
+- An item's `Category` agrees with its spec: `Weapon` is set only for the weapon
+  category and `Armor` only for the armor category.
 
-It does not check value ranges, combinations of fields, or what a game needs in
-order to start. On any error it returns no registry set.
+It does not check value ranges, other combinations of fields, or what a game needs
+in order to start.
+
+The loader does not stop at the first problem. It reads every file and returns all
+errors together, one per line, each naming its file, entry key and field. A file
+that cannot be decoded contributes one error, because nothing after the failure in
+that file can be read. An entry that fails a check is not registered, so a class
+listing a broken spell also reports that spell as missing. On any error it returns
+no registry set.
 
 ## Differences from the compiled definitions
 
