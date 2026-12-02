@@ -200,7 +200,12 @@ loader's declared-key checks.
 Tests pass: existing behavior is unchanged with the set installed by the fixture
 package instead of `registry.init()`.
 
-## Step 3: `cmd/spsq/main.go`, `cmd/espsq/main.go`, `internal/domain/`: switch both binaries to disk and delete the Go definitions
+## Step 3: `cmd/spsq/main.go`, `cmd/espsq/main.go`, `internal/domain/`: switch both binaries to disk and delete the Go definitions ✅ Done
+
+Implemented and verified with `make boundaries`, `make test`, `make lint`, `make fmt`,
+`make build`, and `make builde`. `spsq` was also started from another working directory
+with an absolute `--content-dir`, with a missing directory, and with Wizard and Shield
+removed. `espsq` was built but not started.
 
 Give both commands `--content-dir`, default `./content` relative to the working
 directory. Each `main.go` builds the Go feature registry, calls `registry.LoadDir`,
@@ -212,11 +217,18 @@ there is no embedded or compiled fallback. Reuse the installed set for game, sna
 resolver and client reads instead of constructing duplicate defaults.
 
 There is no separate check for what a new game needs. If the demo's Wizard, its spells
-or Unarmed Strike are missing, actor construction fails. Make those construction errors
-name the missing key.
+or Unarmed Strike are missing, actor construction fails. `NewActor` reports an actor's
+class and its known and prepared spells when they are not in the registry set, naming
+each key. A missing species or background is still skipped silently, because the demo
+Goblin's species label is not a catalog entry.
 
 In `state.Factory.NewActor`, replace `weapon.TemplateUnarmedStrike()` with construction
-by `types.ItemKeyWeaponUnarmedStrike` through the factory's item registry. Propagate
+by `types.ItemKeyWeaponUnarmedStrike` through `registry.GlobalRegistry.Items`, the same
+way `NewActor` reads classes, species and backgrounds. It does not use the factory's
+item registry, which many tests leave unset. `state.NewFactory` defaults that registry
+to the global set's items when given nil. Items built from a template keep the
+template's `BaseName` when no saved name is supplied; before, they came out unnamed.
+Propagate
 construction errors and preserve the rule that an empty weapon slot on restore stays
 empty if the actor already has Unarmed Strike. Continue to derive equipped-item
 features through the existing equip path. Preserve the single `NewActor` path, its
@@ -229,7 +241,9 @@ on the catalog registries, and `registry.New()`. The spec types, the registries,
 loader, and the Go feature and mechanics registries stay.
 
 Move only the definitions tests use into the `testutil` fixture package as static
-values and install those from its `init()`. Delete `TestLoadDir_MatchesCompiled` and
+values and install those from its `init()`: the three classes, Human, the five spells,
+and Unarmed Strike, Dagger, Longsword, Leather and Plate. Its Wizard lists only those
+five spells. Delete `TestLoadDir_MatchesCompiled` and
 `TestLoadDir_ItemsMatchCompiled`: they have no Go definitions left to compare with.
 Keep one loader test that the shipped `content/` directory loads without error.
 
@@ -299,6 +313,7 @@ Update the package docs this phase made stale:
 | `docs/pkg-save.md` | Describes the removed `effectEntry` and `itemTemplateEntry` |
 | `docs/pkg-registry.md`, `docs/pkg-specs.md` | Say the item registry is not part of the set; no mention of `LoadDir`; say `GlobalRegistry` is initialized at package load |
 | `docs/pkg-items.md` | Describes the old `RegisterTemplate` |
+| `docs/PROGRESS.md` | Says `specs/species/` does not exist and that there is no armor variety; this is the last v3 phase, so bring the whole file up to date with what v3 delivered and what is still missing |
 
 In `docs/plans/v3-foundations.md`, link this plan from the
 foundations roadmap; replace the resource-table/broad balance-value exit criterion with
@@ -319,7 +334,7 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 | 2 | `internal/domain/registry/registry.go`, `internal/testutil/fixtures/`, `cmd/{spsq,espsq}/main.go`, `internal/domain/state/factory.go` | Assign the global set explicitly; tests get theirs from a fixture package |
 | 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go`, `internal/domain/specs/`, `internal/domain/items/{weapon,armor}/`, `internal/domain/registry/*_registry.go` | Load from disk; delete the Go definitions; keep static test fixtures in `testutil` |
 | 4 | `internal/adapters/save/save.go`, `internal/domain/registry/check.go` | Preflight required saved references without changing version 1 or save timing |
-| 5 | `docs/content-catalogs.md`, `docs/README.md`, `docs/pkg-{save,registry,specs,items}.md`, `docs/plans/v3-foundations.md` | Document deployment and save compatibility; fix stale package docs |
+| 5 | `docs/content-catalogs.md`, `docs/README.md`, `docs/pkg-{save,registry,specs,items}.md`, `docs/PROGRESS.md`, `docs/plans/v3-foundations.md` | Document deployment and save compatibility; fix stale package docs |
 
 ## Verification
 

@@ -57,6 +57,11 @@ func (r *Registry) RegisterTemplate(tmpl types.ItemTemplate) error {
 	})
 }
 
+// Keys returns every registered item key, sorted
+func (r *Registry) Keys() []types.ItemKey {
+	return slices.Sorted(maps.Keys(r.byFactory))
+}
+
 func newFromTemplate(tmpl types.ItemTemplate) (types.Item, error) {
 	switch {
 	case tmpl.Weapon != nil:

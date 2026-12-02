@@ -2,11 +2,17 @@ package main
 
 import (
 	"flag"
+	"fmt"
+	"os"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/dbd/ShellQuest/internal/adapters/save"
 	"github.com/dbd/ShellQuest/internal/client"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/feature/class"
+	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
+	"github.com/dbd/ShellQuest/internal/domain/feature/species"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
@@ -20,6 +26,7 @@ import (
 
 func main() {
 	loadPath := flag.String("load", "", "path to save file to load")
+	contentDir := flag.String("content-dir", "content", "path to the content directory")
 	flag.Parse()
 
 	ssink, err := trace.NewFileSink("spsq_server.log")
@@ -31,12 +38,24 @@ func main() {
 		panic("failed to create server log trace")
 	}
 
-	reg := registry.New()
+	features := feature.NewRegistry()
+	for _, register := range []func(*feature.Registry) error{
+		species.RegisterAll, class.RegisterAll, feature.RegisterAll, effects.RegisterAll,
+	} {
+		if err := register(features); err != nil {
+			panic("failed to register features: " + err.Error())
+		}
+	}
+	reg, err := registry.LoadDir(*contentDir, features)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load content from %s:\n%v\n", *contentDir, err)
+		os.Exit(1)
+	}
 	registry.GlobalRegistry = reg
 
 	var g *game.Game
 	var playerIDs []types.ActorID
-	fac, err := state.NewFactory(nil, nil, ssink)
+	fac, err := state.NewFactory(features, reg.Items, ssink)
 
 	if err != nil {
 		panic("failed to create factory: " + err.Error())
@@ -98,7 +117,7 @@ func main() {
 
 		ba, err := dummies.NewWizard(fac)
 		if err != nil {
-			panic("failed to create Bobert")
+			panic("failed to create Bobert: " + err.Error())
 		}
 		err = s.AddActor(ba)
 		if err != nil {
@@ -111,7 +130,7 @@ func main() {
 
 		ga, err := dummies.NewGoblin(fac)
 		if err != nil {
-			panic("failed to create Gorwin")
+			panic("failed to create Gorwin: " + err.Error())
 		}
 		err = s.World.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0])
 		if err != nil {
