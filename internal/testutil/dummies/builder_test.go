@@ -12,6 +12,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 func newFactory(t *testing.T) *state.Factory {

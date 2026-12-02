@@ -8,6 +8,7 @@ import (
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 const testLevelUpClassKey types.ClassKey = "test.feature.levelup.class"

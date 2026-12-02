@@ -8,6 +8,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 

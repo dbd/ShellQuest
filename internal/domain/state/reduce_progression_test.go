@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 const testProgressionClass types.ClassKey = "test.state.progression.class"
