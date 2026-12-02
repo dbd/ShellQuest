@@ -21,6 +21,7 @@ See package docs for what is implemented in each package.
 | Item content | Limited selection; no armor variety, consumables, or magic items |
 | Class spec completion | Barbarian, Fighter, Wizard levels 4+ not defined in `Progression` table |
 | Area transitions | No multi-area support |
+| Content scenario tests | No test loads the shipped `content/` and plays it through the resolver. Wanted: a suite covering items, spells and classes at a high level, e.g. that the AOE spells still hit the right actors after a targeting change. `TestLoadDir_Shipped` only checks that the keys load; the per-definition spec tests were deleted with the Go definitions |
 
 ---
 

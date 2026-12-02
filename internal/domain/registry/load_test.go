@@ -3,6 +3,7 @@ package registry_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +11,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/feature/species"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
 const shipped = "../../../content"
@@ -28,9 +31,105 @@ func features(t *testing.T) *feature.Registry {
 	return r
 }
 
+// TestLoadDir_Shipped loads the shipped content and expects every key below to
+// be registered. Content may hold more than these lists; each extra key is
+// logged as not covered, which `make content_check` shows.
 func TestLoadDir_Shipped(t *testing.T) {
-	if _, err := registry.LoadDir(shipped, features(t)); err != nil {
+	r, err := registry.LoadDir(shipped, features(t))
+	if err != nil {
 		t.Fatalf("LoadDir:\n%v", err)
+	}
+
+	classes := []types.ClassKey{
+		types.ClassBarbarian, types.ClassFighter, types.ClassWizard,
+	}
+	for _, key := range classes {
+		if _, ok := r.Classes.Get(key); !ok {
+			t.Errorf("class %q not loaded", key)
+		}
+	}
+	for _, spec := range r.Classes.All() {
+		if !slices.Contains(classes, spec.Key) {
+			t.Logf("not covered: class %q", spec.Key)
+		}
+	}
+
+	species := []types.SpeciesKey{
+		types.SpeciesElfHigh, types.SpeciesHuman,
+	}
+	for _, key := range species {
+		if _, ok := r.Species.Get(key); !ok {
+			t.Errorf("species %q not loaded", key)
+		}
+	}
+	for _, spec := range r.Species.All() {
+		if !slices.Contains(species, spec.Key) {
+			t.Logf("not covered: species %q", spec.Key)
+		}
+	}
+
+	backgrounds := []types.BackgroundKey{
+		types.BackgroundAcolyte, types.BackgroundCriminal, types.BackgroundSage, types.BackgroundSoldier,
+	}
+	for _, key := range backgrounds {
+		if _, ok := r.Backgrounds.Get(key); !ok {
+			t.Errorf("background %q not loaded", key)
+		}
+	}
+	for _, spec := range r.Backgrounds.All() {
+		if !slices.Contains(backgrounds, spec.Key) {
+			t.Logf("not covered: background %q", spec.Key)
+		}
+	}
+
+	spells := []types.SpellKey{
+		types.SpellFireBolt,
+		types.SpellBurningHands, types.SpellMagicMissile, types.SpellShield, types.SpellThunderwave,
+	}
+	for _, key := range spells {
+		if _, ok := r.Spells.Get(key); !ok {
+			t.Errorf("spell %q not loaded", key)
+		}
+	}
+	for _, spec := range r.Spells.All() {
+		if !slices.Contains(spells, spec.Key) {
+			t.Logf("not covered: spell %q", spec.Key)
+		}
+	}
+
+	itemKeys := []types.ItemKey{
+		types.ItemKeyArmorBreastplate, types.ItemKeyArmorChainMail, types.ItemKeyArmorChainShirt,
+		types.ItemKeyArmorHalfPlateArmor, types.ItemKeyArmorHide, types.ItemKeyArmorLeather,
+		types.ItemKeyArmorPadded, types.ItemKeyArmorPlate, types.ItemKeyArmorRingMail,
+		types.ItemKeyArmorScaleMail, types.ItemKeyArmorSplint, types.ItemKeyArmorStuddedLeather,
+
+		types.ItemKeyWeaponBattleaxe, types.ItemKeyWeaponBlowgun, types.ItemKeyWeaponClub,
+		types.ItemKeyWeaponDagger, types.ItemKeyWeaponDart, types.ItemKeyWeaponFlail,
+		types.ItemKeyWeaponGlaive, types.ItemKeyWeaponGreataxe, types.ItemKeyWeaponGreatclub,
+		types.ItemKeyWeaponGreatsword, types.ItemKeyWeaponHalberd, types.ItemKeyWeaponHandaxe,
+		types.ItemKeyWeaponHandCrossbow, types.ItemKeyWeaponHeavyCrossbow, types.ItemKeyWeaponJavelin,
+		types.ItemKeyWeaponLance, types.ItemKeyWeaponLightCrossbow, types.ItemKeyWeaponLightHammer,
+		types.ItemKeyWeaponLongsword, types.ItemKeyWeaponMace, types.ItemKeyWeaponMaul,
+		types.ItemKeyWeaponMorningstar, types.ItemKeyWeaponPike, types.ItemKeyWeaponQuarterstaff,
+		types.ItemKeyWeaponRapier, types.ItemKeyWeaponScimitar, types.ItemKeyWeaponShortbow,
+		types.ItemKeyWeaponShortsword, types.ItemKeyWeaponSickle, types.ItemKeyWeaponSling,
+		types.ItemKeyWeaponSpear, types.ItemKeyWeaponTrident, types.ItemKeyWeaponUnarmedStrike,
+		types.ItemKeyWeaponWarhammer, types.ItemKeyWeaponWarPick, types.ItemKeyWeaponWhip,
+	}
+	for _, key := range itemKeys {
+		item, err := r.Items.NewWithParams(key, nil, items.Ctx{})
+		if err != nil {
+			t.Errorf("item %q not loaded: %v", key, err)
+			continue
+		}
+		if item.Key() != key {
+			t.Errorf("item %q built with key %q", key, item.Key())
+		}
+	}
+	for _, key := range r.Items.Keys() {
+		if !slices.Contains(itemKeys, key) {
+			t.Logf("not covered: item %q", key)
+		}
 	}
 }
 

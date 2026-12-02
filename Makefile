@@ -21,7 +21,7 @@ EBIN := espsq
 CMD := ./cmd/spsq
 ECMD := ./cmd/espsq
 
-.PHONY: all test boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
+.PHONY: all test content_check boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
 
 # ---------------------------------------------------------
 # Default
@@ -55,6 +55,11 @@ test:
 		exit 1; \
 	fi; \
 	echo "==> tests passed"
+
+# Loads the shipped content and lists any loaded key the load test does not cover.
+content_check:
+	@echo "==> checking shipped content"
+	@$(GO) test -count=1 -v -run 'TestLoadDir_Shipped' ./internal/domain/registry
 
 
 # ---------------------------------------------------------
