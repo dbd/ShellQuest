@@ -32,8 +32,6 @@ func New() *Registry {
 	return reg
 }
 
+// GlobalRegistry is the set the engine reads. It is nil until a command or a
+// test fixture assigns it.
 var GlobalRegistry *Registry
-
-func init() {
-	GlobalRegistry = New()
-}

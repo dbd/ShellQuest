@@ -163,19 +163,22 @@ set: `registry.NewEmpty()`, an item subregistry, and a `RegisterTemplate` that b
 weapons, armor, and plain items. The active accessor remains in Step 2. See [Content catalogs](../content-catalogs.md) for the disk format and the
 differences from the compiled definitions.
 
-## Step 2: `internal/domain/registry/`, `internal/testutil/`: one installed registry set
+## Step 2: `internal/domain/registry/`, `internal/testutil/`: one installed registry set ✅ Done
+
+Implemented and verified with `make boundaries`, `make test`, `make lint`, `make fmt`,
+`make build`, and `make builde`.
 
 Build on the empty registry constructor and typed item-template registration introduced
 as Step 1 prerequisites. Preserve the current precedence of a saved instance template
 over its catalog default and fresh template copies for each constructed item.
 
-Add `registry.Install(reg *Registry)` and `registry.Active() *Registry`, and replace
-every read of the exported `GlobalRegistry` variable with the accessor: 22 call sites
-outside tests and 21 in tests. Remove `registry.init()` and the exported variable, so
-nothing is installed before `main` runs. Both commands call
-`registry.Install(registry.New())` until Step 3 switches them to disk.
+Remove `registry.init()`, so `registry.GlobalRegistry` is nil until `main` assigns it.
+Both commands assign `registry.New()` until Step 3 switches them to disk. The variable
+keeps its name and stays a plain variable: with no freezing or install-once rule, an
+`Install`/`Active()` function pair would only wrap an assignment and a read, and every
+reader would change for nothing.
 
-The set is not frozen. Registering into the installed set stays allowed, and lookups
+The set is not frozen. Registering into the global set stays allowed, and lookups
 may return values that alias it. Nothing in the game mutates definitions after startup,
 and a rule that refused registration would exist only to be worked around by tests.
 
@@ -187,8 +190,8 @@ package that needs an active set can import it without a cycle.
 | Needs | Packages |
 |---|---|
 | The fixture set, plus synthetic specs registered on top | `domain/resolve`, `domain/controller`, `domain/feature`, `domain/rules`, `domain/state` |
-| The fixture set only | `domain/feature/class`, `domain/feature/effects`, `domain/feature/species`, `client`, `game`, `adapters/save`, `testutil/dummies` |
-| No active set | `domain/registry`, which tests local sets |
+| The fixture set only | `game`, `adapters/save`, `testutil/dummies` |
+| No active set | `domain/registry`, which tests local sets; `domain/feature/class`, `domain/feature/effects`, `domain/feature/species` and `client`, whose tests never read it |
 
 In this step the fixture set is `registry.New()` plus the weapon and armor templates;
 Step 3 replaces that with static values. Synthetic specs do not go through the disk
@@ -294,7 +297,7 @@ Update the package docs this phase made stale:
 | File | Stale statement |
 |---|---|
 | `docs/pkg-save.md` | Describes the removed `effectEntry` and `itemTemplateEntry` |
-| `docs/pkg-registry.md`, `docs/pkg-specs.md` | Say the item registry is not part of the set; no mention of `LoadDir`, `Install` or `Active` |
+| `docs/pkg-registry.md`, `docs/pkg-specs.md` | Say the item registry is not part of the set; no mention of `LoadDir`; say `GlobalRegistry` is initialized at package load |
 | `docs/pkg-items.md` | Describes the old `RegisterTemplate` |
 
 In `docs/plans/v3-foundations.md`, link this plan from the
@@ -313,7 +316,7 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 |---|---|---|
 | 0 | `internal/domain/{feature,hooks,controller,resolve,intent,state}/`, `internal/client/`, reaction UI call sites | One generic spell-reaction feature, contextual choices, selected spell in intents, legacy restore normalization |
 | 1 | `content/`, `internal/domain/registry/{load,check}.go`, `internal/domain/feature/registry.go`, `internal/domain/registry/registry.go`, `internal/domain/items/registry.go` | Ship and validate split catalogs; supply empty-set and typed-item prerequisites |
-| 2 | `internal/domain/registry/registry.go`, `internal/testutil/`, every reader of `GlobalRegistry` | Install one set explicitly; tests get theirs from a fixture package |
+| 2 | `internal/domain/registry/registry.go`, `internal/testutil/fixtures/`, `cmd/{spsq,espsq}/main.go`, `internal/domain/state/factory.go` | Assign the global set explicitly; tests get theirs from a fixture package |
 | 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go`, `internal/domain/specs/`, `internal/domain/items/{weapon,armor}/`, `internal/domain/registry/*_registry.go` | Load from disk; delete the Go definitions; keep static test fixtures in `testutil` |
 | 4 | `internal/adapters/save/save.go`, `internal/domain/registry/check.go` | Preflight required saved references without changing version 1 or save timing |
 | 5 | `docs/content-catalogs.md`, `docs/README.md`, `docs/pkg-{save,registry,specs,items}.md`, `docs/plans/v3-foundations.md` | Document deployment and save compatibility; fix stale package docs |

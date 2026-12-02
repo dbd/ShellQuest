@@ -56,7 +56,7 @@ func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Fac
 		}
 	}
 	if f.Registry == nil {
-		f.Registry = registry.New()
+		f.Registry = registry.GlobalRegistry
 	}
 	return &f, err
 }

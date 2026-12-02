@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 const (

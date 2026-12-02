@@ -35,6 +35,7 @@ func main() {
 	}
 
 	reg := registry.New()
+	registry.GlobalRegistry = reg
 
 	var g *game.Game
 	var playerIDs []types.ActorID

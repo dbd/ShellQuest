@@ -23,6 +23,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
