@@ -1,0 +1,35 @@
+{
+  "Key": "class.wizard",
+  "Name": "Wizard",
+  "HitDie": "d6",
+  "PrimaryAbility": "intelligence",
+  "Resources": [],
+  "GrantedProficiency": [
+    "tag.saving_throw.intelligence",
+    "tag.saving_throw.wisdom",
+    "tag.weapon.category.simple"
+  ],
+  "Progression": [
+    {
+      "Level": 1,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 3, "PreparedSpells": 4, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 2,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 3, "PreparedSpells": 5, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 3,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 3, "PreparedSpells": 6, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    }
+  ],
+  "SpellcastingProfile": {"Source": "class.wizard", "Ability": "intelligence", "Proficiency": "full"},
+  "EligibleSpells": {
+    "0": ["spell.fire_bolt"],
+    "1": ["spell.burning_hands", "spell.magic_missile", "spell.shield", "spell.thunderwave"],
+    "2": []
+  }
+}

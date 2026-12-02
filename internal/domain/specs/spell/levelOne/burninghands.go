@@ -27,7 +27,7 @@ func BurningHands() spell.SpellSpec {
 		Tags:         types.Tags{types.DamageFire: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
-			DicePerSpellLevel: [10]dice.Dice{
+			DicePerSpellLevel: map[int]dice.Dice{
 				0: {},
 				1: {},
 				2: dice.RepeatDie(dice.D6, 1),

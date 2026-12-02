@@ -11,6 +11,12 @@ type Registry struct {
 	byFactory map[types.FeatureKey]Factory
 }
 
+// Has reports whether a factory is registered for key, without building a feature
+func (r *Registry) Has(key types.FeatureKey) bool {
+	_, ok := r.byFactory[key]
+	return ok
+}
+
 // GrantSpec describes a feature to be granted without instantiating it
 // Used by species, classes, and items to specify what features they grant
 type GrantSpec struct {

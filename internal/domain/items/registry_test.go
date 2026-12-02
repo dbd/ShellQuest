@@ -120,10 +120,61 @@ func TestRegistry_RegisterTemplate_KeepsOwnKey(t *testing.T) {
 	}
 }
 
-func TestRegistry_RegisterTemplate_RejectsWeaponOrArmor(t *testing.T) {
+func TestRegistry_RegisterTemplate_RejectsWeaponAndArmor(t *testing.T) {
 	r := items.NewRegistry()
-	err := r.RegisterTemplate(types.ItemTemplate{Key: "item.sword", Weapon: &types.WeaponSpec{BaseDamage: 6}})
+	err := r.RegisterTemplate(types.ItemTemplate{Key: "item.sword", Weapon: &types.WeaponSpec{}, Armor: &types.ArmorSpec{}})
 	if err == nil {
-		t.Error("expected error registering a weapon template as a plain item")
+		t.Error("expected error registering a template with both a weapon and an armor spec")
+	}
+}
+
+// TestRegistry_RegisterTemplate_Kinds verifies the template's spec picks the
+// item kind, and that items built from one template do not share its tags.
+func TestRegistry_RegisterTemplate_Kinds(t *testing.T) {
+	data := []struct {
+		tmpl types.ItemTemplate
+		kind types.ItemCategory
+	}{
+		{types.ItemTemplate{Key: "item.sword", Weapon: &types.WeaponSpec{Tags: types.Tags{types.AttackMelee: true}}}, types.ItemWeapon},
+		{types.ItemTemplate{Key: "item.mail", Armor: &types.ArmorSpec{Tags: types.Tags{types.ArmorCategoryHeavy: true}}}, types.ItemArmor},
+		{types.ItemTemplate{Key: "item.rope"}, types.ItemItem},
+	}
+	for _, d := range data {
+		r := items.NewRegistry()
+		if err := r.RegisterTemplate(d.tmpl); err != nil {
+			t.Fatalf("RegisterTemplate(%v): %v", d.tmpl.Key, err)
+		}
+		first, err := r.NewWithParams(d.tmpl.Key, nil, items.Ctx{})
+		if err != nil {
+			t.Fatalf("NewWithParams(%v): %v", d.tmpl.Key, err)
+		}
+		if first.Type() != d.kind {
+			t.Errorf("%v: expected kind %v, got %v", d.tmpl.Key, d.kind, first.Type())
+		}
+
+		specTags(first).Add(types.DamageFire)
+		second, err := r.NewWithParams(d.tmpl.Key, nil, items.Ctx{})
+		if err != nil {
+			t.Fatalf("NewWithParams(%v): %v", d.tmpl.Key, err)
+		}
+		if specTags(second).Has(types.DamageFire) {
+			t.Errorf("%v: second item shares the first item's tags", d.tmpl.Key)
+		}
+	}
+}
+
+func specTags(i types.Item) types.Tags {
+	spec, ok := i.ToParams()["spec"]
+	if !ok {
+		return types.Tags{}
+	}
+	tmpl := spec.Get().(types.ItemTemplate)
+	switch {
+	case tmpl.Weapon != nil:
+		return tmpl.Weapon.Tags
+	case tmpl.Armor != nil:
+		return tmpl.Armor.Tags
+	default:
+		return types.Tags{}
 	}
 }

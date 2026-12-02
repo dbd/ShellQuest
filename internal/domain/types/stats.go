@@ -1,5 +1,7 @@
 package types
 
+import "fmt"
+
 // Stat identifies which ability score (for saving throws, spell DCs, etc.)
 type Stat int
 
@@ -68,6 +70,58 @@ func (s Stat) Abbr() string {
 	default:
 		return "???"
 	}
+}
+
+// ToString returns the stable name used in content and saves
+func (s Stat) ToString() string {
+	switch s {
+	case Strength:
+		return "strength"
+	case Dexterity:
+		return "dexterity"
+	case Constitution:
+		return "constitution"
+	case Intelligence:
+		return "intelligence"
+	case Wisdom:
+		return "wisdom"
+	case Charisma:
+		return "charisma"
+	default:
+		return "unknown"
+	}
+}
+
+func StatFromString(s string) (Stat, error) {
+	switch s {
+	case "strength":
+		return Strength, nil
+	case "dexterity":
+		return Dexterity, nil
+	case "constitution":
+		return Constitution, nil
+	case "intelligence":
+		return Intelligence, nil
+	case "wisdom":
+		return Wisdom, nil
+	case "charisma":
+		return Charisma, nil
+	default:
+		return 0, fmt.Errorf("unknown stat %q", s)
+	}
+}
+
+func (s Stat) MarshalText() ([]byte, error) {
+	return []byte(s.ToString()), nil
+}
+
+func (s *Stat) UnmarshalText(text []byte) error {
+	stat, err := StatFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*s = stat
+	return nil
 }
 
 type SavingThrow struct {

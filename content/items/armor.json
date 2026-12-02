@@ -1,0 +1,110 @@
+[
+  {
+    "Key": "item.armor.breastplate", "Category": "tag.item.category.armor", "BaseName": "Breastplate", "Weight": 20, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 14, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": false,
+      "Category": "tag.armor.category.medium",
+      "Tags": ["tag.armor.category.medium"]
+    }
+  },
+  {
+    "Key": "item.armor.chain_mail", "Category": "tag.item.category.armor", "BaseName": "Chain Mail", "Weight": 55, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 16, "ACBonus": 0, "Strength": 13, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.heavy",
+      "Tags": ["tag.armor.category.heavy"]
+    }
+  },
+  {
+    "Key": "item.armor.chain_shirt", "Category": "tag.item.category.armor", "BaseName": "Chain Shirt", "Weight": 20, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 13, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": false,
+      "Category": "tag.armor.category.medium",
+      "Tags": ["tag.armor.category.medium"]
+    }
+  },
+  {
+    "Key": "item.armor.half_plate_armor", "Category": "tag.item.category.armor", "BaseName": "Half Plate Armor", "Weight": 40, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 15, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.medium",
+      "Tags": ["tag.armor.category.medium"]
+    }
+  },
+  {
+    "Key": "item.armor.hide", "Category": "tag.item.category.armor", "BaseName": "Hide Armor", "Weight": 12, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 12, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": false,
+      "Category": "tag.armor.category.medium",
+      "Tags": ["tag.armor.category.medium"]
+    }
+  },
+  {
+    "Key": "item.armor.leather", "Category": "tag.item.category.armor", "BaseName": "Leather Armor", "Weight": 10, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 11, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": false,
+      "Category": "tag.armor.category.light",
+      "Tags": ["tag.armor.category.light"]
+    }
+  },
+  {
+    "Key": "item.armor.padded", "Category": "tag.item.category.armor", "BaseName": "Padded Armor", "Weight": 8, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 11, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.light",
+      "Tags": ["tag.armor.category.light"]
+    }
+  },
+  {
+    "Key": "item.armor.plate", "Category": "tag.item.category.armor", "BaseName": "Plate Armor", "Weight": 65, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 18, "ACBonus": 0, "Strength": 15, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.heavy",
+      "Tags": ["tag.armor.category.heavy"]
+    }
+  },
+  {
+    "Key": "item.armor.ring_mail", "Category": "tag.item.category.armor", "BaseName": "Ring Mail", "Weight": 40, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 14, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.heavy",
+      "Tags": ["tag.armor.category.heavy"]
+    }
+  },
+  {
+    "Key": "item.armor.scale_mail", "Category": "tag.item.category.armor", "BaseName": "Scale Mail", "Weight": 45, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 14, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.medium",
+      "Tags": ["tag.armor.category.medium"]
+    }
+  },
+  {
+    "Key": "item.armor.splint", "Category": "tag.item.category.armor", "BaseName": "Splint Armor", "Weight": 60, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 17, "ACBonus": 0, "Strength": 15, "StealthDisadvantage": true,
+      "Category": "tag.armor.category.heavy",
+      "Tags": ["tag.armor.category.heavy"]
+    }
+  },
+  {
+    "Key": "item.armor.studded_leather", "Category": "tag.item.category.armor", "BaseName": "Studded Leather Armor", "Weight": 13, "Rarity": "common",
+    "Weapon": null,
+    "Armor": {
+      "AC": 12, "ACBonus": 0, "Strength": 0, "StealthDisadvantage": false,
+      "Category": "tag.armor.category.light",
+      "Tags": ["tag.armor.category.light"]
+    }
+  }
+]

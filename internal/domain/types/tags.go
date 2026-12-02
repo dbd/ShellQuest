@@ -1,5 +1,11 @@
 package types
 
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+)
+
 type Tag interface {
 	String() string
 }
@@ -77,6 +83,46 @@ const (
 
 func (t AttackType) String() string {
 	return string(t)
+}
+
+// ToStrings returns the tag keys, sorted so output is stable
+func (t Tags) ToStrings() []string {
+	keys := make([]string, 0, len(t))
+	for tag := range t {
+		keys = append(keys, tag.String())
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func TagsFromStrings(keys []string) (Tags, error) {
+	tags := make(Tags, len(keys))
+	for _, key := range keys {
+		tag := TagFromString(key)
+		if tag == nil {
+			return nil, fmt.Errorf("unknown tag %q", key)
+		}
+		tags.Add(tag)
+	}
+	return tags, nil
+}
+
+// MarshalJSON writes the tags as a sorted array of keys
+func (t Tags) MarshalJSON() ([]byte, error) {
+	return json.Marshal(t.ToStrings())
+}
+
+func (t *Tags) UnmarshalJSON(data []byte) error {
+	var keys []string
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	tags, err := TagsFromStrings(keys)
+	if err != nil {
+		return err
+	}
+	*t = tags
+	return nil
 }
 
 // TagFromString returns the tag whose String() is s, or nil if there is none.

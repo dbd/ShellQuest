@@ -1,21 +1,28 @@
 package registry
 
+import "github.com/dbd/ShellQuest/internal/domain/items"
+
 type Registry struct {
 	Classes     *ClassRegistry
 	Spells      *SpellRegistry
 	Species     *SpeciesRegistry
 	Backgrounds *BackgroundRegistry
-	// Items  *ItemRegistry
-	// ...
+	Items       *items.Registry
 }
 
-func New() *Registry {
-	reg := &Registry{
+// NewEmpty returns a registry set with nothing registered
+func NewEmpty() *Registry {
+	return &Registry{
 		Classes:     NewClassRegistry(),
 		Spells:      NewSpellRegistry(),
 		Species:     NewSpeciesRegistry(),
 		Backgrounds: NewBackgroundRegistry(),
+		Items:       items.NewRegistry(),
 	}
+}
+
+func New() *Registry {
+	reg := NewEmpty()
 
 	reg.Classes.RegisterAll()
 	reg.Spells.RegisterAll()

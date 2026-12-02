@@ -1,0 +1,35 @@
+{
+  "Key": "class.fighter",
+  "Name": "Fighter",
+  "HitDie": "d10",
+  "PrimaryAbility": "strength",
+  "Resources": ["resource.second_wind", "resource.action_surge"],
+  "GrantedProficiency": [
+    "tag.armor.category.heavy",
+    "tag.armor.category.light",
+    "tag.armor.category.medium",
+    "tag.saving_throw.constitution",
+    "tag.saving_throw.strength",
+    "tag.weapon.category.martial",
+    "tag.weapon.category.simple"
+  ],
+  "Progression": [
+    {
+      "Level": 1,
+      "GrantFeatures": ["feature.fighter.second_wind"],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 2,
+      "GrantFeatures": ["feature.fighter.action_surge", "feature.fighter.tactical_mind"],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 3,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    }
+  ],
+  "SpellcastingProfile": {"Source": "", "Ability": "strength", "Proficiency": "none"},
+  "EligibleSpells": {}
+}

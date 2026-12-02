@@ -24,7 +24,7 @@ func MagicMissile() spell.SpellSpec {
 		Tags:         types.Tags{types.DamageForce: true, types.AttackRanged: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
-			TargetPerLevel: [10]int{
+			TargetPerLevel: map[int]int{
 				0: 0,
 				1: 3,
 				2: 4,

@@ -23,7 +23,7 @@ func FireBolt() spell.SpellSpec {
 		Tags:        types.Tags{types.DamageFire: true, types.AttackRanged: true},
 		Scaling: types.Scaling{
 			ByCasterLevel: true,
-			DicePerCasterLevel: [21]dice.Dice{
+			DicePerCasterLevel: map[int]dice.Dice{
 				0:  {},
 				1:  {},
 				2:  {},

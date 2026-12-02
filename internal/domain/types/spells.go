@@ -1,6 +1,10 @@
 package types
 
-import "github.com/dbd/ShellQuest/internal/domain/dice"
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/dice"
+)
 
 var SpellSlotTable = [21][10]int{
 	1:  {1: 2},
@@ -52,6 +56,60 @@ func (s SpellSourceKey) String() string {
 	return string(s)
 }
 
+// SpellSourceKeyFromString returns the declared spell source named s
+func SpellSourceKeyFromString(s string) (SpellSourceKey, error) {
+	switch value := SpellSourceKey(s); value {
+	case SpellSourceClassSorcerer,
+		SpellSourceClassRanger,
+		SpellSourceClassBard,
+		SpellSourceClassCleric,
+		SpellSourceClassWizard:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown spell source %q", s)
+	}
+}
+
+// ToString returns the stable name used in content and saves
+func (p SpellcastingProficiency) ToString() string {
+	switch p {
+	case NonCaster:
+		return "none"
+	case HalfCaster:
+		return "half"
+	case FullCaster:
+		return "full"
+	default:
+		return "unknown"
+	}
+}
+
+func SpellcastingProficiencyFromString(s string) (SpellcastingProficiency, error) {
+	switch s {
+	case "none":
+		return NonCaster, nil
+	case "half":
+		return HalfCaster, nil
+	case "full":
+		return FullCaster, nil
+	default:
+		return NonCaster, fmt.Errorf("unknown spellcasting proficiency %q", s)
+	}
+}
+
+func (p SpellcastingProficiency) MarshalText() ([]byte, error) {
+	return []byte(p.ToString()), nil
+}
+
+func (p *SpellcastingProficiency) UnmarshalText(text []byte) error {
+	proficiency, err := SpellcastingProficiencyFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*p = proficiency
+	return nil
+}
+
 // SpellcastingProfile defines how an actor casts spells from a source
 type SpellcastingProfile struct {
 	Source      SpellSourceKey
@@ -72,11 +130,11 @@ type SpellcastingProgression struct {
 type Scaling struct {
 	ByCasterLevel      bool
 	BySpellLevel       bool
-	DicePerSpellLevel  [10]dice.Dice
-	DicePerCasterLevel [21]dice.Dice
-	TargetPerLevel     [10]int
-	DurationPerLevel   [10]Duration
-	BaseDmgPerLevel    [10]int
+	DicePerSpellLevel  map[int]dice.Dice
+	DicePerCasterLevel map[int]dice.Dice
+	TargetPerLevel     map[int]int
+	DurationPerLevel   map[int]Duration
+	BaseDmgPerLevel    map[int]int
 }
 
 type SpellSchool string
@@ -91,3 +149,20 @@ const (
 	SpellSchoolNecromancy    SpellSchool = "spell.school.necromancy"
 	SpellSchoolTransmutation SpellSchool = "spell.school.transmutation"
 )
+
+// SpellSchoolFromString returns the declared spell school named s
+func SpellSchoolFromString(s string) (SpellSchool, error) {
+	switch value := SpellSchool(s); value {
+	case SpellSchoolAbjuration,
+		SpellSchoolConjuration,
+		SpellSchoolDivination,
+		SpellSchoolEnchantment,
+		SpellSchoolEvocation,
+		SpellSchoolIllusion,
+		SpellSchoolNecromancy,
+		SpellSchoolTransmutation:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown spell school %q", s)
+	}
+}

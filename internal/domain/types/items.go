@@ -1,6 +1,10 @@
 package types
 
-import "github.com/dbd/ShellQuest/internal/domain/dice"
+import (
+	"fmt"
+
+	"github.com/dbd/ShellQuest/internal/domain/dice"
+)
 
 type Rarity int
 
@@ -149,4 +153,56 @@ const (
 
 func (t ArmorCategory) String() string {
 	return string(t)
+}
+
+// ToString returns the stable name used in content and saves
+func (r Rarity) ToString() string {
+	switch r {
+	case RarityCommon:
+		return "common"
+	case RarityUncommon:
+		return "uncommon"
+	case RarityRare:
+		return "rare"
+	case RarityVeryRare:
+		return "very_rare"
+	case RarityLegendary:
+		return "legendary"
+	case RarityArtifact:
+		return "artifact"
+	default:
+		return "unknown"
+	}
+}
+
+func RarityFromString(s string) (Rarity, error) {
+	switch s {
+	case "common":
+		return RarityCommon, nil
+	case "uncommon":
+		return RarityUncommon, nil
+	case "rare":
+		return RarityRare, nil
+	case "very_rare":
+		return RarityVeryRare, nil
+	case "legendary":
+		return RarityLegendary, nil
+	case "artifact":
+		return RarityArtifact, nil
+	default:
+		return RarityCommon, fmt.Errorf("unknown rarity %q", s)
+	}
+}
+
+func (r Rarity) MarshalText() ([]byte, error) {
+	return []byte(r.ToString()), nil
+}
+
+func (r *Rarity) UnmarshalText(text []byte) error {
+	rarity, err := RarityFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*r = rarity
+	return nil
 }

@@ -1,6 +1,8 @@
 package targeting
 
 import (
+	"fmt"
+
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 )
@@ -33,4 +35,56 @@ type TargetSpec struct {
 
 type SpecProvider interface {
 	TargetSpec() TargetSpec
+}
+
+// ToString returns the stable name used in content and saves
+func (m TargetMode) ToString() string {
+	switch m {
+	case TargetNone:
+		return "none"
+	case TargetSelf:
+		return "self"
+	case TargetActor:
+		return "actor"
+	case TargetMultiActor:
+		return "multi_actor"
+	case TargetTile:
+		return "tile"
+	case TargetArea:
+		return "area"
+	default:
+		return "unknown"
+	}
+}
+
+func TargetModeFromString(s string) (TargetMode, error) {
+	switch s {
+	case "none":
+		return TargetNone, nil
+	case "self":
+		return TargetSelf, nil
+	case "actor":
+		return TargetActor, nil
+	case "multi_actor":
+		return TargetMultiActor, nil
+	case "tile":
+		return TargetTile, nil
+	case "area":
+		return TargetArea, nil
+	default:
+		return TargetNone, fmt.Errorf("unknown target mode %q", s)
+	}
+}
+
+func (m TargetMode) MarshalText() ([]byte, error) {
+	return []byte(m.ToString()), nil
+}
+
+func (m *TargetMode) UnmarshalText(text []byte) error {
+	mode, err := TargetModeFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*m = mode
+	return nil
 }

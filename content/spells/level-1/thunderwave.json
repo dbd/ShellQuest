@@ -1,0 +1,73 @@
+{
+  "Level": 1,
+  "Key": "spell.thunderwave",
+  "Name": "Thunderwave",
+  "Description": "Thunderwave pushing targets back and dealing 2d8 thunder damage.",
+  "Cost": "action",
+  "DamageDice": ["d8", "d8"],
+  "BaseDamage": 0,
+  "DamageType": "tag.damage.thunder",
+  "Effect": "",
+  "Move": {
+    "Direction": "away",
+    "Distance": 2,
+    "Teleport": false
+  },
+  "Concentration": false,
+  "CanRitualCast": false,
+  "Duration": "instantaneous",
+  "SavingThrow": {
+    "Stat": "constitution",
+    "Difficulty": 0,
+    "HalfDamage": true,
+    "HalfMove": false,
+    "Against": ""
+  },
+  "AttackRoll": false,
+  "DirectDamage": true,
+  "Healing": false,
+  "CastTime": "instantaneous",
+  "RitualCastTime": "none",
+  "School": "spell.school.evocation",
+  "Tags": ["tag.damage.thunder"],
+  "Scaling": {
+    "ByCasterLevel": false,
+    "BySpellLevel": true,
+    "DicePerSpellLevel": {
+      "0": [],
+      "1": [],
+      "2": ["d8"],
+      "3": ["d8", "d8"],
+      "4": ["d8", "d8", "d8"],
+      "5": ["d8", "d8", "d8", "d8"],
+      "6": ["d8", "d8", "d8", "d8", "d8"],
+      "7": ["d8", "d8", "d8", "d8", "d8", "d8"],
+      "8": ["d8", "d8", "d8", "d8", "d8", "d8", "d8"],
+      "9": ["d8", "d8", "d8", "d8", "d8", "d8", "d8", "d8"]
+    },
+    "DicePerCasterLevel": {},
+    "TargetPerLevel": {},
+    "DurationPerLevel": {},
+    "BaseDmgPerLevel": {}
+  },
+  "TargetingSpec": {
+    "Mode": "area",
+    "RangeNormal": 1,
+    "RangeLong": 1,
+    "RequiresLOS": false,
+    "LOEExempt": true,
+    "Filter": ["hostile", "friendly", "neutral", "self"],
+    "AllowDead": false,
+    "UniqueTargets": false,
+    "AreaSpec": {
+      "Shape": "cube",
+      "CasterOrigin": true,
+      "Radius": 0,
+      "Length": 3,
+      "Width": 0,
+      "Height": 0
+    }
+  },
+  "ExcludeCaster": true,
+  "ReactionTrigger": ""
+}

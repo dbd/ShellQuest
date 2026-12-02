@@ -31,7 +31,7 @@ func Thunderwave() spell.SpellSpec {
 		Tags:         types.Tags{types.DamageThunder: true},
 		Scaling: types.Scaling{
 			BySpellLevel: true,
-			DicePerSpellLevel: [10]dice.Dice{
+			DicePerSpellLevel: map[int]dice.Dice{
 				0: {},
 				1: {},
 				2: dice.RepeatDie(dice.D8, 1),

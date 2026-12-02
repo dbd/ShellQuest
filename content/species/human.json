@@ -1,0 +1,19 @@
+[
+  {
+    "Key": "species.human",
+    "Type": "species_type.humanoid",
+    "Size": "medium",
+    "Name": "Human",
+    "Speed": 30,
+    "Languages": ["language.common"],
+    "AC": 10,
+    "CR": 0,
+    "Stats": {"Str": 10, "Dex": 10, "Con": 10, "Int": 10, "Wis": 10, "Cha": 10},
+    "InitiativeBonus": 0,
+    "HP": ["d8"],
+    "Alignment": "neutral",
+    "Features": [
+      {"Level": 1, "GrantFeatures": ["feature.human.resourceful"]}
+    ]
+  }
+]

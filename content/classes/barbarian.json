@@ -1,0 +1,34 @@
+{
+  "Key": "class.barbarian",
+  "Name": "Barbarian",
+  "HitDie": "d12",
+  "PrimaryAbility": "strength",
+  "Resources": ["resource.rage"],
+  "GrantedProficiency": [
+    "tag.armor.category.light",
+    "tag.armor.category.medium",
+    "tag.saving_throw.constitution",
+    "tag.saving_throw.strength",
+    "tag.weapon.category.martial",
+    "tag.weapon.category.simple"
+  ],
+  "Progression": [
+    {
+      "Level": 1,
+      "GrantFeatures": ["feature.barbarian.rage", "feature.generic.unarmored_defense"],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 2,
+      "GrantFeatures": ["feature.barbarian.reckless_attack"],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 3,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    }
+  ],
+  "SpellcastingProfile": {"Source": "", "Ability": "strength", "Proficiency": "none"},
+  "EligibleSpells": {}
+}
