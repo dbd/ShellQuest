@@ -10,7 +10,8 @@ import (
 
 // Registry holds all item templates
 type Registry struct {
-	byFactory map[types.ItemKey]Factory
+	byFactory  map[types.ItemKey]Factory
+	categories map[types.ItemKey]types.ItemCategory
 }
 
 type Ctx struct {
@@ -22,7 +23,8 @@ type Factory func(params map[string]any, ctx Ctx) (types.Item, error)
 // NewRegistry creates a new item registry
 func NewRegistry() *Registry {
 	return &Registry{
-		byFactory: make(map[types.ItemKey]Factory),
+		byFactory:  make(map[types.ItemKey]Factory),
+		categories: make(map[types.ItemKey]types.ItemCategory),
 	}
 }
 
@@ -47,7 +49,7 @@ func (r *Registry) RegisterTemplate(tmpl types.ItemTemplate) error {
 	if tmpl.Weapon != nil && tmpl.Armor != nil {
 		return fmt.Errorf("item template %v has both a weapon and an armor spec", tmpl.Key)
 	}
-	return r.RegisterFactory(tmpl.Key, func(params map[string]any, _ Ctx) (types.Item, error) {
+	err := r.RegisterFactory(tmpl.Key, func(params map[string]any, _ Ctx) (types.Item, error) {
 		i, err := newFromTemplate(cloneTemplate(tmpl))
 		if err != nil {
 			return nil, err
@@ -55,6 +57,23 @@ func (r *Registry) RegisterTemplate(tmpl types.ItemTemplate) error {
 		types.ApplyParams(i.ToParams(), params)
 		return i, nil
 	})
+	if err != nil {
+		return err
+	}
+	r.categories[tmpl.Key] = tmpl.Category
+	return nil
+}
+
+// Has reports whether an item is registered under key
+func (r *Registry) Has(key types.ItemKey) bool {
+	_, ok := r.byFactory[key]
+	return ok
+}
+
+// Category returns the category of the template registered under key
+func (r *Registry) Category(key types.ItemKey) (types.ItemCategory, bool) {
+	category, ok := r.categories[key]
+	return category, ok
 }
 
 // Keys returns every registered item key, sorted

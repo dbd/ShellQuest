@@ -2,13 +2,18 @@ package save
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
@@ -74,8 +79,14 @@ func SaveState(
 
 // Reconstruct builds a *state.State from a loaded SaveFile.
 // Regenerates the world from the saved spec+seed, restores actor positions,
-// and returns the state and raw game params.
+// and returns the state and raw game params. Nothing is restored or built
+// unless every saved actor decodes and every reference it holds resolves.
 func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[string]any, error) {
+	actorParams, err := checkActors(sf, fac)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	types.RestoreIDCounters(
 		sf.IDCounters.Actor,
 		sf.IDCounters.FeatureInstance,
@@ -110,12 +121,8 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		return nil, nil, fmt.Errorf("failed to create state: %w", err)
 	}
 
-	for _, entry := range sf.Actors {
-		params, err := entryToParams(entry)
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to read actor %d: %w", entry.ID, err)
-		}
-		actor, err := fac.NewActor(params)
+	for i, entry := range sf.Actors {
+		actor, err := fac.NewActor(actorParams[i])
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to reconstruct actor %d: %w", entry.ID, err)
 		}
@@ -123,6 +130,118 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 	}
 
 	return s, sf.Game, nil
+}
+
+// checkActors decodes every saved actor and confirms that the content and
+// features it refers to are loaded. It builds nothing and reports every
+// problem at once. The returned params are in the order of sf.Actors.
+func checkActors(sf savedata.SaveFile, fac *state.Factory) ([]map[string]any, error) {
+	actorParams := make([]map[string]any, len(sf.Actors))
+	var unreadable, unresolved []error
+	for i, entry := range sf.Actors {
+		params, err := entryToParams(entry)
+		if err != nil {
+			unreadable = append(unreadable, fmt.Errorf("actor %d: %w", entry.ID, err))
+			continue
+		}
+		actorParams[i] = params
+		for _, err := range checkReferences(params, fac) {
+			unresolved = append(unresolved, fmt.Errorf("actor %d: %w", entry.ID, err))
+		}
+	}
+
+	var err error
+	if len(unreadable) > 0 {
+		err = fmt.Errorf("failed to read saved actors:\n%w", errors.Join(unreadable...))
+	}
+	if len(unresolved) > 0 {
+		err = errors.Join(err, fmt.Errorf(
+			"the save needs content that is not loaded:\n%w\nthe content directory must supply these entries; choose another directory with --content-dir",
+			errors.Join(unresolved...),
+		))
+	}
+	if err != nil {
+		return nil, err
+	}
+	return actorParams, nil
+}
+
+// checkReferences returns an error for each class, spell, species, background,
+// item or feature the decoded actor refers to that fac cannot supply, and for
+// each saved item template that no longer fits its item.
+func checkReferences(params map[string]any, fac *state.Factory) []error {
+	var errs []error
+
+	classes, _ := params["classes"].(map[types.ClassKey]types.ClassProgress)
+	for _, key := range slices.Sorted(maps.Keys(classes)) {
+		if _, ok := fac.Registry.Classes.Get(key); !ok {
+			errs = append(errs, fmt.Errorf("class %q", key))
+		}
+		spells := slices.Concat(classes[key].KnownSpells, classes[key].PreparedSpells)
+		slices.Sort(spells)
+		for _, spell := range slices.Compact(spells) {
+			if _, ok := fac.Registry.Spells.Get(spell); !ok {
+				errs = append(errs, fmt.Errorf("spell %q", spell))
+			}
+		}
+	}
+
+	// The demo goblin's species is a label with no catalog entry.
+	species, _ := params["species"].(string)
+	switch key := types.SpeciesKey(species); key {
+	case "", types.SpeciesUnknown, types.SpeciesGoblin:
+	default:
+		if _, ok := fac.Registry.Species.Get(key); !ok {
+			errs = append(errs, fmt.Errorf("species %q", key))
+		}
+	}
+	background, _ := params["background"].(string)
+	switch key := types.BackgroundKey(background); key {
+	case "", types.BackgroundUnknown:
+	default:
+		if _, ok := fac.Registry.Backgrounds.Get(key); !ok {
+			errs = append(errs, fmt.Errorf("background %q", key))
+		}
+	}
+
+	inventory, _ := params["inventory"].([]types.ItemSpec)
+	for _, item := range inventory {
+		if !fac.ItemRegistry.Has(item.Key) {
+			errs = append(errs, fmt.Errorf("item %q", item.Key))
+			continue
+		}
+		tmpl, ok := item.Params["spec"].(types.ItemTemplate)
+		if !ok {
+			continue
+		}
+		for _, err := range registry.CheckItemKind(tmpl) {
+			errs = append(errs, fmt.Errorf("item %q: saved template: %w", item.Key, err))
+		}
+		if category, ok := fac.ItemRegistry.Category(item.Key); ok && category != tmpl.Category {
+			errs = append(errs, fmt.Errorf("item %q: saved as %q, loaded as %q", item.Key, tmpl.Category, category))
+		}
+	}
+
+	features, _ := params["features"].([]feature.FeatureSpec)
+	for _, feat := range features {
+		if !fac.FeatureRegistry.Has(feat.Type) {
+			errs = append(errs, fmt.Errorf("feature %q", feat.Type))
+		}
+	}
+
+	effects, _ := params["effects"].([]types.Effect)
+	for _, eff := range effects {
+		if key, ok := effect.FeatureTypeKeyForEffect(eff.Type); ok && !fac.FeatureRegistry.Has(key) {
+			errs = append(errs, fmt.Errorf("feature %q for effect %q", key, eff.Type))
+		}
+		if eff.SpellKey != "" {
+			if _, ok := fac.Registry.Spells.Get(eff.SpellKey); !ok {
+				errs = append(errs, fmt.Errorf("spell %q for effect %q", eff.SpellKey, eff.Type))
+			}
+		}
+	}
+
+	return errs
 }
 
 // actorToEntry serializes an actor to a SaveFile entry from ToParams().Get().
@@ -140,10 +259,7 @@ func actorToEntry(a *state.Actor) savedata.ActorEntry {
 // state.Factory.NewActor expects. JSON round-trip decodes structs as map[string]any
 // and numbers as float64; this function restores the proper Go types.
 func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
-	result := make(map[string]any, len(entry.Params))
-	for k, v := range entry.Params {
-		result[k] = v
-	}
+	result := maps.Clone(entry.Params)
 
 	// Re-marshal struct types that JSON decoded as map[string]any back to proper Go types.
 	remarshalStruct(result, "stats", new(types.Stats))
