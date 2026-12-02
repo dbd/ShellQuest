@@ -81,10 +81,30 @@ func baseTileForPos(ctx RenderCtx, pos types.Pos) string {
 	// For non-all-4-cardinal walls diagonals are irrelevant; strip them so the
 	// key matches the cardinal-only entries in WallTiles. For all-4-cardinal
 	// walls keep the full mask so diagonal openings select inner corners.
-	cmask := tile.Mask & (types.MaskN | types.MaskE | types.MaskS | types.MaskW)
+	// A 3-cardinal wall is only a T-junction when the wall branches away from
+	// the edge. If both diagonals on the closed side are wall too, the tile is
+	// part of the flat edge of a thick wall and renders as a straight line.
+	cmask := tile.Mask & types.MaskC
 	lookupMask := cmask
-	if cmask == types.MaskN|types.MaskE|types.MaskS|types.MaskW {
+	switch cmask {
+	case types.MaskC:
 		lookupMask = tile.Mask
+	case mN | mE | mS:
+		if tile.Mask&(mNE|mSE) == mNE|mSE {
+			lookupMask = mN | mS
+		}
+	case mS | mW | mN:
+		if tile.Mask&(mNW|mSW) == mNW|mSW {
+			lookupMask = mN | mS
+		}
+	case mE | mS | mW:
+		if tile.Mask&(mSE|mSW) == mSE|mSW {
+			lookupMask = mE | mW
+		}
+	case mW | mN | mE:
+		if tile.Mask&(mNW|mNE) == mNW|mNE {
+			lookupMask = mE | mW
+		}
 	}
 	if s, ok := WallTiles[types.TileKey{Type: tile.Type, Mask: lookupMask}]; ok {
 		return s
