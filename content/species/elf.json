@@ -1,0 +1,19 @@
+[
+  {
+    "Key": "species.elf.high",
+    "Type": "species_type.humanoid",
+    "Size": "medium",
+    "Name": "Elf (High Elf)",
+    "Speed": 30,
+    "Languages": ["language.common", "language.elvish"],
+    "AC": 12,
+    "CR": 0,
+    "Stats": {"Str": 10, "Dex": 14, "Con": 10, "Int": 14, "Wis": 11, "Cha": 14},
+    "InitiativeBonus": 0,
+    "HP": ["d8"],
+    "Alignment": "chaotic_good",
+    "Features": [
+      {"Level": 1, "GrantFeatures": ["feature.elf.fey_ancestry"]}
+    ]
+  }
+]

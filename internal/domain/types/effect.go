@@ -1,5 +1,7 @@
 package types
 
+import "fmt"
+
 type EffectType string
 
 const (
@@ -55,4 +57,37 @@ func (e *Effect) Tick() bool {
 
 	e.Ticks--
 	return e.Ticks <= 0
+}
+
+// EffectTypeFromString returns the declared effect type named s
+func EffectTypeFromString(s string) (EffectType, error) {
+	switch value := EffectType(s); value {
+	case EffectBlinded,
+		EffectCharmed,
+		EffectDeafened,
+		EffectExhaustion,
+		EffectFrightened,
+		EffectGrappled,
+		EffectIncapacitated,
+		EffectInvisible,
+		EffectParalyzed,
+		EffectPetrified,
+		EffectPoisoned,
+		EffectProne,
+		EffectRestrained,
+		EffectStunned,
+		EffectUnconscious,
+		EffectConcentrating,
+		EffectRaging,
+		EffectDisengaged,
+		EffectRecklessAttacking,
+		EffectActionSurging,
+		EffectHideousLaughter,
+		EffectShielded,
+		EffectGrantedProficiency,
+		EffectGrantedStatModifier:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown effect type %q", s)
+	}
 }

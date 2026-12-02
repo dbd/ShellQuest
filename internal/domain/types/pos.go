@@ -1,5 +1,7 @@
 package types
 
+import "fmt"
+
 // Pos represents a position on a 2D grid
 type Pos struct {
 	X int
@@ -123,3 +125,95 @@ const (
 	MoveToward
 	MoveTo
 )
+
+// ToString returns the stable name used in content and saves
+func (s AreaShape) ToString() string {
+	switch s {
+	case AreaNone:
+		return "none"
+	case AreaSphere:
+		return "sphere"
+	case AreaCone:
+		return "cone"
+	case AreaCube:
+		return "cube"
+	case AreaLine:
+		return "line"
+	case AreaCylinder:
+		return "cylinder"
+	default:
+		return "unknown"
+	}
+}
+
+func AreaShapeFromString(s string) (AreaShape, error) {
+	switch s {
+	case "none":
+		return AreaNone, nil
+	case "sphere":
+		return AreaSphere, nil
+	case "cone":
+		return AreaCone, nil
+	case "cube":
+		return AreaCube, nil
+	case "line":
+		return AreaLine, nil
+	case "cylinder":
+		return AreaCylinder, nil
+	default:
+		return AreaNone, fmt.Errorf("unknown area shape %q", s)
+	}
+}
+
+func (s AreaShape) MarshalText() ([]byte, error) {
+	return []byte(s.ToString()), nil
+}
+
+func (s *AreaShape) UnmarshalText(text []byte) error {
+	shape, err := AreaShapeFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*s = shape
+	return nil
+}
+
+// ToString returns the stable name used in content and saves
+func (d MoveDirection) ToString() string {
+	switch d {
+	case MoveAway:
+		return "away"
+	case MoveToward:
+		return "toward"
+	case MoveTo:
+		return "to"
+	default:
+		return "unknown"
+	}
+}
+
+func MoveDirectionFromString(s string) (MoveDirection, error) {
+	switch s {
+	case "away":
+		return MoveAway, nil
+	case "toward":
+		return MoveToward, nil
+	case "to":
+		return MoveTo, nil
+	default:
+		return 0, fmt.Errorf("unknown move direction %q", s)
+	}
+}
+
+func (d MoveDirection) MarshalText() ([]byte, error) {
+	return []byte(d.ToString()), nil
+}
+
+func (d *MoveDirection) UnmarshalText(text []byte) error {
+	direction, err := MoveDirectionFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*d = direction
+	return nil
+}

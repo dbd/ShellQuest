@@ -1,5 +1,7 @@
 package types
 
+import "fmt"
+
 // ItemKey identifies a base item template
 type ItemKey string
 
@@ -60,3 +62,60 @@ const (
 	ItemKeyArmorSplint         ItemKey = "item.armor.splint"
 	ItemKeyArmorPlate          ItemKey = "item.armor.plate"
 )
+
+// ItemKeyFromString returns the declared item key named s
+func ItemKeyFromString(s string) (ItemKey, error) {
+	switch value := ItemKey(s); value {
+	case ItemKeyWeaponUnarmedStrike,
+		ItemKeyWeaponClub,
+		ItemKeyWeaponDagger,
+		ItemKeyWeaponGreatclub,
+		ItemKeyWeaponHandaxe,
+		ItemKeyWeaponJavelin,
+		ItemKeyWeaponLightHammer,
+		ItemKeyWeaponMace,
+		ItemKeyWeaponQuarterstaff,
+		ItemKeyWeaponSickle,
+		ItemKeyWeaponSpear,
+		ItemKeyWeaponDart,
+		ItemKeyWeaponLightCrossbow,
+		ItemKeyWeaponShortbow,
+		ItemKeyWeaponSling,
+		ItemKeyWeaponBattleaxe,
+		ItemKeyWeaponFlail,
+		ItemKeyWeaponGlaive,
+		ItemKeyWeaponGreataxe,
+		ItemKeyWeaponGreatsword,
+		ItemKeyWeaponHalberd,
+		ItemKeyWeaponLance,
+		ItemKeyWeaponLongsword,
+		ItemKeyWeaponMaul,
+		ItemKeyWeaponMorningstar,
+		ItemKeyWeaponPike,
+		ItemKeyWeaponRapier,
+		ItemKeyWeaponScimitar,
+		ItemKeyWeaponShortsword,
+		ItemKeyWeaponTrident,
+		ItemKeyWeaponWarhammer,
+		ItemKeyWeaponWarPick,
+		ItemKeyWeaponWhip,
+		ItemKeyWeaponBlowgun,
+		ItemKeyWeaponHandCrossbow,
+		ItemKeyWeaponHeavyCrossbow,
+		ItemKeyArmorPadded,
+		ItemKeyArmorLeather,
+		ItemKeyArmorStuddedLeather,
+		ItemKeyArmorHide,
+		ItemKeyArmorChainShirt,
+		ItemKeyArmorScaleMail,
+		ItemKeyArmorBreastplate,
+		ItemKeyArmorHalfPlateArmor,
+		ItemKeyArmorRingMail,
+		ItemKeyArmorChainMail,
+		ItemKeyArmorSplint,
+		ItemKeyArmorPlate:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown item key %q", s)
+	}
+}

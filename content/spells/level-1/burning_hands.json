@@ -1,0 +1,69 @@
+{
+  "Level": 1,
+  "Key": "spell.burning_hands",
+  "Name": "Burning Hands",
+  "Description": "15 foot cone dealing 3d6 fire damage",
+  "Cost": "action",
+  "DamageDice": ["d6", "d6", "d6"],
+  "BaseDamage": 0,
+  "DamageType": "tag.damage.fire",
+  "Effect": "",
+  "Move": null,
+  "Concentration": false,
+  "CanRitualCast": false,
+  "Duration": "instantaneous",
+  "SavingThrow": {
+    "Stat": "dexterity",
+    "Difficulty": 0,
+    "HalfDamage": true,
+    "HalfMove": false,
+    "Against": ""
+  },
+  "AttackRoll": false,
+  "DirectDamage": true,
+  "Healing": false,
+  "CastTime": "instantaneous",
+  "RitualCastTime": "none",
+  "School": "spell.school.evocation",
+  "Tags": ["tag.damage.fire"],
+  "Scaling": {
+    "ByCasterLevel": false,
+    "BySpellLevel": true,
+    "DicePerSpellLevel": {
+      "0": [],
+      "1": [],
+      "2": ["d6"],
+      "3": ["d6", "d6"],
+      "4": ["d6", "d6", "d6"],
+      "5": ["d6", "d6", "d6", "d6"],
+      "6": ["d6", "d6", "d6", "d6", "d6"],
+      "7": ["d6", "d6", "d6", "d6", "d6", "d6"],
+      "8": ["d6", "d6", "d6", "d6", "d6", "d6", "d6"],
+      "9": ["d6", "d6", "d6", "d6", "d6", "d6", "d6", "d6"]
+    },
+    "DicePerCasterLevel": {},
+    "TargetPerLevel": {},
+    "DurationPerLevel": {},
+    "BaseDmgPerLevel": {}
+  },
+  "TargetingSpec": {
+    "Mode": "area",
+    "RangeNormal": 1,
+    "RangeLong": 1,
+    "RequiresLOS": false,
+    "LOEExempt": false,
+    "Filter": ["hostile", "friendly", "neutral", "self"],
+    "AllowDead": false,
+    "UniqueTargets": false,
+    "AreaSpec": {
+      "Shape": "cone",
+      "CasterOrigin": false,
+      "Radius": 0,
+      "Length": 3,
+      "Width": 0,
+      "Height": 0
+    }
+  },
+  "ExcludeCaster": true,
+  "ReactionTrigger": ""
+}

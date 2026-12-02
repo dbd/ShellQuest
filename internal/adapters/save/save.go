@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
@@ -126,87 +125,12 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 	return s, sf.Game, nil
 }
 
-// effectEntry is a types.Effect as saved: its tags are written as their keys.
-// The outer GrantedProficiency hides the embedded Tags field from encoding/json.
-type effectEntry struct {
-	types.Effect
-	GrantedProficiency []string `json:",omitempty"`
-}
-
-// itemTemplateEntry is a types.ItemTemplate as saved, with the weapon and armor
-// tags written as their keys.
-type itemTemplateEntry struct {
-	types.ItemTemplate
-	Weapon *weaponSpecEntry `json:",omitempty"`
-	Armor  *armorSpecEntry  `json:",omitempty"`
-}
-
-type weaponSpecEntry struct {
-	types.WeaponSpec
-	Tags []string `json:",omitempty"`
-}
-
-type armorSpecEntry struct {
-	types.ArmorSpec
-	Tags []string `json:",omitempty"`
-}
-
-func toItemTemplateEntry(t types.ItemTemplate) itemTemplateEntry {
-	e := itemTemplateEntry{ItemTemplate: t}
-	if t.Weapon != nil {
-		e.Weapon = &weaponSpecEntry{WeaponSpec: *t.Weapon, Tags: tagKeys(t.Weapon.Tags)}
-	}
-	if t.Armor != nil {
-		e.Armor = &armorSpecEntry{ArmorSpec: *t.Armor, Tags: tagKeys(t.Armor.Tags)}
-	}
-	return e
-}
-
-func (e itemTemplateEntry) template() (types.ItemTemplate, error) {
-	t := e.ItemTemplate
-	t.Weapon, t.Armor = nil, nil
-	if e.Weapon != nil {
-		tags, err := tagsFromKeys(e.Weapon.Tags)
-		if err != nil {
-			return types.ItemTemplate{}, fmt.Errorf("weapon: %w", err)
-		}
-		w := e.Weapon.WeaponSpec
-		w.Tags = tags
-		t.Weapon = &w
-	}
-	if e.Armor != nil {
-		tags, err := tagsFromKeys(e.Armor.Tags)
-		if err != nil {
-			return types.ItemTemplate{}, fmt.Errorf("armor: %w", err)
-		}
-		a := e.Armor.ArmorSpec
-		a.Tags = tags
-		t.Armor = &a
-	}
-	return t, nil
-}
-
 // actorToEntry serializes an actor to a SaveFile entry from ToParams().Get().
-// Values that encoding/json can't write, such as types.Tags, are converted here.
 func actorToEntry(a *state.Actor) savedata.ActorEntry {
 	p := a.ToParams()
 	params := make(map[string]any, len(p))
 	for k, param := range p {
 		params[k] = param.Get()
-	}
-	if effs, ok := params["effects"].([]types.Effect); ok {
-		entries := make([]effectEntry, len(effs))
-		for i, e := range effs {
-			entries[i] = effectEntry{Effect: e, GrantedProficiency: tagKeys(e.GrantedProficiency)}
-		}
-		params["effects"] = entries
-	}
-	if inv, ok := params["inventory"].([]types.ItemSpec); ok {
-		for _, is := range inv {
-			if t, ok := is.Params["spec"].(types.ItemTemplate); ok {
-				is.Params["spec"] = toItemTemplateEntry(t)
-			}
-		}
 	}
 	id, _ := params["id"].(uint64)
 	return savedata.ActorEntry{ID: id, Params: params}
@@ -226,24 +150,15 @@ func entryToParams(entry savedata.ActorEntry) (map[string]any, error) {
 	remarshalStruct(result, "spell_slot_state", new(types.SpellSlotState))
 	remarshalStruct(result, "action_economy", new(types.TurnBudget))
 
-	// effects: []any{effectEntry} → []types.Effect
+	// effects: []any{map} → []types.Effect
 	if v, ok := result["effects"]; ok {
 		data, err := json.Marshal(v)
 		if err != nil {
 			return nil, fmt.Errorf("effects: %w", err)
 		}
-		var entries []effectEntry
-		if err := json.Unmarshal(data, &entries); err != nil {
+		var effs []types.Effect
+		if err := json.Unmarshal(data, &effs); err != nil {
 			return nil, fmt.Errorf("effects: %w", err)
-		}
-		effs := make([]types.Effect, len(entries))
-		for i, e := range entries {
-			tags, err := tagsFromKeys(e.GrantedProficiency)
-			if err != nil {
-				return nil, fmt.Errorf("effect %s: %w", e.Type, err)
-			}
-			effs[i] = e.Effect
-			effs[i].GrantedProficiency = tags
 		}
 		result["effects"] = effs
 	}
@@ -399,37 +314,11 @@ func decodeItemTemplate(raw any) (types.ItemTemplate, error) {
 	if err != nil {
 		return types.ItemTemplate{}, err
 	}
-	var e itemTemplateEntry
-	if err := json.Unmarshal(data, &e); err != nil {
+	var tmpl types.ItemTemplate
+	if err := json.Unmarshal(data, &tmpl); err != nil {
 		return types.ItemTemplate{}, err
 	}
-	return e.template()
-}
-
-// tagKeys returns the keys of tags, sorted so a save is stable.
-func tagKeys(tags types.Tags) []string {
-	keys := make([]string, 0, len(tags))
-	for t := range tags {
-		keys = append(keys, t.String())
-	}
-	slices.Sort(keys)
-	return keys
-}
-
-// tagsFromKeys rebuilds tags from their keys. An unknown key is an error.
-func tagsFromKeys(keys []string) (types.Tags, error) {
-	if len(keys) == 0 {
-		return nil, nil
-	}
-	tags := make(types.Tags, len(keys))
-	for _, k := range keys {
-		t := types.TagFromString(k)
-		if t == nil {
-			return nil, fmt.Errorf("unknown tag %q", k)
-		}
-		tags.Add(t)
-	}
-	return tags, nil
+	return tmpl, nil
 }
 
 // remarshalStruct re-marshals a JSON-decoded map[string]any value to the concrete

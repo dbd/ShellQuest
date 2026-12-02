@@ -10,15 +10,16 @@ corrections without rebuilding. Adding spells, backgrounds, classes, species, it
 or new mechanics is outside this phase.
 
 - Keep separate item, species, background, spell, and class catalogs, with one active
-  registry set per process. Use strict JSON and require the selected disk directory.
+  registry set per process. Reject unknown JSON fields and require the selected disk directory.
 - Migrate class level grants and spellcasting progression, not engine rules. Resource
   capacities, pool state and recovery, XP thresholds, spell-slot tables, features,
   hooks, and resolver behavior stay in Go. The reaction-feature refactor in Step 0
   changes how existing reaction spells are selected, not their mechanics. This
   supersedes the original Phase 6 rebuild-free resource-table and broad balance-value
   criteria in `v3-foundations.md`.
-- All shipped definitions must comply with D&D SRD 5.2.1. Validation checks whether a
-  definition is supported by the engine, not whether it is faithful to the SRD. Review
+- All shipped definitions must comply with D&D SRD 5.2.1. The loader checks typing
+  and that keys and references exist; it does not judge values, gameplay behavior,
+  or SRD fidelity. Review
   migrated definitions against the SRD. Data-only corrections are allowed: record
   each intentional difference from the Go definitions for parity review. Track existing
   mechanics discrepancies separately. Do not add class ownership, multiclass
@@ -77,17 +78,39 @@ triggers, class/slot selection, and rejection of stale or invalid choices before
 spending. A legacy save with several per-spell instances loads and resaves as one
 generic feature, preserving the retained ID.
 
-## Step 1: `internal/adapters/content/`, `content/`: decode and validate five catalogs
+## Step 1: `internal/adapters/content/`, `content/`: decode and validate five catalogs ✅ Done
 
-Ship `items.json`, `species.json`, `backgrounds.json`, and `classes.json` in the
-repo-root `content/` directory, each containing an array of entries with a stable
-`key`. The item catalog includes weapons, armor, and plain item templates. Use
-explicit snake_case JSON DTOs and convert to the existing typed specs. Use stable strings for
-mechanics keys, enums and tags, tag arrays for sets, and structured dice (`count`,
-`sides`) rather than serializing Go implementation fields. Entry keys must be recognized
-keys declared in `types`; reject unknown keys, including unknown spell keys. A declared
-key alone does not prove a mechanic is implemented. Mechanics keys must refer to
-supported Go behavior. Do not broaden key handling to enable new content in this phase.
+Implemented and verified with `make boundaries`, `make test`, `make lint`, `make fmt`,
+`make build`, and `make builde`. The commands still start from the compiled definitions.
+
+Ship catalogs in the repo-root `content/` directory. Split items by key prefix into
+array files such as `items/armor.json` and `items/weapon.json`. Similarly group species
+in array files such as `species/elf.json` and `species/human.json`, keeping related
+lineages together. Keep `backgrounds.json` as one array. Store each class as a single
+object in its own file, such as `classes/wizard.json`. Require the `items/`, `species/`,
+and `classes/` directories and read their direct `.json` children in name order.
+Entry identity is its `Key`, not the filename. Reject duplicate keys across files and
+name both sources. The item catalog includes weapons, armor, and plain item templates.
+
+Decode straight into the specs and `types.ItemTemplate`: no DTOs, no entry structs,
+and no JSON struct tags. JSON keys are the Go field names, so a field added to a spec
+is its own content key. Write every field explicitly in shipped content, including
+zero values and `null` pointers. Decode with `encoding/json.Decoder` and
+`DisallowUnknownFields`.
+
+Types that are not plain JSON values serialize themselves, beside their definitions:
+int enums and `dice.Die` have `ToString`/`XFromString` switches with `MarshalText`
+/`UnmarshalText` over them; `types.Tags` and `targeting.Filter` marshal as string
+arrays. Dice are arrays of die names (`["d8", "d8"]`). Spell targeting, area, and move
+distances are in tiles, as the specs hold them. `types.Scaling` uses maps keyed by
+level so content can name the level. Entry keys and key references must be declared
+in `types`; the `XKeyFromString` switches check this, called by the loader, not by
+unmarshalling, so synthetic fixtures and saves are not forced through them. A declared
+key alone does not prove a mechanic is implemented.
+
+These marshal methods change the save format for item templates and effects, which
+now write the same names as content. Version-1 saves written before this step that
+hold items do not load.
 
 Keep the existing cantrip/leveled split and store one spell object per JSON file:
 `content/spells/cantrip/fire_bolt.json`, `content/spells/level-1/shield.json`, and
@@ -106,37 +129,39 @@ for validating grants. Read and decode every required file into a local registry
 only return a set after all entries and cross-references pass. Never install anything
 from the loader. Validate without calling constructors that allocate instance IDs.
 
-- Reject invalid JSON, duplicate object members at any depth, trailing JSON values,
-  unknown fields, missing required fields, blank or duplicate entry keys, and invalid
-  enum, dice, level, range, and other numeric values. Distinguish omitted required
-  values from valid zero values such as cantrip level. Include the file, entry key
-  (or array index if undecodable), and field path in errors where applicable.
-- Validate feature, resource, spell, effect, and tag references against the registries
-  or implemented Go keys. Validate spell targeting, reaction triggers, and attack,
-  save, damage, and effect combinations against what `resolve/spell.go` and
-  `feature/spell_reaction.go` handle. Do not accept known but unimplemented mechanics.
+- Reject invalid JSON, trailing JSON values, unknown fields, duplicate entry keys, and
+  unknown enum, die, tag, key, and reference values. Name the file, entry key, and
+  field in errors where applicable. Duplicate JSON object members are left to the
+  Go 1.27 JSON decoder.
+- The adapter checks typing and existence only: keys are declared, feature grants are
+  registered, eligible spells are in the loaded spell catalog at the listed level,
+  and a spell's level matches its directory. Do not check value ranges, gameplay
+  combinations, or what is playable.
 - Trim Wizard's eligible-spell lists once when authoring the shipped JSON, preserving
   order and levels. The loader must reject dangling spell references, never silently
   trim them. Omit unimplemented entries instead of making them castable placeholders.
   Leave supported class grants and spell progression intact except for documented
   data-only SRD corrections.
-- Require Unarmed Strike to be a weapon in the shipped catalog and in any catalog
-  accepted by the playable binaries. Validate those binaries' demo requirements
-  (Wizard and its known/prepared spell keys, plus any other catalog entries their
-  startup actors actually consume) before building the demo. The demo Goblin's
+- The loader does not know what is playable. Requiring Unarmed Strike and the demo's
+  entries (Wizard and its known/prepared spell keys, plus any other catalog entries
+  the startup actors consume) belongs to startup wiring in Step 3. The demo Goblin's
   existing unregistered species label is not a content reference to resolve in this
   migration; don't invent a Goblin species entry or add traits to the demo.
 
 Tests pass: add loader tests for the shipped set and malformed or incomplete fixture
 sets while the current startup path remains unchanged.
 
+Implementation includes the minimal Step 2 prerequisites needed to return the loaded
+set: `registry.NewEmpty()`, an item subregistry, and a `RegisterTemplate` that builds
+weapons, armor, and plain items. Immutable publication and the active accessor remain
+in Step 2. See [Content catalogs](../content-catalogs.md) for the disk format and the
+differences from the compiled definitions.
+
 ## Step 2: `internal/domain/registry/`, `internal/domain/items/registry.go`: build immutable registry sets
 
-Add a constructor for an empty `registry.Registry` with typed class, spell, species,
-background, and item registries. Retain typed lookups and use one `RegisterTemplate`
-path for plain items, weapons, and armor: validate the kind/spec, select the existing
-constructor, clone the template for each instance, and apply saved params over it.
-Preserve the current precedence of a saved instance template over its catalog default.
+Build on the empty registry constructor and typed item-template registration introduced
+as Step 1 prerequisites. Preserve the current precedence of a saved instance template
+over its catalog default and fresh template copies for each constructed item.
 
 Add `registry.Install(reg *Registry) error` and `registry.Active() *Registry`. Install
 once, after successful validation, and replace direct production reads of the exported
@@ -239,7 +264,7 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 | Step | File | Change |
 |---|---|---|
 | 0 | `internal/domain/{feature,hooks,controller,resolve,intent,state}/`, `internal/client/`, reaction UI call sites | One generic spell-reaction feature, contextual choices, selected spell in intents, legacy restore normalization |
-| 1 | `content/*.json`, `content/spells/`, `internal/adapters/content/`, `internal/domain/feature/registry.go` | Ship, decode, and validate five catalogs against implemented mechanics |
+| 1 | `content/`, `internal/adapters/content/`, `internal/domain/feature/registry.go`, `internal/domain/registry/registry.go`, `internal/domain/items/registry.go` | Ship and validate split catalogs; supply empty-set and typed-item prerequisites |
 | 2 | `internal/domain/registry/`, `internal/domain/items/registry.go` | Publish one frozen set and build typed item instances |
 | 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go` | Load from disk and use the installed definitions for startup and actor construction |
 | 4 | `internal/adapters/save/save.go` | Preflight required saved references without changing version 1 or save timing |
@@ -250,10 +275,9 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 - Run `make test`, `make boundaries`, and `make build`; build both commands explicitly
   if not covered by the build target. Run both from the repo root and from another
   working directory with an absolute `--content-dir`.
-- Test invalid syntax, duplicate JSON members and entry keys, missing files and
-  required keys, unknown references, and unsupported spell combinations. Verify a
-  failed load installs nothing and consumes no instance IDs. Test duplicate spell
-  keys across files and spells filed under the wrong level.
+- Test invalid syntax, unknown fields, duplicate entry keys, missing files, and
+  unknown enum, tag, key, and reference values. Verify a failed load returns no
+  registry set. Test spells filed under the wrong level.
 - Verify reformatting, entry reordering, renaming a spell file within its level directory,
   and supported description/value corrections preserve save compatibility. With valid
   catalog fixtures, verify adding back an existing supported entry and deleting an

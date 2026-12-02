@@ -1,0 +1,326 @@
+[
+  {
+    "Key": "item.weapon.battleaxe", "Category": "tag.item.category.weapon", "BaseName": "Battleaxe", "Weight": 4, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.topple", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.blowgun", "Category": "tag.item.category.weapon", "BaseName": "Blowgun", "Weight": 1, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": [], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 1, "RangeNormal": 25, "RangeLong": 100,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.club", "Category": "tag.item.category.weapon", "BaseName": "Club", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.light", "tag.weapon.mastery.slow"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.dagger", "Category": "tag.item.category.weapon", "BaseName": "Dagger", "Weight": 1, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.finesse", "tag.weapon.light", "tag.weapon.mastery.nick"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.dart", "Category": "tag.item.category.weapon", "BaseName": "Dart", "Weight": 0, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.finesse", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.flail", "Category": "tag.item.category.weapon", "BaseName": "Flail", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.sap"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.glaive", "Category": "tag.item.category.weapon", "BaseName": "Glaive", "Weight": 6, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d10"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.graze", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.greataxe", "Category": "tag.item.category.weapon", "BaseName": "Greataxe", "Weight": 7, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d12"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.cleave", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.greatclub", "Category": "tag.item.category.weapon", "BaseName": "Greatclub", "Weight": 10, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.push", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.greatsword", "Category": "tag.item.category.weapon", "BaseName": "Greatsword", "Weight": 6, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6", "d6"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.graze", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.halberd", "Category": "tag.item.category.weapon", "BaseName": "Halberd", "Weight": 6, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d10"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.cleave", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.handcrossbow", "Category": "tag.item.category.weapon", "BaseName": "Hand Crossbow", "Weight": 3, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 30, "RangeLong": 120,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.light", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.handaxe", "Category": "tag.item.category.weapon", "BaseName": "Handaxe", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.light", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.heavycrossbow", "Category": "tag.item.category.weapon", "BaseName": "Heavy Crossbow", "Weight": 18, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d10"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 100, "RangeLong": 400,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.push", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.javelin", "Category": "tag.item.category.weapon", "BaseName": "Javelin", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 30, "RangeLong": 120,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.slow"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.lance", "Category": "tag.item.category.weapon", "BaseName": "Lance", "Weight": 6, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d10"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.topple", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.lightcrossbow", "Category": "tag.item.category.weapon", "BaseName": "Light Crossbow", "Weight": 5, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 80, "RangeLong": 320,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.slow", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.lighthammer", "Category": "tag.item.category.weapon", "BaseName": "Light Hammer", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.light", "tag.weapon.mastery.nick"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.longsword", "Category": "tag.item.category.weapon", "BaseName": "Longsword", "Weight": 3, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.sap", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.mace", "Category": "tag.item.category.weapon", "BaseName": "Mace", "Weight": 4, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.sap"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.maul", "Category": "tag.item.category.weapon", "BaseName": "Maul", "Weight": 10, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6", "d6"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.topple", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.morningstar", "Category": "tag.item.category.weapon", "BaseName": "Morningstar", "Weight": 4, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.sap"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.pike", "Category": "tag.item.category.weapon", "BaseName": "Pike", "Weight": 18, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d10"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.heavy", "tag.weapon.mastery.push", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.quarterstaff", "Category": "tag.item.category.weapon", "BaseName": "Quarterstaff", "Weight": 4, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.topple", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.rapier", "Category": "tag.item.category.weapon", "BaseName": "Rapier", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.finesse", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.scimitar", "Category": "tag.item.category.weapon", "BaseName": "Scimitar", "Weight": 3, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.finesse", "tag.weapon.light", "tag.weapon.mastery.nick"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.shortbow", "Category": "tag.item.category.weapon", "BaseName": "Shortbow", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 80, "RangeLong": 320,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.vex", "tag.weapon.two_handed"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.shortsword", "Category": "tag.item.category.weapon", "BaseName": "Shortsword", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.finesse", "tag.weapon.light", "tag.weapon.mastery.vex"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.sickle", "Category": "tag.item.category.weapon", "BaseName": "Sickle", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.light", "tag.weapon.mastery.nick"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.sling", "Category": "tag.item.category.weapon", "BaseName": "Sling", "Weight": 0, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 30, "RangeLong": 120,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.ranged", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.slow"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.spear", "Category": "tag.item.category.weapon", "BaseName": "Spear", "Weight": 3, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d6"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.simple", "tag.weapon.mastery.sap", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.trident", "Category": "tag.item.category.weapon", "BaseName": "Trident", "Weight": 4, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 20, "RangeLong": 60,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.attack.thrown", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.topple", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.unarmed_strike", "Category": "tag.item.category.weapon", "BaseName": "Unarmed Strike", "Weight": 0, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": [], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 1, "RangeNormal": 5, "RangeLong": 0,
+      "Category": "tag.weapon.category.simple",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.simple"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.warpick", "Category": "tag.item.category.weapon", "BaseName": "War Pick", "Weight": 2, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.piercing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.sap", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.warhammer", "Category": "tag.item.category.weapon", "BaseName": "Warhammer", "Weight": 5, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d8"], "DamageType": "tag.damage.bludgeoning", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.mastery.push", "tag.weapon.versatile"]
+    },
+    "Armor": null
+  },
+  {
+    "Key": "item.weapon.whip", "Category": "tag.item.category.weapon", "BaseName": "Whip", "Weight": 3, "Rarity": "common",
+    "Weapon": {
+      "DamageDice": ["d4"], "DamageType": "tag.damage.slashing", "ToHit": 0, "BaseDamage": 0, "RangeNormal": 0, "RangeLong": 0,
+      "Category": "tag.weapon.category.martial",
+      "Tags": ["tag.attack.melee", "tag.item.category.weapon", "tag.weapon.category.martial", "tag.weapon.finesse", "tag.weapon.mastery.slow"]
+    },
+    "Armor": null
+  }
+]

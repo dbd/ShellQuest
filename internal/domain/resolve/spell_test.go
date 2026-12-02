@@ -52,7 +52,7 @@ func init() {
 		DamageType: types.DamageFire,
 		Scaling: types.Scaling{
 			ByCasterLevel:      true,
-			DicePerCasterLevel: [21]dice.Dice{5: {dice.D6}},
+			DicePerCasterLevel: map[int]dice.Dice{5: {dice.D6}},
 		},
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
@@ -62,7 +62,7 @@ func init() {
 		DamageType: types.DamageFire,
 		Scaling: types.Scaling{
 			BySpellLevel:      true,
-			DicePerSpellLevel: [10]dice.Dice{2: {dice.D6}},
+			DicePerSpellLevel: map[int]dice.Dice{2: {dice.D6}},
 		},
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{

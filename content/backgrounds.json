@@ -1,0 +1,39 @@
+[
+  {
+    "Key": "background.acolyte",
+    "Name": "Acolyte",
+    "EligibleStats": ["intelligence", "wisdom", "charisma"],
+    "GrantFeatures": [],
+    "Proficiencies": ["tag.skill.insight", "tag.skill.religion", "tag.tool.calligrapher_supplies"],
+    "EligibleProficiencies": []
+  },
+  {
+    "Key": "background.criminal",
+    "Name": "Criminal",
+    "EligibleStats": ["dexterity", "constitution", "intelligence"],
+    "GrantFeatures": [],
+    "Proficiencies": ["tag.skill.sleight_of_hand", "tag.skill.stealth", "tag.tool.thieves_tools"],
+    "EligibleProficiencies": []
+  },
+  {
+    "Key": "background.sage",
+    "Name": "Sage",
+    "EligibleStats": ["constitution", "intelligence", "wisdom"],
+    "GrantFeatures": [],
+    "Proficiencies": ["tag.skill.arcana", "tag.skill.history", "tag.tool.calligrapher_supplies"],
+    "EligibleProficiencies": []
+  },
+  {
+    "Key": "background.soldier",
+    "Name": "Soldier",
+    "EligibleStats": ["strength", "dexterity", "constitution"],
+    "GrantFeatures": [],
+    "Proficiencies": ["tag.skill.athletics", "tag.skill.intimidation"],
+    "EligibleProficiencies": [
+      "tag.tool.dice_set",
+      "tag.tool.dragonchess_set",
+      "tag.tool.playing_card_set",
+      "tag.tool.three_dragon_ante_set"
+    ]
+  }
+]

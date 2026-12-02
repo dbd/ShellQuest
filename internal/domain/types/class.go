@@ -1,5 +1,7 @@
 package types
 
+import "fmt"
+
 // ClassKey identifies a character class for progression purposes
 type ClassKey string
 
@@ -77,4 +79,16 @@ type ClassProgress struct {
 	KnownSpells    []SpellKey
 	PreparedSpells []SpellKey
 	Resources      map[ResourceKey]*Resource
+}
+
+// ResourceKeyFromString returns the declared resource key named s
+func ResourceKeyFromString(s string) (ResourceKey, error) {
+	switch value := ResourceKey(s); value {
+	case ResourceSecondWind,
+		ResourceRage,
+		ResourceActionSurge:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown resource key %q", s)
+	}
 }

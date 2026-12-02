@@ -1,0 +1,63 @@
+{
+  "Level": 1,
+  "Key": "spell.magic_missile",
+  "Name": "Magic Missile",
+  "Description": "Strike a target of your choice with 1d4 dart. 3 darts at level 1.",
+  "Cost": "action",
+  "DamageDice": ["d4"],
+  "BaseDamage": 1,
+  "DamageType": "tag.damage.force",
+  "Effect": "",
+  "Move": null,
+  "Concentration": false,
+  "CanRitualCast": false,
+  "Duration": "instantaneous",
+  "SavingThrow": null,
+  "AttackRoll": false,
+  "DirectDamage": true,
+  "Healing": false,
+  "CastTime": "instantaneous",
+  "RitualCastTime": "none",
+  "School": "spell.school.evocation",
+  "Tags": ["tag.attack.ranged", "tag.damage.force"],
+  "Scaling": {
+    "ByCasterLevel": false,
+    "BySpellLevel": true,
+    "DicePerSpellLevel": {},
+    "DicePerCasterLevel": {},
+    "TargetPerLevel": {
+      "0": 0,
+      "1": 3,
+      "2": 4,
+      "3": 5,
+      "4": 6,
+      "5": 7,
+      "6": 8,
+      "7": 9,
+      "8": 10,
+      "9": 11
+    },
+    "DurationPerLevel": {},
+    "BaseDmgPerLevel": {}
+  },
+  "TargetingSpec": {
+    "Mode": "multi_actor",
+    "RangeNormal": 24,
+    "RangeLong": 24,
+    "RequiresLOS": true,
+    "LOEExempt": false,
+    "Filter": ["hostile"],
+    "AllowDead": false,
+    "UniqueTargets": false,
+    "AreaSpec": {
+      "Shape": "none",
+      "CasterOrigin": false,
+      "Radius": 0,
+      "Length": 0,
+      "Width": 0,
+      "Height": 0
+    }
+  },
+  "ExcludeCaster": false,
+  "ReactionTrigger": ""
+}

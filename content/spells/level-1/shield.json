@@ -1,0 +1,52 @@
+{
+  "Level": 1,
+  "Key": "spell.shield",
+  "Name": "Shield",
+  "Description": "When you are hit by an attack, gain +5 AC until the start of your next turn, including against the triggering attack.",
+  "Cost": "reaction",
+  "DamageDice": [],
+  "BaseDamage": 0,
+  "DamageType": "",
+  "Effect": "Shielded",
+  "Move": null,
+  "Concentration": false,
+  "CanRitualCast": false,
+  "Duration": "indefinite",
+  "SavingThrow": null,
+  "AttackRoll": false,
+  "DirectDamage": false,
+  "Healing": false,
+  "CastTime": "instantaneous",
+  "RitualCastTime": "none",
+  "School": "spell.school.abjuration",
+  "Tags": [],
+  "Scaling": {
+    "ByCasterLevel": false,
+    "BySpellLevel": false,
+    "DicePerSpellLevel": {},
+    "DicePerCasterLevel": {},
+    "TargetPerLevel": {},
+    "DurationPerLevel": {},
+    "BaseDmgPerLevel": {}
+  },
+  "TargetingSpec": {
+    "Mode": "self",
+    "RangeNormal": 0,
+    "RangeLong": 0,
+    "RequiresLOS": false,
+    "LOEExempt": true,
+    "Filter": ["self"],
+    "AllowDead": false,
+    "UniqueTargets": false,
+    "AreaSpec": {
+      "Shape": "none",
+      "CasterOrigin": false,
+      "Radius": 0,
+      "Length": 0,
+      "Width": 0,
+      "Height": 0
+    }
+  },
+  "ExcludeCaster": false,
+  "ReactionTrigger": "hit_by_attack"
+}
