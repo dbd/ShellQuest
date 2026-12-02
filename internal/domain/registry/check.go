@@ -35,13 +35,13 @@ func checkItem(tmpl types.ItemTemplate) []error {
 			errs = append(errs, field("Armor.Category", err))
 		}
 	}
-	return append(errs, checkItemKind(tmpl)...)
+	return append(errs, CheckItemKind(tmpl)...)
 }
 
-// checkItemKind confirms the item category agrees with the spec the template
+// CheckItemKind confirms the item category agrees with the spec the template
 // carries: a weapon has a weapon spec, an armor has an armor spec, and nothing
-// else has either.
-func checkItemKind(tmpl types.ItemTemplate) []error {
+// else has either. Saved item templates are checked with it too.
+func CheckItemKind(tmpl types.ItemTemplate) []error {
 	var errs []error
 	if (tmpl.Category == types.ItemWeapon) != (tmpl.Weapon != nil) {
 		errs = append(errs, field("Weapon", fmt.Errorf("must be set only when Category is %q", types.ItemWeapon)))

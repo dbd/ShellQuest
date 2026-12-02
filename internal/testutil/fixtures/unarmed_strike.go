@@ -7,6 +7,7 @@ import (
 func TemplateUnarmedStrike() *types.ItemTemplate {
 	return &types.ItemTemplate{
 		Key:      types.ItemKeyWeaponUnarmedStrike,
+		Category: types.ItemWeapon,
 		BaseName: "Unarmed Strike",
 		Weapon: &types.WeaponSpec{
 			BaseDamage:  1,

@@ -5,6 +5,7 @@ import "github.com/dbd/ShellQuest/internal/domain/types"
 func TemplateLeather() *types.ItemTemplate {
 	return &types.ItemTemplate{
 		Key:      types.ItemKeyArmorLeather,
+		Category: types.ItemArmor,
 		BaseName: "Leather Armor",
 		Weight:   10,
 		Armor: &types.ArmorSpec{

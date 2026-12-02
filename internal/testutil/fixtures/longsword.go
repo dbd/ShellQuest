@@ -8,6 +8,7 @@ import (
 func TemplateLongsword() *types.ItemTemplate {
 	return &types.ItemTemplate{
 		Key:      types.ItemKeyWeaponLongsword,
+		Category: types.ItemWeapon,
 		BaseName: "Longsword",
 		Weight:   3,
 		Weapon: &types.WeaponSpec{

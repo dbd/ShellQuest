@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/adapters/save"
@@ -483,7 +484,9 @@ func TestRestoreKeepsGrantedProficiencyTags(t *testing.T) {
 
 // reconstructEdited saves s, replaces old with replacement in the saved file
 // and returns Reconstruct's error.
-func reconstructEdited(t *testing.T, s *state.State, old, replacement string) error {
+// reconstructEdited saves s, replaces each old text with the replacement that
+// follows it in edits, and returns what Reconstruct makes of the result.
+func reconstructEdited(t *testing.T, s *state.State, edits ...string) error {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "save.json")
 	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
@@ -493,10 +496,13 @@ func reconstructEdited(t *testing.T, s *state.State, old, replacement string) er
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(data, []byte(old)) {
-		t.Fatalf("saved file does not contain %s", old)
+	for i := 0; i < len(edits); i += 2 {
+		old, replacement := edits[i], edits[i+1]
+		if !bytes.Contains(data, []byte(old)) {
+			t.Fatalf("saved file does not contain %s", old)
+		}
+		data = bytes.ReplaceAll(data, []byte(old), []byte(replacement))
 	}
-	data = bytes.ReplaceAll(data, []byte(old), []byte(replacement))
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -510,6 +516,70 @@ func reconstructEdited(t *testing.T, s *state.State, old, replacement string) er
 	}
 	_, _, err = save.Reconstruct(sf, fac)
 	return err
+}
+
+// newWizardWithDagger is a level 1 wizard who knows Fire Bolt and Shield and
+// carries a dagger.
+func newWizardWithDagger(t *testing.T) *state.State {
+	t.Helper()
+	s, _ := newSavedActor(t, map[string]any{
+		"hp":    10,
+		"maxHp": 10,
+		"classes": map[types.ClassKey]types.ClassProgress{
+			types.ClassWizard: {
+				Class:       types.ClassWizard,
+				Level:       1,
+				KnownSpells: []types.SpellKey{types.SpellFireBolt, types.SpellShield},
+			},
+		},
+		"inventory": []types.ItemSpec{{Key: types.ItemKeyWeaponDagger}},
+	})
+	return s
+}
+
+// TestReconstruct_ReportsEveryMissingReference: a save whose class, spell and
+// item are all absent from the loaded content names all three, and fails
+// before the ID counters are restored.
+func TestReconstruct_ReportsEveryMissingReference(t *testing.T) {
+	s := newWizardWithDagger(t)
+	before, _, _, _, _, _ := types.CurrentIDCounters()
+
+	err := reconstructEdited(t, s,
+		`"class.wizard"`, `"class.bard"`,
+		`"spell.shield"`, `"spell.wish"`,
+		`"item.weapon.dagger"`, `"item.weapon.whip"`,
+	)
+	if err == nil {
+		t.Fatal("Reconstruct with missing references: want error, got nil")
+	}
+	for _, want := range []string{
+		`class "class.bard"`, `spell "spell.wish"`, `item "item.weapon.whip"`, "--content-dir",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("expected error containing %q, got:\n%v", want, err)
+		}
+	}
+	if after, _, _, _, _, _ := types.CurrentIDCounters(); after != before {
+		t.Errorf("actor ID counter: want %d untouched, got %d", before, after)
+	}
+}
+
+// TestReconstruct_SavedTemplateOfAnotherKindIsError: a saved dagger whose
+// template says armor neither fits its own weapon spec nor the loaded dagger.
+func TestReconstruct_SavedTemplateOfAnotherKindIsError(t *testing.T) {
+	s := newWizardWithDagger(t)
+	err := reconstructEdited(t, s, `"tag.item.category.weapon"`, `"tag.item.category.armor"`)
+	if err == nil {
+		t.Fatal("Reconstruct with a mismatched template: want error, got nil")
+	}
+	for _, want := range []string{
+		`item "item.weapon.dagger": saved template: field Weapon`,
+		`item "item.weapon.dagger": saved as "tag.item.category.armor", loaded as "tag.item.category.weapon"`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("expected error containing %q, got:\n%v", want, err)
+		}
+	}
 }
 
 func TestReconstruct_UnknownTagIsError(t *testing.T) {

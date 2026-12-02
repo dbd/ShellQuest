@@ -255,7 +255,24 @@ Tests pass: both commands start from `content/`, and missing content fails even 
 `--load` is supplied. No package under `internal/domain/` defines an item, species,
 background, class or spell.
 
-## Step 4: `internal/adapters/save/save.go`: validate references before reconstruction
+## Step 4: `internal/adapters/save/save.go`: validate references before reconstruction ✅ Done
+
+Implemented and verified with `make boundaries`, `make test`, `make lint`, `make fmt`,
+`make build`, and `make builde`. `save.Reconstruct` calls `checkActors` first, which
+decodes every saved actor and runs `checkReferences` on it; the decoded params are then
+reused to build the actors. As built:
+
+- Effects are checked for the feature their type spawns and, when set, the spell key a
+  concentration effect names.
+- `items.Registry` gained `Has` and `Category` so the preflight can check item keys and
+  compare categories without building an item.
+- The fixture item templates now set `Category`; the Go definitions they were moved
+  from never did, and the saved-template check rejected them.
+- New tests cover several missing references reported together with the ID counters
+  untouched, and a saved template of another kind. The compatibility cases below
+  (additions, corrections, deleting unused entries, a newly added grant) have no test
+  of their own; the existing round-trip tests cover restore semantics. Loading a save
+  through `spsq` or `espsq` was not exercised.
 
 Keep `savedata.CurrentVersion` at 1; this is unreleased work and no format change in
 this phase bumps it. Do not add catalog fingerprints, key manifests, or archived
@@ -333,7 +350,7 @@ Tests pass: documentation only; examples are exercised using the loader and smok
 | 1 | `content/`, `internal/domain/registry/{load,check}.go`, `internal/domain/feature/registry.go`, `internal/domain/registry/registry.go`, `internal/domain/items/registry.go` | Ship and validate split catalogs; supply empty-set and typed-item prerequisites |
 | 2 | `internal/domain/registry/registry.go`, `internal/testutil/fixtures/`, `cmd/{spsq,espsq}/main.go`, `internal/domain/state/factory.go` | Assign the global set explicitly; tests get theirs from a fixture package |
 | 3 | `cmd/{spsq,espsq}/main.go`, `internal/domain/state/{factory,actor_factory}.go`, `internal/domain/specs/`, `internal/domain/items/{weapon,armor}/`, `internal/domain/registry/*_registry.go` | Load from disk; delete the Go definitions; keep static test fixtures in `testutil` |
-| 4 | `internal/adapters/save/save.go`, `internal/domain/registry/check.go` | Preflight required saved references without changing version 1 or save timing |
+| 4 | `internal/adapters/save/save.go`, `internal/domain/registry/check.go`, `internal/domain/items/registry.go`, `internal/testutil/fixtures/` | Preflight required saved references without changing version 1 or save timing |
 | 5 | `docs/content-catalogs.md`, `docs/README.md`, `docs/pkg-{save,registry,specs,items}.md`, `docs/PROGRESS.md`, `docs/plans/v3-foundations.md` | Document deployment and save compatibility; fix stale package docs |
 
 ## Verification
