@@ -8,10 +8,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 func newRaging() *Raging {
@@ -70,7 +69,7 @@ func TestRaging_Dispel(t *testing.T) {
 
 func heavyArmor(t *testing.T) items.Armor {
 	t.Helper()
-	a, err := items.NewArmor(*armor.TemplatePlate())
+	a, err := items.NewArmor(*fixtures.TemplatePlate())
 	if err != nil {
 		t.Fatalf("NewArmor: %v", err)
 	}
@@ -79,7 +78,7 @@ func heavyArmor(t *testing.T) items.Armor {
 
 func lightArmor(t *testing.T) items.Armor {
 	t.Helper()
-	a, err := items.NewArmor(*armor.TemplateLeather())
+	a, err := items.NewArmor(*fixtures.TemplateLeather())
 	if err != nil {
 		t.Fatalf("NewArmor: %v", err)
 	}
@@ -89,7 +88,7 @@ func lightArmor(t *testing.T) items.Armor {
 func TestRaging_OnEvent(t *testing.T) {
 	const owner, other = types.ActorID(1), types.ActorID(2)
 	heavy, light := heavyArmor(t), lightArmor(t)
-	dagger, err := items.NewWeapon(*weapon.TemplateDagger())
+	dagger, err := items.NewWeapon(*fixtures.TemplateDagger())
 	if err != nil {
 		t.Fatalf("NewWeapon: %v", err)
 	}

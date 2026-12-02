@@ -5,8 +5,6 @@ import (
 	"sort"
 
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell/cantrip"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
@@ -50,12 +48,4 @@ func (r *SpellRegistry) All() []spell.SpellSpec {
 	}
 	sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
 	return specs
-}
-
-func (r *SpellRegistry) RegisterAll() {
-	r.MustRegister(cantrip.FireBolt())
-	r.MustRegister(levelOne.MagicMissile())
-	r.MustRegister(levelOne.Thunderwave())
-	r.MustRegister(levelOne.BurningHands())
-	r.MustRegister(levelOne.Shield())
 }

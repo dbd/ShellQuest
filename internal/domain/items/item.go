@@ -76,7 +76,7 @@ func (i *Item) ToParams() types.Params {
 			Set:     idSet,
 		},
 		"name": {
-			Default: "",
+			Default: i.name,
 			Hint:    types.HintString,
 			Get:     func() any { return i.name },
 			Set:     func(v any) { i.name = v.(string) },

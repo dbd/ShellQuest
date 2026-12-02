@@ -21,17 +21,6 @@ func NewEmpty() *Registry {
 	}
 }
 
-func New() *Registry {
-	reg := NewEmpty()
-
-	reg.Classes.RegisterAll()
-	reg.Spells.RegisterAll()
-	reg.Species.RegisterAll()
-	reg.Backgrounds.RegisterAll()
-
-	return reg
-}
-
 // GlobalRegistry is the set the engine reads. It is nil until a command or a
 // test fixture assigns it.
 var GlobalRegistry *Registry

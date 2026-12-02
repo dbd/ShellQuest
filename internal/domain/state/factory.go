@@ -6,8 +6,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/feature/species"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
-	"github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/trace"
 	"github.com/dbd/ShellQuest/internal/utils"
@@ -45,15 +43,7 @@ func NewFactory(fr *feature.Registry, ir *items.Registry, sink trace.Sink) (*Fac
 		}
 	}
 	if ir == nil {
-		f.ItemRegistry = items.NewRegistry()
-		er := weapon.RegisterWeapons(f.ItemRegistry)
-		if er != nil {
-			err = utils.WrapError(err, er)
-		}
-		er = armor.RegisterArmors(f.ItemRegistry)
-		if er != nil {
-			err = utils.WrapError(err, er)
-		}
+		f.ItemRegistry = registry.GlobalRegistry.Items
 	}
 	if f.Registry == nil {
 		f.Registry = registry.GlobalRegistry

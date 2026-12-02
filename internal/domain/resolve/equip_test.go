@@ -6,16 +6,16 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	weaponpkg "github.com/dbd/ShellQuest/internal/domain/items/weapon"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 func newDagger(t *testing.T) items.Weapon {
 	t.Helper()
-	d, err := items.NewWeapon(*weaponpkg.TemplateDagger())
+	d, err := items.NewWeapon(*fixtures.TemplateDagger())
 	if err != nil {
 		t.Fatalf("failed to create dagger: %v", err)
 	}

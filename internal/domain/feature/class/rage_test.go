@@ -7,9 +7,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
-	"github.com/dbd/ShellQuest/internal/domain/items/armor"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 func newRage() *Rage {
@@ -73,7 +73,7 @@ func TestRage_CanActivate_HasUses(t *testing.T) {
 }
 
 func TestRage_CanActivate_Refusals(t *testing.T) {
-	plate, err := items.NewArmor(*armor.TemplatePlate())
+	plate, err := items.NewArmor(*fixtures.TemplatePlate())
 	if err != nil {
 		t.Fatalf("NewArmor: %v", err)
 	}

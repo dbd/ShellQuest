@@ -48,8 +48,3 @@ func (r *SpeciesRegistry) All() []species.SpeciesSpec {
 	sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
 	return specs
 }
-
-func (r *SpeciesRegistry) RegisterAll() {
-	r.MustRegister(species.Human())
-	r.MustRegister(species.ElfHigh())
-}

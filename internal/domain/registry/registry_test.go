@@ -11,7 +11,7 @@ import (
 
 func TestClassRegistry_RegisterAndGet(t *testing.T) {
 	reg := NewClassRegistry()
-	spec := specsclass.Barbarian()
+	spec := specsclass.ClassSpec{Key: types.ClassBarbarian, Name: "Barbarian"}
 	if err := reg.Register(spec); err != nil {
 		t.Fatalf("register: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestClassRegistry_Register_EmptyKey(t *testing.T) {
 
 func TestClassRegistry_Register_Duplicate(t *testing.T) {
 	reg := NewClassRegistry()
-	spec := specsclass.Barbarian()
+	spec := specsclass.ClassSpec{Key: types.ClassBarbarian, Name: "Barbarian"}
 	_ = reg.Register(spec)
 	if err := reg.Register(spec); err == nil {
 		t.Error("expected error for duplicate registration")
@@ -43,7 +43,7 @@ func TestClassRegistry_Register_Duplicate(t *testing.T) {
 
 func TestClassRegistry_MustRegister_Panics(t *testing.T) {
 	reg := NewClassRegistry()
-	spec := specsclass.Barbarian()
+	spec := specsclass.ClassSpec{Key: types.ClassBarbarian, Name: "Barbarian"}
 	reg.MustRegister(spec)
 	defer func() {
 		if r := recover(); r == nil {
@@ -58,27 +58,5 @@ func TestClassRegistry_Get_Missing(t *testing.T) {
 	_, ok := reg.Get(types.ClassBarbarian)
 	if ok {
 		t.Error("expected not-found for missing key")
-	}
-}
-
-func TestClassRegistry_RegisterAll(t *testing.T) {
-	reg := NewClassRegistry()
-	reg.RegisterAll()
-	_, ok := reg.Get(types.ClassBarbarian)
-	if !ok {
-		t.Error("expected Barbarian after RegisterAll")
-	}
-}
-
-// --- Registry.New ---
-
-func TestRegistry_New(t *testing.T) {
-	reg := New()
-	if reg == nil {
-		t.Fatal("expected non-nil Registry")
-	}
-	_, ok := reg.Classes.Get(types.ClassBarbarian)
-	if !ok {
-		t.Error("expected Barbarian registered in new Registry")
 	}
 }

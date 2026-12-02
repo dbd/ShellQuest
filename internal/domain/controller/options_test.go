@@ -7,12 +7,11 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell/levelOne"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
-	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
 
 // optionStub is a reaction with a configurable spec and CanReact.
@@ -155,7 +154,7 @@ func init() {
 	}{
 		{testHitSpell, types.TriggerHitByAttack}, {testDamageSpell, types.TriggerTookDamage},
 	} {
-		spec := levelOne.Shield()
+		spec := fixtures.Shield()
 		spec.Key, spec.Name, spec.ReactionTrigger = entry.key, string(entry.key), entry.trigger
 		registry.GlobalRegistry.Spells.MustRegister(spec)
 	}
