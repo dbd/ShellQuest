@@ -14,6 +14,10 @@ make build
 ./spsq
 ```
 
+The game reads its items, species, backgrounds, classes and spells from the `content/`
+directory. Run it from the repository root, or pass the directory with
+`--content-dir /path/to/content`. See [docs/content-catalogs.md](docs/content-catalogs.md).
+
 ## Development
 
 ```

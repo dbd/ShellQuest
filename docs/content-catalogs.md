@@ -1,8 +1,26 @@
 # Content catalogs
 
 `content/` holds the item, species, background, class and spell definitions as JSON.
-`registry.LoadDir` reads them into a registry set. The commands still use the compiled
-definitions until the Phase 6 Step 3 startup cutover.
+`registry.LoadDir` reads them into a registry set at startup. No Go file defines an
+entry, so adding or correcting one needs no rebuild.
+
+## Running with a content directory
+
+`spsq` and `espsq` take `--content-dir`, which defaults to `content` relative to the
+working directory. Nothing is embedded in the binaries: run them from the repository
+root, or copy `content/` beside the binary, or pass the directory's path.
+
+```
+spsq --content-dir /path/to/content
+```
+
+Content loads before anything else is built, including when `--load` is given. If the
+directory is missing or any file fails a check, the command prints every error and
+exits with status 1.
+
+An entry's `Key` must be one of the keys declared in `types`, and a feature it grants
+must be registered in Go. New content can use any declared key; a new key or a new
+mechanic still needs Go.
 
 ## Layout
 
@@ -71,19 +89,43 @@ that file can be read. An entry that fails a check is not registered, so a class
 listing a broken spell also reports that spell as missing. On any error it returns
 no registry set.
 
-## Differences from the compiled definitions
+`TestLoadDir_Shipped` loads the shipped directory and expects each key it lists to be
+registered. `make content_check` runs it verbosely and prints a `not covered` line for
+every loaded key missing from that list.
 
-`TestLoadDir_MatchesCompiled` and `TestLoadDir_ItemsMatchCompiled` compare the shipped
-files with the Go definitions they were ported from. The intended differences are:
+## Saves
 
-| Entry | Change |
+A save stores keys, not definitions, except for weapon and armor items, which store
+their whole template. Before `save.Reconstruct` restores or builds anything, it checks
+that the loaded content and the registered features supply everything the save refers
+to:
+
+- each actor's classes, and its known and prepared spells;
+- its species and background, unless empty or unknown (the demo Goblin's species is a
+  label and is skipped);
+- its inventory item keys and saved feature keys;
+- for each effect, the feature its type spawns and the spell a concentration effect
+  names.
+
+Every unresolved reference is reported in one error with the actor's ID. Loading the
+save needs a content directory that supplies those entries.
+
+What a content change does to an existing save:
+
+| Change | Effect on a saved actor |
 | --- | --- |
-| Wizard | Eligible spells trimmed to the five spells in the spell catalog |
-| Dagger | Weight 0 to 1 lb; Nick mastery tag added |
-| Battleaxe | Weight 0 to 4 lb; Thrown attack tag removed; Versatile tag added |
-| All items | `Category` is set; the compiled templates leave it empty |
+| Add an entry | None |
+| Remove an entry no saved actor uses | None |
+| Remove an entry a saved actor uses | The save does not load |
+| Correct a spell, class, species or background | Takes effect on load |
+| Add a feature grant at or below the actor's level | The feature is added on load and saved from then on |
+| Remove a feature grant | The saved feature stays |
+| Correct a weapon or armor | Items already saved keep their saved template; new items use the correction |
+| Change an item's `Category` | The save does not load: the saved template no longer matches the entry |
 
-The weapon corrections follow the SRD 5.2.1 weapon table.
+A saved template must also pass the loader's item-kind check. The save version is
+still 1. Saves written before the catalogs existed do not load if they hold items,
+because templates and effects now write names where they wrote numbers.
 
 ## Attribution
 

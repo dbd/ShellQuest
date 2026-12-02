@@ -313,7 +313,13 @@ incompatible item kinds fail before any reconstruction side effects. Multiple mi
 references are reported together. Existing item templates remain intact, and a newly
 added implemented feature grant appears on load and persists after resaving.
 
-## Step 5: `docs/`: document content and rollout
+## Step 5: `docs/`: document content and rollout ✅ Done
+
+Done as described below, with these additions: `docs/pkg-testutil.md` documents the
+fixture package, `docs/SIDEBAR.md` links the content page, and `docs/README.md` also
+had its package tree, dependency rules, content model and save rules corrected.
+`docs/PROGRESS.md` gained a v3 summary, and every row was checked against the code.
+The `OnTurnStart` row was removed because the hook is now dispatched.
 
 [Content catalogs](../content-catalogs.md) already covers the five catalogs, the spell
 directory layout, the field shapes and what the loader checks. Extend it with
