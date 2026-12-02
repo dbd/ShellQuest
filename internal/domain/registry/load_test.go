@@ -1,6 +1,7 @@
-package content
+package registry_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -38,7 +39,7 @@ func features(t *testing.T) *feature.Registry {
 // definitions they were ported from. The differences applied to the compiled
 // side below are the intended ones.
 func TestLoadDir_MatchesCompiled(t *testing.T) {
-	got, err := LoadDir(shipped, features(t))
+	got, err := registry.LoadDir(shipped, features(t))
 	if err != nil {
 		t.Fatalf("LoadDir: %v", err)
 	}
@@ -87,7 +88,7 @@ func TestLoadDir_MatchesCompiled(t *testing.T) {
 // TestLoadDir_ItemsMatchCompiled builds every shipped item from both the loaded
 // and the compiled registries and compares their templates.
 func TestLoadDir_ItemsMatchCompiled(t *testing.T) {
-	got, err := LoadDir(shipped, features(t))
+	got, err := registry.LoadDir(shipped, features(t))
 	if err != nil {
 		t.Fatalf("LoadDir: %v", err)
 	}
@@ -102,7 +103,11 @@ func TestLoadDir_ItemsMatchCompiled(t *testing.T) {
 	var shippedItems []types.ItemTemplate
 	for _, name := range []string{"armor.json", "weapon.json"} {
 		var tmpls []types.ItemTemplate
-		if err := decodeFile(filepath.Join(shipped, "items", name), &tmpls); err != nil {
+		data, err := os.ReadFile(filepath.Join(shipped, "items", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &tmpls); err != nil {
 			t.Fatal(err)
 		}
 		shippedItems = append(shippedItems, tmpls...)
@@ -159,6 +164,8 @@ func TestLoadDir_Rejects(t *testing.T) {
 		{"unknown effect", replace(shield, `"Effect": "Shielded"`, `"Effect": "Nope"`), `field Effect: unknown effect type "Nope"`},
 		{"unknown feature", replace("species/human.json", "feature.human.resourceful", "feature.nope"), `unknown feature "feature.nope"`},
 		{"unknown item category", replace("items/armor.json", "tag.armor.category.medium", "tag.armor.category.nope"), "tag.armor.category.nope"},
+		{"armor filed as a weapon", replace("items/armor.json", "tag.item.category.armor", "tag.item.category.weapon"), `field Armor: must be set only when Category is "tag.item.category.armor"`},
+		{"weapon without a weapon spec", replace("items/armor.json", "tag.item.category.armor", "tag.item.category.weapon"), `field Weapon: must be set only when Category is "tag.item.category.weapon"`},
 		{"eligible spell not loaded", replace(wizard, `"spell.shield"`, `"spell.wish"`), `spell "spell.wish" is not in the spell catalog`},
 		{"eligible spell at wrong level", replace(wizard, `"0": ["spell.fire_bolt"]`, `"0": ["spell.shield"]`), `spell "spell.shield" is level 1, listed under 0`},
 		{"spell in wrong directory", replace(shield, `"Level": 1`, `"Level": 2`), "does not match directory level-1"},
@@ -182,7 +189,7 @@ func TestLoadDir_Rejects(t *testing.T) {
 			}
 			d.change(t, dir)
 
-			r, err := LoadDir(dir, features(t))
+			r, err := registry.LoadDir(dir, features(t))
 			if err == nil || !strings.Contains(err.Error(), d.want) {
 				t.Errorf("expected error containing %q, got %v", d.want, err)
 			}
@@ -190,6 +197,28 @@ func TestLoadDir_Rejects(t *testing.T) {
 				t.Error("expected no registry on failure")
 			}
 		})
+	}
+}
+
+// TestLoadDir_ReportsEveryError breaks three catalogs, one of them with a file
+// that cannot be decoded, and expects all three in the one error.
+func TestLoadDir_ReportsEveryError(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(shipped)); err != nil {
+		t.Fatal(err)
+	}
+	replace("backgrounds.json", "[", "[!")(t, dir)
+	replace("species/human.json", "feature.human.resourceful", "feature.nope")(t, dir)
+	replace("spells/level-1/shield.json", `"Effect": "Shielded"`, `"Effect": "Nope"`)(t, dir)
+
+	_, err := registry.LoadDir(dir, features(t))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"invalid character", `unknown feature "feature.nope"`, `unknown effect type "Nope"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("expected error containing %q, got:\n%v", want, err)
+		}
 	}
 }
 
