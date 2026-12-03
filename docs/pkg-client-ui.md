@@ -47,7 +47,7 @@ type Frame struct {
 
 Options are `types.FeatureOption` values built by the player controller; the client only carries them. `FeatureItem` wraps one for a Bubbletea list: an unavailable option shows "Unavailable: <reason>" as its description and can't be chosen.
 
-`MapFrame` carries the glyph grid, width/height, actor positions, and a live `*world.World` pointer for spatial queries. The client caches the world and regenerates it from the `WorldGenerationSpec` only when the spec changes — regeneration uses `pcg_world.WorldGenerator` with the saved seed.
+`MapFrame` carries the glyph grid, width/height, actor positions, and a live `*world.World` pointer for spatial queries. The client caches the world and regenerates it from the `AreaGenerationSpec` only when the spec changes — regeneration uses `pcg_world.WorldGenerator` with the saved seed.
 
 ### Sending Commands
 

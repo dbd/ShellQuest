@@ -94,12 +94,12 @@ func main() {
 	} else {
 		seed := rand.NewUInt64()
 		rng := rand.NewSeeded(seed)
-		spec := types.WorldGenerationSpec{
+		spec := types.AreaGenerationSpec{
 			Width:      60,
 			Height:     60,
 			FillRatio:  0.40,
 			Iterations: 6,
-			Algo:       types.WorldCellularAutomata,
+			Algo:       types.AreaCellularAutomata,
 			Seed:       seed,
 		}
 		gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}

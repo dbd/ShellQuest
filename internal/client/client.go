@@ -67,7 +67,7 @@ type Client struct {
 	currentActor      types.ActorID
 	frame             *Frame
 	activationOptions map[types.ActorID][]types.FeatureOption
-	cachedWorldSpec   types.WorldGenerationSpec
+	cachedWorldSpec   types.AreaGenerationSpec
 	cachedWorld       *domain_world.World
 
 	Sink  trace.Sink

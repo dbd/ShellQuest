@@ -13,7 +13,7 @@ type State struct {
 	Actors    map[types.ActorID]*Actor
 	Features  feature.Registry
 	World     *world.World
-	WorldSpec types.WorldGenerationSpec
+	WorldSpec types.AreaGenerationSpec
 	Sink      trace.Sink
 }
 

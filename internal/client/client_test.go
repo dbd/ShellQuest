@@ -30,7 +30,7 @@ func combatSnapshot(playerID, aiID types.ActorID) game.Snapshot {
 			Round:   1,
 		},
 		WorldSnapshot: game.WorldSnapshot{
-			Spec: types.WorldGenerationSpec{Width: 10, Height: 10},
+			Spec: types.AreaGenerationSpec{Width: 10, Height: 10},
 			ActorPos: map[types.ActorID]types.Pos{
 				playerID: {X: 1, Y: 1},
 				aiID:     {X: 3, Y: 3},
@@ -50,7 +50,7 @@ func explorationSnapshot(playerID types.ActorID) game.Snapshot {
 			Order:   []types.ActorID{playerID},
 			Current: playerID,
 		},
-		WorldSnapshot: game.WorldSnapshot{Spec: types.WorldGenerationSpec{Width: 10, Height: 10}, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
+		WorldSnapshot: game.WorldSnapshot{Spec: types.AreaGenerationSpec{Width: 10, Height: 10}, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
 	}
 }
 

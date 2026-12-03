@@ -10,7 +10,7 @@ Generates playable dungeon maps at runtime using configurable algorithms. The ou
 
 ## Entry Point (`world.go`)
 
-`WorldGenerationSpec` holds the parameters: `Width`, `Height`, `FillRatio` (fraction of tiles seeded as walls before smoothing), `Iterations` (CA smoothing passes), and `Algo` (currently only `WorldCellularAutomata`).
+`types.AreaGenerationSpec` (in `types/pcg.go`) holds the parameters: `Width`, `Height`, `FillRatio` (fraction of tiles seeded as walls before smoothing), `Iterations` (CA smoothing passes), `Algo` (currently only `AreaCellularAutomata`), `Seed`, and `PostProcessors`.
 
 `WorldGenerator.Generate()` runs the selected algorithm, identifies disconnected floor spaces, merges their wall-distance maps, then calls `ConnectSpaces` to ensure all spaces are reachable. It returns a `GeneratedWorld`.
 
@@ -73,7 +73,7 @@ Parameters (hardcoded in `main`): 60×60, 40% fill ratio, 6 smoothing iterations
 ## What Is Missing
 
 - **Algorithm variety** — only cellular automata is implemented; BSP rooms, drunkard's walk, and prefab-splice algorithms are planned.
-- **Seeding from spec** — the RNG seed is set by the caller; there is no deterministic seed embedded in `WorldGenerationSpec`.
+- **Seeding from spec** — `AreaGenerationSpec` carries `Seed`, but `Generate` draws from the caller's `Rng`; callers (save, client, cmds) seed it with `rand.NewSeeded(spec.Seed)` themselves.
 - **Actor placement** — `GeneratedWorld` does not yet place actors or items; that is left to the caller.
 - **Area metadata** — spaces are detected but not annotated (room type, biome, threat level).
 
@@ -81,5 +81,5 @@ Parameters (hardcoded in `main`): 60×60, 40% fill ratio, 6 smoothing iterations
 
 ## Next Steps
 
-- Expose seed in `WorldGenerationSpec` so maps are fully reproducible from save data.
+- Seed the generator from `Spec.Seed` itself rather than relying on each caller to pass a matching `Rng`.
 - Add actor and item placement driven by space centers and `WallDistance` values (place enemies near centers, loot near walls).
