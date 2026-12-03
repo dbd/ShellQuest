@@ -58,7 +58,7 @@ func Load(path string) (savedata.SaveFile, error) {
 func SaveState(
 	actors map[types.ActorID]*state.Actor,
 	w *world.World,
-	worldSpec types.WorldGenerationSpec,
+	worldSpec types.AreaGenerationSpec,
 	gameParams map[string]any,
 	counters savedata.IDCounters,
 	path string,
@@ -96,12 +96,12 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		sf.IDCounters.Area,
 	)
 
-	spec := types.WorldGenerationSpec{
+	spec := types.AreaGenerationSpec{
 		Width:      sf.World.Width,
 		Height:     sf.World.Height,
 		FillRatio:  sf.World.FillRatio,
 		Iterations: sf.World.Iterations,
-		Algo:       types.WorldAlgorithm(sf.World.Algo),
+		Algo:       types.AreaAlgorithm(sf.World.Algo),
 		Seed:       sf.World.Seed,
 	}
 	gen := pcg_world.WorldGenerator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
@@ -457,7 +457,7 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 	}
 }
 
-func worldToSpecDTO(w *world.World, spec types.WorldGenerationSpec) savedata.WorldSpecDTO {
+func worldToSpecDTO(w *world.World, spec types.AreaGenerationSpec) savedata.WorldSpecDTO {
 	dto := savedata.WorldSpecDTO{
 		Width:      spec.Width,
 		Height:     spec.Height,

@@ -15,12 +15,12 @@ import (
 )
 
 func main() {
-	spec := types.WorldGenerationSpec{
+	spec := types.AreaGenerationSpec{
 		Width:      60,
 		Height:     60,
 		FillRatio:  0.40,
 		Iterations: 6,
-		Algo:       types.WorldCellularAutomata,
+		Algo:       types.AreaCellularAutomata,
 	}
 	_ = random.IntN(10)
 	rng := rand.NewSeeded(uint64(random.IntN(10000)))

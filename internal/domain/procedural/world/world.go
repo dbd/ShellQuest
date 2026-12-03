@@ -9,7 +9,7 @@ import (
 )
 
 type WorldGenerator struct {
-	Spec   types.WorldGenerationSpec
+	Spec   types.AreaGenerationSpec
 	Rng    rand.RNG
 	Spaces []domain_world.Space
 }
@@ -19,7 +19,7 @@ type GeneratedWorld struct {
 	World          *domain_world.World
 	WallDistance   map[types.Pos]int
 	Rng            rand.RNG
-	PostProcessors []types.WorldGenerationPostProcessor
+	PostProcessors []types.AreaGenerationPostProcessor
 }
 
 func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
@@ -27,7 +27,7 @@ func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
 	var err error
 
 	switch g.Spec.Algo {
-	case types.WorldCellularAutomata:
+	case types.AreaCellularAutomata:
 		w, err = g.CellularAutomataGenerate()
 	default:
 		w, err = g.CellularAutomataGenerate()

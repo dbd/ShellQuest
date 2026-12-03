@@ -12,7 +12,7 @@ import (
 type StateConfig struct {
 	Sink      trace.Sink
 	World     *world.World
-	WorldSpec types.WorldGenerationSpec
+	WorldSpec types.AreaGenerationSpec
 }
 
 // NewState creates a new game state with all feature factories registered.

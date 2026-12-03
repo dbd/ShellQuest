@@ -69,7 +69,7 @@ type ClassSnapshot struct {
 }
 
 type WorldSnapshot struct {
-	Spec     types.WorldGenerationSpec
+	Spec     types.AreaGenerationSpec
 	ActorPos map[types.ActorID]types.Pos
 	Occupant map[types.Pos]types.ActorID
 }
