@@ -11,6 +11,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -27,6 +28,9 @@ func newTestStateIn(t *testing.T, w *world.World) (*state.Factory, *state.State)
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
+	}
+	if w == nil {
+		w = TestWorld.NewDungeon()
 	}
 	s, err := fac.NewState(state.StateConfig{World: w})
 	if err != nil {

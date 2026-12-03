@@ -6,12 +6,12 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 func makeMoveCtx(positions map[types.ActorID]types.Pos) Ctx {
-	w := world.NewSimpleWorld()
+	w := TestWorld.NewDungeon()
 	for id, pos := range positions {
 		_ = w.PlaceActor(id, pos)
 	}

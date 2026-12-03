@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 // observerFeature records every event it observes and returns whatever emit
@@ -37,7 +38,7 @@ func (f *observerFeature) OnEvent(ctx *hooks.EventCtx) []events.Event {
 func newObservedState(t *testing.T, ids ...types.ActorID) (*State, map[types.ActorID]*observerFeature) {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

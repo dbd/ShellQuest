@@ -1,8 +1,9 @@
 package game
 
 import (
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"testing"
+
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -12,6 +13,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -24,7 +26,7 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	st, err := fac.NewState(state.StateConfig{})
+	st, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

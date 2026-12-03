@@ -1,6 +1,8 @@
 package state
 
 import (
+	"fmt"
+
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -17,7 +19,7 @@ type StateConfig struct {
 func (f *Factory) NewState(cfg StateConfig) (*State, error) {
 	w := cfg.World
 	if w == nil {
-		w = world.NewSimpleWorld()
+		return nil, fmt.Errorf("world.World is required")
 	}
 	sink := cfg.Sink
 	if cfg.Sink == nil {

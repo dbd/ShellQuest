@@ -5,12 +5,13 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 func newTwoActorState(t *testing.T, aliveID types.ActorID, deadID types.ActorID, aliveGroups, deadGroups []types.GroupKey) *State {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -80,7 +81,7 @@ func TestReduceDealDamage_AlreadyDead_NoActorDied(t *testing.T) {
 	actorID := types.ActorID(1)
 	// Start actor already dead (HP=0, IsDead=true before damage).
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	actor, _ := f.NewActor(map[string]any{"id": uint64(actorID), "hp": 0, "maxHp": 10})
 	s.Actors[actorID] = actor
 
@@ -127,7 +128,7 @@ func TestReduceActorDied_NoLivingRecipients_IsNoop(t *testing.T) {
 
 func TestReduceActorDied_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	evts := s.Reduce(reduceCtx(s), events.ActorDied{ActorID: 99})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))

@@ -12,6 +12,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 // optionStub is a reaction with a configurable spec and CanReact.
@@ -52,7 +53,7 @@ func newOptionsScene(t *testing.T, b *dummies.ActorBuilder, feats ...*optionStub
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

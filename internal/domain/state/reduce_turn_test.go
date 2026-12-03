@@ -5,12 +5,13 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 func newTurnState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceFeet) *State {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -129,7 +130,7 @@ func TestReduceTurnEnded_IsNoop(t *testing.T) {
 
 func TestReduceTurnStarted_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.TurnStarted{ActorID: types.ActorID(99), TurnNumber: 1})
 }
 
