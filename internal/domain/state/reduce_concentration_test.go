@@ -10,6 +10,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/roll"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 // applyAll reduces evs and every follow-up, follow-ups first, as game.Apply does.
@@ -31,7 +32,7 @@ func newConcentrationScene(t *testing.T) (s *State, caster, target *Actor) {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	fac := Factory{FeatureRegistry: reg}
-	s, err := fac.NewState(StateConfig{})
+	s, err := fac.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

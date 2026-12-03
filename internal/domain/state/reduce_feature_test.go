@@ -9,6 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 func TestReduceGrantFeature_IsNoop(t *testing.T) {
@@ -47,7 +48,7 @@ func TestReduceRemoveFeature(t *testing.T) {
 
 func TestReduceRemoveFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.RemoveFeature{TargetID: 99, InstanceID: 1})
 }
 
@@ -82,6 +83,6 @@ func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
 
 func TestReduceActivateFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: 99, InstanceID: 1})
 }

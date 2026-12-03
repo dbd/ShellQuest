@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -15,7 +16,7 @@ func TestNewGame(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, _ := fac.NewState(state.StateConfig{})
+	s, _ := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	seed := rand.NewUInt64()
 	g := game.NewGame(game.Config{RNG: rand.NewSeeded(seed), Seed: seed}, s)
 	if g == nil {
@@ -143,7 +144,7 @@ func TestTurnActorLookup_NotFound(t *testing.T) {
 
 func TestAddController_Unknown(t *testing.T) {
 	fac, _ := state.NewFactory(nil, nil, nil)
-	s, _ := fac.NewState(state.StateConfig{})
+	s, _ := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	seed := rand.NewUInt64()
 	g := game.NewGame(game.Config{RNG: rand.NewSeeded(seed), Seed: seed, Sink: trace.NopSink{}}, s)
 	id := types.ActorID(99)

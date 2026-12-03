@@ -2,15 +2,16 @@ package controller
 
 import (
 	"errors"
-	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -20,7 +21,7 @@ func newAIState(t *testing.T, aiID types.ActorID, targetIDs ...types.ActorID) (*
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := f.NewState(state.StateConfig{})
+	s, err := f.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

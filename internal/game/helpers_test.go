@@ -9,6 +9,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
 	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -26,7 +27,7 @@ func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -70,7 +71,7 @@ func newExplorationGame(t *testing.T) (*game.Game, types.ActorID) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

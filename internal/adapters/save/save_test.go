@@ -23,6 +23,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/savedata"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	"github.com/dbd/ShellQuest/internal/testutil/fixtures"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -37,7 +38,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -191,7 +192,7 @@ func newSavedActor(t *testing.T, params map[string]any) (*state.State, *state.Ac
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{})
+	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -657,7 +658,7 @@ func TestRestoreKeepsArmorInInventory(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewFactory: %v", err)
 			}
-			s, err := fac.NewState(state.StateConfig{})
+			s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 			if err != nil {
 				t.Fatalf("NewState: %v", err)
 			}
@@ -718,7 +719,7 @@ func TestRestoreKeepsEquippedWeapon(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewFactory: %v", err)
 			}
-			s, err := fac.NewState(state.StateConfig{})
+			s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
 			if err != nil {
 				t.Fatalf("NewState: %v", err)
 			}

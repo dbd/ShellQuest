@@ -7,6 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	featureeffects "github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 // newStateWithRaging returns a State where actorID already has EffectRaging applied.
@@ -17,7 +18,7 @@ func newStateWithRaging(t *testing.T, actorID types.ActorID) *State {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	f := Factory{FeatureRegistry: reg}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -65,7 +66,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	f := Factory{FeatureRegistry: reg}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestReduceApplyEffect_Raging(t *testing.T) {
 
 func TestReduceApplyEffect_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.ApplyEffect{TargetID: 99, EffectType: types.EffectBlinded})
 }
 
@@ -143,7 +144,7 @@ func TestReduceExpireEffect_BySpawnedFeatureID(t *testing.T) {
 
 func TestReduceExpireEffect_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.ExpireEffect{TargetID: 99, EffectType: types.EffectRaging})
 }
 
@@ -175,7 +176,7 @@ func TestReduceTickEffects_ExpiresEffect(t *testing.T) {
 
 func TestReduceTickEffects_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{})
+	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.TickEffects{ActorID: 99})
 }
 
@@ -186,7 +187,7 @@ func newStateWithConcentrating(t *testing.T, casterID types.ActorID, castID type
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	f := Factory{FeatureRegistry: reg}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -265,7 +266,7 @@ func TestReduceDispelEffects_Cascade(t *testing.T) {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	fac := Factory{FeatureRegistry: reg}
-	s, _ := fac.NewState(StateConfig{})
+	s, _ := fac.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	caster, _ := fac.NewActor(map[string]any{"id": uint64(casterID), "hp": 20, "maxHp": 20})
 	target, _ := fac.NewActor(map[string]any{"id": uint64(targetID), "hp": 20, "maxHp": 20})
 	s.Actors[casterID] = caster

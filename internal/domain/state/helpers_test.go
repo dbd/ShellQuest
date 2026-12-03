@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 )
 
 // reduceCtx is the ReduceCtx a test reduces s with: it traces to s.Sink.
@@ -63,7 +64,7 @@ func makeArmorInventory(spec types.ItemTemplate) (types.Inventory, types.ItemIns
 func newActorInState(t *testing.T, actorID types.ActorID, hp int) (*State, *Actor) {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{})
+	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
