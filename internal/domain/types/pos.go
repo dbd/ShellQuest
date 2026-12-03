@@ -98,19 +98,19 @@ func (p Pos) Path(to Pos) []Pos {
 	return path
 }
 
-type AreaShape int
+type AoEShape int
 
 const (
-	AreaNone AreaShape = iota
-	AreaSphere
-	AreaCone
-	AreaCube
-	AreaLine
-	AreaCylinder
+	AoENone AoEShape = iota
+	AoESphere
+	AoECone
+	AoECube
+	AoELine
+	AoECylinder
 )
 
-type AreaSpec struct {
-	Shape        AreaShape
+type AoESpec struct {
+	Shape        AoEShape
 	CasterOrigin bool
 	Radius       DistanceTiles
 	Length       DistanceTiles
@@ -127,50 +127,50 @@ const (
 )
 
 // ToString returns the stable name used in content and saves
-func (s AreaShape) ToString() string {
+func (s AoEShape) ToString() string {
 	switch s {
-	case AreaNone:
+	case AoENone:
 		return "none"
-	case AreaSphere:
+	case AoESphere:
 		return "sphere"
-	case AreaCone:
+	case AoECone:
 		return "cone"
-	case AreaCube:
+	case AoECube:
 		return "cube"
-	case AreaLine:
+	case AoELine:
 		return "line"
-	case AreaCylinder:
+	case AoECylinder:
 		return "cylinder"
 	default:
 		return "unknown"
 	}
 }
 
-func AreaShapeFromString(s string) (AreaShape, error) {
+func AoEShapeFromString(s string) (AoEShape, error) {
 	switch s {
 	case "none":
-		return AreaNone, nil
+		return AoENone, nil
 	case "sphere":
-		return AreaSphere, nil
+		return AoESphere, nil
 	case "cone":
-		return AreaCone, nil
+		return AoECone, nil
 	case "cube":
-		return AreaCube, nil
+		return AoECube, nil
 	case "line":
-		return AreaLine, nil
+		return AoELine, nil
 	case "cylinder":
-		return AreaCylinder, nil
+		return AoECylinder, nil
 	default:
-		return AreaNone, fmt.Errorf("unknown area shape %q", s)
+		return AoENone, fmt.Errorf("unknown aoe shape %q", s)
 	}
 }
 
-func (s AreaShape) MarshalText() ([]byte, error) {
+func (s AoEShape) MarshalText() ([]byte, error) {
 	return []byte(s.ToString()), nil
 }
 
-func (s *AreaShape) UnmarshalText(text []byte) error {
-	shape, err := AreaShapeFromString(string(text))
+func (s *AoEShape) UnmarshalText(text []byte) error {
+	shape, err := AoEShapeFromString(string(text))
 	if err != nil {
 		return err
 	}

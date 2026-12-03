@@ -16,7 +16,7 @@ const (
 	TargetActor
 	TargetMultiActor
 	TargetTile
-	TargetArea
+	TargetAoE
 )
 
 // TargetSpec defines targeting constraints for an activation
@@ -30,7 +30,7 @@ type TargetSpec struct {
 	Filter        Filter
 	AllowDead     bool
 	UniqueTargets bool
-	AreaSpec      types.AreaSpec
+	AoE           types.AoESpec
 }
 
 type SpecProvider interface {
@@ -50,8 +50,8 @@ func (m TargetMode) ToString() string {
 		return "multi_actor"
 	case TargetTile:
 		return "tile"
-	case TargetArea:
-		return "area"
+	case TargetAoE:
+		return "aoe"
 	default:
 		return "unknown"
 	}
@@ -69,8 +69,8 @@ func TargetModeFromString(s string) (TargetMode, error) {
 		return TargetMultiActor, nil
 	case "tile":
 		return TargetTile, nil
-	case "area":
-		return TargetArea, nil
+	case "aoe":
+		return TargetAoE, nil
 	default:
 		return TargetNone, fmt.Errorf("unknown target mode %q", s)
 	}

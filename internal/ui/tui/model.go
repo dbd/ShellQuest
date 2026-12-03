@@ -184,7 +184,7 @@ func (m Model) View() tea.View {
 	m.rctx.HighlightedTiles = nil
 	if m.tilePickPending && m.selectedSpell != nil && m.frame.Map.World != nil {
 		if playerPos, ok := m.cl.PlayerPos(); ok {
-			tiles, _ := m.frame.Map.World.TilesInArea(playerPos, m.cursorPos, m.selectedSpell.Spec.TargetingSpec.AreaSpec)
+			tiles, _ := m.frame.Map.World.TilesInAoE(playerPos, m.cursorPos, m.selectedSpell.Spec.TargetingSpec.AoE)
 			m.rctx.HighlightedTiles = make(map[types.Pos]struct{}, len(tiles))
 			for _, t := range tiles {
 				m.rctx.HighlightedTiles[t] = struct{}{}

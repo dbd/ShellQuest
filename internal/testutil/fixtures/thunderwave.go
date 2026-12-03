@@ -45,13 +45,13 @@ func Thunderwave() spell.SpellSpec {
 			},
 		},
 		TargetingSpec: targeting.TargetSpec{
-			Mode:        targeting.TargetArea,
+			Mode:        targeting.TargetAoE,
 			RangeNormal: types.DistanceFeet(5).Tiles(),
 			RangeLong:   types.DistanceFeet(5).Tiles(),
 			Filter:      targeting.FilterAny,
 			LOEExempt:   true,
-			AreaSpec: types.AreaSpec{
-				Shape:        types.AreaCube,
+			AoE: types.AoESpec{
+				Shape:        types.AoECube,
 				CasterOrigin: true,
 				Length:       types.DistanceFeet(15).Tiles(),
 			},

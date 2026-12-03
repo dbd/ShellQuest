@@ -291,7 +291,7 @@ func TestPosOf_NotFound(t *testing.T) {
 	}
 }
 
-// --- ActorsInArea ---
+// --- ActorsInWorld ---
 
 func TestActorsInWorld(t *testing.T) {
 	w := newWorld()
@@ -402,20 +402,20 @@ func TestHasLineOfSight_NegativeDirection(t *testing.T) {
 	}
 }
 
-// --- TilesInArea ---
+// --- TilesInAoE ---
 
-func TestTilesInArea_None(t *testing.T) {
+func TestTilesInAoE_None(t *testing.T) {
 	w := newWorld()
-	_, err := w.TilesInArea(types.Pos{}, types.Pos{}, types.AreaSpec{Shape: types.AreaNone})
+	_, err := w.TilesInAoE(types.Pos{}, types.Pos{}, types.AoESpec{Shape: types.AoENone})
 	if err == nil {
-		t.Error("expected error for AreaNone")
+		t.Error("expected error for AoENone")
 	}
 }
 
-func TestTilesInArea_Sphere(t *testing.T) {
+func TestTilesInAoE_Sphere(t *testing.T) {
 	w := newWorld()
 	center := types.Pos{X: 5, Y: 5}
-	tiles, err := w.TilesInArea(center, center, types.AreaSpec{Shape: types.AreaSphere, Radius: 1})
+	tiles, err := w.TilesInAoE(center, center, types.AoESpec{Shape: types.AoESphere, Radius: 1})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -430,11 +430,11 @@ func TestTilesInArea_Sphere(t *testing.T) {
 	}
 }
 
-func TestTilesInArea_Cube(t *testing.T) {
+func TestTilesInAoE_Cube(t *testing.T) {
 	w := newWorld()
 	// Corner at (3,5), length 3: x∈[3,5], y∈[3,5] (y decrements from corner), 9 tiles.
 	corner := types.Pos{X: 3, Y: 5}
-	tiles, err := w.TilesInArea(types.Pos{}, corner, types.AreaSpec{Shape: types.AreaCube, Length: 3})
+	tiles, err := w.TilesInAoE(types.Pos{}, corner, types.AoESpec{Shape: types.AoECube, Length: 3})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -448,13 +448,13 @@ func TestTilesInArea_Cube(t *testing.T) {
 	}
 }
 
-func TestTilesInArea_Cone(t *testing.T) {
+func TestTilesInAoE_Cone(t *testing.T) {
 	w := newWorld()
 	// East-facing cone: origin (2,5), aim (5,5), length 3.
 	// Expected 7 tiles: (3,5),(4,4),(4,5),(4,6),(5,4),(5,5),(5,6)
 	origin := types.Pos{X: 2, Y: 5}
 	target := types.Pos{X: 5, Y: 5}
-	tiles, err := w.TilesInArea(origin, target, types.AreaSpec{Shape: types.AreaCone, Length: 3})
+	tiles, err := w.TilesInAoE(origin, target, types.AoESpec{Shape: types.AoECone, Length: 3})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -463,17 +463,17 @@ func TestTilesInArea_Cone(t *testing.T) {
 	}
 }
 
-func TestActorsInArea_Sphere(t *testing.T) {
+func TestActorsInAoE_Sphere(t *testing.T) {
 	w := newWorld()
 	_ = w.PlaceActor(1, types.Pos{X: 5, Y: 5})
 	_ = w.PlaceActor(2, types.Pos{X: 5, Y: 6})
 	_ = w.PlaceActor(3, types.Pos{X: 9, Y: 9}) // outside radius
 	center := types.Pos{X: 5, Y: 5}
-	actors, err := w.ActorsInArea(center, center, types.AreaSpec{Shape: types.AreaSphere, Radius: 1})
+	actors, err := w.ActorsInAoE(center, center, types.AoESpec{Shape: types.AoESphere, Radius: 1})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(actors) != 2 {
-		t.Errorf("ActorsInArea sphere radius 1: want 2 actors, got %d", len(actors))
+		t.Errorf("ActorsInAoE sphere radius 1: want 2 actors, got %d", len(actors))
 	}
 }

@@ -47,7 +47,7 @@
     "BaseDmgPerLevel": {}
   },
   "TargetingSpec": {
-    "Mode": "area",
+    "Mode": "aoe",
     "RangeNormal": 1,
     "RangeLong": 1,
     "RequiresLOS": false,
@@ -55,7 +55,7 @@
     "Filter": ["hostile", "friendly", "neutral", "self"],
     "AllowDead": false,
     "UniqueTargets": false,
-    "AreaSpec": {
+    "AoE": {
       "Shape": "cone",
       "CasterOrigin": false,
       "Radius": 0,

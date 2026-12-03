@@ -99,7 +99,7 @@ Full pipeline for casting a spell:
 5. Validate slot availability (slot-level > 0).
 6. Validate target count and uniqueness constraints from `TargetingSpec`.
 7. Emit base events: `TurnBudgetSpent` for each cost, `SpellCast`, `SpellSlotUsed`.
-8. For area spells, resolve targets via `world.ActorsInArea`.
+8. For area spells, resolve targets via `world.ActorsInAoE`.
 9. For each target: run the saving throw if `spec.SavingThrow != nil` (emits `SavingThrow`), then per the spec flags schedule `IntentSpellAttack` (`AttackRoll`), or emit `Targeted` and `handleDirectDamage` / `handleMove`, and `ApplyEffect` for `spec.Effect` unless the target saved.
 
 **`SpellSpec` flags** drive what handlers run: `AttackRoll`, `DirectDamage`, `Healing`, `Effect`, `Move`. Multiple flags can be true simultaneously.

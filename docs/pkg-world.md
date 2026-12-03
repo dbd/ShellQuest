@@ -26,7 +26,7 @@ The world package manages spatial state: the tile map, actor positions, line of 
 
 `InBounds`, `IsPassable`, `IsOpaque`, `PosOf(actorID)`, `ActorAt(pos)` are the core read-only queries.
 
-`ActorsInArea() []ActorID` returns all actors currently placed in the world (no radius filtering — returns everyone).
+`ActorsInWorld() []ActorID` returns all actors currently placed in the world (no radius filtering — returns everyone).
 
 `ClosestActors(target ActorID) ([]ActorID, error)` returns all other actors sorted by Chebyshev distance to `target`, ties broken by `ActorID` — fully deterministic. Used by the AI controller for target selection.
 

@@ -41,12 +41,12 @@ func BurningHands() spell.SpellSpec {
 			},
 		},
 		TargetingSpec: targeting.TargetSpec{
-			Mode:        targeting.TargetArea,
+			Mode:        targeting.TargetAoE,
 			RangeNormal: types.DistanceFeet(5).Tiles(),
 			RangeLong:   types.DistanceFeet(5).Tiles(),
 			Filter:      targeting.FilterAny,
-			AreaSpec: types.AreaSpec{
-				Shape:  types.AreaCone,
+			AoE: types.AoESpec{
+				Shape:  types.AoECone,
 				Length: types.DistanceFeet(15).Tiles(),
 			},
 		},

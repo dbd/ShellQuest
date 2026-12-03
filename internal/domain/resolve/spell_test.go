@@ -87,9 +87,9 @@ func init() {
 		DamageType:   types.DamageForce,
 		SavingThrow:  &types.SavingThrow{Stat: types.Dexterity, HalfDamage: true},
 		TargetingSpec: targeting.TargetSpec{
-			Mode: targeting.TargetArea,
-			AreaSpec: types.AreaSpec{
-				Shape:  types.AreaSphere,
+			Mode: targeting.TargetAoE,
+			AoE: types.AoESpec{
+				Shape:  types.AoESphere,
 				Radius: 2,
 			},
 		},
