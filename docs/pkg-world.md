@@ -12,7 +12,7 @@ The world package manages spatial state: the tile map, actor positions, line of 
 
 `World` holds the area ID, width/height, and four maps: `Opaque` (tiles that block LOS), `Blocked` (tiles that block movement), `ActorPos` (actor → position), and `Occupant` (position → actor, the inverse index). `ActorPos` and `Occupant` are kept in sync by all placement operations.
 
-`New(width, height)` auto-generates an `AreaID`. `NewSimpleWorld()` creates a hardcoded 20×20 room with walls on the border.
+`New(width, height)` auto-generates an `AreaID`. The hardcoded 20×20 test room is `TestWorld.NewDungeon()` in [Testutil](pkg-testutil).
 
 ---
 
@@ -82,7 +82,7 @@ Position is not stored on `Actor` — it is always queried from `World`. The gam
 
 ## Test Support
 
-`testutil/world/simple_dungeon.go` provides `SimpleDungeon()` — a small rectangular dungeon for integration tests that need spatial context.
+`testutil/world/dungeon.go` provides `TestWorld.NewDungeon()` — a 20×20 walled room for tests that need spatial context. `state.NewState` requires a world, so tests pass this one.
 
 ---
 

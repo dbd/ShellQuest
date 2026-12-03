@@ -76,12 +76,10 @@ Parameters (hardcoded in `main`): 60×60, 40% fill ratio, 6 smoothing iterations
 - **Seeding from spec** — the RNG seed is set by the caller; there is no deterministic seed embedded in `WorldGenerationSpec`.
 - **Actor placement** — `GeneratedWorld` does not yet place actors or items; that is left to the caller.
 - **Area metadata** — spaces are detected but not annotated (room type, biome, threat level).
-- **Integration with game startup** — generation is standalone; the game server still calls `NewSimpleWorld()` for the hardcoded room.
 
 ---
 
 ## Next Steps
 
-- Wire `WorldGenerator` into game startup so the server generates a fresh dungeon rather than using `NewSimpleWorld`.
 - Expose seed in `WorldGenerationSpec` so maps are fully reproducible from save data.
 - Add actor and item placement driven by space centers and `WallDistance` values (place enemies near centers, loot near walls).

@@ -156,9 +156,11 @@ reroll and prompt tests.
 
 ---
 
-## World Builder (`world/simple_dungeon.go`)
+## World Builder (`world/dungeon.go`)
 
-`NewSimpleWorld(actors)` creates a small walled dungeon for tests that need spatial context.
+Package `TestWorld`. `NewDungeon()` builds a 20×20 room with walls on the border and floor
+inside. `state.NewState` requires a world, so tests pass
+`StateConfig{World: TestWorld.NewDungeon()}`.
 
 ---
 
@@ -195,6 +197,6 @@ the cycle.
 
 ## What Is Missing
 
-- No world builder beyond `NewSimpleWorld`; multi-room or corridor dungeons require manual
+- No world builder beyond `NewDungeon`; multi-room or corridor dungeons require manual
   construction.
 - No mock `trace.Sink`; tests use `trace.NopSink`.
