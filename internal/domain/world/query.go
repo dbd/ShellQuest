@@ -76,22 +76,22 @@ func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 
 }
 
-func (w *World) TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]types.Pos, error) {
+func (w *World) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.Pos, error) {
 	tiles := []types.Pos{}
 	center := target
-	if area.CasterOrigin {
+	if aoe.CasterOrigin {
 		center = origin
 	}
-	switch area.Shape {
-	case types.AreaNone:
-		return tiles, fmt.Errorf("invalid areaspec")
-	case types.AreaSphere:
-		return w.InRange(center, area.Radius), nil
-	case types.AreaCube:
-		l := int(area.Length)
+	switch aoe.Shape {
+	case types.AoENone:
+		return tiles, fmt.Errorf("invalid aoespec")
+	case types.AoESphere:
+		return w.InRange(center, aoe.Radius), nil
+	case types.AoECube:
+		l := int(aoe.Length)
 		// target is the bottom left corner
 		// y=0 is the top row so decrement to go "up"
-		if area.CasterOrigin {
+		if aoe.CasterOrigin {
 			l := l / 2
 			for y := center.Y - l; y <= center.Y+l; y++ {
 				for x := center.X - l; x <= center.X+l; x++ {
@@ -108,10 +108,10 @@ func (w *World) TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]ty
 
 		}
 		return tiles, nil
-	case types.AreaCone:
+	case types.AoECone:
 		dx := target.X - origin.X
 		dy := target.Y - origin.Y
-		for _, pos := range w.InRange(origin, area.Length) {
+		for _, pos := range w.InRange(origin, aoe.Length) {
 			px := pos.X - origin.X
 			py := pos.Y - origin.Y
 			dot := px*dx + py*dy
@@ -128,12 +128,12 @@ func (w *World) TilesInArea(origin, target types.Pos, area types.AreaSpec) ([]ty
 		}
 		return tiles, nil
 	}
-	return tiles, fmt.Errorf("invalid areaspec")
+	return tiles, fmt.Errorf("invalid aoespec")
 
 }
-func (w *World) ActorsInArea(origin, target types.Pos, area types.AreaSpec) ([]types.ActorID, error) {
+func (w *World) ActorsInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.ActorID, error) {
 	actors := []types.ActorID{}
-	tiles, err := w.TilesInArea(origin, target, area)
+	tiles, err := w.TilesInAoE(origin, target, aoe)
 	if err != nil {
 		return actors, err
 	}

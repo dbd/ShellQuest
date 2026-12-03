@@ -49,7 +49,7 @@
     "Filter": ["hostile"],
     "AllowDead": false,
     "UniqueTargets": false,
-    "AreaSpec": {
+    "AoE": {
       "Shape": "none",
       "CasterOrigin": false,
       "Radius": 0,

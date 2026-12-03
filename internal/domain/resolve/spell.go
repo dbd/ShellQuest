@@ -103,9 +103,9 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("caster does not exist in world")
 	}
-	if spec.TargetingSpec.Mode == targeting.TargetArea && spec.TargetingSpec.AreaSpec.Shape != types.AreaNone {
+	if spec.TargetingSpec.Mode == targeting.TargetAoE && spec.TargetingSpec.AoE.Shape != types.AoENone {
 		var er error
-		targets, er = ctx.World.ActorsInArea(cPos, i.Pos, spec.TargetingSpec.AreaSpec)
+		targets, er = ctx.World.ActorsInAoE(cPos, i.Pos, spec.TargetingSpec.AoE)
 		if er != nil {
 			return Result{}, utils.WrapError(err, er)
 		}

@@ -86,8 +86,8 @@ func handleSlotPickInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func proceedAfterSlotPick(m Model, level int) Model {
 	m.selectedSlotLevel = level
 	sel := m.selectedSpell
-	if sel.Spec.TargetingSpec.Mode == targeting.TargetArea {
-		if sel.Spec.TargetingSpec.AreaSpec.CasterOrigin {
+	if sel.Spec.TargetingSpec.Mode == targeting.TargetAoE {
+		if sel.Spec.TargetingSpec.AoE.CasterOrigin {
 			pos, _ := m.cl.PlayerPos()
 			err := m.cl.Cast(nil, pos, sel.Key, level, sel.Spec.Cost, sel.ClassKey)
 			if err != nil {
