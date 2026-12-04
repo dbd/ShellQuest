@@ -15,7 +15,7 @@ func reduceMove(ctx ReduceCtx, s *State, ev events.Move) []events.Event {
 			"to":   fmt.Sprintf("%d:%d", ev.TargetPos.X, ev.TargetPos.Y),
 		},
 	})
-	err := s.World.PlaceActor(ev.TargetActorID, ev.TargetPos)
+	err := s.Area.PlaceActor(ev.TargetActorID, ev.TargetPos)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
 	}
@@ -30,7 +30,7 @@ func reducePush(ctx ReduceCtx, s *State, ev events.Push) []events.Event {
 			"to":   fmt.Sprintf("%d:%d", ev.TargetPos.X, ev.TargetPos.Y),
 		},
 	})
-	err := s.World.PlaceActor(ev.TargetActorID, ev.TargetPos)
+	err := s.Area.PlaceActor(ev.TargetActorID, ev.TargetPos)
 	if err != nil {
 		ctx.Sink.Emit(trace.ErrorEvent("failed to place actor", err))
 	}

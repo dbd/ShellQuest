@@ -49,7 +49,7 @@ func TestReduceEquipItem_Armor(t *testing.T) {
 
 func TestReduceEquipItem_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.EquipItem{TargetID: 99})
 }
 
@@ -139,7 +139,7 @@ func TestReduceUnequipItem_Armor(t *testing.T) {
 
 func TestReduceUnequipItem_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.UnequipItem{TargetID: 99})
 }
 
@@ -193,12 +193,12 @@ func TestReduceUnequipItem_FeatureAlreadyRemoved_IsNoop(t *testing.T) {
 
 func TestReduceDisposeItem_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.DisposeItem{TargetID: 99})
 }
 
 func TestReduceGrantItem_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.GrantItem{TargetID: 99})
 }

@@ -1,11 +1,11 @@
 package resolve
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -76,7 +76,7 @@ type Ctx struct {
 	RNG              RNG
 	Sink             trace.Sink
 	OperationID      types.OperationID
-	World            *world.World
+	Area             *area.Area
 	CombatantLookup  func(id types.ActorID) (Combatant, bool)
 	ActivatorLookup  func(id types.ActorID) (Activator, bool)
 	HoarderLookup    func(id types.ActorID) (Hoarder, bool)

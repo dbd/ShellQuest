@@ -26,7 +26,7 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	st, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	st, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 		if err := st.AddActor(a); err != nil {
 			t.Fatalf("AddActor: %v", err)
 		}
-		if err := st.World.PlaceActor(a.ID(), pos); err != nil {
+		if err := st.Area.PlaceActor(a.ID(), pos); err != nil {
 			t.Fatalf("PlaceActor: %v", err)
 		}
 		return a

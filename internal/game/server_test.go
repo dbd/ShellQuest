@@ -264,7 +264,7 @@ func TestRunCombatTurn_AIError(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.combat.index = combatIdx(g, bobID)
 	// Remove Bob from world so AIController.NextIntent returns an error
-	delete(g.state.World.ActorPos, bobID)
+	delete(g.state.Area.ActorPos, bobID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
 
@@ -371,7 +371,7 @@ func TestRun_CombatMode_ErrorPropagates(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.combat.index = combatIdx(g, bobID)
 	// Removing Bob from the world causes AIController.NextIntent to error.
-	delete(g.state.World.ActorPos, bobID)
+	delete(g.state.Area.ActorPos, bobID)
 
 	s, cmds, evts := newTestServer(g)
 	close(cmds)
@@ -403,7 +403,7 @@ func TestRun_ExplorationMode_ErrorPropagates(t *testing.T) {
 // queued until the reaction resolves and the turn loop reaches a boundary.
 func TestSaveDeferredPastPendingReaction(t *testing.T) {
 	g, aliceID, bobID := newModeGame(t)
-	if err := g.state.World.PlaceActor(bobID, types.Pos{X: 2, Y: 1}); err != nil {
+	if err := g.state.Area.PlaceActor(bobID, types.Pos{X: 2, Y: 1}); err != nil {
 		t.Fatalf("setup PlaceActor Bob: %v", err)
 	}
 	s, cmds, evts := newTestServer(g)
@@ -540,7 +540,7 @@ func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
 func TestRunExplorationTurn_AIError(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.StartExploration([]types.ActorID{bobID})
-	delete(g.state.World.ActorPos, bobID)
+	delete(g.state.Area.ActorPos, bobID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
 
@@ -586,7 +586,7 @@ func TestRun_PostTurnCode(t *testing.T) {
 	g, aliceID, bobID := newModeGame(t)
 	g.StartExploration([]types.ActorID{aliceID, bobID})
 	// Delete Bob's position before the goroutine starts — no concurrent access.
-	delete(g.state.World.ActorPos, bobID)
+	delete(g.state.Area.ActorPos, bobID)
 
 	s, cmds, evts := newTestServer(g)
 	s.events = evts

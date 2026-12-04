@@ -53,7 +53,7 @@ func newOptionsScene(t *testing.T, b *dummies.ActorBuilder, feats ...*optionStub
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -75,7 +75,7 @@ func newOptionsScene(t *testing.T, b *dummies.ActorBuilder, feats ...*optionStub
 		if err := s.AddActor(p.a); err != nil {
 			t.Fatalf("AddActor: %v", err)
 		}
-		if err := s.World.PlaceActor(p.a.ID(), p.pos); err != nil {
+		if err := s.Area.PlaceActor(p.a.ID(), p.pos); err != nil {
 			t.Fatalf("PlaceActor: %v", err)
 		}
 	}

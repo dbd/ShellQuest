@@ -48,7 +48,7 @@ func TestReduceRemoveFeature(t *testing.T) {
 
 func TestReduceRemoveFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.RemoveFeature{TargetID: 99, InstanceID: 1})
 }
 
@@ -83,6 +83,6 @@ func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
 
 func TestReduceActivateFeature_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: 99, InstanceID: 1})
 }

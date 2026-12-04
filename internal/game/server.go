@@ -317,7 +317,7 @@ func (s *Server) saveNow(path string) {
 		gameParams[k] = p.Get()
 	}
 	counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
-	if err := save.SaveState(s.game.state.Actors, s.game.state.World, s.game.state.WorldSpec, gameParams, counters, path); err != nil {
+	if err := save.SaveState(s.game.state.Actors, s.game.state.Area, s.game.state.AreaSpec, gameParams, counters, path); err != nil {
 		s.game.sink.Emit(trace.ErrorEvent("failed to save game", err))
 	}
 }

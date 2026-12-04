@@ -11,7 +11,7 @@ import (
 func newTurnState(t *testing.T, actorID types.ActorID, moveSpeed types.DistanceFeet) *State {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestReduceTurnEnded_IsNoop(t *testing.T) {
 
 func TestReduceTurnStarted_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	s.Reduce(reduceCtx(s), events.TurnStarted{ActorID: types.ActorID(99), TurnNumber: 1})
 }
 

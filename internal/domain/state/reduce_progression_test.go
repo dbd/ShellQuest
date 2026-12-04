@@ -78,7 +78,7 @@ func TestReduceXpGained_CrossesMultipleThresholds_GrantsMultipleLevelUps(t *test
 
 func TestReduceXpGained_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	evts := s.Reduce(reduceCtx(s), events.XpGained{ActorID: 99, Amount: 300})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))
@@ -137,7 +137,7 @@ func newRegisteredActorInState(t *testing.T, params map[string]any) (*State, *Ac
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -325,7 +325,7 @@ func TestNewActor_ClassGrantMissingRegistry(t *testing.T) {
 
 func TestReduceClassLevelGained_UnknownActor_IsNoop(t *testing.T) {
 	f := &Factory{}
-	s, _ := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, _ := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	evts := s.Reduce(reduceCtx(s), events.ClassLevelGained{ActorID: 99, ClassKey: testProgressionClass, HPGain: 5})
 	if len(evts) != 0 {
 		t.Errorf("want 0 events for unknown actor, got %d", len(evts))

@@ -16,8 +16,8 @@ func makeMoveCtx(positions map[types.ActorID]types.Pos) Ctx {
 		_ = w.PlaceActor(id, pos)
 	}
 	return Ctx{
-		Sink:  trace.NopSink{},
-		World: w,
+		Sink: trace.NopSink{},
+		Area: w,
 	}
 }
 

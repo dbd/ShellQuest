@@ -21,7 +21,7 @@ func newAIState(t *testing.T, aiID types.ActorID, targetIDs ...types.ActorID) (*
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := f.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -58,10 +58,10 @@ func TestAIController_Act_EmitsAttackWhenAdjacent(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)
 	s, _ := newAIState(t, aiID, targetID)
-	if err := s.World.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor ai: %v", err)
 	}
-	if err := s.World.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor target: %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestAIController_Act_EmitsAttackWhenAdjacent(t *testing.T) {
 func TestAIController_Act_EmitsEndTurnWhenNoTarget(t *testing.T) {
 	aiID := types.ActorID(1)
 	s, _ := newAIState(t, aiID)
-	if err := s.World.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor ai: %v", err)
 	}
 
@@ -120,7 +120,7 @@ func TestAIController_Act_ErrorWhenNotInWorld(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)
 	s, _ := newAIState(t, aiID, targetID)
-	if err := s.World.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor target: %v", err)
 	}
 
@@ -139,10 +139,10 @@ func TestAIController_Act_ChecksAttackerID(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)
 	s, _ := newAIState(t, aiID, targetID)
-	if err := s.World.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor ai: %v", err)
 	}
-	if err := s.World.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(targetID, types.Pos{X: 6, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor target: %v", err)
 	}
 
@@ -170,13 +170,13 @@ func TestAIController_Act_DeterministicTarget(t *testing.T) {
 	target1ID := types.ActorID(2)
 	target2ID := types.ActorID(3)
 	s, _ := newAIState(t, aiID, target1ID, target2ID)
-	if err := s.World.PlaceActor(aiID, types.Pos{X: 6, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(aiID, types.Pos{X: 6, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor ai: %v", err)
 	}
-	if err := s.World.PlaceActor(target1ID, types.Pos{X: 6, Y: 4}); err != nil {
+	if err := s.Area.PlaceActor(target1ID, types.Pos{X: 6, Y: 4}); err != nil {
 		t.Fatalf("PlaceActor target1: %v", err)
 	}
-	if err := s.World.PlaceActor(target2ID, types.Pos{X: 6, Y: 6}); err != nil {
+	if err := s.Area.PlaceActor(target2ID, types.Pos{X: 6, Y: 6}); err != nil {
 		t.Fatalf("PlaceActor target2: %v", err)
 	}
 

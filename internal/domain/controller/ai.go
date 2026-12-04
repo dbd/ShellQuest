@@ -84,7 +84,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	var target *state.Actor
 	actor := turn.State.Actors[c.actorID]
 	var tPos types.Pos
-	targets, err := turn.State.World.ClosestActors(c.actorID)
+	targets, err := turn.State.Area.ClosestActors(c.actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 		}
 		if targeting.FilterEnemies.Allows(rules.RelationBetween(actor, candidate)) {
 			target = candidate
-			tPos = turn.State.World.ActorPos[targetID]
+			tPos = turn.State.Area.ActorPos[targetID]
 			break
 		}
 	}
@@ -105,7 +105,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	if !rules.HasAction(actor) || !rules.HasAttack(actor) {
 		return nil, nil
 	}
-	aPos, inWorld := turn.State.World.ActorPos[c.actorID]
+	aPos, inWorld := turn.State.Area.ActorPos[c.actorID]
 	if !inWorld {
 		return nil, fmt.Errorf("ai actor %v is not placed in the world", c.actorID)
 	}
@@ -116,7 +116,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 			"movement": actor.Movement(),
 		}})
 	attack := intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
-	distance := turn.State.World.Distance(aPos, tPos)
+	distance := turn.State.Area.Distance(aPos, tPos)
 	if distance <= 1 {
 		return attack, nil
 	}
@@ -126,7 +126,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 		}
 	}
 	if rules.HasMovement(actor) {
-		path, err := turn.State.World.Path(aPos, tPos)
+		path, err := turn.State.Area.Path(aPos, tPos)
 		if err != nil {
 			turn.State.Sink.Emit(trace.ErrorEvent("failed to get path", err))
 			return nil, err

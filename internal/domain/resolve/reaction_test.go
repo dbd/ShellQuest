@@ -78,7 +78,7 @@ func reactStateWith(t *testing.T, b *dummies.ActorBuilder, reactorPos, initiator
 			t.Fatalf("AddActor: %v", err)
 		}
 		if p.pos != nil {
-			if err := s.World.PlaceActor(p.a.ID(), *p.pos); err != nil {
+			if err := s.Area.PlaceActor(p.a.ID(), *p.pos); err != nil {
 				t.Fatalf("PlaceActor: %v", err)
 			}
 		}

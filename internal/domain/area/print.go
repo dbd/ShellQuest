@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"strings"
@@ -10,18 +10,18 @@ import (
 // Walls are '#', floors are '.', and actors are represented by
 // letters A-Z in the order provided by actorLabels (keyed by ActorID).
 // Actors not in actorLabels fall back to '@'.
-func (w *World) Print(actorLabels map[types.ActorID]rune) string {
+func (ar *Area) Print(actorLabels map[types.ActorID]rune) string {
 	var sb strings.Builder
-	for y := range w.Height {
-		for x := range w.Width {
+	for y := range ar.Height {
+		for x := range ar.Width {
 			p := types.Pos{X: x, Y: y}
-			if id, ok := w.Occupant[p]; ok {
+			if id, ok := ar.Occupant[p]; ok {
 				if label, ok := actorLabels[id]; ok {
 					sb.WriteRune(label)
 				} else {
 					sb.WriteRune('@')
 				}
-			} else if w.Tiles[p].Blocked {
+			} else if ar.Tiles[p].Blocked {
 				sb.WriteRune('#')
 			} else {
 				sb.WriteRune('·')

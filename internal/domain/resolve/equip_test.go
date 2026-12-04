@@ -199,7 +199,7 @@ func TestResolveEquipIntent_ItemNotEquipable(t *testing.T) {
 // 	if err != nil {
 // 		t.Fatalf("unexpected error creating the factory: %v", err)
 // 	}
-// 	s, _ := f.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+// 	s, _ := f.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 // 	actor, _ := f.NewActor(map[string]any{
 // 		"id":    actorID,
 // 		"hp":    10,

@@ -108,7 +108,7 @@ func main() {
 		if err != nil {
 			log.Fatal("failed to generate world: " + err.Error())
 		}
-		s, err := fac.NewState(state.StateConfig{Sink: ssink, World: gw.World, WorldSpec: spec})
+		s, err := fac.NewState(state.StateConfig{Sink: ssink, Area: gw.World, AreaSpec: spec})
 		if err != nil {
 			log.Fatal("failed to create state")
 		}
@@ -121,7 +121,7 @@ func main() {
 		if err := s.AddActor(ba); err != nil {
 			log.Fatal(err)
 		}
-		if err := s.World.PlaceActor(ba.ID(), gw.World.Spaces[0].Centers[0]); err != nil {
+		if err := s.Area.PlaceActor(ba.ID(), gw.World.Spaces[0].Centers[0]); err != nil {
 			log.Fatal(err)
 		}
 
@@ -129,7 +129,7 @@ func main() {
 		if err != nil {
 			log.Fatal("failed to create Gorwin: " + err.Error())
 		}
-		if err := s.World.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0]); err != nil {
+		if err := s.Area.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0]); err != nil {
 			log.Fatal(err)
 		}
 		if err := s.AddActor(ga); err != nil {

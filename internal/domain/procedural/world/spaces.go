@@ -5,23 +5,23 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
 type Neighbor struct {
-	Start    domain_world.Space
-	End      domain_world.Space
+	Start    area.Space
+	End      area.Space
 	StartPos types.Pos
 	EndPos   types.Pos
 	Distance types.DistanceTiles
 }
 
-func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
+func (g *WorldGenerator) identifySpaces(w *area.Area) {
 	visited := make(map[types.Pos]bool)
 
-	var spaces []domain_world.Space
+	var spaces []area.Space
 
 	id := 0
 
@@ -31,7 +31,7 @@ func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
 			if !w.IsPassable(pos) || visited[pos] {
 				continue
 			}
-			s := domain_world.Space{ID: id}
+			s := area.Space{ID: id}
 			s.FloodFill(w, pos, visited)
 			s.ComputeWallDistances(w)
 			for _, tile := range s.Tiles {
@@ -45,7 +45,7 @@ func (g *WorldGenerator) identifySpaces(w *domain_world.World) {
 	w.Spaces = spaces
 }
 
-func (n *Neighbor) connect(w *domain_world.World, rng rand.RNG) {
+func (n *Neighbor) connect(w *area.Area, rng rand.RNG) {
 	bias := 0.81
 	pos := n.StartPos
 	for pos != n.EndPos {

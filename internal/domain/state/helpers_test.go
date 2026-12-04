@@ -64,7 +64,7 @@ func makeArmorInventory(spec types.ItemTemplate) (types.Inventory, types.ItemIns
 func newActorInState(t *testing.T, actorID types.ActorID, hp int) (*State, *Actor) {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

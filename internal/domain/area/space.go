@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"maps"
@@ -7,7 +7,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func (s *Space) FloodFill(w *World, start types.Pos, visited map[types.Pos]bool) {
+func (s *Space) FloodFill(w *Area, start types.Pos, visited map[types.Pos]bool) {
 	tiles := []types.Pos{}
 	search := []types.Pos{start}
 	visited[start] = true
@@ -26,7 +26,7 @@ func (s *Space) FloodFill(w *World, start types.Pos, visited map[types.Pos]bool)
 	s.Tiles = tiles
 }
 
-func (s *Space) ComputeWallDistances(w *World) {
+func (s *Space) ComputeWallDistances(w *Area) {
 	wallDist := make(map[types.Pos]int)
 	centers := make(map[int][]types.Pos)
 	for len(wallDist) < len(s.Tiles) {

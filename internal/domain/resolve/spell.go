@@ -99,13 +99,13 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 	)
 	targets := i.TargetIDs
-	cPos, ok := ctx.World.PosOf(i.CasterID)
+	cPos, ok := ctx.Area.PosOf(i.CasterID)
 	if !ok {
 		return Result{}, fmt.Errorf("caster does not exist in world")
 	}
 	if spec.TargetingSpec.Mode == targeting.TargetAoE && spec.TargetingSpec.AoE.Shape != types.AoENone {
 		var er error
-		targets, er = ctx.World.ActorsInAoE(cPos, i.Pos, spec.TargetingSpec.AoE)
+		targets, er = ctx.Area.ActorsInAoE(cPos, i.Pos, spec.TargetingSpec.AoE)
 		if er != nil {
 			return Result{}, utils.WrapError(err, er)
 		}
@@ -121,11 +121,11 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 			// log to sink eventually
 			continue
 		}
-		tPos, ok := ctx.World.PosOf(targetID)
+		tPos, ok := ctx.Area.PosOf(targetID)
 		if !ok {
 			return Result{}, fmt.Errorf("target does not exist in world")
 		}
-		if !spec.TargetingSpec.LOEExempt && !ctx.World.HasLineOfSight(cPos, tPos) {
+		if !spec.TargetingSpec.LOEExempt && !ctx.Area.HasLineOfSight(cPos, tPos) {
 			return Result{}, fmt.Errorf("spell must have clear path to target")
 		}
 		if spec.AttackRoll {
@@ -292,11 +292,11 @@ func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.
 	if spec.TargetingSpec.Mode == targeting.TargetSelf {
 		targetID = caster.ID()
 	}
-	cPos, ok := ctx.World.PosOf(caster.ID())
+	cPos, ok := ctx.Area.PosOf(caster.ID())
 	if !ok {
 		return nil, fmt.Errorf("caster does not exist in world")
 	}
-	fPos, ok := ctx.World.PosOf(targetID)
+	fPos, ok := ctx.Area.PosOf(targetID)
 	if !ok {
 		return nil, fmt.Errorf("target does not exist in world")
 	}
@@ -311,7 +311,7 @@ func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.
 		path := append(fPos.Path(i.Pos), i.Pos)
 		for j := 0; j < len(path); j++ {
 			tp := path[j]
-			if !ctx.World.IsPassable(tp) {
+			if !ctx.Area.IsPassable(tp) {
 				break
 			}
 			tPos = tp
@@ -321,7 +321,7 @@ func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.
 		tPos = fPos
 		for j := 0; j < dist; j++ {
 			tp := path[j]
-			if !ctx.World.IsPassable(tp) {
+			if !ctx.Area.IsPassable(tp) {
 				break
 			}
 			tPos = tp
@@ -334,7 +334,7 @@ func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.
 		tPos = fPos
 		for j := 1; j <= dist; j++ {
 			tp := types.Pos{X: fPos.X + j*sx, Y: fPos.Y + j*sy}
-			if !ctx.World.IsPassable(tp) {
+			if !ctx.Area.IsPassable(tp) {
 				break
 			}
 			tPos = tp

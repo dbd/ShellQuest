@@ -3,6 +3,7 @@ package resolve
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
@@ -11,7 +12,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
@@ -121,7 +121,7 @@ func wizard(level int, spells ...types.SpellKey) *dummies.ActorBuilder {
 
 // castStateAt places the caster and one default target (all stats 10) per
 // position in a state built on w (nil for the default world).
-func castStateAt(t *testing.T, w *world.World, rng RNG, caster *dummies.ActorBuilder, casterPos types.Pos, targetPos ...types.Pos) (*state.State, Ctx, *state.Actor, []*state.Actor) {
+func castStateAt(t *testing.T, w *area.Area, rng RNG, caster *dummies.ActorBuilder, casterPos types.Pos, targetPos ...types.Pos) (*state.State, Ctx, *state.Actor, []*state.Actor) {
 	t.Helper()
 	fac, s := newTestStateIn(t, w)
 	c := addActor(t, fac, s, caster, casterPos)
@@ -591,7 +591,7 @@ func TestResolveCastIntent_SavingThrowEvent(t *testing.T) {
 
 // TestResolveCastIntent_AOESave verifies AOE: both actors in the area get SavingThrow and DealDamage.
 func TestResolveCastIntent_AOESave(t *testing.T) {
-	_, ctx, caster, _ := castStateAt(t, world.New(10, 10), testutil.FixedRNGVal{Val: 1},
+	_, ctx, caster, _ := castStateAt(t, area.New(10, 10), testutil.FixedRNGVal{Val: 1},
 		wizard(1, testSpellSaveAOE), types.Pos{X: 0, Y: 0},
 		types.Pos{X: 5, Y: 5}, types.Pos{X: 5, Y: 6})
 
@@ -710,10 +710,10 @@ func TestMagicMissile_UpcastLevel2(t *testing.T) {
 }
 
 // thunderwaveState puts the caster at {5,5} and one target at tPos in a 10x10
-// world. The cube AOE (CasterOrigin, Length=3) covers {4..6, 4..6}.
+// area. The cube AOE (CasterOrigin, Length=3) covers {4..6, 4..6}.
 func thunderwaveState(t *testing.T, rng RNG, tPos types.Pos) (*state.State, Ctx, *state.Actor, *state.Actor) {
 	t.Helper()
-	s, ctx, caster, targets := castStateAt(t, world.New(10, 10), rng,
+	s, ctx, caster, targets := castStateAt(t, area.New(10, 10), rng,
 		wizard(1, types.SpellThunderwave), types.Pos{X: 5, Y: 5}, tPos)
 	return s, ctx, caster, targets[0]
 }
@@ -786,7 +786,7 @@ func TestResolveCastIntent_PushHalfOnSave(t *testing.T) {
 func TestResolveCastIntent_PushBlockedByWall(t *testing.T) {
 	// Val=1: save fails → full dist=2, but wall immediately in the push path stops it
 	_, ctx, caster, _ := thunderwaveState(t, testutil.FixedRNGVal{Val: 1}, types.Pos{X: 6, Y: 5})
-	ctx.World.SetWall(types.Pos{X: 7, Y: 5})
+	ctx.Area.SetWall(types.Pos{X: 7, Y: 5})
 
 	evts, err := eventsOf(ResolveCastIntent(ctx, thunderwaveIntent(caster)))
 	if err != nil {

@@ -290,21 +290,21 @@ func CanTarget(attacker, target Targeter, spec targeting.TargetSpec) (bool, stri
 	if !spec.Filter.Allows(RelationBetween(attacker, target)) {
 		return false, "relationship doesn't allow attacks"
 	}
-	dist := spec.World.ActorDistance(attacker.ID(), target.ID())
+	dist := spec.Area.ActorDistance(attacker.ID(), target.ID())
 	if dist > spec.RangeLong && dist > spec.RangeNormal {
 		return false, "too far away"
 	}
 	if spec.RequiresLOS {
-		aPos, ok := spec.World.ActorPos[attacker.ID()]
+		aPos, ok := spec.Area.ActorPos[attacker.ID()]
 		if !ok {
-			return false, "don't know where attacker is in world"
+			return false, "don't know where attacker is in area"
 		}
-		tPos, ok := spec.World.ActorPos[target.ID()]
+		tPos, ok := spec.Area.ActorPos[target.ID()]
 		if !ok {
-			return false, "don't know where target is in world"
+			return false, "don't know where target is in area"
 		}
 		if slices.ContainsFunc(aPos.Path(tPos), func(p types.Pos) bool {
-			return spec.World.IsOpaque(p)
+			return spec.Area.IsOpaque(p)
 		}) {
 			return false, "path is blocked and requires los"
 		}

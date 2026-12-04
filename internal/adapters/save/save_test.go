@@ -38,7 +38,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -52,7 +52,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	if err := s.AddActor(ba); err != nil {
 		t.Fatalf("AddActor Alice: %v", err)
 	}
-	if err := s.World.PlaceActor(ba.ID(), types.Pos{X: 1, Y: 1}); err != nil {
+	if err := s.Area.PlaceActor(ba.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor Alice: %v", err)
 	}
 	g.AddController(ba.ID(), testPlayer(ba.ID()))
@@ -64,7 +64,7 @@ func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {
 	if err := s.AddActor(ga); err != nil {
 		t.Fatalf("AddActor Bob: %v", err)
 	}
-	if err := s.World.PlaceActor(ga.ID(), types.Pos{X: 3, Y: 3}); err != nil {
+	if err := s.Area.PlaceActor(ga.ID(), types.Pos{X: 3, Y: 3}); err != nil {
 		t.Fatalf("PlaceActor Bob: %v", err)
 	}
 	g.AddController(ga.ID(), controller.NewAI(ga.ID()))
@@ -92,7 +92,7 @@ func TestLoadRoundtrip_Snapshot(t *testing.T) {
 		Spell: sp, ItemInstance: ii, Area: ar,
 	}
 	path := filepath.Join(t.TempDir(), "save.json")
-	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, gameParams, counters, path); err != nil {
+	if err := save.SaveState(s.Actors, s.Area, s.AreaSpec, gameParams, counters, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
 	}
 
@@ -160,7 +160,7 @@ func TestSaveLoadPreservesRNG(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "save.json")
-	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, types.FlattenParams(g.ToParams()), savedata.IDCounters{}, path); err != nil {
+	if err := save.SaveState(s.Actors, s.Area, s.AreaSpec, types.FlattenParams(g.ToParams()), savedata.IDCounters{}, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
 	}
 	sf, err := save.Load(path)
@@ -192,7 +192,7 @@ func newSavedActor(t *testing.T, params map[string]any) (*state.State, *state.Ac
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -210,7 +210,7 @@ func newSavedActor(t *testing.T, params map[string]any) (*state.State, *state.Ac
 func roundTrip(t *testing.T, s *state.State, id types.ActorID) *state.Actor {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "save.json")
-	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
+	if err := save.SaveState(s.Actors, s.Area, s.AreaSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
 	}
 	sf, err := save.Load(path)
@@ -490,7 +490,7 @@ func TestRestoreKeepsGrantedProficiencyTags(t *testing.T) {
 func reconstructEdited(t *testing.T, s *state.State, edits ...string) error {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "save.json")
-	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
+	if err := save.SaveState(s.Actors, s.Area, s.AreaSpec, map[string]any{}, savedata.IDCounters{}, path); err != nil {
 		t.Fatalf("SaveState: %v", err)
 	}
 	data, err := os.ReadFile(path)
@@ -658,7 +658,7 @@ func TestRestoreKeepsArmorInInventory(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewFactory: %v", err)
 			}
-			s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+			s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 			if err != nil {
 				t.Fatalf("NewState: %v", err)
 			}
@@ -719,7 +719,7 @@ func TestRestoreKeepsEquippedWeapon(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewFactory: %v", err)
 			}
-			s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+			s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 			if err != nil {
 				t.Fatalf("NewState: %v", err)
 			}
@@ -772,7 +772,7 @@ func TestLegacySpellReactionsCollapseOnRestore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.json")
 	a, fi, ci, sp, ii, ar := types.CurrentIDCounters()
 	counters := savedata.IDCounters{Actor: a, FeatureInstance: fi, ClassInstance: ci, Spell: sp, ItemInstance: ii, Area: ar}
-	if err := save.SaveState(s.Actors, s.World, s.WorldSpec, types.FlattenParams(g.ToParams()), counters, path); err != nil {
+	if err := save.SaveState(s.Actors, s.Area, s.AreaSpec, types.FlattenParams(g.ToParams()), counters, path); err != nil {
 		t.Fatal(err)
 	}
 	sf, err := save.Load(path)

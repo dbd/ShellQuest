@@ -3,8 +3,8 @@ package targeting
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 )
 
 // TargetMode defines how an activation selects its target
@@ -26,7 +26,7 @@ type TargetSpec struct {
 	RangeLong     types.DistanceTiles
 	RequiresLOS   bool
 	LOEExempt     bool // Most spells requires a "clear path" (SRD 5.2.1 pg. 106). Dimension door does not
-	World         world.World
+	Area          area.Area
 	Filter        Filter
 	AllowDead     bool
 	UniqueTargets bool

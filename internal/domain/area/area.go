@@ -1,4 +1,4 @@
-package world
+package area
 
 import "github.com/dbd/ShellQuest/internal/domain/types"
 
@@ -9,7 +9,7 @@ type Space struct {
 	Tiles         []types.Pos
 }
 
-type World struct {
+type Area struct {
 	ID            types.AreaID
 	Width, Height int
 
@@ -21,7 +21,7 @@ type World struct {
 	Spaces []Space
 }
 
-func New(width, height int) *World {
+func New(width, height int) *Area {
 	tiles := make(map[types.Pos]types.Tile)
 	for y := range height {
 		for x := range width {
@@ -29,7 +29,7 @@ func New(width, height int) *World {
 			tiles[p] = types.Tile{Pos: p, Type: types.TileFloor}
 		}
 	}
-	return &World{
+	return &Area{
 		ID:       types.NewAreaID(),
 		Width:    width,
 		Height:   height,
@@ -39,8 +39,8 @@ func New(width, height int) *World {
 	}
 }
 
-func (w *World) SetWall(p types.Pos) {
-	w.Tiles[p] = types.Tile{
+func (ar *Area) SetWall(p types.Pos) {
+	ar.Tiles[p] = types.Tile{
 		Pos:     p,
 		Type:    types.TileWall,
 		Blocked: true,
@@ -48,12 +48,12 @@ func (w *World) SetWall(p types.Pos) {
 	}
 }
 
-func (w *World) Bounds() (height, width int) {
-	return w.Height, w.Width
+func (ar *Area) Bounds() (height, width int) {
+	return ar.Height, ar.Width
 }
 
-func (w *World) SetFloor(p types.Pos) {
-	w.Tiles[p] = types.Tile{
+func (ar *Area) SetFloor(p types.Pos) {
+	ar.Tiles[p] = types.Tile{
 		Pos:     p,
 		Type:    types.TileFloor,
 		Blocked: false,
@@ -61,8 +61,8 @@ func (w *World) SetFloor(p types.Pos) {
 	}
 }
 
-func (w *World) SetVoid(p types.Pos) {
-	w.Tiles[p] = types.Tile{
+func (ar *Area) SetVoid(p types.Pos) {
+	ar.Tiles[p] = types.Tile{
 		Pos:     p,
 		Type:    types.TileVoid,
 		Blocked: false,
@@ -70,8 +70,8 @@ func (w *World) SetVoid(p types.Pos) {
 	}
 }
 
-func (w *World) ClearTile(p types.Pos) {
-	w.Tiles[p] = types.Tile{
+func (ar *Area) ClearTile(p types.Pos) {
+	ar.Tiles[p] = types.Tile{
 		Pos:     p,
 		Type:    types.TileUnknown,
 		Blocked: false,

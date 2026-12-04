@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func newWorld() *World {
+func newWorld() *Area {
 	return New(10, 10)
 }
 

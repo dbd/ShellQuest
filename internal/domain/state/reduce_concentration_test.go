@@ -32,7 +32,7 @@ func newConcentrationScene(t *testing.T) (s *State, caster, target *Actor) {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	fac := Factory{FeatureRegistry: reg}
-	s, err := fac.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

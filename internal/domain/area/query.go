@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"cmp"
@@ -10,61 +10,61 @@ import (
 
 // View interface implementation
 
-func (w *World) InBounds(p types.Pos) bool {
-	return p.X >= 0 && p.Y >= 0 && p.X < w.Width && p.Y < w.Height
+func (ar *Area) InBounds(p types.Pos) bool {
+	return p.X >= 0 && p.Y >= 0 && p.X < ar.Width && p.Y < ar.Height
 }
 
-func (w *World) IsPassable(p types.Pos) bool {
-	if !w.InBounds(p) {
+func (ar *Area) IsPassable(p types.Pos) bool {
+	if !ar.InBounds(p) {
 		return false
 	}
-	return !w.Tiles[p].Blocked
+	return !ar.Tiles[p].Blocked
 }
 
-func (w *World) IsOpaque(p types.Pos) bool {
-	if !w.InBounds(p) {
+func (ar *Area) IsOpaque(p types.Pos) bool {
+	if !ar.InBounds(p) {
 		return true // Out of bounds blocks sight
 	}
-	return w.Tiles[p].Opaque
+	return ar.Tiles[p].Opaque
 }
 
-func (w *World) PosOf(id types.ActorID) (types.Pos, bool) {
-	p, ok := w.ActorPos[id]
+func (ar *Area) PosOf(id types.ActorID) (types.Pos, bool) {
+	p, ok := ar.ActorPos[id]
 	return p, ok
 }
 
-func (w *World) ActorAt(p types.Pos) (types.ActorID, bool) {
-	id, ok := w.Occupant[p]
+func (ar *Area) ActorAt(p types.Pos) (types.ActorID, bool) {
+	id, ok := ar.Occupant[p]
 	return id, ok
 }
 
-func (w *World) ActorsInWorld() []types.ActorID {
-	actors := make([]types.ActorID, 0, len(w.ActorPos))
-	for id := range w.ActorPos {
+func (ar *Area) ActorsInWorld() []types.ActorID {
+	actors := make([]types.ActorID, 0, len(ar.ActorPos))
+	for id := range ar.ActorPos {
 		actors = append(actors, id)
 	}
 	return actors
 }
 
-func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
+func (ar *Area) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 	actors := []types.ActorID{}
 	actorPos := []types.ActorPos{}
-	tPos, ok := w.PosOf(target)
+	tPos, ok := ar.PosOf(target)
 	if !ok {
 		return actors, fmt.Errorf("target does not exist in the world")
 	}
-	for _, a := range w.ActorsInWorld() {
+	for _, a := range ar.ActorsInWorld() {
 		if a == target {
 			continue
 		}
-		p, ok := w.PosOf(a)
+		p, ok := ar.PosOf(a)
 		if !ok {
 			continue
 		}
 		actorPos = append(actorPos, types.ActorPos{ActorID: a, Pos: p})
 	}
 	slices.SortFunc(actorPos, func(a, b types.ActorPos) int {
-		if d := cmp.Compare(w.Distance(tPos, a.Pos), w.Distance(tPos, b.Pos)); d != 0 {
+		if d := cmp.Compare(ar.Distance(tPos, a.Pos), ar.Distance(tPos, b.Pos)); d != 0 {
 			return d
 		}
 		return cmp.Compare(a.ActorID, b.ActorID)
@@ -76,7 +76,7 @@ func (w *World) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 
 }
 
-func (w *World) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.Pos, error) {
+func (ar *Area) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.Pos, error) {
 	tiles := []types.Pos{}
 	center := target
 	if aoe.CasterOrigin {
@@ -86,7 +86,7 @@ func (w *World) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types
 	case types.AoENone:
 		return tiles, fmt.Errorf("invalid aoespec")
 	case types.AoESphere:
-		return w.InRange(center, aoe.Radius), nil
+		return ar.InRange(center, aoe.Radius), nil
 	case types.AoECube:
 		l := int(aoe.Length)
 		// target is the bottom left corner
@@ -111,7 +111,7 @@ func (w *World) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types
 	case types.AoECone:
 		dx := target.X - origin.X
 		dy := target.Y - origin.Y
-		for _, pos := range w.InRange(origin, aoe.Length) {
+		for _, pos := range ar.InRange(origin, aoe.Length) {
 			px := pos.X - origin.X
 			py := pos.Y - origin.Y
 			dot := px*dx + py*dy
@@ -131,14 +131,14 @@ func (w *World) TilesInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types
 	return tiles, fmt.Errorf("invalid aoespec")
 
 }
-func (w *World) ActorsInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.ActorID, error) {
+func (ar *Area) ActorsInAoE(origin, target types.Pos, aoe types.AoESpec) ([]types.ActorID, error) {
 	actors := []types.ActorID{}
-	tiles, err := w.TilesInAoE(origin, target, aoe)
+	tiles, err := ar.TilesInAoE(origin, target, aoe)
 	if err != nil {
 		return actors, err
 	}
 	for _, pos := range tiles {
-		if id, ok := w.ActorAt(pos); ok {
+		if id, ok := ar.ActorAt(pos); ok {
 			actors = append(actors, id)
 		}
 	}

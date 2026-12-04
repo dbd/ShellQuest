@@ -3,27 +3,27 @@ package world
 import (
 	"maps"
 
+	area "github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
 type WorldGenerator struct {
 	Spec   types.AreaGenerationSpec
 	Rng    rand.RNG
-	Spaces []domain_world.Space
+	Spaces []area.Space
 }
 
 type GeneratedWorld struct {
-	Spaces         []domain_world.Space
-	World          *domain_world.World
+	Spaces         []area.Space
+	World          *area.Area
 	WallDistance   map[types.Pos]int
 	Rng            rand.RNG
 	PostProcessors []types.AreaGenerationPostProcessor
 }
 
 func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
-	var w *domain_world.World
+	var w *area.Area
 	var err error
 
 	switch g.Spec.Algo {

@@ -27,7 +27,7 @@ func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -41,7 +41,7 @@ func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	if err := s.AddActor(alice); err != nil {
 		t.Fatalf("AddActor Alice: %v", err)
 	}
-	if err := s.World.PlaceActor(alice.ID(), types.Pos{X: 1, Y: 1}); err != nil {
+	if err := s.Area.PlaceActor(alice.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor Alice: %v", err)
 	}
 	g.AddController(alice.ID(), testPlayer(alice.ID()))
@@ -53,7 +53,7 @@ func newCombatGame(t *testing.T) (*game.Game, types.ActorID, types.ActorID) {
 	if err := s.AddActor(bob); err != nil {
 		t.Fatalf("AddActor Bob: %v", err)
 	}
-	if err := s.World.PlaceActor(bob.ID(), types.Pos{X: 3, Y: 3}); err != nil {
+	if err := s.Area.PlaceActor(bob.ID(), types.Pos{X: 3, Y: 3}); err != nil {
 		t.Fatalf("PlaceActor Bob: %v", err)
 	}
 	g.AddController(bob.ID(), controller.NewAI(bob.ID()))
@@ -71,7 +71,7 @@ func newExplorationGame(t *testing.T) (*game.Game, types.ActorID) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -85,7 +85,7 @@ func newExplorationGame(t *testing.T) (*game.Game, types.ActorID) {
 	if err := s.AddActor(actor); err != nil {
 		t.Fatalf("AddActor: %v", err)
 	}
-	if err := s.World.PlaceActor(actor.ID(), types.Pos{X: 5, Y: 5}); err != nil {
+	if err := s.Area.PlaceActor(actor.ID(), types.Pos{X: 5, Y: 5}); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 	g.AddController(actor.ID(), testPlayer(actor.ID()))

@@ -71,7 +71,7 @@ func (g *Game) resolveCtx(sink trace.Sink, opID types.OperationID) resolve.Ctx {
 		RNG:              g.rng,
 		Sink:             sink,
 		OperationID:      opID,
-		World:            g.state.World,
+		Area:             g.state.Area,
 		CombatantLookup:  g.CombatantLookup,
 		ActivatorLookup:  g.ActivatorLookup,
 		HoarderLookup:    g.HoarderLookup,

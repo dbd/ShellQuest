@@ -105,9 +105,9 @@ func (l stateLookup) Actor(id types.ActorID) (hooks.ReactionActor, bool) {
 }
 
 func (l stateLookup) PosOf(id types.ActorID) (types.Pos, bool) {
-	if l.s.World == nil {
+	if l.s.Area == nil {
 		return types.Pos{}, false
 	}
-	p, ok := l.s.World.ActorPos[id]
+	p, ok := l.s.Area.ActorPos[id]
 	return p, ok
 }

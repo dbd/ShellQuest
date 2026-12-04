@@ -4,12 +4,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -23,7 +23,7 @@ func newTestState(t *testing.T) (*state.Factory, *state.State) {
 }
 
 // newTestStateIn is newTestState with a given world; nil uses the default.
-func newTestStateIn(t *testing.T, w *world.World) (*state.Factory, *state.State) {
+func newTestStateIn(t *testing.T, w *area.Area) (*state.Factory, *state.State) {
 	t.Helper()
 	fac, err := state.NewFactory(nil, nil, nil)
 	if err != nil {
@@ -32,7 +32,7 @@ func newTestStateIn(t *testing.T, w *world.World) (*state.Factory, *state.State)
 	if w == nil {
 		w = TestWorld.NewDungeon()
 	}
-	s, err := fac.NewState(state.StateConfig{World: w})
+	s, err := fac.NewState(state.StateConfig{Area: w})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -49,7 +49,7 @@ func addActor(t *testing.T, fac *state.Factory, s *state.State, b *dummies.Actor
 	if err := s.AddActor(a); err != nil {
 		t.Fatalf("AddActor: %v", err)
 	}
-	if err := s.World.PlaceActor(a.ID(), pos); err != nil {
+	if err := s.Area.PlaceActor(a.ID(), pos); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 	return a
@@ -87,9 +87,9 @@ func featureID(t *testing.T, a *state.Actor, key types.FeatureKey) types.Feature
 // has a controller; tests that need one override ControllerLookup.
 func stateCtx(s *state.State, rng RNG) Ctx {
 	return Ctx{
-		RNG:   rng,
-		Sink:  trace.NopSink{},
-		World: s.World,
+		RNG:  rng,
+		Sink: trace.NopSink{},
+		Area: s.Area,
 		CombatantLookup: func(id types.ActorID) (Combatant, bool) {
 			a, ok := s.Actors[id]
 			return a, ok
