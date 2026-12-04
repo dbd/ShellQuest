@@ -10,7 +10,7 @@ import (
 
 func TestNewState_Empty(t *testing.T) {
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -25,7 +25,7 @@ func TestNewState_WithFeatureRegistry(t *testing.T) {
 		t.Fatalf("RegisterAll: %v", err)
 	}
 	f := &Factory{FeatureRegistry: reg}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

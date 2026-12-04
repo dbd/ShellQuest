@@ -1,8 +1,8 @@
 package world
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 )
 
 func (g *GeneratedWorld) postProcessors() {
@@ -15,7 +15,7 @@ func (g *GeneratedWorld) postProcessors() {
 	}
 }
 
-func threeSideDelete(w *domain_world.World) {
+func threeSideDelete(w *area.Area) {
 	for y := 0; y < w.Height; y++ {
 		for x := 0; x < w.Width; x++ {
 			pos := types.Pos{X: x, Y: y}

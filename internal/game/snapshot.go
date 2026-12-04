@@ -87,7 +87,7 @@ type ExplorationSnapshot struct {
 
 func (g *Game) Snapshot() Snapshot {
 	mas := make(map[types.ActorID]ActorSnapshot)
-	w := g.state.World
+	w := g.state.Area
 	for _, a := range g.state.Actors {
 		effects := make([]types.Effect, 0, len(a.Effects()))
 		for _, e := range a.Effects() {
@@ -169,7 +169,7 @@ func (g *Game) Snapshot() Snapshot {
 	g.capture.Reset()
 	s := Snapshot{
 		Actors:        mas,
-		WorldSnapshot: WorldSnapshot{Spec: g.state.WorldSpec, ActorPos: maps.Clone(w.ActorPos), Occupant: maps.Clone(w.Occupant)},
+		WorldSnapshot: WorldSnapshot{Spec: g.state.AreaSpec, ActorPos: maps.Clone(w.ActorPos), Occupant: maps.Clone(w.Occupant)},
 		LogEvents:     logs,
 		Mode:          g.mode,
 	}

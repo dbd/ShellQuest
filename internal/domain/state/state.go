@@ -3,18 +3,18 @@ package state
 import (
 	"fmt"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
 type State struct {
-	Actors    map[types.ActorID]*Actor
-	Features  feature.Registry
-	World     *world.World
-	WorldSpec types.AreaGenerationSpec
-	Sink      trace.Sink
+	Actors   map[types.ActorID]*Actor
+	Features feature.Registry
+	Area     *area.Area
+	AreaSpec types.AreaGenerationSpec
+	Sink     trace.Sink
 }
 
 func (s *State) Actor(id types.ActorID) (*Actor, bool) {

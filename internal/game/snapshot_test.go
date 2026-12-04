@@ -49,7 +49,7 @@ func newBarbarianGame(t *testing.T) (*game.Game, *state.State, types.ActorID) {
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -61,7 +61,7 @@ func newBarbarianGame(t *testing.T) (*game.Game, *state.State, types.ActorID) {
 	if err := s.AddActor(a); err != nil {
 		t.Fatalf("AddActor: %v", err)
 	}
-	if err := s.World.PlaceActor(a.ID(), types.Pos{X: 1, Y: 1}); err != nil {
+	if err := s.Area.PlaceActor(a.ID(), types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 	g.AddController(a.ID(), testPlayer(a.ID()))

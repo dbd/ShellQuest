@@ -1,12 +1,12 @@
 package TestWorld
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 )
 
-func NewDungeon() *world.World {
-	w := world.New(20, 20)
+func NewDungeon() *area.Area {
+	w := area.New(20, 20)
 	for y := range w.Width {
 		for x := range w.Height {
 			pos := types.Pos{X: x, Y: y}

@@ -38,7 +38,7 @@ func (f *observerFeature) OnEvent(ctx *hooks.EventCtx) []events.Event {
 func newObservedState(t *testing.T, ids ...types.ActorID) (*State, map[types.ActorID]*observerFeature) {
 	t.Helper()
 	f := &Factory{}
-	s, err := f.NewState(StateConfig{World: TestWorld.NewDungeon()})
+	s, err := f.NewState(StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}

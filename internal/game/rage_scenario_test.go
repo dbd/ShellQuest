@@ -95,7 +95,7 @@ func newRageExplorationGame(t *testing.T) (*Game, types.ActorID, types.ActorID) 
 	if err != nil {
 		t.Fatalf("NewFactory: %v", err)
 	}
-	s, err := fac.NewState(state.StateConfig{World: TestWorld.NewDungeon()})
+	s, err := fac.NewState(state.StateConfig{Area: TestWorld.NewDungeon()})
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
@@ -111,7 +111,7 @@ func newRageExplorationGame(t *testing.T) (*Game, types.ActorID, types.ActorID) 
 		if err := s.AddActor(a); err != nil {
 			t.Fatalf("AddActor: %v", err)
 		}
-		if err := s.World.PlaceActor(a.ID(), pos); err != nil {
+		if err := s.Area.PlaceActor(a.ID(), pos); err != nil {
 			t.Fatalf("PlaceActor: %v", err)
 		}
 		return a.ID()

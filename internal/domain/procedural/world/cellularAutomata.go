@@ -1,21 +1,21 @@
 package world
 
 import (
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 )
 
-func (g *WorldGenerator) CellularAutomataGenerate() (*domain_world.World, error) {
-	w := domain_world.New(g.Spec.Width, g.Spec.Height)
+func (g *WorldGenerator) CellularAutomataGenerate() (*area.Area, error) {
+	ar := area.New(g.Spec.Width, g.Spec.Height)
 	tilesToFill := int(float64(g.Spec.Height*g.Spec.Width) * g.Spec.FillRatio)
 
 	for x := 0; x < g.Spec.Width; x++ {
-		w.SetWall(types.Pos{X: x, Y: 0})
-		w.SetWall(types.Pos{X: x, Y: g.Spec.Height - 1})
+		ar.SetWall(types.Pos{X: x, Y: 0})
+		ar.SetWall(types.Pos{X: x, Y: g.Spec.Height - 1})
 	}
 	for y := 0; y < g.Spec.Height; y++ {
-		w.SetWall(types.Pos{X: 0, Y: y})
-		w.SetWall(types.Pos{X: g.Spec.Width - 1, Y: y})
+		ar.SetWall(types.Pos{X: 0, Y: y})
+		ar.SetWall(types.Pos{X: g.Spec.Width - 1, Y: y})
 	}
 	i := 0
 	for i < tilesToFill {
@@ -23,25 +23,25 @@ func (g *WorldGenerator) CellularAutomataGenerate() (*domain_world.World, error)
 			X: g.Rng.Intn(g.Spec.Width),
 			Y: g.Rng.Intn(g.Spec.Height),
 		}
-		if w.IsOpaque(pos) {
+		if ar.IsOpaque(pos) {
 			continue
 		}
-		w.SetWall(pos)
+		ar.SetWall(pos)
 		i++
 	}
 
 	for i := 0; i < g.Spec.Iterations; i++ {
-		next := domain_world.New(g.Spec.Width, g.Spec.Height)
-		for y := 0; y < w.Height; y++ {
-			for x := 0; x < w.Width; x++ {
+		next := area.New(g.Spec.Width, g.Spec.Height)
+		for y := 0; y < ar.Height; y++ {
+			for x := 0; x < ar.Width; x++ {
 				pos := types.Pos{X: x, Y: y}
-				if w.IsOpaque(pos) {
+				if ar.IsOpaque(pos) {
 					next.SetWall(pos)
 				}
 				wallCount := 0
 				floorCount := 0
 				for _, n := range pos.Adjacent8() {
-					if w.IsOpaque(n) {
+					if ar.IsOpaque(n) {
 						wallCount++
 					} else {
 						floorCount++
@@ -57,17 +57,17 @@ func (g *WorldGenerator) CellularAutomataGenerate() (*domain_world.World, error)
 				}
 			}
 		}
-		w = next
+		ar = next
 		for x := 0; x < g.Spec.Width; x++ {
-			w.SetWall(types.Pos{X: x, Y: 0})
-			w.SetWall(types.Pos{X: x, Y: g.Spec.Height - 1})
+			ar.SetWall(types.Pos{X: x, Y: 0})
+			ar.SetWall(types.Pos{X: x, Y: g.Spec.Height - 1})
 		}
 		for y := 0; y < g.Spec.Height; y++ {
-			w.SetWall(types.Pos{X: 0, Y: y})
-			w.SetWall(types.Pos{X: g.Spec.Width - 1, Y: y})
+			ar.SetWall(types.Pos{X: 0, Y: y})
+			ar.SetWall(types.Pos{X: g.Spec.Width - 1, Y: y})
 		}
 	}
 
-	return w, nil
+	return ar, nil
 
 }

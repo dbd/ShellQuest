@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"container/heap"
@@ -31,7 +31,7 @@ func (h *nodeHeap) Pop() any {
 	return x
 }
 
-func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
+func (ar *Area) Path(from, to types.Pos) ([]types.Pos, error) {
 	sn := node{pos: from}
 
 	open := &nodeHeap{sn}
@@ -58,13 +58,13 @@ func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 		}
 
 		for _, pos := range cn.pos.Adjacent8() {
-			if !w.InBounds(pos) {
+			if !ar.InBounds(pos) {
 				continue
 			}
-			if !w.IsPassable(pos) {
+			if !ar.IsPassable(pos) {
 				continue
 			}
-			if _, occupied := w.ActorAt(pos); occupied && pos != to {
+			if _, occupied := ar.ActorAt(pos); occupied && pos != to {
 				continue
 			}
 			if closed[pos] {
@@ -72,7 +72,7 @@ func (w *World) Path(from, to types.Pos) ([]types.Pos, error) {
 			}
 			child := node{parent: &cn, pos: pos}
 			child.g = cn.g + 1
-			child.h = int(w.Distance(pos, to))
+			child.h = int(ar.Distance(pos, to))
 			child.f = child.g + child.h
 			if best, ok := openBest[pos]; ok && child.g >= best {
 				continue

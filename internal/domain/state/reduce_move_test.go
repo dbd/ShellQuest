@@ -13,13 +13,13 @@ func TestReduceMove(t *testing.T) {
 
 	from := types.Pos{X: 5, Y: 5}
 	to := types.Pos{X: 6, Y: 5}
-	if err := s.World.PlaceActor(actorID, from); err != nil {
+	if err := s.Area.PlaceActor(actorID, from); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 
 	s.Reduce(reduceCtx(s), events.Move{TargetActorID: actorID, FromPos: from, TargetPos: to})
 
-	got, ok := s.World.ActorPos[actorID]
+	got, ok := s.Area.ActorPos[actorID]
 	if !ok {
 		t.Fatal("actor not found in world after move")
 	}
@@ -33,7 +33,7 @@ func TestReduceMove_InvalidPos_IsNoop(t *testing.T) {
 	s, _ := newActorInState(t, actorID, 10)
 
 	from := types.Pos{X: 5, Y: 5}
-	if err := s.World.PlaceActor(actorID, from); err != nil {
+	if err := s.Area.PlaceActor(actorID, from); err != nil {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 

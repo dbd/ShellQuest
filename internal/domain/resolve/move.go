@@ -9,7 +9,7 @@ import (
 )
 
 func ResolveMoveIntent(ctx Ctx, i intent.IntentMove) (Result, error) {
-	pos, ok := ctx.World.PosOf(i.TargetActorID)
+	pos, ok := ctx.Area.PosOf(i.TargetActorID)
 	if !ok {
 		return Result{}, fmt.Errorf("failed to lookup mover in the world: %d", i.TargetActorID)
 	}

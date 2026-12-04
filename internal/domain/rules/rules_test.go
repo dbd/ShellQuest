@@ -3,13 +3,13 @@ package rules
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/testutil"
 	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 )
@@ -386,7 +386,7 @@ func TestCanTarget(t *testing.T) {
 	aID := types.ActorID(1)
 	tID := types.ActorID(2)
 
-	w := world.New(20, 20)
+	w := area.New(20, 20)
 	w.ActorPos[aID] = types.Pos{X: 0, Y: 0}
 	w.ActorPos[tID] = types.Pos{X: 3, Y: 0} // Chebyshev distance = 3
 
@@ -397,7 +397,7 @@ func TestCanTarget(t *testing.T) {
 		spec := targeting.TargetSpec{
 			Filter:    targeting.FilterHostile,
 			AllowDead: false,
-			World:     *w,
+			Area:      *w,
 		}
 		ok, reason := CanTarget(attacker, target, spec)
 		if ok || reason != "target is dead" {
@@ -411,7 +411,7 @@ func TestCanTarget(t *testing.T) {
 			Filter:      targeting.FilterHostile,
 			AllowDead:   true,
 			RangeNormal: 5,
-			World:       *w,
+			Area:        *w,
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if !ok {
@@ -425,7 +425,7 @@ func TestCanTarget(t *testing.T) {
 		spec := targeting.TargetSpec{
 			Filter:      targeting.FilterHostile, // neutral relation not allowed
 			RangeNormal: 5,
-			World:       *w,
+			Area:        *w,
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if ok {
@@ -439,7 +439,7 @@ func TestCanTarget(t *testing.T) {
 		spec := targeting.TargetSpec{
 			Filter:      targeting.FilterHostile,
 			RangeNormal: 5, // dist=3 ≤ 5
-			World:       *w,
+			Area:        *w,
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if !ok {
@@ -448,7 +448,7 @@ func TestCanTarget(t *testing.T) {
 	})
 
 	t.Run("too far", func(t *testing.T) {
-		wFar := world.New(20, 20)
+		wFar := area.New(20, 20)
 		wFar.ActorPos[aID] = types.Pos{X: 0, Y: 0}
 		wFar.ActorPos[tID] = types.Pos{X: 7, Y: 0} // dist=7
 
@@ -457,7 +457,7 @@ func TestCanTarget(t *testing.T) {
 		spec := targeting.TargetSpec{
 			Filter:      targeting.FilterHostile,
 			RangeNormal: 5, // dist=7 > RangeLong(0) && dist=7 > RangeNormal(5) → too far
-			World:       *wFar,
+			Area:        *wFar,
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if ok {
@@ -472,7 +472,7 @@ func TestCanTarget(t *testing.T) {
 			Filter:      targeting.FilterHostile,
 			RangeNormal: 5,
 			RequiresLOS: true,
-			World:       *w, // no walls → clear path
+			Area:        *w, // no walls → clear path
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if !ok {
@@ -481,7 +481,7 @@ func TestCanTarget(t *testing.T) {
 	})
 
 	t.Run("requires los blocked path", func(t *testing.T) {
-		wWall := world.New(20, 20)
+		wWall := area.New(20, 20)
 		wWall.ActorPos[aID] = types.Pos{X: 0, Y: 0}
 		wWall.ActorPos[tID] = types.Pos{X: 3, Y: 0}
 		wWall.SetWall(types.Pos{X: 1, Y: 0}) // blocks the (0,0)→(3,0) path
@@ -492,7 +492,7 @@ func TestCanTarget(t *testing.T) {
 			Filter:      targeting.FilterHostile,
 			RangeNormal: 5,
 			RequiresLOS: true,
-			World:       *wWall,
+			Area:        *wWall,
 		}
 		ok, _ := CanTarget(attacker, target, spec)
 		if ok {
@@ -639,10 +639,10 @@ func TestRelationBetween_TargetHostileToSource(t *testing.T) {
 	}
 }
 
-func TestCanTarget_AttackerNotInWorld(t *testing.T) {
+func TestCanTarget_AttackerNotInArea(t *testing.T) {
 	aID := types.ActorID(10)
 	tID := types.ActorID(11)
-	w := world.New(20, 20)
+	w := area.New(20, 20)
 	w.ActorPos[tID] = types.Pos{X: 3, Y: 0}
 
 	attacker := testutil.NewMockActor(aID).WithGroups(faction.Adventurer)
@@ -653,18 +653,18 @@ func TestCanTarget_AttackerNotInWorld(t *testing.T) {
 		Filter:      targeting.FilterHostile,
 		RangeNormal: 5,
 		RequiresLOS: true,
-		World:       *w,
+		Area:        *w,
 	}
 	ok, reason := CanTarget(attacker, target, spec)
-	if ok || reason != "don't know where attacker is in world" {
-		t.Errorf("expected false/attacker not in world, got ok=%t reason=%q", ok, reason)
+	if ok || reason != "don't know where attacker is in area" {
+		t.Errorf("expected false/attacker not in area, got ok=%t reason=%q", ok, reason)
 	}
 }
 
-func TestCanTarget_TargetNotInWorld(t *testing.T) {
+func TestCanTarget_TargetNotInArea(t *testing.T) {
 	aID := types.ActorID(12)
 	tID := types.ActorID(13)
-	w := world.New(20, 20)
+	w := area.New(20, 20)
 	w.ActorPos[aID] = types.Pos{X: 0, Y: 0}
 
 	attacker := testutil.NewMockActor(aID).WithGroups(faction.Adventurer)
@@ -675,11 +675,11 @@ func TestCanTarget_TargetNotInWorld(t *testing.T) {
 		Filter:      targeting.FilterHostile,
 		RangeNormal: 5,
 		RequiresLOS: true,
-		World:       *w,
+		Area:        *w,
 	}
 	ok, reason := CanTarget(attacker, target, spec)
-	if ok || reason != "don't know where target is in world" {
-		t.Errorf("expected false/target not in world, got ok=%t reason=%q", ok, reason)
+	if ok || reason != "don't know where target is in area" {
+		t.Errorf("expected false/target not in area, got ok=%t reason=%q", ok, reason)
 	}
 }
 

@@ -6,13 +6,13 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	domain_world "github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/game"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/trace"
@@ -31,7 +31,7 @@ type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
 	Occupant      map[types.Pos]types.ActorID
-	World         *domain_world.World
+	World         *area.Area
 }
 
 type Frame struct {
@@ -68,7 +68,7 @@ type Client struct {
 	frame             *Frame
 	activationOptions map[types.ActorID][]types.FeatureOption
 	cachedWorldSpec   types.AreaGenerationSpec
-	cachedWorld       *domain_world.World
+	cachedWorld       *area.Area
 
 	Sink  trace.Sink
 	Debug bool
@@ -366,7 +366,7 @@ func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
 	if caf.id == types.InvalidActorID {
 		return targets
 	}
-	spec.World = *c.frame.Map.World
+	spec.Area = *c.frame.Map.World
 	for _, pt := range c.frame.Actors {
 		if ok, _ := rules.CanTarget(caf, pt, spec); ok {
 			dist := c.frame.Map.World.ActorDistance(caf.id, pt.id)
@@ -380,7 +380,7 @@ func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
 			"RangeNormal": caf.Weapon.TargetSpec.RangeNormal,
 			"RangeLong":   caf.Weapon.TargetSpec.RangeLong,
 			"RequiresLOS": caf.Weapon.TargetSpec.RequiresLOS,
-			"World":       caf.Weapon.TargetSpec.World,
+			"Area":        caf.Weapon.TargetSpec.Area,
 			"Filter":      caf.Weapon.TargetSpec.Filter,
 			"AllowDead":   caf.Weapon.TargetSpec.AllowDead,
 		}})

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
@@ -16,7 +17,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
-	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/savedata"
 )
@@ -57,7 +57,7 @@ func Load(path string) (savedata.SaveFile, error) {
 // All ActorEntry construction is handled internally.
 func SaveState(
 	actors map[types.ActorID]*state.Actor,
-	w *world.World,
+	ar *area.Area,
 	worldSpec types.AreaGenerationSpec,
 	gameParams map[string]any,
 	counters savedata.IDCounters,
@@ -72,7 +72,7 @@ func SaveState(
 		Game:       gameParams,
 		IDCounters: counters,
 		Actors:     entries,
-		World:      worldToSpecDTO(w, worldSpec),
+		World:      worldToSpecDTO(ar, worldSpec),
 	}
 	return Save(sf, path)
 }
@@ -116,7 +116,7 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		gw.World.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
 	}
 
-	s, err := fac.NewState(state.StateConfig{World: gw.World, WorldSpec: spec})
+	s, err := fac.NewState(state.StateConfig{Area: gw.World, AreaSpec: spec})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create state: %w", err)
 	}
@@ -457,7 +457,7 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 	}
 }
 
-func worldToSpecDTO(w *world.World, spec types.AreaGenerationSpec) savedata.WorldSpecDTO {
+func worldToSpecDTO(ar *area.Area, spec types.AreaGenerationSpec) savedata.WorldSpecDTO {
 	dto := savedata.WorldSpecDTO{
 		Width:      spec.Width,
 		Height:     spec.Height,
@@ -466,13 +466,13 @@ func worldToSpecDTO(w *world.World, spec types.AreaGenerationSpec) savedata.Worl
 		Algo:       string(spec.Algo),
 		Seed:       spec.Seed,
 	}
-	for actorID, pos := range w.ActorPos {
+	for actorID, pos := range ar.ActorPos {
 		dto.ActorPos = append(dto.ActorPos, savedata.ActorPosEntry{
 			ActorID: uint64(actorID),
 			Pos:     savedata.PosEntry{X: pos.X, Y: pos.Y},
 		})
 	}
-	for pos, actorID := range w.Occupant {
+	for pos, actorID := range ar.Occupant {
 		dto.Occupant = append(dto.Occupant, savedata.OccupantEntry{
 			Pos:     savedata.PosEntry{X: pos.X, Y: pos.Y},
 			ActorID: uint64(actorID),

@@ -99,5 +99,5 @@ func (l reactionLookup) Actor(id types.ActorID) (hooks.ReactionActor, bool) {
 }
 
 func (l reactionLookup) PosOf(id types.ActorID) (types.Pos, bool) {
-	return l.ctx.World.PosOf(id)
+	return l.ctx.Area.PosOf(id)
 }
