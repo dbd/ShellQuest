@@ -15,7 +15,7 @@ func runeAt(line string, col int) rune {
 	return runes[col]
 }
 
-func TestPrint_EmptyWorld(t *testing.T) {
+func TestPrint_EmptyArea(t *testing.T) {
 	w := New(3, 2)
 	out := w.Print(nil)
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")

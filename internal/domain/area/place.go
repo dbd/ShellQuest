@@ -34,12 +34,12 @@ func (ar *Area) PlaceActor(id types.ActorID, p types.Pos) error {
 }
 
 // MoveActor moves an actor from their current position to a new position
-// Returns error if actor not in world, or destination invalid/blocked/occupied
+// Returns error if actor not in area, or destination invalid/blocked/occupied
 func (ar *Area) MoveActor(id types.ActorID, to types.Pos) error {
-	// Check actor exists in world
+	// Check actor exists in area
 	from, exists := ar.ActorPos[id]
 	if !exists {
-		return fmt.Errorf("actor %d not in world", id)
+		return fmt.Errorf("actor %d not in area", id)
 	}
 
 	if !ar.InBounds(to) {
@@ -62,12 +62,12 @@ func (ar *Area) MoveActor(id types.ActorID, to types.Pos) error {
 	return nil
 }
 
-// RemoveActor removes an actor from the world
-// Returns error if actor not in world
+// RemoveActor removes an actor from the area
+// Returns error if actor not in area
 func (ar *Area) RemoveActor(id types.ActorID) error {
 	pos, exists := ar.ActorPos[id]
 	if !exists {
-		return fmt.Errorf("actor %d not in world", id)
+		return fmt.Errorf("actor %d not in area", id)
 	}
 
 	delete(ar.ActorPos, id)
@@ -77,16 +77,16 @@ func (ar *Area) RemoveActor(id types.ActorID) error {
 }
 
 // Swap exchanges the positions of two actors
-// Both actors must be in the world
+// Both actors must be in the area
 func (ar *Area) Swap(a, b types.ActorID) error {
 	posA, existsA := ar.ActorPos[a]
 	posB, existsB := ar.ActorPos[b]
 
 	if !existsA {
-		return fmt.Errorf("actor %d not in world", a)
+		return fmt.Errorf("actor %d not in area", a)
 	}
 	if !existsB {
-		return fmt.Errorf("actor %d not in world", b)
+		return fmt.Errorf("actor %d not in area", b)
 	}
 
 	// Swap positions
