@@ -6,7 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-// Print renders the world as a grid string.
+// Print renders the area as a grid string.
 // Walls are '#', floors are '.', and actors are represented by
 // letters A-Z in the order provided by actorLabels (keyed by ActorID).
 // Actors not in actorLabels fall back to '@'.

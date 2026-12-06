@@ -38,7 +38,7 @@ func (ar *Area) ActorAt(p types.Pos) (types.ActorID, bool) {
 	return id, ok
 }
 
-func (ar *Area) ActorsInWorld() []types.ActorID {
+func (ar *Area) Actors() []types.ActorID {
 	actors := make([]types.ActorID, 0, len(ar.ActorPos))
 	for id := range ar.ActorPos {
 		actors = append(actors, id)
@@ -51,9 +51,9 @@ func (ar *Area) ClosestActors(target types.ActorID) ([]types.ActorID, error) {
 	actorPos := []types.ActorPos{}
 	tPos, ok := ar.PosOf(target)
 	if !ok {
-		return actors, fmt.Errorf("target does not exist in the world")
+		return actors, fmt.Errorf("target does not exist in the area")
 	}
-	for _, a := range ar.ActorsInWorld() {
+	for _, a := range ar.Actors() {
 		if a == target {
 			continue
 		}

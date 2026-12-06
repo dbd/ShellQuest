@@ -8,7 +8,7 @@ import (
 
 // TestPath_StraightLine verifies that a path is found between two positions with no obstacles.
 func TestPath_StraightLine(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	from := types.Pos{X: 1, Y: 1}
 	to := types.Pos{X: 4, Y: 1}
 
@@ -29,7 +29,7 @@ func TestPath_StraightLine(t *testing.T) {
 
 // TestPath_AroundWall verifies that a path navigates around a blocking wall.
 func TestPath_AroundWall(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	// Block the direct route with a vertical wall at x=3, y=1..3
 	w.SetWall(types.Pos{X: 3, Y: 1})
 	w.SetWall(types.Pos{X: 3, Y: 2})
@@ -57,7 +57,7 @@ func TestPath_AroundWall(t *testing.T) {
 
 // TestPath_Unreachable verifies that an enclosed destination returns an error.
 func TestPath_Unreachable(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	// Surround (5,5) completely
 	for _, p := range (types.Pos{X: 5, Y: 5}).Adjacent8() {
 		w.SetWall(p)
@@ -77,7 +77,7 @@ func TestPath_Unreachable(t *testing.T) {
 
 // TestPath_SamePosition verifies that pathing from a tile to itself returns empty.
 func TestPath_SamePosition(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	pos := types.Pos{X: 3, Y: 3}
 
 	path, err := w.Path(pos, pos)
@@ -91,7 +91,7 @@ func TestPath_SamePosition(t *testing.T) {
 
 // TestPath_Adjacent verifies that a single-step path to an adjacent tile returns one element.
 func TestPath_Adjacent(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	from := types.Pos{X: 3, Y: 3}
 	to := types.Pos{X: 4, Y: 3}
 
@@ -111,7 +111,7 @@ func TestPath_Adjacent(t *testing.T) {
 // Creates a corridor (y=4) sealed by walls on y=3 and y=5, then places an
 // actor in the middle — the only path is through the occupant, so no path exists.
 func TestPath_OccupantBlocks(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	for x := 0; x < 10; x++ {
 		w.SetWall(types.Pos{X: x, Y: 3})
 		w.SetWall(types.Pos{X: x, Y: 5})

@@ -6,7 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func newWorld() *Area {
+func newArea() *Area {
 	return New(10, 10)
 }
 
@@ -23,7 +23,7 @@ func TestNew_Bounds(t *testing.T) {
 // --- tile mutation ---
 
 func TestSetWall_BlocksAndOpaques(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 1, Y: 1}
 	w.SetWall(p)
 	if w.IsPassable(p) {
@@ -35,7 +35,7 @@ func TestSetWall_BlocksAndOpaques(t *testing.T) {
 }
 
 func TestSetFloor_ClearsWall(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 1, Y: 1}
 	w.SetWall(p)
 	w.SetFloor(p)
@@ -49,7 +49,7 @@ func TestSetFloor_ClearsWall(t *testing.T) {
 
 func TestSetVoid(t *testing.T) {
 	// SetVoid adds to Blocked then removes from Blocked — net result: not blocked
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 2, Y: 2}
 	w.SetVoid(p)
 	if !w.IsPassable(p) {
@@ -58,7 +58,7 @@ func TestSetVoid(t *testing.T) {
 }
 
 func TestClearTile(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 1, Y: 1}
 	w.SetWall(p)
 	w.ClearTile(p)
@@ -73,7 +73,7 @@ func TestClearTile(t *testing.T) {
 // --- InBounds ---
 
 func TestInBounds(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	data := []struct {
 		p   types.Pos
 		out bool
@@ -94,7 +94,7 @@ func TestInBounds(t *testing.T) {
 // --- IsPassable ---
 
 func TestIsPassable_OOB(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if w.IsPassable(types.Pos{X: -1, Y: 0}) {
 		t.Error("expected not passable out of bounds")
 	}
@@ -103,14 +103,14 @@ func TestIsPassable_OOB(t *testing.T) {
 // --- IsOpaque ---
 
 func TestIsOpaque_OOB(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if !w.IsOpaque(types.Pos{X: -1, Y: 0}) {
 		t.Error("expected opaque out of bounds")
 	}
 }
 
 func TestIsOpaque_InBoundsNotOpaque(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if w.IsOpaque(types.Pos{X: 0, Y: 0}) {
 		t.Error("expected not opaque for empty tile")
 	}
@@ -119,7 +119,7 @@ func TestIsOpaque_InBoundsNotOpaque(t *testing.T) {
 // --- PlaceActor ---
 
 func TestPlaceActor_Success(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if err := w.PlaceActor(1, types.Pos{X: 1, Y: 1}); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -130,14 +130,14 @@ func TestPlaceActor_Success(t *testing.T) {
 }
 
 func TestPlaceActor_OutOfBounds(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if err := w.PlaceActor(1, types.Pos{X: 99, Y: 99}); err == nil {
 		t.Error("expected error for out-of-bounds placement")
 	}
 }
 
 func TestPlaceActor_Blocked(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 2, Y: 2}
 	w.SetWall(p)
 	if err := w.PlaceActor(1, p); err == nil {
@@ -146,7 +146,7 @@ func TestPlaceActor_Blocked(t *testing.T) {
 }
 
 func TestPlaceActor_Occupied(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 3, Y: 3}
 	_ = w.PlaceActor(1, p)
 	if err := w.PlaceActor(2, p); err == nil {
@@ -156,7 +156,7 @@ func TestPlaceActor_Occupied(t *testing.T) {
 
 func TestPlaceActor_MovesExisting(t *testing.T) {
 	// Placing same actor again clears old position.
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 1, Y: 1})
 	if err := w.PlaceActor(1, types.Pos{X: 2, Y: 2}); err != nil {
 		t.Fatalf("expected no error re-placing actor, got %v", err)
@@ -170,7 +170,7 @@ func TestPlaceActor_MovesExisting(t *testing.T) {
 // --- MoveActor ---
 
 func TestMoveActor_Success(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -181,15 +181,15 @@ func TestMoveActor_Success(t *testing.T) {
 	}
 }
 
-func TestMoveActor_NotInWorld(t *testing.T) {
-	w := newWorld()
+func TestMoveActor_NotInArea(t *testing.T) {
+	w := newArea()
 	if err := w.MoveActor(99, types.Pos{X: 1, Y: 1}); err == nil {
 		t.Error("expected error for unknown actor")
 	}
 }
 
 func TestMoveActor_OutOfBounds(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	if err := w.MoveActor(1, types.Pos{X: 99, Y: 99}); err == nil {
 		t.Error("expected error for out-of-bounds destination")
@@ -197,7 +197,7 @@ func TestMoveActor_OutOfBounds(t *testing.T) {
 }
 
 func TestMoveActor_Blocked(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	w.SetWall(types.Pos{X: 1, Y: 0})
 	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err == nil {
@@ -206,7 +206,7 @@ func TestMoveActor_Blocked(t *testing.T) {
 }
 
 func TestMoveActor_OccupiedByOther(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 0})
 	if err := w.MoveActor(1, types.Pos{X: 1, Y: 0}); err == nil {
@@ -217,7 +217,7 @@ func TestMoveActor_OccupiedByOther(t *testing.T) {
 // --- RemoveActor ---
 
 func TestRemoveActor_Success(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	p := types.Pos{X: 1, Y: 1}
 	_ = w.PlaceActor(1, p)
 	if err := w.RemoveActor(1); err != nil {
@@ -231,8 +231,8 @@ func TestRemoveActor_Success(t *testing.T) {
 	}
 }
 
-func TestRemoveActor_NotInWorld(t *testing.T) {
-	w := newWorld()
+func TestRemoveActor_NotInArea(t *testing.T) {
+	w := newArea()
 	if err := w.RemoveActor(99); err == nil {
 		t.Error("expected error for unknown actor")
 	}
@@ -241,7 +241,7 @@ func TestRemoveActor_NotInWorld(t *testing.T) {
 // --- Swap ---
 
 func TestSwap_Success(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
 	if err := w.Swap(1, 2); err != nil {
@@ -258,25 +258,25 @@ func TestSwap_Success(t *testing.T) {
 }
 
 func TestSwap_MissingA(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
 	if err := w.Swap(1, 2); err == nil {
-		t.Error("expected error when actor a not in world")
+		t.Error("expected error when actor a not in area")
 	}
 }
 
 func TestSwap_MissingB(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	if err := w.Swap(1, 2); err == nil {
-		t.Error("expected error when actor b not in world")
+		t.Error("expected error when actor b not in area")
 	}
 }
 
 // --- ActorAt / PosOf ---
 
 func TestActorAt_NotFound(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_, ok := w.ActorAt(types.Pos{X: 5, Y: 5})
 	if ok {
 		t.Error("expected not found")
@@ -284,20 +284,20 @@ func TestActorAt_NotFound(t *testing.T) {
 }
 
 func TestPosOf_NotFound(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_, ok := w.PosOf(42)
 	if ok {
 		t.Error("expected not found")
 	}
 }
 
-// --- ActorsInWorld ---
+// --- ActorsInArea ---
 
-func TestActorsInWorld(t *testing.T) {
-	w := newWorld()
+func TestActorsInArea(t *testing.T) {
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 0, Y: 0})
 	_ = w.PlaceActor(2, types.Pos{X: 1, Y: 1})
-	actors := w.ActorsInWorld()
+	actors := w.Actors()
 	if len(actors) != 2 {
 		t.Errorf("expected 2 actors, got %d", len(actors))
 	}
@@ -306,7 +306,7 @@ func TestActorsInWorld(t *testing.T) {
 // --- Distance ---
 
 func TestDistance(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	data := []struct {
 		a, b types.Pos
 		out  types.DistanceTiles
@@ -326,7 +326,7 @@ func TestDistance(t *testing.T) {
 // --- IsAdjacent ---
 
 func TestIsAdjacent(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	data := []struct {
 		a, b types.Pos
 		out  bool
@@ -345,7 +345,7 @@ func TestIsAdjacent(t *testing.T) {
 // --- InRange ---
 
 func TestInRange(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	center := types.Pos{X: 5, Y: 5}
 	tiles := w.InRange(center, types.DistanceTiles(1))
 	// radius 1 Chebyshev square: all tiles where max(|dx|,|dy|) <= 1, within bounds
@@ -362,14 +362,14 @@ func TestInRange(t *testing.T) {
 // --- HasLineOfSight ---
 
 func TestHasLineOfSight_Clear(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if !w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 5, Y: 5}) {
 		t.Error("expected LOS on clear path")
 	}
 }
 
 func TestHasLineOfSight_Blocked(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	w.SetWall(types.Pos{X: 3, Y: 0})
 	// straight horizontal path blocked by wall at x=3
 	if w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 5, Y: 0}) {
@@ -378,7 +378,7 @@ func TestHasLineOfSight_Blocked(t *testing.T) {
 }
 
 func TestHasLineOfSight_OOB(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if w.HasLineOfSight(types.Pos{X: -1, Y: 0}, types.Pos{X: 5, Y: 5}) {
 		t.Error("expected false for out-of-bounds source")
 	}
@@ -388,14 +388,14 @@ func TestHasLineOfSight_OOB(t *testing.T) {
 }
 
 func TestHasLineOfSight_Adjacent(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	if !w.HasLineOfSight(types.Pos{X: 0, Y: 0}, types.Pos{X: 1, Y: 0}) {
 		t.Error("expected LOS to adjacent tile")
 	}
 }
 
 func TestHasLineOfSight_NegativeDirection(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	// from (5,5) to (0,0): dx<0 and dy<0 — exercises negative sx/sy branches
 	if !w.HasLineOfSight(types.Pos{X: 5, Y: 5}, types.Pos{X: 0, Y: 0}) {
 		t.Error("expected LOS on clear path in negative direction")
@@ -405,7 +405,7 @@ func TestHasLineOfSight_NegativeDirection(t *testing.T) {
 // --- TilesInAoE ---
 
 func TestTilesInAoE_None(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_, err := w.TilesInAoE(types.Pos{}, types.Pos{}, types.AoESpec{Shape: types.AoENone})
 	if err == nil {
 		t.Error("expected error for AoENone")
@@ -413,7 +413,7 @@ func TestTilesInAoE_None(t *testing.T) {
 }
 
 func TestTilesInAoE_Sphere(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	center := types.Pos{X: 5, Y: 5}
 	tiles, err := w.TilesInAoE(center, center, types.AoESpec{Shape: types.AoESphere, Radius: 1})
 	if err != nil {
@@ -431,7 +431,7 @@ func TestTilesInAoE_Sphere(t *testing.T) {
 }
 
 func TestTilesInAoE_Cube(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	// Corner at (3,5), length 3: x∈[3,5], y∈[3,5] (y decrements from corner), 9 tiles.
 	corner := types.Pos{X: 3, Y: 5}
 	tiles, err := w.TilesInAoE(types.Pos{}, corner, types.AoESpec{Shape: types.AoECube, Length: 3})
@@ -449,7 +449,7 @@ func TestTilesInAoE_Cube(t *testing.T) {
 }
 
 func TestTilesInAoE_Cone(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	// East-facing cone: origin (2,5), aim (5,5), length 3.
 	// Expected 7 tiles: (3,5),(4,4),(4,5),(4,6),(5,4),(5,5),(5,6)
 	origin := types.Pos{X: 2, Y: 5}
@@ -464,7 +464,7 @@ func TestTilesInAoE_Cone(t *testing.T) {
 }
 
 func TestActorsInAoE_Sphere(t *testing.T) {
-	w := newWorld()
+	w := newArea()
 	_ = w.PlaceActor(1, types.Pos{X: 5, Y: 5})
 	_ = w.PlaceActor(2, types.Pos{X: 5, Y: 6})
 	_ = w.PlaceActor(3, types.Pos{X: 9, Y: 9}) // outside radius
