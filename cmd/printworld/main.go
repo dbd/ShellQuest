@@ -8,7 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	pcg_area "github.com/dbd/ShellQuest/internal/domain/procedural/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
 	"github.com/dbd/ShellQuest/internal/ui/tui"
@@ -25,7 +25,7 @@ func main() {
 	_ = random.IntN(10)
 	rng := rand.NewSeeded(uint64(random.IntN(10000)))
 	//rng := rand.NewSeeded(uint64(5231))
-	gen := pcg_world.WorldGenerator{
+	gen := pcg_area.Generator{
 		Spec: spec,
 		Rng:  rng,
 	}
@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	w := gw.World
+	w := gw.Area
 	lipgloss.Writer.Profile = colorprofile.TrueColor
 	colors := []string{}
 

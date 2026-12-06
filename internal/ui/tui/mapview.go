@@ -14,17 +14,17 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 	viewH := height - 1
 
 	for dy := 0; dy < viewH; dy++ {
-		worldY := camY + dy
-		if m.World == nil || worldY >= m.World.Height {
+		areaY := camY + dy
+		if m.Area == nil || areaY >= m.Area.Height {
 			break
 		}
 		for dx := 0; dx < viewW; dx++ {
-			worldX := camX + dx
-			if worldX >= m.World.Width {
+			areaX := camX + dx
+			if areaX >= m.Area.Width {
 				break
 			}
-			pos := types.Pos{X: worldX, Y: worldY}
-			isCursor := ctx.TilePickPending && worldX == ctx.CursorPos.X && worldY == ctx.CursorPos.Y
+			pos := types.Pos{X: areaX, Y: areaY}
+			isCursor := ctx.TilePickPending && areaX == ctx.CursorPos.X && areaY == ctx.CursorPos.Y
 			_, isAOE := ctx.HighlightedTiles[pos]
 			actorID, hasActor := m.Occupant[pos]
 
@@ -49,7 +49,7 @@ func renderMap(ctx RenderCtx, width, height, camX, camY int) string {
 
 func styledTile(ctx RenderCtx, pos types.Pos) string {
 	s := baseTileForPos(ctx, pos)
-	if ctx.frame.Map.World.Tiles[pos].Type == types.TileWall {
+	if ctx.frame.Map.Area.Tiles[pos].Type == types.TileWall {
 		return s
 	}
 	return FloorStyle.Render(s)

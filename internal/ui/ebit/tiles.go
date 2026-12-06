@@ -29,7 +29,7 @@ var (
 )
 
 func baseTileForPos(ctx RenderCtx, pos types.Pos) sprite.Sprite {
-	tile := ctx.frame.Map.World.Tiles[pos]
+	tile := ctx.frame.Map.Area.Tiles[pos]
 	t := sprite.DungeonTerrain
 
 	if tile.Type != types.TileWall {
@@ -54,11 +54,11 @@ func baseTileForPos(ctx RenderCtx, pos types.Pos) sprite.Sprite {
 		return t.Wall.Face
 	}
 
-	south := ctx.frame.Map.World.Tiles[pos.AddXY(0, 1)]
-	southWest := ctx.frame.Map.World.Tiles[pos.AddXY(-1, 1)]
-	southEast := ctx.frame.Map.World.Tiles[pos.AddXY(1, 1)]
-	west := ctx.frame.Map.World.Tiles[pos.AddXY(-1, 0)]
-	east := ctx.frame.Map.World.Tiles[pos.AddXY(1, 0)]
+	south := ctx.frame.Map.Area.Tiles[pos.AddXY(0, 1)]
+	southWest := ctx.frame.Map.Area.Tiles[pos.AddXY(-1, 1)]
+	southEast := ctx.frame.Map.Area.Tiles[pos.AddXY(1, 1)]
+	west := ctx.frame.Map.Area.Tiles[pos.AddXY(-1, 0)]
+	east := ctx.frame.Map.Area.Tiles[pos.AddXY(1, 0)]
 
 	// Face checks: a neighbor is a face when it is a wall with no wall to its south.
 	southFace := south.Mask&types.MaskS == 0
@@ -174,6 +174,6 @@ func drawTileMaskOverlay(dst *eb.Image, tile types.Tile, px, py int) {
 func renderTile(ctx RenderCtx, pos types.Pos, dst *eb.Image, px, py int) {
 	components.DrawSprite(dst, ctx.dungeonSheet, baseTileForPos(ctx, pos), px, py, ctx.scale*tileZoom)
 	if ctx.frame.Debug {
-		drawTileMaskOverlay(dst, ctx.frame.Map.World.Tiles[pos], px, py)
+		drawTileMaskOverlay(dst, ctx.frame.Map.Area.Tiles[pos], px, py)
 	}
 }

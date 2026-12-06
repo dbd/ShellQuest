@@ -9,9 +9,9 @@ breakdown and is superseded by this file.
 
 The universe is generated from a seed: terrain, then the settlements on it and the peoples
 and realms they form, then a simulated history that ends at the year the party enters. The
-inspiration is Dwarf Fortress. None of it exists in the code yet. `domain/world` is the map
-the player walks on, `domain/procedural/world` generates dungeons, and `domain/faction` is
-actor hostility groups.
+inspiration is Dwarf Fortress. None of it exists in the code yet. When the milestone was
+reviewed, `domain/world` was the map the player walks on and `domain/procedural/world`
+generated dungeons; #81 renames both to `area`. `domain/faction` is actor hostility groups.
 
 The milestone was reviewed on 2026-12-02 and redesigned from the terrain up. It is split
 into four parts. Part 1 is designed and has issues that match. Parts 2 to 4 keep their old
@@ -41,10 +41,41 @@ issues, marked as predating the redesign, and are designed when the part before 
   it follow, so "world" only means the overworld. Spell areas of effect become AoE
   (`types.AoESpec`, `TargetAoE`), so "area" only means the map. The save format changes
   and `savedata.CurrentVersion` is bumped.
-- **Packages.** The runtime map is `domain/area`. Everything generated lives under
-  `domain/universe`: `universe/noise`, `universe/terrain`, `universe/settlement`, and area
-  generators as `universe/area/dungeon`, `universe/area/forest` and so on. Constants and
-  keys that appear in a spec go in `types`.
+- **Runtime and generation are separate trees.** `domain/area` is the runtime map and
+  `domain/world` is the runtime overworld: queries, `Apply`, and tracking what the party
+  changes. Everything that generates lives under `domain/procedural`, which
+  mirrors them:
+  ```
+  domain/
+    area/                       runtime map
+    world/                      runtime overworld: queries, Apply
+    timeline/                   world time (see Time)
+    procedural/
+      noise/                    cellular automata, hash, noise kinds, layering, jittered-grid points
+      area/                     area spec and coordinator; dispatches by area kind
+        dungeon/  town/  forest/  …
+      world/                    world spec and coordinator: terrain, settlements, then the timeline
+        terrain/
+        settlement/
+  ```
+  A coordinator (`procedural/area/area.go`, `procedural/world/world.go`) holds the spec
+  and dispatches to its subpackages.
+- **Most structs and every spec constant or key go in `types`.**
+- **Generation algorithms are shared.** Noise and cellular automata are meant for more
+  than one generator (vegetation in a forest, decorations in a dungeon, settlement
+  layout).
+- **`types.Grid[T]` is what shared algorithms work on**: width, height, values and
+  neighbour lookup. Cellular automata runs on a `Grid[bool]`, noise fills a `Grid[int]`,
+  and terrain stores its fields as grids. Each scale keeps its own tile type: the area
+  keeps `types.Tile`, a world tile carries its fields and biome. Added by #81, when
+  cellular automata moves to `procedural/noise`.
+- **A world tile's biome is `types.Biome`** (`"biome.desert"`), separate from
+  `types.TileType`, which stays area-only.
+- **Import direction.** Only `timeline` and the layers above the domain (`game`,
+  `client`, `save`, `cmd`) import `procedural`. `domain/area` and `domain/world` import
+  neither `procedural` nor `timeline`. A `make boundaries` rule enforces it.
+- **Package names may repeat across the two trees** (`area`, `world`). Only the top-level
+  importers see both, and they alias the `procedural` one.
 - **Packages are created when something lives in them.** No stubs.
 - **The world spec is a Go struct**, `types.WorldGenerationSpec`, filled in by the harness.
 - **Harnesses.** `cmd/printworld` becomes `cmd/printarea`; a new `cmd/printworld` prints
@@ -52,7 +83,8 @@ issues, marked as predating the redesign, and are designed when the part before 
 
 ### Numbers and seeds
 
-- **Integers only in `domain/universe`.** Fixed point for terrain, per-mille for rates.
+- **Integers only in `domain/procedural`, `domain/world` and `domain/timeline`.** Fixed
+  point for terrain, per-mille for rates.
   `math/big.Float` only where integer math can't do the job. Existing floats outside the
   universe are left alone.
 - **The noise is written here, not taken from a library.** Several kinds, layered.
@@ -63,6 +95,34 @@ issues, marked as predating the redesign, and are designed when the part before 
 - **World generation is seeded by `hash(seed, salt)`.** The salt counts up each time a
   world is rejected. The game seed is unchanged, and the save gains a field for the
   accepted world hash.
+
+### Time
+
+- **`domain/timeline` owns world time**, counted in years. It is not called `time`, which
+  would shadow the standard library.
+- **Advancing returns events and changes nothing**, like a resolver.
+  `timeline.Advance(world, from, to)` returns world events.
+- **`world.Apply` is the world's one mutation path** (README Invariant 1). It applies a
+  world event and keeps track of it. World events are new event types (`events.War`,
+  `events.SettlementCollapse`) that act on the world instead of on actors.
+- **During play, world events go through `state.Reduce`**, so `game/apply.go` doesn't
+  change. Their reducers are thin: trace the event and dispatch to the world.
+  ```go
+  func reduceWar(ctx ReduceCtx, s *State, ev events.War) []events.Event {
+  	ctx.Sink.Emit(trace.EventWar(…))
+  	return s.World.Apply(ev)
+  }
+  ```
+- **One timeline before and after the party arrives.** `procedural/world` builds year 0,
+  then calls `timeline.Advance` up to the year the party enters and applies the events
+  with `world.Apply` on the world it holds. It needs no `State`. During play, `game` decides when time passes (travel, a long rest,
+  loading a save) and calls the same `timeline`. `game` decides when; `timeline` decides
+  what.
+- **`timeline` may import `procedural`** (founding a settlement needs the site rules).
+  Nothing under `procedural` except `procedural/world` imports `timeline`.
+- **Time inside an area is unchanged.** Rounds, rests and effect durations stay in
+  `state`. Something that passes both kinds of time, such as a long rest in a town, calls
+  both.
 
 ### Terrain
 
@@ -137,12 +197,12 @@ Each issue depends on the one above it. Each issue carries its own plan in its b
 
 | Order | Issue | Stage | Delivers |
 |---|---|---|---|
-| 1 | [#81](https://github.com/dbd/ShellQuest/issues/81) | Rename | `domain/area`, `universe/area/dungeon`, `types.WorldCoord`, `cmd/printarea`, AoE names |
-| 2 | #83 | Noise | `universe/noise`: hash, generators, layering, jittered-grid points |
-| 3 | #85 | Terrain | `universe/terrain`: the spec, the grid, three fields, percentiles, pre-processors, `cmd/printworld` |
+| 1 | [#81](https://github.com/dbd/ShellQuest/issues/81) | Rename | `domain/area`, `procedural/area`, `types.WorldCoord`, `types.Grid[T]`, cellular automata in `procedural/noise`, `cmd/printarea`, AoE names |
+| 2 | #83 | Noise | `procedural/noise`: hash, generators, layering, jittered-grid points |
+| 3 | #85 | Terrain | `procedural/world` (spec and coordinator), `procedural/world/terrain`: the grid, three fields, percentiles, pre-processors, `cmd/printworld` |
 | 4 | #84 | Terrain | Bodies of water (salt or fresh), biomes, neighbours, coast |
 | 5 | #116 | Terrain | Rivers and lakes |
-| 6 | #87 | Settlement | `universe/settlement`: site rules and year-0 placement |
+| 6 | #87 | Settlement | `procedural/world/settlement`: site rules and year-0 placement |
 | 7 | #89 | Settlement | Population, carrying capacity, size, trade goods, resource livelihood |
 | 8 | #117 | Settlement | Land routes, merchants, crossroads towns |
 | 9 | #118 | Settlement | Species |
@@ -190,7 +250,23 @@ To settle while planning:
 - The old validation rule promised every seed passes with no fallback. Part 1's rules and
   retry may be the mechanism.
 - Settlements are held in a map. The simulation has to visit them in a fixed order, or the
-  same seed gives different wars.
+  same seed gives different wars. `world.Apply` visits settlements in sorted ID
+  order, as `state.Reduce`'s `observe` does actors. Because the reactions run inside
+  `Apply`, they run the same during generation and play.
+
+Planned direction for settlement behaviour, not yet decided:
+
+- A settlement reacts to world events as an observer, the way a feature's `OnEvent`
+  reacts to actor events: it returns follow-up events and mutates nothing. A cleared
+  settlement marks itself empty; its neighbours change their standing with the party.
+- Settlements get their own hook interface with a world context. `hooks.OnEvent` has an
+  actor `Owner`.
+- Whether a settlement is composed of features, like an actor, or runs one rules
+  function depends on how much behaviour varies between settlements.
+- Reactions must not ping-pong between settlements: a depth limit, or reactions respond
+  only to party and world events, never to other reactions.
+- An observer depends only on the event, the settlement's data and the seeded hash, so
+  replaying the mutation log rebuilds the same world.
 
 ### Part 3: Core actors
 
@@ -206,6 +282,9 @@ To settle while planning:
   room for it and for artifacts being unearthed by wars.
 - #96 promises exactly one BBEG for every seed.
 - #102's hook engine reacts to mutations, so it also waits on #94 and #95 in Part 4.
+- Whether the BBEG is a world record (who, where, lineage) that becomes a `state.Actor`
+  only when the party meets it, as an area joins `State` when it is entered. If so,
+  `procedural` never imports `state`. Either way, `state` never imports `procedural`.
 
 ### Part 4: Party interaction
 
@@ -217,10 +296,16 @@ predate the redesign.
 To settle while planning:
 
 - The first principle answers most of #97: an append-only log, replayed on load.
-- #98 has to reuse the Part 2 timeline, not add a second way for time to pass.
+- #98 uses `timeline` (see Time), called by `game`.
 - The save field for the accepted world hash.
-- `WorldState.Apply` in #94 changes shared state outside events and reducers (README
-  Invariant 1). `events.ActorDied` already exists.
+- `WorldState.Apply` in #94 becomes `world.Apply`: `state`'s reducers call it during play
+  and `procedural/world` during generation (see Time).
+- Crossing from area to world: settlements don't see actor events, and `ActorID`s belong
+  to the area. When the party leaves an area, or its last hostile dies, `game` or
+  `timeline` emits one world event (e.g. `SettlementCleared`). That event is the party
+  mutation the save logs, not each `ActorDied`.
+- News travelling along routes, so a distant realm hears of a cleared camp years later,
+  is a candidate `timeline` behaviour for #100.
 - A change to a rule or a tuning value rewrites history for existing saves. Whether a
   `CurrentVersion` bump is enough.
 - Nothing yet connects the universe to `State`, the save file, the `cmd` harnesses, or

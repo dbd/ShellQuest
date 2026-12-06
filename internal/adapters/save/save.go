@@ -13,7 +13,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/effect"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	pcg_area "github.com/dbd/ShellQuest/internal/domain/procedural/area"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -104,19 +104,19 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		Algo:       types.AreaAlgorithm(sf.World.Algo),
 		Seed:       sf.World.Seed,
 	}
-	gen := pcg_world.WorldGenerator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
+	gen := pcg_area.Generator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
 	gw, err := gen.Generate()
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to regenerate world: %w", err)
 	}
 	for _, ae := range sf.World.ActorPos {
-		gw.World.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
+		gw.Area.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
 	}
 	for _, oe := range sf.World.Occupant {
-		gw.World.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
+		gw.Area.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
 	}
 
-	s, err := fac.NewState(state.StateConfig{Area: gw.World, AreaSpec: spec})
+	s, err := fac.NewState(state.StateConfig{Area: gw.Area, AreaSpec: spec})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create state: %w", err)
 	}

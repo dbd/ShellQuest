@@ -52,14 +52,14 @@ func TestResolveMoveIntent_Adjacent(t *testing.T) {
 	}
 }
 
-func TestResolveMoveIntent_ActorNotInWorld(t *testing.T) {
+func TestResolveMoveIntent_ActorNotInArea(t *testing.T) {
 	ctx := makeMoveCtx(map[types.ActorID]types.Pos{})
 	_, err := ResolveMoveIntent(ctx, intent.IntentMove{
 		TargetActorID: 1,
 		TargetPos:     types.Pos{X: 1, Y: 1},
 	})
 	if err == nil {
-		t.Error("expected error when actor not in world")
+		t.Error("expected error when actor not in area")
 	}
 }
 

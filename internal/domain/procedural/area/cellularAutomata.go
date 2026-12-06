@@ -1,11 +1,11 @@
-package world
+package area
 
 import (
 	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
-func (g *WorldGenerator) CellularAutomataGenerate() (*area.Area, error) {
+func (g *Generator) CellularAutomataGenerate() (*area.Area, error) {
 	ar := area.New(g.Spec.Width, g.Spec.Height)
 	tilesToFill := int(float64(g.Spec.Height*g.Spec.Width) * g.Spec.FillRatio)
 

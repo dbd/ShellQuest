@@ -34,10 +34,10 @@ func TestNewState_WithFeatureRegistry(t *testing.T) {
 	}
 }
 
-func TestNewState_Empty_MissingWorld(t *testing.T) {
+func TestNewState_Empty_MissingArea(t *testing.T) {
 	f := &Factory{}
 	_, err := f.NewState(StateConfig{})
 	if err == nil {
-		t.Fatal("expected error missing world")
+		t.Fatal("expected error missing Area")
 	}
 }

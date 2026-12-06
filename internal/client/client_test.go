@@ -29,7 +29,7 @@ func combatSnapshot(playerID, aiID types.ActorID) game.Snapshot {
 			Current: playerID,
 			Round:   1,
 		},
-		WorldSnapshot: game.WorldSnapshot{
+		AreaSnapshot: game.AreaSnapshot{
 			Spec: types.AreaGenerationSpec{Width: 10, Height: 10},
 			ActorPos: map[types.ActorID]types.Pos{
 				playerID: {X: 1, Y: 1},
@@ -50,7 +50,7 @@ func explorationSnapshot(playerID types.ActorID) game.Snapshot {
 			Order:   []types.ActorID{playerID},
 			Current: playerID,
 		},
-		WorldSnapshot: game.WorldSnapshot{Spec: types.AreaGenerationSpec{Width: 10, Height: 10}, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
+		AreaSnapshot: game.AreaSnapshot{Spec: types.AreaGenerationSpec{Width: 10, Height: 10}, ActorPos: map[types.ActorID]types.Pos{playerID: {X: 5, Y: 5}}},
 	}
 }
 
@@ -418,21 +418,21 @@ func TestMove_SendsCommand(t *testing.T) {
 	<-cmds
 }
 
-func TestMove_NotInWorld_ReturnsError(t *testing.T) {
+func TestMove_NotInArea_ReturnsError(t *testing.T) {
 	playerID := types.ActorID(1)
 	cmds, evts := makeChannels()
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	// Snapshot with no world position for player.
+	// Snapshot with no Area position for player.
 	snap := combatSnapshot(playerID, 2)
-	delete(snap.WorldSnapshot.ActorPos, playerID)
+	delete(snap.AreaSnapshot.ActorPos, playerID)
 	evts <- game.EventSnapshot{Snapshot: snap}
 	c.Next()
 
 	err := c.Move(Up)
 	if err == nil {
-		t.Error("expected error when actor not in world")
+		t.Error("expected error when actor not in area")
 	}
 }
 

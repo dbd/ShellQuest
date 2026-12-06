@@ -15,11 +15,11 @@ func renderMap(ctx RenderCtx, camX, camY int) {
 	mw := ctx.mapImg.Bounds().Dx()
 	mh := ctx.mapImg.Bounds().Dy()
 	components.DrawNineSlice(ctx.mapImg, ctx.borders, sprite.DefaultBorder, 0, 0, mw, mh, ctx.scale)
-	if !ctx.hasFrame || ctx.frame.Map.World == nil {
+	if !ctx.hasFrame || ctx.frame.Map.Area == nil {
 		return
 	}
 
-	world := ctx.frame.Map.World
+	world := ctx.frame.Map.Area
 	ts := int(math.Round(float64(tileSize) * ctx.scale * tileZoom))
 	cs := int(math.Round(float64(sprite.DefaultBorder.TopLeft.H) * ctx.scale))
 	innerRight := mw - cs

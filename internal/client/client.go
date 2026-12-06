@@ -8,7 +8,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	pcg_area "github.com/dbd/ShellQuest/internal/domain/procedural/area"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -31,7 +31,7 @@ type MapFrame struct {
 	Width, Height int
 	ActorPos      map[types.ActorID]types.Pos
 	Occupant      map[types.Pos]types.ActorID
-	World         *area.Area
+	Area          *area.Area
 }
 
 type Frame struct {
@@ -67,8 +67,8 @@ type Client struct {
 	currentActor      types.ActorID
 	frame             *Frame
 	activationOptions map[types.ActorID][]types.FeatureOption
-	cachedWorldSpec   types.AreaGenerationSpec
-	cachedWorld       *area.Area
+	cachedAreaSpec    types.AreaGenerationSpec
+	cachedArea        *area.Area
 
 	Sink  trace.Sink
 	Debug bool
@@ -245,7 +245,7 @@ func (c *Client) React(featureID types.FeatureInstanceID, spellKey types.SpellKe
 func (c *Client) MoveXY(dx, dy int) error {
 	cpos, ok := c.frame.Map.ActorPos[c.currentActor]
 	if !ok {
-		return fmt.Errorf("%d is not in the world", c.currentActor)
+		return fmt.Errorf("%d is not in the area", c.currentActor)
 	}
 	return c.sendIntent(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: cpos.AddXY(dx, dy)})
 }
@@ -325,20 +325,20 @@ func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 		}
 		f.Actors = append(f.Actors, fa)
 	}
-	w := snap.WorldSnapshot
-	if !reflect.DeepEqual(w.Spec, c.cachedWorldSpec) {
-		gen := pcg_world.WorldGenerator{Spec: w.Spec, Rng: rand.NewSeeded(w.Spec.Seed)}
+	w := snap.AreaSnapshot
+	if !reflect.DeepEqual(w.Spec, c.cachedAreaSpec) {
+		gen := pcg_area.Generator{Spec: w.Spec, Rng: rand.NewSeeded(w.Spec.Seed)}
 		gw, _ := gen.Generate()
-		c.cachedWorld = gw.World
-		c.cachedWorldSpec = w.Spec
+		c.cachedArea = gw.Area
+		c.cachedAreaSpec = w.Spec
 	}
-	c.cachedWorld.ActorPos = w.ActorPos
+	c.cachedArea.ActorPos = w.ActorPos
 	f.Map = MapFrame{
 		Width:    w.Spec.Width,
 		Height:   w.Spec.Height,
 		ActorPos: w.ActorPos,
 		Occupant: w.Occupant,
-		World:    c.cachedWorld,
+		Area:     c.cachedArea,
 	}
 	f.Log = snap.LogEvents
 	return f
@@ -366,10 +366,10 @@ func (c *Client) ValidTargets(spec targeting.TargetSpec) []TargetItem {
 	if caf.id == types.InvalidActorID {
 		return targets
 	}
-	spec.Area = *c.frame.Map.World
+	spec.Area = *c.frame.Map.Area
 	for _, pt := range c.frame.Actors {
 		if ok, _ := rules.CanTarget(caf, pt, spec); ok {
-			dist := c.frame.Map.World.ActorDistance(caf.id, pt.id)
+			dist := c.frame.Map.Area.ActorDistance(caf.id, pt.id)
 			targets = append(targets, TargetItem{Name: pt.Name, ID: pt.id, Distance: dist})
 		}
 	}

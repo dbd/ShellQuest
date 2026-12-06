@@ -105,9 +105,9 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	if !rules.HasAction(actor) || !rules.HasAttack(actor) {
 		return nil, nil
 	}
-	aPos, inWorld := turn.State.Area.ActorPos[c.actorID]
-	if !inWorld {
-		return nil, fmt.Errorf("ai actor %v is not placed in the world", c.actorID)
+	aPos, inArea := turn.State.Area.ActorPos[c.actorID]
+	if !inArea {
+		return nil, fmt.Errorf("ai actor %v is not placed in the area", c.actorID)
 	}
 	turn.State.Sink.Emit(&trace.EventRaw{Name: "turn economy",
 		Fields: map[string]any{
