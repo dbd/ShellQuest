@@ -11,7 +11,7 @@ import (
 func ResolveMoveIntent(ctx Ctx, i intent.IntentMove) (Result, error) {
 	pos, ok := ctx.Area.PosOf(i.TargetActorID)
 	if !ok {
-		return Result{}, fmt.Errorf("failed to lookup mover in the world: %d", i.TargetActorID)
+		return Result{}, fmt.Errorf("failed to lookup mover in the area: %d", i.TargetActorID)
 	}
 	if ok := i.TargetPos.IsAdjacent8(pos); !ok {
 		return Result{}, fmt.Errorf("actor is trying to move to a non adjacent tile")

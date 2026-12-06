@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"cmp"
@@ -18,7 +18,7 @@ type Neighbor struct {
 	Distance types.DistanceTiles
 }
 
-func (g *WorldGenerator) identifySpaces(w *area.Area) {
+func (g *Generator) identifySpaces(a *area.Area) {
 	visited := make(map[types.Pos]bool)
 
 	var spaces []area.Space
@@ -28,12 +28,12 @@ func (g *WorldGenerator) identifySpaces(w *area.Area) {
 	for y := 0; y < g.Spec.Height; y++ {
 		for x := 0; x < g.Spec.Width; x++ {
 			pos := types.Pos{X: x, Y: y}
-			if !w.IsPassable(pos) || visited[pos] {
+			if !a.IsPassable(pos) || visited[pos] {
 				continue
 			}
 			s := area.Space{ID: id}
-			s.FloodFill(w, pos, visited)
-			s.ComputeWallDistances(w)
+			s.FloodFill(a, pos, visited)
+			s.ComputeWallDistances(a)
 			for _, tile := range s.Tiles {
 				visited[tile] = true
 			}
@@ -42,14 +42,14 @@ func (g *WorldGenerator) identifySpaces(w *area.Area) {
 		}
 	}
 	g.Spaces = spaces
-	w.Spaces = spaces
+	a.Spaces = spaces
 }
 
-func (n *Neighbor) connect(w *area.Area, rng rand.RNG) {
+func (n *Neighbor) connect(a *area.Area, rng rand.RNG) {
 	bias := 0.81
 	pos := n.StartPos
 	for pos != n.EndPos {
-		w.SetFloor(pos)
+		a.SetFloor(pos)
 		f := float64(rng.Intn(100)) / 100.0
 		if f < bias {
 			path := pos.Path(n.EndPos)
@@ -64,7 +64,7 @@ func (n *Neighbor) connect(w *area.Area, rng rand.RNG) {
 	}
 }
 
-func (g *GeneratedWorld) ConnectSpaces() {
+func (g *GeneratedArea) ConnectSpaces() {
 	neighbors := make(map[int][]Neighbor)
 	for _, ss := range g.Spaces {
 		for _, ns := range g.Spaces {
@@ -75,7 +75,7 @@ func (g *GeneratedWorld) ConnectSpaces() {
 			minDistance := types.DistanceTiles(999)
 			for _, sPos := range ss.Centers {
 				for _, nPos := range ns.Centers {
-					dist := g.World.Distance(sPos, nPos)
+					dist := g.Area.Distance(sPos, nPos)
 					if dist <= minDistance {
 						nei = Neighbor{Start: ss, End: ns, StartPos: sPos, EndPos: nPos, Distance: dist}
 						minDistance = dist
@@ -106,7 +106,7 @@ func (g *GeneratedWorld) ConnectSpaces() {
 			}
 		}
 		seen[k] = append(seen[k], neighbor.End.ID)
-		neighbor.connect(g.World, g.Rng)
+		neighbor.connect(g.Area, g.Rng)
 	}
 	// second pass to connect islands in a minimal fashion
 	connected := []int{}
@@ -153,7 +153,7 @@ ConnectionLoop:
 				continue
 			}
 			connected = append(connected, seen...)
-			n.connect(g.World, g.Rng)
+			n.connect(g.Area, g.Rng)
 			continue ConnectionLoop
 
 		}

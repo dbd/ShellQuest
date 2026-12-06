@@ -1,45 +1,45 @@
-package world
+package area
 
 import (
 	"maps"
 
-	area "github.com/dbd/ShellQuest/internal/domain/area"
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-type WorldGenerator struct {
+type Generator struct {
 	Spec   types.AreaGenerationSpec
 	Rng    rand.RNG
 	Spaces []area.Space
 }
 
-type GeneratedWorld struct {
+type GeneratedArea struct {
 	Spaces         []area.Space
-	World          *area.Area
+	Area           *area.Area
 	WallDistance   map[types.Pos]int
 	Rng            rand.RNG
 	PostProcessors []types.AreaGenerationPostProcessor
 }
 
-func (g *WorldGenerator) Generate() (GeneratedWorld, error) {
-	var w *area.Area
+func (g *Generator) Generate() (GeneratedArea, error) {
+	var a *area.Area
 	var err error
 
 	switch g.Spec.Algo {
 	case types.AreaCellularAutomata:
-		w, err = g.CellularAutomataGenerate()
+		a, err = g.CellularAutomataGenerate()
 	default:
-		w, err = g.CellularAutomataGenerate()
+		a, err = g.CellularAutomataGenerate()
 	}
-	g.identifySpaces(w)
+	g.identifySpaces(a)
 	wd := make(map[types.Pos]int)
 	for _, s := range g.Spaces {
 		maps.Copy(wd, s.WallDistances)
 	}
-	gw := GeneratedWorld{Spaces: g.Spaces, World: w, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
+	gw := GeneratedArea{Spaces: g.Spaces, Area: a, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
 	gw.ConnectSpaces()
 	gw.postProcessors()
-	w.UpdateTiles(g.Spec.Seed)
+	a.UpdateTiles(g.Spec.Seed)
 	return gw, err
 }

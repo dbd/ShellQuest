@@ -116,7 +116,7 @@ func TestAIController_Act_EmitsEndTurnWhenNoTarget(t *testing.T) {
 	}
 }
 
-func TestAIController_Act_ErrorWhenNotInWorld(t *testing.T) {
+func TestAIController_Act_ErrorWhenNotInArea(t *testing.T) {
 	aiID := types.ActorID(1)
 	targetID := types.ActorID(2)
 	s, _ := newAIState(t, aiID, targetID)
@@ -131,7 +131,7 @@ func TestAIController_Act_ErrorWhenNotInWorld(t *testing.T) {
 		Done: func() {},
 	}
 	if err := c.Act(ctx, TurnCtx{ActorID: aiID, State: s}); err == nil {
-		t.Error("expected error when AI actor not placed in world")
+		t.Error("expected error when AI actor not placed in area")
 	}
 }
 

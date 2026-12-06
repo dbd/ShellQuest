@@ -1,4 +1,4 @@
-package world
+package area
 
 import (
 	"testing"
@@ -7,8 +7,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-func testGenerator(width, height int, fillRatio float64, iterations int, algo types.AreaAlgorithm) *WorldGenerator {
-	return &WorldGenerator{
+func testGenerator(width, height int, fillRatio float64, iterations int, algo types.AreaAlgorithm) *Generator {
+	return &Generator{
 		Spec: types.AreaGenerationSpec{
 			Width:      width,
 			Height:     height,
@@ -21,17 +21,17 @@ func testGenerator(width, height int, fillRatio float64, iterations int, algo ty
 	}
 }
 
-func TestGenerate_ReturnsWorld(t *testing.T) {
+func TestGenerate_ReturnsArea(t *testing.T) {
 	g := testGenerator(20, 20, 0.4, 2, types.AreaCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: unexpected error: %v", err)
 	}
-	if gw.World == nil {
-		t.Fatal("Generate: want non-nil World")
+	if gw.Area == nil {
+		t.Fatal("Generate: want non-nil Area")
 	}
-	if gw.World.Width != 20 || gw.World.Height != 20 {
-		t.Errorf("dimensions: want 20x20, got %dx%d", gw.World.Width, gw.World.Height)
+	if gw.Area.Width != 20 || gw.Area.Height != 20 {
+		t.Errorf("dimensions: want 20x20, got %dx%d", gw.Area.Width, gw.Area.Height)
 	}
 }
 
@@ -41,8 +41,8 @@ func TestGenerate_DefaultAlgo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate (default algo): unexpected error: %v", err)
 	}
-	if gw.World == nil {
-		t.Fatal("Generate (default algo): want non-nil World")
+	if gw.Area == nil {
+		t.Fatal("Generate (default algo): want non-nil Area")
 	}
 }
 
@@ -111,7 +111,7 @@ func TestCellularAutomataGenerate_NoIterations(t *testing.T) {
 		t.Fatalf("CellularAutomataGenerate (0 iterations): %v", err)
 	}
 	if w == nil {
-		t.Fatal("want non-nil world with 0 iterations")
+		t.Fatal("want non-nil area with 0 iterations")
 	}
 }
 
@@ -130,8 +130,8 @@ func TestGenerate_Deterministic(t *testing.T) {
 		Width: 20, Height: 20, FillRatio: 0.4, Iterations: 2,
 		Algo: types.AreaCellularAutomata, Seed: 99,
 	}
-	g1 := &WorldGenerator{Spec: spec, Rng: rand.NewSeeded(99)}
-	g2 := &WorldGenerator{Spec: spec, Rng: rand.NewSeeded(99)}
+	g1 := &Generator{Spec: spec, Rng: rand.NewSeeded(99)}
+	g2 := &Generator{Spec: spec, Rng: rand.NewSeeded(99)}
 
 	gw1, err := g1.Generate()
 	if err != nil {
@@ -142,7 +142,7 @@ func TestGenerate_Deterministic(t *testing.T) {
 		t.Fatalf("Generate g2: %v", err)
 	}
 
-	if gw1.World.Width != gw2.World.Width || gw1.World.Height != gw2.World.Height {
+	if gw1.Area.Width != gw2.Area.Width || gw1.Area.Height != gw2.Area.Height {
 		t.Error("deterministic: dimensions differ between identical seeds")
 	}
 	if len(gw1.Spaces) != len(gw2.Spaces) {

@@ -71,7 +71,7 @@ var (
 )
 
 func baseTileForPos(ctx RenderCtx, pos types.Pos) string {
-	tile := ctx.frame.Map.World.Tiles[pos]
+	tile := ctx.frame.Map.Area.Tiles[pos]
 	if tile.Type != types.TileWall {
 		if s, ok := BaseTiles[tile.Type]; ok {
 			return s

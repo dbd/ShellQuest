@@ -134,11 +134,11 @@ func (m *Model) moveCursor(newPos types.Pos) {
 	if newPos.X < 0 || newPos.Y < 0 || newPos.X >= m.frame.Map.Width || newPos.Y >= m.frame.Map.Height {
 		return
 	}
-	if m.selectedSpell != nil && m.frame.Map.World != nil {
+	if m.selectedSpell != nil && m.frame.Map.Area != nil {
 		limit := m.selectedSpell.Spec.TargetingSpec.RangeNormal
 		if limit > 0 {
 			if playerPos, ok := m.cl.PlayerPos(); ok {
-				if m.frame.Map.World.Distance(playerPos, newPos) > limit {
+				if m.frame.Map.Area.Distance(playerPos, newPos) > limit {
 					return
 				}
 			}
@@ -182,9 +182,9 @@ func (m Model) View() tea.View {
 	m.rctx.TilePickPending = m.tilePickPending
 	m.rctx.CursorPos = m.cursorPos
 	m.rctx.HighlightedTiles = nil
-	if m.tilePickPending && m.selectedSpell != nil && m.frame.Map.World != nil {
+	if m.tilePickPending && m.selectedSpell != nil && m.frame.Map.Area != nil {
 		if playerPos, ok := m.cl.PlayerPos(); ok {
-			tiles, _ := m.frame.Map.World.TilesInAoE(playerPos, m.cursorPos, m.selectedSpell.Spec.TargetingSpec.AoE)
+			tiles, _ := m.frame.Map.Area.TilesInAoE(playerPos, m.cursorPos, m.selectedSpell.Spec.TargetingSpec.AoE)
 			m.rctx.HighlightedTiles = make(map[types.Pos]struct{}, len(tiles))
 			for _, t := range tiles {
 				m.rctx.HighlightedTiles[t] = struct{}{}

@@ -263,13 +263,13 @@ func TestRunCombatTurn_NoController(t *testing.T) {
 func TestRunCombatTurn_AIError(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.combat.index = combatIdx(g, bobID)
-	// Remove Bob from world so AIController.NextIntent returns an error
+	// Remove Bob from area so AIController.NextIntent returns an error
 	delete(g.state.Area.ActorPos, bobID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
 
 	if err := s.runCombatTurn(ServerCtx{}); err == nil {
-		t.Error("expected error when AI actor missing from world")
+		t.Error("expected error when AI actor missing from area")
 	}
 }
 
@@ -370,7 +370,7 @@ func TestRunExplorationTurn_AIEndsTurn(t *testing.T) {
 func TestRun_CombatMode_ErrorPropagates(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.combat.index = combatIdx(g, bobID)
-	// Removing Bob from the world causes AIController.NextIntent to error.
+	// Removing Bob from the area causes AIController.NextIntent to error.
 	delete(g.state.Area.ActorPos, bobID)
 
 	s, cmds, evts := newTestServer(g)
@@ -536,7 +536,7 @@ func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
 }
 
 // TestRunExplorationTurn_AIError covers lines 278-280: AI NextIntent returns
-// an error when the actor is missing from the world.
+// an error when the actor is missing from the area.
 func TestRunExplorationTurn_AIError(t *testing.T) {
 	g, _, bobID := newModeGame(t)
 	g.StartExploration([]types.ActorID{bobID})
@@ -545,7 +545,7 @@ func TestRunExplorationTurn_AIError(t *testing.T) {
 	s.events = evts
 
 	if err := s.runExplorationTurn(ServerCtx{}); err == nil {
-		t.Error("expected error when AI actor missing from world")
+		t.Error("expected error when AI actor missing from area")
 	}
 }
 
@@ -579,7 +579,7 @@ func TestEventLoop_SaveError(t *testing.T) {
 // TestRun_PostTurnCode covers lines 76-83 (the post-turn block in Run).
 //
 // Setup: exploration mode, Alice (player) first, Bob (AI) second.
-// Bob's world position is deleted before the goroutine starts, so his ActorPos
+// Bob's area position is deleted before the goroutine starts, so his ActorPos
 // is never read concurrently — Alice's EndTurn does not touch Bob's position.
 // Sequence: Alice EndTurn → lines 76-83 execute → Bob AI turn errors → Run returns.
 func TestRun_PostTurnCode(t *testing.T) {
@@ -600,7 +600,7 @@ func TestRun_PostTurnCode(t *testing.T) {
 	select {
 	case err := <-errCh:
 		if err == nil {
-			t.Error("expected error from Bob's AI turn (no world position)")
+			t.Error("expected error from Bob's AI turn (no area position)")
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not return within timeout")

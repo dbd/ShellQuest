@@ -11,12 +11,12 @@ import (
 )
 
 type Snapshot struct {
-	Actors        map[types.ActorID]ActorSnapshot
-	Mode          Mode
-	Combat        CombatSnapshot
-	Exploration   ExplorationSnapshot
-	WorldSnapshot WorldSnapshot
-	LogEvents     []trace.Event
+	Actors       map[types.ActorID]ActorSnapshot
+	Mode         Mode
+	Combat       CombatSnapshot
+	Exploration  ExplorationSnapshot
+	AreaSnapshot AreaSnapshot
+	LogEvents    []trace.Event
 }
 
 type ActorSnapshot struct {
@@ -68,7 +68,7 @@ type ClassSnapshot struct {
 	Resources map[types.ResourceKey]int
 }
 
-type WorldSnapshot struct {
+type AreaSnapshot struct {
 	Spec     types.AreaGenerationSpec
 	ActorPos map[types.ActorID]types.Pos
 	Occupant map[types.Pos]types.ActorID
@@ -168,10 +168,10 @@ func (g *Game) Snapshot() Snapshot {
 	}
 	g.capture.Reset()
 	s := Snapshot{
-		Actors:        mas,
-		WorldSnapshot: WorldSnapshot{Spec: g.state.AreaSpec, ActorPos: maps.Clone(w.ActorPos), Occupant: maps.Clone(w.Occupant)},
-		LogEvents:     logs,
-		Mode:          g.mode,
+		Actors:       mas,
+		AreaSnapshot: AreaSnapshot{Spec: g.state.AreaSpec, ActorPos: maps.Clone(w.ActorPos), Occupant: maps.Clone(w.Occupant)},
+		LogEvents:    logs,
+		Mode:         g.mode,
 	}
 	switch g.mode {
 	case CombatMode:

@@ -14,7 +14,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/feature/class"
 	"github.com/dbd/ShellQuest/internal/domain/feature/effects"
 	"github.com/dbd/ShellQuest/internal/domain/feature/species"
-	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
+	pcg_area "github.com/dbd/ShellQuest/internal/domain/procedural/area"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -103,12 +103,12 @@ func main() {
 			Seed:           seed,
 			PostProcessors: []types.AreaGenerationPostProcessor{types.ThreeSideDelete},
 		}
-		gen := pcg_world.WorldGenerator{Spec: spec, Rng: rng}
+		gen := pcg_area.Generator{Spec: spec, Rng: rng}
 		gw, err := gen.Generate()
 		if err != nil {
-			log.Fatal("failed to generate world: " + err.Error())
+			log.Fatal("failed to generate area: " + err.Error())
 		}
-		s, err := fac.NewState(state.StateConfig{Sink: ssink, Area: gw.World, AreaSpec: spec})
+		s, err := fac.NewState(state.StateConfig{Sink: ssink, Area: gw.Area, AreaSpec: spec})
 		if err != nil {
 			log.Fatal("failed to create state")
 		}
@@ -121,7 +121,7 @@ func main() {
 		if err := s.AddActor(ba); err != nil {
 			log.Fatal(err)
 		}
-		if err := s.Area.PlaceActor(ba.ID(), gw.World.Spaces[0].Centers[0]); err != nil {
+		if err := s.Area.PlaceActor(ba.ID(), gw.Area.Spaces[0].Centers[0]); err != nil {
 			log.Fatal(err)
 		}
 
@@ -129,7 +129,7 @@ func main() {
 		if err != nil {
 			log.Fatal("failed to create Gorwin: " + err.Error())
 		}
-		if err := s.Area.PlaceActor(ga.ID(), gw.World.Spaces[len(gw.World.Spaces)-1].Centers[0]); err != nil {
+		if err := s.Area.PlaceActor(ga.ID(), gw.Area.Spaces[len(gw.Area.Spaces)-1].Centers[0]); err != nil {
 			log.Fatal(err)
 		}
 		if err := s.AddActor(ga); err != nil {

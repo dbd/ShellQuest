@@ -21,7 +21,7 @@ func TestReduceMove(t *testing.T) {
 
 	got, ok := s.Area.ActorPos[actorID]
 	if !ok {
-		t.Fatal("actor not found in world after move")
+		t.Fatal("actor not found in area after move")
 	}
 	if !got.Equals(to) {
 		t.Errorf("expected pos %v, got %v", to, got)
@@ -37,7 +37,7 @@ func TestReduceMove_InvalidPos_IsNoop(t *testing.T) {
 		t.Fatalf("PlaceActor: %v", err)
 	}
 
-	// Pos outside world bounds should not panic.
+	// Pos outside area bounds should not panic.
 	outOfBounds := types.Pos{X: 999, Y: 999}
 	s.Reduce(reduceCtx(s), events.Move{TargetActorID: actorID, FromPos: from, TargetPos: outOfBounds})
 }

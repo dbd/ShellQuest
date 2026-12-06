@@ -101,7 +101,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 	targets := i.TargetIDs
 	cPos, ok := ctx.Area.PosOf(i.CasterID)
 	if !ok {
-		return Result{}, fmt.Errorf("caster does not exist in world")
+		return Result{}, fmt.Errorf("caster does not exist in area")
 	}
 	if spec.TargetingSpec.Mode == targeting.TargetAoE && spec.TargetingSpec.AoE.Shape != types.AoENone {
 		var er error
@@ -123,7 +123,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 		}
 		tPos, ok := ctx.Area.PosOf(targetID)
 		if !ok {
-			return Result{}, fmt.Errorf("target does not exist in world")
+			return Result{}, fmt.Errorf("target does not exist in area")
 		}
 		if !spec.TargetingSpec.LOEExempt && !ctx.Area.HasLineOfSight(cPos, tPos) {
 			return Result{}, fmt.Errorf("spell must have clear path to target")
@@ -294,11 +294,11 @@ func handleMove(ctx Ctx, caster, target Caster, i intent.IntentCast, spec spell.
 	}
 	cPos, ok := ctx.Area.PosOf(caster.ID())
 	if !ok {
-		return nil, fmt.Errorf("caster does not exist in world")
+		return nil, fmt.Errorf("caster does not exist in area")
 	}
 	fPos, ok := ctx.Area.PosOf(targetID)
 	if !ok {
-		return nil, fmt.Errorf("target does not exist in world")
+		return nil, fmt.Errorf("target does not exist in area")
 	}
 	var tPos types.Pos
 	switch spec.Move.Direction {
