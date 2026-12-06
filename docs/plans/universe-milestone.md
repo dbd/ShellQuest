@@ -36,7 +36,10 @@ issues, marked as predating the redesign, and are designed when the part before 
 
 - **Two scale levels.** The **world** is the overworld. An **area** is any space the player
   walks (dungeon, settlement interior, forest).
-- **`WorldCoord` is a distinct type** from `types.Pos`.
+- **Both scales use `types.Pos`.** A separate world coordinate type would duplicate
+  `Adjacent4`/`Adjacent8`, `Path` and the rest for little safety: almost no code holds
+  both kinds of position, and where it does (entering an area from a world tile) the
+  parameter names say which is which.
 - **The rename comes first** (#81). `world.World` becomes `area.Area` and the names around
   it follow, so "world" only means the overworld. Spell areas of effect become AoE
   (`types.AoESpec`, `TargetAoE`), so "area" only means the map. The save format changes
@@ -51,7 +54,8 @@ issues, marked as predating the redesign, and are designed when the part before 
     world/                      runtime overworld: queries, Apply
     timeline/                   world time (see Time)
     procedural/
-      noise/                    cellular automata, hash, noise kinds, layering, jittered-grid points
+      gridgen/                  cellular automata, noise kinds, layering, jittered-grid points
+      names/                    name generation per naming language
       area/                     area spec and coordinator; dispatches by area kind
         dungeon/  town/  forest/  …
       world/                    world spec and coordinator: terrain, settlements, then the timeline
@@ -64,11 +68,14 @@ issues, marked as predating the redesign, and are designed when the part before 
 - **Generation algorithms are shared.** Noise and cellular automata are meant for more
   than one generator (vegetation in a forest, decorations in a dungeon, settlement
   layout).
-- **`types.Grid[T]` is what shared algorithms work on**: width, height, values and
-  neighbour lookup. Cellular automata runs on a `Grid[bool]`, noise fills a `Grid[int]`,
+- **Algorithm packages are named for what they produce, not how they work.** `gridgen`
+  holds what works on coordinates or fills a `Grid`; name generation produces strings
+  and lives in `names`. No catch-all `algos` package.
+- **`types.Grid[T]` is what shared algorithms work on**: width, height, and a
+  `map[Pos]T` of cells. Cellular automata runs on a `Grid[bool]`, noise fills a `Grid[int]`,
   and terrain stores its fields as grids. Each scale keeps its own tile type: the area
   keeps `types.Tile`, a world tile carries its fields and biome. Added by #81, when
-  cellular automata moves to `procedural/noise`.
+  cellular automata moves to `procedural/gridgen`.
 - **A world tile's biome is `types.Biome`** (`"biome.desert"`), separate from
   `types.TileType`, which stays area-only.
 - **Import direction.** Only `timeline` and the layers above the domain (`game`,
@@ -88,8 +95,8 @@ issues, marked as predating the redesign, and are designed when the part before 
   `math/big.Float` only where integer math can't do the job. Existing floats outside the
   universe are left alone.
 - **The noise is written here, not taken from a library.** Several kinds, layered.
-- **One hash primitive**, `hash(seed, layer, x, y)`, used by the noise and for picking
-  points.
+- **One hash primitive**, `hash(seed, layer, x, y)`, in `internal/rand`, used by the noise,
+  for picking points, and by name generation.
 - **Points come from a hashed jittered grid**: one candidate per coarse cell at a hashed
   offset, kept if it passes that layer's check.
 - **World generation is seeded by `hash(seed, salt)`.** The salt counts up each time a
@@ -197,8 +204,8 @@ Each issue depends on the one above it. Each issue carries its own plan in its b
 
 | Order | Issue | Stage | Delivers |
 |---|---|---|---|
-| 1 | [#81](https://github.com/dbd/ShellQuest/issues/81) | Rename | `domain/area`, `procedural/area`, `types.WorldCoord`, `types.Grid[T]`, cellular automata in `procedural/noise`, `cmd/printarea`, AoE names |
-| 2 | #83 | Noise | `procedural/noise`: hash, generators, layering, jittered-grid points |
+| 1 | [#81](https://github.com/dbd/ShellQuest/issues/81) | Rename | `domain/area`, `procedural/area`, `types.Grid[T]`, cellular automata in `procedural/gridgen`, `cmd/printarea`, AoE names |
+| 2 | #83 | Noise | `procedural/gridgen`: noise generators, layering, jittered-grid points; the hash in `internal/rand` |
 | 3 | #85 | Terrain | `procedural/world` (spec and coordinator), `procedural/world/terrain`: the grid, three fields, percentiles, pre-processors, `cmd/printworld` |
 | 4 | #84 | Terrain | Bodies of water (salt or fresh), biomes, neighbours, coast |
 | 5 | #116 | Terrain | Rivers and lakes |
@@ -207,7 +214,7 @@ Each issue depends on the one above it. Each issue carries its own plan in its b
 | 8 | #117 | Settlement | Land routes, merchants, crossroads towns |
 | 9 | #118 | Settlement | Species |
 | 10 | #86 | Settlement | Territory, peoples, realms |
-| 11 | #119 | Settlement | Names, pantheon, magic perception, alignment |
+| 11 | #119 | Settlement | `procedural/names`; names, pantheon, magic perception, alignment |
 | 12 | #120 | Rules | Rules, retry with the next salt, the accepted world hash |
 
 Done when `cmd/printworld` prints terrain, water, routes, settlements, territories, peoples
