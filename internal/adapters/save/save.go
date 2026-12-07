@@ -53,12 +53,12 @@ func Load(path string) (savedata.SaveFile, error) {
 }
 
 // SaveState builds and writes a SaveFile from the live game state.
-// Callers pass actors, world, worldSpec, pre-flattened game params, and ID counters.
+// Callers pass actors, area, areaSpec, pre-flattened game params, and ID counters.
 // All ActorEntry construction is handled internally.
 func SaveState(
 	actors map[types.ActorID]*state.Actor,
 	ar *area.Area,
-	worldSpec types.AreaGenerationSpec,
+	areaSpec types.AreaGenerationSpec,
 	gameParams map[string]any,
 	counters savedata.IDCounters,
 	path string,
@@ -72,13 +72,13 @@ func SaveState(
 		Game:       gameParams,
 		IDCounters: counters,
 		Actors:     entries,
-		World:      worldToSpecDTO(ar, worldSpec),
+		Area:       areaToSpecDTO(ar, areaSpec),
 	}
 	return Save(sf, path)
 }
 
 // Reconstruct builds a *state.State from a loaded SaveFile.
-// Regenerates the world from the saved spec+seed, restores actor positions,
+// Regenerates the area from the saved spec+seed, restores actor positions,
 // and returns the state and raw game params. Nothing is restored or built
 // unless every saved actor decodes and every reference it holds resolves.
 func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[string]any, error) {
@@ -97,22 +97,22 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 	)
 
 	spec := types.AreaGenerationSpec{
-		Width:      sf.World.Width,
-		Height:     sf.World.Height,
-		FillRatio:  sf.World.FillRatio,
-		Iterations: sf.World.Iterations,
-		Algo:       types.AreaAlgorithm(sf.World.Algo),
-		Seed:       sf.World.Seed,
+		Width:      sf.Area.Width,
+		Height:     sf.Area.Height,
+		FillRatio:  sf.Area.FillRatio,
+		Iterations: sf.Area.Iterations,
+		Algo:       types.AreaAlgorithm(sf.Area.Algo),
+		Seed:       sf.Area.Seed,
 	}
 	gen := pcg_area.Generator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
 	gw, err := gen.Generate()
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to regenerate world: %w", err)
+		return nil, nil, fmt.Errorf("failed to regenerate area: %w", err)
 	}
-	for _, ae := range sf.World.ActorPos {
+	for _, ae := range sf.Area.ActorPos {
 		gw.Area.ActorPos[types.ActorID(ae.ActorID)] = types.Pos{X: ae.Pos.X, Y: ae.Pos.Y}
 	}
-	for _, oe := range sf.World.Occupant {
+	for _, oe := range sf.Area.Occupant {
 		gw.Area.Occupant[types.Pos{X: oe.Pos.X, Y: oe.Pos.Y}] = types.ActorID(oe.ActorID)
 	}
 
@@ -457,8 +457,8 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 	}
 }
 
-func worldToSpecDTO(ar *area.Area, spec types.AreaGenerationSpec) savedata.WorldSpecDTO {
-	dto := savedata.WorldSpecDTO{
+func areaToSpecDTO(ar *area.Area, spec types.AreaGenerationSpec) savedata.AreaSpecDTO {
+	dto := savedata.AreaSpecDTO{
 		Width:      spec.Width,
 		Height:     spec.Height,
 		FillRatio:  spec.FillRatio,
