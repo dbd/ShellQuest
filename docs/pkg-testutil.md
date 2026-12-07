@@ -156,11 +156,11 @@ reroll and prompt tests.
 
 ---
 
-## World Builder (`world/dungeon.go`)
+## Area Builder (`world/dungeon.go`)
 
-Package `TestWorld`. `NewDungeon()` builds a 20×20 room with walls on the border and floor
-inside. `state.NewState` requires a world, so tests pass
-`StateConfig{World: TestWorld.NewDungeon()}`.
+Package `TestWorld`. `NewDungeon()` builds a 20×20 `*area.Area` with walls on the border and
+floor inside. `state.NewState` requires an area, so tests pass
+`StateConfig{Area: TestWorld.NewDungeon()}`.
 
 ---
 
@@ -169,7 +169,7 @@ inside. `state.NewState` requires a world, so tests pass
 These live in resolve's own test files, because a testutil package that imports `resolve`
 would create a cycle:
 
-- `newTestState(t)` / `newTestStateIn(t, world)`: a fresh factory and state.
+- `newTestState(t)` / `newTestStateIn(t, area)`: a fresh factory and state.
 - `addActor(t, fac, s, builder, pos)`: build, add and place an actor.
 - `stateCtx(s, rng)`: a `resolve.Ctx` whose lookups read `s.Actors`, as `game.Game`'s do.
 - `drive(s, ctx, intent)`: resolves an intent the way `game.Apply` does, with no reaction
@@ -197,6 +197,6 @@ the cycle.
 
 ## What Is Missing
 
-- No world builder beyond `NewDungeon`; multi-room or corridor dungeons require manual
+- No area builder beyond `NewDungeon`; multi-room or corridor dungeons require manual
   construction.
 - No mock `trace.Sink`; tests use `trace.NopSink`.
