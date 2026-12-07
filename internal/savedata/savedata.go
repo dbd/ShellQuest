@@ -31,7 +31,7 @@ type OccupantEntry struct {
 	ActorID uint64   `json:"actor_id"`
 }
 
-type WorldSpecDTO struct {
+type AreaSpecDTO struct {
 	Width      int             `json:"width"`
 	Height     int             `json:"height"`
 	FillRatio  int             `json:"fill_ratio"`
@@ -47,5 +47,5 @@ type SaveFile struct {
 	Game       map[string]any `json:"game"`
 	IDCounters IDCounters     `json:"id_counters"`
 	Actors     []ActorEntry   `json:"actors"`
-	World      WorldSpecDTO   `json:"world"`
+	Area       AreaSpecDTO    `json:"area"`
 }
