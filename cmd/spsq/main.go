@@ -97,7 +97,7 @@ func main() {
 		spec := types.AreaGenerationSpec{
 			Width:      60,
 			Height:     60,
-			FillRatio:  0.40,
+			FillRatio:  400,
 			Iterations: 6,
 			Algo:       types.AreaCellularAutomata,
 			Seed:       seed,

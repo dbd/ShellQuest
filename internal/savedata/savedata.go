@@ -34,7 +34,7 @@ type OccupantEntry struct {
 type WorldSpecDTO struct {
 	Width      int             `json:"width"`
 	Height     int             `json:"height"`
-	FillRatio  float64         `json:"fill_ratio"`
+	FillRatio  int             `json:"fill_ratio"`
 	Iterations int             `json:"iterations"`
 	Algo       string          `json:"algo"`
 	Seed       uint64          `json:"seed"`

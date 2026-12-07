@@ -15,5 +15,13 @@ func NewGrid[T any](width, height int) *Grid[T] {
 }
 
 func (g *Grid[T]) InBounds(p Pos) bool {
-	return p.Y <= g.Height && p.X <= g.Width
+	return p.Y < g.Height && p.X < g.Width && p.Y >= 0 && p.X >= 0
+}
+
+func (g *Grid[T]) Set(p Pos, t T) {
+	g.Cells[p] = t
+}
+
+func (g *Grid[T]) Cell(p Pos) T {
+	return g.Cells[p]
 }

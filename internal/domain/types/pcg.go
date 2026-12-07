@@ -9,7 +9,7 @@ const (
 type AreaGenerationSpec struct {
 	Width          int
 	Height         int
-	FillRatio      float64
+	FillRatio      int // mille 400 = .400
 	Iterations     int
 	Algo           AreaAlgorithm
 	Seed           uint64
