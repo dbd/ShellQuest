@@ -3,11 +3,13 @@ package area
 import (
 	"testing"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
+	"github.com/dbd/ShellQuest/internal/domain/procedural/gridgen"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-func testGenerator(width, height int, fillRatio float64, iterations int, algo types.AreaAlgorithm) *Generator {
+func testGenerator(width, height int, fillRatio int, iterations int, algo types.AreaAlgorithm) *Generator {
 	return &Generator{
 		Spec: types.AreaGenerationSpec{
 			Width:      width,
@@ -22,7 +24,7 @@ func testGenerator(width, height int, fillRatio float64, iterations int, algo ty
 }
 
 func TestGenerate_ReturnsArea(t *testing.T) {
-	g := testGenerator(20, 20, 0.4, 2, types.AreaCellularAutomata)
+	g := testGenerator(20, 20, 400, 2, types.AreaCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: unexpected error: %v", err)
@@ -36,7 +38,7 @@ func TestGenerate_ReturnsArea(t *testing.T) {
 }
 
 func TestGenerate_DefaultAlgo(t *testing.T) {
-	g := testGenerator(15, 15, 0.3, 1, "unknown_algo")
+	g := testGenerator(15, 15, 300, 1, "unknown_algo")
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate (default algo): unexpected error: %v", err)
@@ -47,7 +49,7 @@ func TestGenerate_DefaultAlgo(t *testing.T) {
 }
 
 func TestGenerate_SpacesIdentified(t *testing.T) {
-	g := testGenerator(25, 25, 0.35, 3, types.AreaCellularAutomata)
+	g := testGenerator(25, 25, 350, 3, types.AreaCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -58,7 +60,7 @@ func TestGenerate_SpacesIdentified(t *testing.T) {
 }
 
 func TestGenerate_WallDistancesPopulated(t *testing.T) {
-	g := testGenerator(20, 20, 0.4, 2, types.AreaCellularAutomata)
+	g := testGenerator(20, 20, 400, 2, types.AreaCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -68,55 +70,25 @@ func TestGenerate_WallDistancesPopulated(t *testing.T) {
 	}
 }
 
-func TestCellularAutomataGenerate_Borders(t *testing.T) {
-	g := testGenerator(20, 20, 0.4, 2, types.AreaCellularAutomata)
-	w, err := g.CellularAutomataGenerate()
-	if err != nil {
-		t.Fatalf("CellularAutomataGenerate: %v", err)
-	}
+func TestGridToArea_WallsMatchGrid(t *testing.T) {
+	grid := gridgen.CellularAutomata(types.NewGrid[bool](20, 20), 400, 2, rand.NewSeeded(42))
+	ar := area.New(20, 20)
+	gridToArea(grid, ar)
 
-	for x := 0; x < g.Spec.Width; x++ {
-		if !w.IsOpaque(types.Pos{X: x, Y: 0}) {
-			t.Errorf("top border at x=%d is not a wall", x)
+	for y := range 20 {
+		for x := range 20 {
+			pos := types.Pos{X: x, Y: y}
+			solid := grid.Cell(pos)
+			wall := ar.Tiles[pos].Type == types.TileWall
+			if solid != wall {
+				t.Errorf("%v: grid solid=%v, area wall=%v", pos, solid, wall)
+			}
 		}
-		if !w.IsOpaque(types.Pos{X: x, Y: g.Spec.Height - 1}) {
-			t.Errorf("bottom border at x=%d is not a wall", x)
-		}
-	}
-	for y := 0; y < g.Spec.Height; y++ {
-		if !w.IsOpaque(types.Pos{X: 0, Y: y}) {
-			t.Errorf("left border at y=%d is not a wall", y)
-		}
-		if !w.IsOpaque(types.Pos{X: g.Spec.Width - 1, Y: y}) {
-			t.Errorf("right border at y=%d is not a wall", y)
-		}
-	}
-}
-
-func TestCellularAutomataGenerate_Dimensions(t *testing.T) {
-	g := testGenerator(15, 12, 0.3, 1, types.AreaCellularAutomata)
-	w, err := g.CellularAutomataGenerate()
-	if err != nil {
-		t.Fatalf("CellularAutomataGenerate: %v", err)
-	}
-	if w.Width != 15 || w.Height != 12 {
-		t.Errorf("dimensions: want 15x12, got %dx%d", w.Width, w.Height)
-	}
-}
-
-func TestCellularAutomataGenerate_NoIterations(t *testing.T) {
-	g := testGenerator(20, 20, 0.4, 0, types.AreaCellularAutomata)
-	w, err := g.CellularAutomataGenerate()
-	if err != nil {
-		t.Fatalf("CellularAutomataGenerate (0 iterations): %v", err)
-	}
-	if w == nil {
-		t.Fatal("want non-nil area with 0 iterations")
 	}
 }
 
 func TestConnectSpaces_DoesNotPanic(t *testing.T) {
-	g := testGenerator(30, 30, 0.5, 2, types.AreaCellularAutomata)
+	g := testGenerator(30, 30, 500, 2, types.AreaCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -127,7 +99,7 @@ func TestConnectSpaces_DoesNotPanic(t *testing.T) {
 
 func TestGenerate_Deterministic(t *testing.T) {
 	spec := types.AreaGenerationSpec{
-		Width: 20, Height: 20, FillRatio: 0.4, Iterations: 2,
+		Width: 20, Height: 20, FillRatio: 400, Iterations: 2,
 		Algo: types.AreaCellularAutomata, Seed: 99,
 	}
 	g1 := &Generator{Spec: spec, Rng: rand.NewSeeded(99)}
