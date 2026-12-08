@@ -48,7 +48,7 @@ type Frame struct {
 	SpellSelectPending   bool
 	TargetingOptions     []TargetItem
 	SpellOptions         []SpellItem
-	ReactionOptions      []types.FeatureOption
+	ReactionOptions      []types.ActionOption
 	ReactionActorID      types.ActorID
 	PromptCtx            types.PromptCtx
 	PromptActorID        types.ActorID
@@ -66,7 +66,7 @@ type Client struct {
 
 	currentActor      types.ActorID
 	frame             *Frame
-	activationOptions map[types.ActorID][]types.FeatureOption
+	activationOptions map[types.ActorID][]types.ActionOption
 	cachedAreaSpec    types.AreaGenerationSpec
 	cachedArea        *area.Area
 
@@ -82,7 +82,7 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	f := Frame{}
 	f.Registry = registry.GlobalRegistry
 	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug,
-		activationOptions: make(map[types.ActorID][]types.FeatureOption)}
+		activationOptions: make(map[types.ActorID][]types.ActionOption)}
 	c.send(game.CommandJoin{})
 	return &c
 }

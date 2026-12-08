@@ -25,7 +25,7 @@ func (b bogusIntent) WithActor(types.ActorID) intent.Intent { return b }
 // testPlayer is a player controller whose callbacks do nothing. NewServer
 // replaces it, for an actor in g's player IDs, with one wired to the client.
 func testPlayer(id types.ActorID) *controller.PlayerController {
-	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.FeatureOption) {}, func([]types.FeatureOption) {})
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ActionOption) {}, func([]types.ActionOption) {})
 }
 
 // newTestServer creates a Server with buffered channels for testing.

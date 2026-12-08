@@ -67,7 +67,7 @@ func (e EventSnapshot) Type() event { return EventTypeSnapshot }
 type EventReaction struct {
 	EventSnapshot
 	ActorID         types.ActorID
-	ReactionOptions []types.FeatureOption
+	ReactionOptions []types.ActionOption
 }
 
 func (e EventReaction) Type() event { return EventTypeReaction }
@@ -76,7 +76,7 @@ func (e EventReaction) Type() event { return EventTypeReaction }
 // actions. It replaces the options the client holds for that actor.
 type EventActions struct {
 	ActorID types.ActorID
-	Options []types.FeatureOption
+	Options []types.ActionOption
 }
 
 func (e EventActions) Type() event { return EventTypeActions }

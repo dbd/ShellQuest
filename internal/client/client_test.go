@@ -168,7 +168,7 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	opts := []types.FeatureOption{{Name: "Opportunity Attack"}}
+	opts := []types.ActionOption{{Name: "Opportunity Attack"}}
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
 		ActorID:         playerID,
@@ -199,7 +199,7 @@ func TestReact_SendsForTheReactor(t *testing.T) {
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(current, reactor)},
 		ActorID:         reactor,
-		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
+		ReactionOptions: []types.ActionOption{{ID: featID, Name: "OA"}},
 	}
 	c.SetFrame(c.Next())
 	if err := c.React(featID, "", "", 0); err != nil {
@@ -226,14 +226,14 @@ func TestNext_EventActions_PerActor(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
 	c.SetFrame(c.Next())
 	push := func(id types.ActorID, names ...string) {
-		var opts []types.FeatureOption
+		var opts []types.ActionOption
 		for _, n := range names {
-			opts = append(opts, types.FeatureOption{Name: n})
+			opts = append(opts, types.ActionOption{Name: n})
 		}
 		evts <- game.EventActions{ActorID: id, Options: opts}
 		c.SetFrame(c.Next())
 	}
-	names := func(opts []types.FeatureOption) []string {
+	names := func(opts []types.ActionOption) []string {
 		var out []string
 		for _, o := range opts {
 			out = append(out, o.Name)
@@ -273,7 +273,7 @@ func TestNext_EventActions_NewFrameWithoutLog(t *testing.T) {
 	prev := c.Next()
 	c.SetFrame(prev)
 
-	evts <- game.EventActions{ActorID: current, Options: []types.FeatureOption{{Name: "Rage"}}}
+	evts <- game.EventActions{ActorID: current, Options: []types.ActionOption{{Name: "Rage"}}}
 	f := c.Next()
 	if f == prev {
 		t.Fatal("EventActions returned the current frame itself")
@@ -486,7 +486,7 @@ func TestReact_ClearsFlags(t *testing.T) {
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
 		ActorID:         playerID,
-		ReactionOptions: []types.FeatureOption{{ID: featID, Name: "OA"}},
+		ReactionOptions: []types.ActionOption{{ID: featID, Name: "OA"}},
 	}
 	frame := c.Next()
 	c.SetFrame(frame)

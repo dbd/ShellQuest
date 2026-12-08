@@ -46,7 +46,7 @@ func (t SpellItem) FilterValue() string { return t.Name }
 // FeatureItem is an activation or reaction option in a picker. An unavailable
 // option shows its reason and can't be chosen.
 type FeatureItem struct {
-	types.FeatureOption
+	types.ActionOption
 }
 
 func (f FeatureItem) Title() string { return f.Name }
@@ -54,15 +54,15 @@ func (f FeatureItem) Description() string {
 	if !f.Available() {
 		return "Unavailable: " + f.Unavailable
 	}
-	return f.FeatureOption.Description
+	return f.ActionOption.Description
 }
 func (f FeatureItem) FilterValue() string { return f.Name }
 
 // FeatureItems wraps options for a picker.
-func FeatureItems(opts []types.FeatureOption) []FeatureItem {
+func FeatureItems(opts []types.ActionOption) []FeatureItem {
 	items := make([]FeatureItem, len(opts))
 	for i, o := range opts {
-		items[i] = FeatureItem{FeatureOption: o}
+		items[i] = FeatureItem{ActionOption: o}
 	}
 	return items
 }

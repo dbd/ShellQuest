@@ -12,15 +12,15 @@ import (
 
 // newPlayer is a player controller with the given callbacks; nil ones do
 // nothing.
-func newPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.FeatureOption)) *PlayerController {
+func newPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.ActionOption)) *PlayerController {
 	if prompt == nil {
 		prompt = func(*types.PromptCtx) {}
 	}
 	if actions == nil {
-		actions = func([]types.FeatureOption) {}
+		actions = func([]types.ActionOption) {}
 	}
 	if reaction == nil {
-		reaction = func([]types.FeatureOption) {}
+		reaction = func([]types.ActionOption) {}
 	}
 	return NewPlayer(id, prompt, actions, reaction)
 }
@@ -71,8 +71,8 @@ func TestPlayerController_IsPlayer(t *testing.T) {
 // the action, then the player's intent is emitted.
 func TestPlayerController_Act(t *testing.T) {
 	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
-	var sent []types.FeatureOption
-	c := newPlayer(sc.reactorID, nil, func(opts []types.FeatureOption) { sent = opts }, nil)
+	var sent []types.ActionOption
+	c := newPlayer(sc.reactorID, nil, func(opts []types.ActionOption) { sent = opts }, nil)
 	end := intent.IntentEndTurn{TargetActorID: sc.reactorID}
 	var emitted []intent.Intent
 
@@ -107,8 +107,8 @@ func TestPlayerController_React(t *testing.T) {
 			if tc.used {
 				sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})
 			}
-			var sent []types.FeatureOption
-			c := newPlayer(sc.reactorID, nil, nil, func(opts []types.FeatureOption) { sent = opts })
+			var sent []types.ActionOption
+			c := newPlayer(sc.reactorID, nil, nil, func(opts []types.ActionOption) { sent = opts })
 			choice := intent.IntentReact{ReactorActorID: sc.reactorID}
 			next := func() intent.Intent {
 				if !tc.wantAsked {
