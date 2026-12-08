@@ -84,19 +84,10 @@ type DamageCtx struct {
 }
 
 // TurnCtx holds context for turn events.
-// Uses TurnActor (ID, BaseMove) for movement calculation.
 type TurnCtx struct {
-	Actor              TurnActor // Minimal interface - ID(), BaseMove()
-	Turn               int
-	MovePoints         types.DistanceTiles // Movement distance remaining in tiles (BaseMove / 5 for feet to tiles)
-	ActionPoints       int
-	AttackActionPoints int
-	BonusActionPoints  int
-	CanAct             bool
-	CanReact           bool
-	CanMove            bool
-	UsedAttack         bool
-	UsedMovement       bool
+	Actor  TurnActor // Minimal interface - ID(), BaseMove()
+	Turn   int
+	Budget types.TurnBudget
 }
 
 // RestCtx holds context for rest events.
@@ -164,7 +155,6 @@ type ActivationActor interface {
 type Activator interface {
 	ActivationActor
 	TurnActor
-	TurnBudget() types.TurnBudget
 }
 
 // ActivationCtx provides context for ability activation (read-only)

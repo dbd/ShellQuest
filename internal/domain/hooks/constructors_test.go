@@ -77,7 +77,8 @@ func TestNewDamageCtxFromAttack(t *testing.T) {
 }
 
 func TestNewTurnCtx(t *testing.T) {
-	a := &testutil.Actor{ActorID: 3, BaseMoveSpd: 30}
+	budget := types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}
+	a := &testutil.Actor{ActorID: 3, BaseMoveSpd: 30, Budget: budget}
 	ctx := hooks.NewTurnCtx(a, 2)
 	if ctx.Actor.ID() != 3 {
 		t.Errorf("actor ID: expected 3, got %d", ctx.Actor.ID())
@@ -85,18 +86,8 @@ func TestNewTurnCtx(t *testing.T) {
 	if ctx.Turn != 2 {
 		t.Errorf("turn: expected 2, got %d", ctx.Turn)
 	}
-	// 30 feet = 6 tiles (5 feet per tile)
-	if ctx.MovePoints != types.ToTiles(types.DistanceFeet(30)) {
-		t.Errorf("move points: expected %d, got %d", types.ToTiles(types.DistanceFeet(30)), ctx.MovePoints)
-	}
-	if ctx.ActionPoints != 1 {
-		t.Errorf("action points: expected 1, got %d", ctx.ActionPoints)
-	}
-	if ctx.BonusActionPoints != 1 {
-		t.Errorf("bonus action points: expected 1, got %d", ctx.BonusActionPoints)
-	}
-	if !ctx.CanAct || !ctx.CanReact || !ctx.CanMove {
-		t.Error("expected CanAct, CanReact, CanMove to be true")
+	if ctx.Budget != budget {
+		t.Errorf("budget: expected %+v, got %+v", budget, ctx.Budget)
 	}
 }
 

@@ -91,30 +91,19 @@ func NewReactionCtx(ev events.Event, reactorID types.ActorID, l ReactionLookup) 
 // prompter: checking availability needs neither, and the resolver adds them
 // before Activate.
 func NewActivationCtx(actor Activator) *ActivationCtx {
-	budget := actor.TurnBudget()
+	tctx := NewTurnCtx(actor, 0)
 	return &ActivationCtx{
 		Actor: actor,
-		Turn: &TurnCtx{
-			Actor:        actor,
-			UsedAttack:   budget.AttacksUsed > 0,
-			UsedMovement: budget.MovementUsed > 0,
-		},
+		Turn:  tctx,
 	}
 }
 
 func NewTurnCtx(a TurnActor, turn int) *TurnCtx {
-	// Calculate movement in tiles from BaseMove (feet)
-	// Standard: 30 feet = 6 tiles (5 feet per tile)
+	budget := a.TurnBudget()
 	return &TurnCtx{
-		Actor:              a,
-		Turn:               turn,
-		MovePoints:         types.ToTiles(a.Movement()), // Movement distance in tiles
-		ActionPoints:       1,
-		AttackActionPoints: 0,
-		BonusActionPoints:  1,
-		CanAct:             true,
-		CanReact:           true,
-		CanMove:            true,
+		Actor:  a,
+		Turn:   turn,
+		Budget: budget,
 	}
 }
 

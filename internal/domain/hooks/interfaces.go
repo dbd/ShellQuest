@@ -8,6 +8,7 @@ import (
 type TurnActor interface {
 	ID() types.ActorID
 	Movement() types.DistanceFeet
+	TurnBudget() types.TurnBudget
 }
 
 type Feature interface {

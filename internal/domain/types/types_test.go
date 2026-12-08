@@ -369,22 +369,22 @@ func TestActionType_String(t *testing.T) {
 		in  ActionType
 		out string
 	}{
-		{ActionAttack, "Attack"},
-		{ActionCast, "Cast"},
-		{ActionUseItem, "UseItem"},
-		{ActionDash, "Dash"},
-		{ActionDisengage, "Disengage"},
-		{ActionDodge, "Dodge"},
-		{ActionHelp, "Help"},
-		{ActionHide, "Hide"},
-		{ActionReady, "Ready"},
-		{ActionSearch, "Search"},
-		{ActionMove, "Move"},
-		{ActionActivate, "Activate"},
-		{ActionType(99), "Unknown"},
+		{ActionAttack, "attack"},
+		{ActionCast, "cast"},
+		{ActionUseItem, "use_item"},
+		{ActionDash, "dash"},
+		{ActionDisengage, "disengage"},
+		{ActionDodge, "dodge"},
+		{ActionHelp, "help"},
+		{ActionHide, "hide"},
+		{ActionReady, "ready"},
+		{ActionSearch, "search"},
+		{ActionMove, "move"},
+		{ActionActivate, "activate"},
+		{ActionType(99), "unknown"},
 	}
 	for _, d := range data {
-		if got := d.in.String(); got != d.out {
+		if got := d.in.ToString(); got != d.out {
 			t.Errorf("ActionType(%d).String(): expected %q, got %q", d.in, d.out, got)
 		}
 	}

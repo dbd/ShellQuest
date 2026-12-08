@@ -104,15 +104,13 @@ func TestResolveEndTurnIntent(t *testing.T) {
 // to end-of-turn hooks comes from the actor's own turn budget.
 func TestResolveEndTurnIntent_TurnCtxFromBudget(t *testing.T) {
 	cases := []struct {
-		name         string
-		budget       types.TurnBudget
-		wantAttack   bool
-		wantMovement bool
+		name   string
+		budget types.TurnBudget
 	}{
-		{"nothing used", types.TurnBudget{}, false, false},
-		{"attacked", types.TurnBudget{AttacksUsed: 1}, true, false},
-		{"moved", types.TurnBudget{MovementUsed: 2}, false, true},
-		{"attacked and moved", types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}, true, true},
+		{"nothing used", types.TurnBudget{}},
+		{"attacked", types.TurnBudget{AttacksUsed: 1}},
+		{"moved", types.TurnBudget{MovementUsed: 2}},
+		{"attacked and moved", types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,11 +127,8 @@ func TestResolveEndTurnIntent_TurnCtxFromBudget(t *testing.T) {
 			if stub.Got == nil {
 				t.Fatal("Dispel hook was not called")
 			}
-			if stub.Got.UsedAttack != tc.wantAttack {
-				t.Errorf("UsedAttack = %v, want %v", stub.Got.UsedAttack, tc.wantAttack)
-			}
-			if stub.Got.UsedMovement != tc.wantMovement {
-				t.Errorf("UsedMovement = %v, want %v", stub.Got.UsedMovement, tc.wantMovement)
+			if stub.Got.Budget != tc.budget {
+				t.Errorf("Budget = %+v, want %+v", stub.Got.Budget, tc.budget)
 			}
 		})
 	}
