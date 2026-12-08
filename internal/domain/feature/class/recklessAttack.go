@@ -96,7 +96,7 @@ func (f *RecklessAttack) Cost() types.ActionCost {
 
 // CanActivate returns an error if RecklessAttack can't be activated.
 func (f *RecklessAttack) CanActivate(ctx *hooks.ActivationCtx) error {
-	if ctx.Turn.Budget.AttacksUsed > 0 {
+	if ctx.Turn.Budget.ActionCount(types.ActionAttack) > 0 {
 		return fmt.Errorf("can only declare reckless attack on first attack of the turn")
 	}
 	return nil

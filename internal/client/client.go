@@ -171,7 +171,7 @@ func (c *Client) Attack(target types.ActorID) error {
 	i := intent.IntentAttack{
 		AttackerID: c.currentActor,
 		DefenderID: target,
-		Cost:       []types.ActionCost{types.CostAction, types.CostAttack},
+		Cost:       types.CostAction,
 	}
 	c.frame.TargetingPending = false
 	c.frame.TargetingOptions = []TargetItem{}
@@ -186,7 +186,7 @@ func (c *Client) Cast(targets []types.ActorID, pos types.Pos, key types.SpellKey
 		SpellKey:  key,
 		SlotLevel: level,
 		ClassKey:  class,
-		Cost:      []types.ActionCost{cost},
+		Cost:      cost,
 	}
 	c.frame.SpellSelectPending = false
 	c.frame.TargetingPending = false

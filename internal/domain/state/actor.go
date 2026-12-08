@@ -300,8 +300,8 @@ func (a *Actor) tickEffects() []types.Effect {
 	return a.effects.Tick()
 }
 
-func (a *Actor) useAction() {
-	a.actionEconomy.ActionsUsed += 1
+func (a *Actor) useAction(act types.ActionType) {
+	a.actionEconomy.UsedAction(act)
 }
 
 func (a *Actor) useAttack() {

@@ -61,7 +61,7 @@ func TestApply_ResultIsSimultaneous(t *testing.T) {
 		SpellKey:  types.SpellMagicMissile,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
-		Cost:      []types.ActionCost{types.CostAction},
+		Cost:      types.CostAction,
 	})
 	if err != nil {
 		t.Fatalf("Apply: %v", err)

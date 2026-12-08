@@ -37,6 +37,7 @@ type TurnBudgetSpent struct {
 	ActorID  types.ActorID
 	Cost     types.ActionCost
 	Distance types.DistanceTiles
+	Action   types.ActionType
 }
 
 func (TurnBudgetSpent) EventKind() string {

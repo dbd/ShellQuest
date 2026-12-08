@@ -58,7 +58,7 @@ func TestReactionEligibility(t *testing.T) {
 		{name: "available", trigger: types.TriggerTookDamage, wantTriggered: true},
 		{name: "trigger doesn't match", trigger: types.TriggerHitByAttack},
 		{name: "spell not prepared", trigger: types.TriggerTookDamage, spell: types.SpellShield, slots: [10]int{1: 1}},
-		{name: "action used, reaction free", trigger: types.TriggerTookDamage, budget: types.TurnBudget{ActionsUsed: 1, AttacksUsed: 1}, wantTriggered: true},
+		{name: "action used, reaction free", trigger: types.TriggerTookDamage, budget: types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}, wantTriggered: true},
 		{name: "reaction used", trigger: types.TriggerTookDamage, budget: types.TurnBudget{ReactionUsed: true}, wantTriggered: true, wantErr: "reaction already used"},
 		{name: "spell with a slot", trigger: types.TriggerTookDamage, spell: types.SpellShield, prepared: []types.SpellKey{types.SpellShield}, slots: [10]int{2: 1}, wantTriggered: true},
 		{name: "no slot", trigger: types.TriggerTookDamage, spell: types.SpellShield, prepared: []types.SpellKey{types.SpellShield}, wantTriggered: true, wantErr: "no spell slot of level 1 or higher"},

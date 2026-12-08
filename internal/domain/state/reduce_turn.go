@@ -35,7 +35,7 @@ func reduceTurnBudgetSpent(s *State, ev events.TurnBudgetSpent) []events.Event {
 	}
 	switch ev.Cost {
 	case types.CostAction:
-		a.useAction()
+		a.useAction(ev.Action)
 	case types.CostBonusAction:
 		a.useBonusAction()
 	case types.CostAttack:

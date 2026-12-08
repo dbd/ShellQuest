@@ -64,7 +64,7 @@ func TestRecklessAttack_ActivationSpec(t *testing.T) {
 func TestRecklessAttack_CanActivate_UsedAttack(t *testing.T) {
 	f := newRecklessAttack()
 	a := testutil.NewMockActor(1)
-	ctx := &hooks.ActivationCtx{Actor: a, Turn: &hooks.TurnCtx{Budget: types.TurnBudget{AttacksUsed: 1}}}
+	ctx := &hooks.ActivationCtx{Actor: a, Turn: &hooks.TurnCtx{Budget: types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}}}
 	if err := f.CanActivate(ctx); err == nil {
 		t.Error("CanActivate: want error after first attack used")
 	}

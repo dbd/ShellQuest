@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -38,8 +39,8 @@ func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
 	a, _ := s.Actor(actorID)
 	b := a.TurnBudget()
 
-	if b.ActionsUsed != 0 {
-		t.Errorf("ActionsUsed: got %d, want 0", b.ActionsUsed)
+	if len(b.ActionsUsed) != 0 {
+		t.Errorf("ActionsUsed: got %v, want none", b.ActionsUsed)
 	}
 	if b.AttacksUsed != 0 {
 		t.Errorf("AttacksUsed: got %d, want 0", b.AttacksUsed)
@@ -60,11 +61,13 @@ func TestReduceTurnBudgetSpent_Action(t *testing.T) {
 	s := newTurnState(t, actorID, 30)
 	s.Reduce(reduceCtx(s), events.TurnStarted{ActorID: actorID, TurnNumber: 1})
 
-	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
+	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction, Action: types.ActionAttack})
+	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction, Action: types.ActionCast})
 
 	a, _ := s.Actor(actorID)
-	if got := a.TurnBudget().ActionsUsed; got != 1 {
-		t.Errorf("ActionsUsed: got %d, want 1", got)
+	want := []types.ActionType{types.ActionAttack, types.ActionCast}
+	if got := a.TurnBudget().ActionsUsed; !slices.Equal(got, want) {
+		t.Errorf("ActionsUsed: got %v, want %v", got, want)
 	}
 }
 

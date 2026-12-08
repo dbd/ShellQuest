@@ -32,22 +32,26 @@ const (
 func init() {
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:        testSpellAttack,
+		Cost:       types.CostAction,
 		AttackRoll: true,
 		DamageDice: dice.Dice{dice.D10},
 		DamageType: types.DamageFire,
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:          testSpellDirect,
+		Cost:         types.CostAction,
 		DirectDamage: true,
 		DamageDice:   dice.Dice{dice.D4},
 		DamageType:   types.DamageForce,
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:    testSpellEffect,
+		Cost:   types.CostAction,
 		Effect: types.EffectType("test.effect"),
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:        testSpellCantripScaled,
+		Cost:       types.CostAction,
 		AttackRoll: true,
 		DamageDice: dice.Dice{dice.D10},
 		DamageType: types.DamageFire,
@@ -58,6 +62,7 @@ func init() {
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:        testSpellLevelScaled,
+		Cost:       types.CostAction,
 		AttackRoll: true,
 		DamageDice: dice.Dice{dice.D8},
 		DamageType: types.DamageFire,
@@ -68,6 +73,7 @@ func init() {
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:          testSpellSave,
+		Cost:         types.CostAction,
 		DirectDamage: true,
 		DamageDice:   dice.Dice{dice.D4},
 		DamageType:   types.DamageForce,
@@ -75,6 +81,7 @@ func init() {
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:          testSpellSaveZero,
+		Cost:         types.CostAction,
 		DirectDamage: true,
 		DamageDice:   dice.Dice{dice.D4},
 		DamageType:   types.DamageForce,
@@ -82,6 +89,7 @@ func init() {
 	})
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:          testSpellSaveAOE,
+		Cost:         types.CostAction,
 		DirectDamage: true,
 		DamageDice:   dice.Dice{dice.D4},
 		DamageType:   types.DamageForce,
@@ -97,6 +105,7 @@ func init() {
 	// push.half: no real spell has HalfMove=true; single-target CON save push
 	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
 		Key:           testSpellPushHalf,
+		Cost:          types.CostAction,
 		DirectDamage:  true,
 		DamageDice:    dice.Dice{dice.D4},
 		DamageType:    types.DamageThunder,
@@ -149,7 +158,7 @@ func castIntent(caster, target *state.Actor, spellKey types.SpellKey, slotLevel 
 		SpellKey:  spellKey,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: slotLevel,
-		Cost:      []types.ActionCost{types.CostAction},
+		Cost:      types.CostAction,
 	}
 }
 
@@ -159,7 +168,7 @@ func multiCastIntent(caster *state.Actor, targets []*state.Actor, spellKey types
 		SpellKey:  spellKey,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: slotLevel,
-		Cost:      []types.ActionCost{types.CostAction},
+		Cost:      types.CostAction,
 	}
 	for _, tg := range targets {
 		i.TargetIDs = append(i.TargetIDs, tg.ID())
@@ -203,7 +212,7 @@ func TestResolveCastIntent_AttackSpell_SchedulesSpellAttack(t *testing.T) {
 		events.SpellCast{},
 		events.SpellSlotUsed{},
 	)
-	want := intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard}
+	want := intent.IntentSpellAttack{CasterID: caster.ID(), TargetID: targets[0].ID(), SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard, Cost: types.CostAction}
 	if len(res.Next) != 1 || res.Next[0] != want {
 		t.Errorf("want only %+v in Next, got %+v", want, res.Next)
 	}
@@ -254,14 +263,13 @@ func TestResolveSpellAttackIntent_DeadCasterOrTarget(t *testing.T) {
 }
 
 // TestResolveCastIntent_CostMustMatchCastingTime: a cast whose cost isn't the
-// spell's casting time is refused, including the casting time with something
-// else added. A cast with no cost has been paid for; see NoCost.
+// spell's casting time is refused. A cast with no cost has been paid for; see
+// NoCost.
 func TestResolveCastIntent_CostMustMatchCastingTime(t *testing.T) {
-	for _, cost := range [][]types.ActionCost{
-		{types.CostBonusAction},
-		{types.CostReaction},
-		{types.CostFree},
-		{types.CostAction, types.CostAttack},
+	for _, cost := range []types.ActionCost{
+		types.CostBonusAction,
+		types.CostReaction,
+		types.CostFree,
 	} {
 		_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20}, wizard(1, types.SpellFireBolt), 1)
 		i := castIntent(caster, targets[0], types.SpellFireBolt, 0)
@@ -341,7 +349,7 @@ func TestResolveCastIntent_WrongClassKey(t *testing.T) {
 // TestResolveCastIntent_OutOfActions verifies error when the caster has no action available.
 func TestResolveCastIntent_OutOfActions(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 20},
-		wizard(1, testSpellAttack).Budget(types.TurnBudget{ActionsUsed: 1}), 1)
+		wizard(1, testSpellAttack).Budget(types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionCast}}), 1)
 
 	_, err := ResolveCastIntent(ctx, castIntent(caster, targets[0], testSpellAttack, 1))
 	if err == nil {
@@ -460,14 +468,16 @@ func TestResolveCastIntent_AppliesEffect(t *testing.T) {
 func TestResolveCastIntent_NoCost(t *testing.T) {
 	_, ctx, caster, targets := castState(t, testutil.FixedRNGVal{Val: 10}, wizard(1, testSpellEffect), 1)
 	i := castIntent(caster, targets[0], testSpellEffect, 1)
-	i.Cost = nil
+	i.Cost = 0
 
 	evts, err := eventsOf(ResolveCastIntent(ctx, i))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if indexOfType[events.TurnBudgetSpent](evts) >= 0 {
-		t.Errorf("want nothing spent from the budget, got %v", evts)
+	for _, e := range evts {
+		if spent, ok := e.(events.TurnBudgetSpent); ok && spent.Cost != 0 {
+			t.Errorf("want nothing spent from the budget, got %v", evts)
+		}
 	}
 	if indexOfType[events.SpellSlotUsed](evts) < 0 {
 		t.Errorf("want the slot spent, got %v", evts)
@@ -601,7 +611,7 @@ func TestResolveCastIntent_AOESave(t *testing.T) {
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
 		Pos:       types.Pos{X: 5, Y: 5},
-		Cost:      []types.ActionCost{types.CostAction},
+		Cost:      types.CostAction,
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -724,7 +734,7 @@ func thunderwaveIntent(caster *state.Actor) intent.IntentCast {
 		SpellKey:  types.SpellThunderwave,
 		ClassKey:  types.ClassWizard,
 		SlotLevel: 1,
-		Cost:      []types.ActionCost{types.CostAction},
+		Cost:      types.CostAction,
 	}
 }
 

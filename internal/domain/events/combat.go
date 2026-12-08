@@ -13,7 +13,7 @@ type Attack struct {
 	OperationID types.OperationID
 	AttackerID  types.ActorID
 	DefenderID  types.ActorID
-	Cost        []types.ActionCost
+	Cost        types.ActionCost
 	Roll        types.RollOutcome
 }
 

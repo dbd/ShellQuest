@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -108,9 +109,9 @@ func TestResolveEndTurnIntent_TurnCtxFromBudget(t *testing.T) {
 		budget types.TurnBudget
 	}{
 		{"nothing used", types.TurnBudget{}},
-		{"attacked", types.TurnBudget{AttacksUsed: 1}},
+		{"attacked", types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}},
 		{"moved", types.TurnBudget{MovementUsed: 2}},
-		{"attacked and moved", types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}},
+		{"attacked and moved", types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}, MovementUsed: 2}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -127,7 +128,7 @@ func TestResolveEndTurnIntent_TurnCtxFromBudget(t *testing.T) {
 			if stub.Got == nil {
 				t.Fatal("Dispel hook was not called")
 			}
-			if stub.Got.Budget != tc.budget {
+			if !reflect.DeepEqual(stub.Got.Budget, tc.budget) {
 				t.Errorf("Budget = %+v, want %+v", stub.Got.Budget, tc.budget)
 			}
 		})

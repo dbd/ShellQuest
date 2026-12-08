@@ -217,9 +217,9 @@ func TestApplyParams_SpellSlotState_NilParams(t *testing.T) {
 func TestApplyParams_TurnBudget(t *testing.T) {
 	var got TurnBudget
 	p := Params{"budget": {Default: TurnBudget{}, Hint: HintTurnBudget, Get: func() any { return got }, Set: func(v any) { got = v.(TurnBudget) }}}
-	ApplyParams(p, map[string]any{"budget": TurnBudget{ActionsUsed: 1}})
-	if got.ActionsUsed != 1 {
-		t.Errorf("HintTurnBudget: expected ActionsUsed=1, got %d", got.ActionsUsed)
+	ApplyParams(p, map[string]any{"budget": TurnBudget{ActionsUsed: []ActionType{ActionAttack}}})
+	if len(got.ActionsUsed) != 1 || got.ActionsUsed[0] != ActionAttack {
+		t.Errorf("HintTurnBudget: expected ActionsUsed=[attack], got %v", got.ActionsUsed)
 	}
 }
 

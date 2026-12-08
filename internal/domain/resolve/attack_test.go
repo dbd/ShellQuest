@@ -1,7 +1,6 @@
 package resolve
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -41,7 +40,7 @@ func stub(key types.FeatureKey) testutil.StubFeature {
 }
 
 func attackIntent(attacker, defender *state.Actor) intent.IntentAttack {
-	return intent.IntentAttack{AttackerID: attacker.ID(), DefenderID: defender.ID(), Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
+	return intent.IntentAttack{AttackerID: attacker.ID(), DefenderID: defender.ID(), Cost: types.CostAction}
 }
 
 // attackRoll resolves the attack and returns the attack-roll stage it
@@ -92,22 +91,20 @@ func TestResolveAttackIntent_SpendsThenAttacks(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	evts := res.Events
-	if len(evts) != 4 {
-		t.Fatalf("want 4 events, got %d: %v", len(evts), evts)
+	if len(evts) != 3 {
+		t.Fatalf("want 3 events, got %d: %v", len(evts), evts)
 	}
-	for i, c := range []types.ActionCost{types.CostAction, types.CostAttack} {
-		if got, ok := evts[i].(events.TurnBudgetSpent); !ok || got.Cost != c {
-			t.Errorf("evts[%d]: want TurnBudgetSpent %v, got %+v", i, c, evts[i])
-		}
+	if got, ok := evts[0].(events.TurnBudgetSpent); !ok || got.Cost != types.CostAction || got.Action != types.ActionAttack {
+		t.Errorf("evts[0]: want TurnBudgetSpent for the Attack action, got %+v", evts[0])
 	}
-	if tgt, ok := evts[2].(events.Targeted); !ok || tgt.SourceActorID != attacker.ID() || tgt.TargetActorID != defender.ID() {
-		t.Errorf("evts[2]: want Targeted, got %+v", evts[2])
+	if tgt, ok := evts[1].(events.Targeted); !ok || tgt.SourceActorID != attacker.ID() || tgt.TargetActorID != defender.ID() {
+		t.Errorf("evts[1]: want Targeted, got %+v", evts[1])
 	}
-	atk, ok := evts[3].(events.Attack)
+	atk, ok := evts[2].(events.Attack)
 	if !ok {
-		t.Fatalf("evts[3]: want Attack, got %T", evts[3])
+		t.Fatalf("evts[2]: want Attack, got %T", evts[2])
 	}
-	if atk.OperationID != 7 || !slices.Equal(atk.Cost, attackIntent(attacker, defender).Cost) || !atk.Roll.Natural20 || atk.Roll.RawRoll != 20 {
+	if atk.OperationID != 7 || atk.Cost != attackIntent(attacker, defender).Cost || !atk.Roll.Natural20 || atk.Roll.RawRoll != 20 {
 		t.Errorf("Attack: want operation 7, the intent's cost and the natural 20, got %+v", atk)
 	}
 	roll, ok := res.Next[0].(intent.IntentAttackRoll)
@@ -116,16 +113,15 @@ func TestResolveAttackIntent_SpendsThenAttacks(t *testing.T) {
 	}
 }
 
-// TestResolveAttackIntent_EveryCostMustBePayable: one cost the attacker can't
-// pay refuses the attack, even when the others can be paid.
-func TestResolveAttackIntent_EveryCostMustBePayable(t *testing.T) {
+// TestResolveAttackIntent_CostMustBePayable: a cost the attacker can't pay
+// refuses the attack.
+func TestResolveAttackIntent_CostMustBePayable(t *testing.T) {
 	fac, s := newTestState(t)
-	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(types.TurnBudget{ReactionUsed: true}), types.Pos{X: 1, Y: 1})
+	used := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}
+	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(used), types.Pos{X: 1, Y: 1})
 	defender := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 2, Y: 1})
-	i := attackIntent(attacker, defender)
-	i.Cost = []types.ActionCost{types.CostAction, types.CostReaction}
-	if _, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), i); err == nil {
-		t.Error("want the attack refused with the reaction already used")
+	if _, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), attackIntent(attacker, defender)); err == nil {
+		t.Error("want the attack refused with the action already used")
 	}
 }
 
@@ -134,19 +130,25 @@ func TestResolveAttackIntent_EveryCostMustBePayable(t *testing.T) {
 // alone, even when the attacker has no action.
 func TestResolveAttackIntent_NoCost_SpendsNothing(t *testing.T) {
 	fac, s := newTestState(t)
-	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(types.TurnBudget{ActionsUsed: 1, AttacksUsed: 1}), types.Pos{X: 1, Y: 1})
+	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}), types.Pos{X: 1, Y: 1})
 	defender := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 2, Y: 1})
 
 	res, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentAttack{AttackerID: attacker.ID(), DefenderID: defender.ID()})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	var rest []events.Event
 	for _, e := range res.Events {
-		if _, ok := e.(events.TurnBudgetSpent); ok {
+		spent, ok := e.(events.TurnBudgetSpent)
+		if !ok {
+			rest = append(rest, e)
+			continue
+		}
+		if spent.Cost != 0 {
 			t.Errorf("want nothing spent, got %v", res.Events)
 		}
 	}
-	if len(res.Events) != 2 || len(res.Next) != 1 {
+	if len(rest) != 2 || len(res.Next) != 1 {
 		t.Errorf("want an attack and its roll stage, got %+v", res)
 	}
 }
@@ -316,8 +318,8 @@ func TestResolveAttackIntent_ReduceHP(t *testing.T) {
 	if want := 20 - unarmedDamage; defender.HP() != want {
 		t.Errorf("defender HP: want %d, got %d", want, defender.HP())
 	}
-	if attacker.TurnBudget().AttacksUsed != 1 {
-		t.Errorf("attacker AttacksUsed: want 1, got %d", attacker.TurnBudget().AttacksUsed)
+	if got := attacker.TurnBudget().ActionsUsed; len(got) != 1 || got[0] != types.ActionAttack {
+		t.Errorf("attacker ActionsUsed: want one Attack action, got %v", got)
 	}
 }
 
@@ -327,7 +329,7 @@ func TestResolveAttackIntent_AttackerNotFound(t *testing.T) {
 	_, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentAttack{
 		AttackerID: 1,
 		DefenderID: 2,
-		Cost:       []types.ActionCost{types.CostAction, types.CostAttack},
+		Cost:       types.CostAction,
 	})
 	if err == nil {
 		t.Fatal("expected error when attacker not found")
@@ -341,7 +343,7 @@ func TestResolveAttackIntent_DefenderNotFound(t *testing.T) {
 	_, err := ResolveAttackIntent(stateCtx(s, testutil.FixedRNGVal{Val: 20}), intent.IntentAttack{
 		AttackerID: attacker.ID(),
 		DefenderID: attacker.ID() + 1000,
-		Cost:       []types.ActionCost{types.CostAction, types.CostAttack},
+		Cost:       types.CostAction,
 	})
 	if err == nil {
 		t.Fatal("expected error when defender not found")

@@ -87,18 +87,18 @@ func TestResolveActivateIntent_Rage(t *testing.T) {
 // and refused after it.
 func TestResolveActivateIntent_RecklessAttack(t *testing.T) {
 	data := []struct {
-		name        string
-		attacksUsed int
-		wantErr     bool
+		name    string
+		budget  types.TurnBudget
+		wantErr bool
 	}{
-		{"before first attack", 0, false},
-		{"after an attack", 1, true},
+		{"before first attack", types.TurnBudget{}, false},
+		{"after an attack", types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}, true},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			_, actor, ctx := activateWith(t, dummies.Actor().
 				Class(types.ClassBarbarian, 2).
-				Budget(types.TurnBudget{AttacksUsed: d.attacksUsed}))
+				Budget(d.budget))
 
 			evts, err := eventsOf(ResolveActivateIntent(ctx, intent.IntentActivate{
 				TargetActorID:     actor.ID(),
@@ -359,7 +359,7 @@ func TestResolveActivateIntent_ExtendRage(t *testing.T) {
 	})
 
 	want := []events.Event{
-		events.TurnBudgetSpent{ActorID: actor.ID(), Cost: types.CostBonusAction},
+		events.TurnBudgetSpent{ActorID: actor.ID(), Cost: types.CostBonusAction, Action: types.ActionActivate},
 		events.ActivateFeature{TargetID: actor.ID(), InstanceID: featureID(t, actor, types.FeatureRaging), Key: types.FeatureRaging},
 	}
 	if !reflect.DeepEqual(evts, want) {

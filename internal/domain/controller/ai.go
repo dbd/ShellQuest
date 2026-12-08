@@ -115,7 +115,7 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 			"eco":      actor.TurnBudget(),
 			"movement": actor.Movement(),
 		}})
-	attack := intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
+	attack := intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: types.CostAction}
 	distance := turn.State.Area.Distance(aPos, tPos)
 	if distance <= 1 {
 		return attack, nil

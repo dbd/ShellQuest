@@ -62,7 +62,7 @@ type attackModifier func(*roll.Context) error
 // current AC. It returns Targeted and events.Attack carrying the roll, and
 // schedules the attack-roll stage, which decides the hit after the attack's
 // window and rolls dmg. It rolls no damage.
-func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, dmg intent.DamageSpec, modifier attackModifier) (Result, error) {
+func rollAttack(ctx Ctx, attacker, defender Combatant, cost types.ActionCost, dmg intent.DamageSpec, modifier attackModifier) (Result, error) {
 	rollCtx := newRollContext(ctx, types.RollTypeAttack, ctx.RNG, attacker, defender)
 	actx := hooks.NewAttackCtx(attacker, defender, rollCtx, ctx.RNG)
 	actx.Cost = cost
@@ -107,11 +107,12 @@ func rollAttack(ctx Ctx, attacker, defender Combatant, cost []types.ActionCost, 
 }
 
 // spend is a TurnBudgetSpent for each of cost, in order.
-func spend(actorID types.ActorID, cost []types.ActionCost) []events.Event {
-	evts := make([]events.Event, 0, len(cost))
-	for _, c := range cost {
-		evts = append(evts, events.TurnBudgetSpent{ActorID: actorID, Cost: c})
-	}
+func spend(actorID types.ActorID, cost types.ActionCost, action types.ActionType) []events.Event {
+	evts := []events.Event{events.TurnBudgetSpent{
+		ActorID: actorID,
+		Cost:    cost,
+		Action:  action,
+	}}
 	return evts
 }
 
