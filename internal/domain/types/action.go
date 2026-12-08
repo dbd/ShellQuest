@@ -5,7 +5,7 @@ import "fmt"
 type ActionType int
 
 const (
-	ActionAttack ActionType = iota
+	ActionAttack ActionType = iota + 1
 	ActionCast
 	ActionUseItem
 	ActionDash
@@ -19,36 +19,80 @@ const (
 	ActionActivate // Generic activation for abilities/powers
 )
 
-// String returns the string representation of an ActionType
-func (t ActionType) String() string {
+// ToString returns the string representation of an ActionType
+func (t ActionType) ToString() string {
 	switch t {
-	case ActionAttack:
-		return "Attack"
-	case ActionCast:
-		return "Cast"
-	case ActionUseItem:
-		return "UseItem"
-	case ActionDash:
-		return "Dash"
-	case ActionDisengage:
-		return "Disengage"
-	case ActionDodge:
-		return "Dodge"
-	case ActionHelp:
-		return "Help"
-	case ActionHide:
-		return "Hide"
-	case ActionReady:
-		return "Ready"
-	case ActionSearch:
-		return "Search"
-	case ActionMove:
-		return "Move"
 	case ActionActivate:
-		return "Activate"
+		return "activate"
+	case ActionAttack:
+		return "attack"
+	case ActionCast:
+		return "cast"
+	case ActionUseItem:
+		return "use_item"
+	case ActionDash:
+		return "dash"
+	case ActionDisengage:
+		return "disengage"
+	case ActionDodge:
+		return "dodge"
+	case ActionHelp:
+		return "help"
+	case ActionHide:
+		return "hide"
+	case ActionReady:
+		return "ready"
+	case ActionSearch:
+		return "search"
+	case ActionMove:
+		return "move"
 	default:
-		return "Unknown"
+		return "unknown"
 	}
+}
+
+func ActionTypeFromString(s string) (ActionType, error) {
+	switch s {
+	case ActionActivate.ToString():
+		return ActionActivate, nil
+	case ActionAttack.ToString():
+		return ActionAttack, nil
+	case ActionCast.ToString():
+		return ActionCast, nil
+	case ActionUseItem.ToString():
+		return ActionUseItem, nil
+	case ActionDash.ToString():
+		return ActionDash, nil
+	case ActionDisengage.ToString():
+		return ActionDisengage, nil
+	case ActionDodge.ToString():
+		return ActionDodge, nil
+	case ActionHelp.ToString():
+		return ActionHelp, nil
+	case ActionHide.ToString():
+		return ActionHide, nil
+	case ActionReady.ToString():
+		return ActionReady, nil
+	case ActionSearch.ToString():
+		return ActionSearch, nil
+	case ActionMove.ToString():
+		return ActionMove, nil
+	default:
+		return 0, fmt.Errorf("unknown action type %q", s)
+	}
+}
+
+func (a ActionType) MarshalText() ([]byte, error) {
+	return []byte(a.ToString()), nil
+}
+
+func (a *ActionType) UnmarshalText(text []byte) error {
+	at, err := ActionTypeFromString(string(text))
+	if err != nil {
+		return err
+	}
+	*a = at
+	return nil
 }
 
 type ActionCost int

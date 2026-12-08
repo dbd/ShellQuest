@@ -56,7 +56,7 @@ func TestRaging_Dispel(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRaging()
 			r.extended = tc.extended
-			res := r.Dispel(&hooks.TurnCtx{UsedAttack: true})
+			res := r.Dispel(&hooks.TurnCtx{})
 			if got := res.FeatureInstanceID == r.ID(); got != tc.want {
 				t.Fatalf("dispel = %+v, want dispel %v", res, tc.want)
 			}

@@ -19,9 +19,9 @@ func ResolveStartTurnIntent(ctx Ctx, i intent.IntentStartTurn) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("failed to lookup turn actor: %d", i.ActorID)
 	}
-	tctx := hooks.TurnCtx{Actor: actor, Turn: i.TurnNumber}
+	tctx := hooks.NewTurnCtx(actor, i.TurnNumber)
 	for _, h := range hooks.Of[hooks.OnTurnStart](actor.Hooks()) {
-		if err := h.OnTurnStart(&tctx); err != nil {
+		if err := h.OnTurnStart(tctx); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("start-of-turn hook failed", err))
 		}
 	}
@@ -37,24 +37,19 @@ func ResolveEndTurnIntent(ctx Ctx, i intent.IntentEndTurn) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("failed to lookup turn actor: %d", i.TargetActorID)
 	}
-	budget := actor.TurnBudget()
-	tctx := hooks.TurnCtx{
-		Actor:        actor,
-		UsedAttack:   budget.AttacksUsed > 0,
-		UsedMovement: budget.MovementUsed > 0,
-	}
+	tctx := hooks.NewTurnCtx(actor, i.TurnNumber)
 	evts := []events.Event{
 		events.TurnEnded{ActorID: i.TargetActorID},
 		events.TickEffects{ActorID: i.TargetActorID},
 	}
 	hs := actor.Hooks()
 	for _, h := range hooks.Of[hooks.OnTurnEnd](hs) {
-		if err := h.OnTurnEnd(&tctx); err != nil {
+		if err := h.OnTurnEnd(tctx); err != nil {
 			ctx.Sink.Emit(trace.ErrorEvent("end-of-turn hook failed", err))
 		}
 	}
 	for _, h := range hooks.Of[hooks.Dispel](hs) {
-		res := h.Dispel(&tctx)
+		res := h.Dispel(tctx)
 		if res.FeatureInstanceID != types.InvalidFeatureInstanceID {
 			evts = append(evts, events.ExpireEffect{
 				TargetID:         i.TargetActorID,

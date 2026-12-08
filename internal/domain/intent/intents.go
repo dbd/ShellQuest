@@ -226,6 +226,7 @@ func (i IntentReact) WithActor(id types.ActorID) Intent {
 
 type IntentEndTurn struct {
 	TargetActorID types.ActorID
+	TurnNumber    int
 }
 
 func (IntentEndTurn) Name() string   { return "IntentEndTurn" }
