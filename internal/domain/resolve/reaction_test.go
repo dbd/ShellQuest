@@ -220,7 +220,10 @@ func TestResolveReactIntent_OpportunityAttack(t *testing.T) {
 		case events.Attack:
 			attacked = ev.AttackerID == reactorID && ev.DefenderID == initiatorID
 		case events.TurnBudgetSpent:
-			spent = append(spent, ev)
+			// The granted attack has no cost, so its spend has none either.
+			if ev.Cost != 0 {
+				spent = append(spent, ev)
+			}
 		}
 	}
 	if !attacked {
@@ -362,13 +365,13 @@ func TestResolveReactIntent_SpellSelection(t *testing.T) {
 					t.Fatalf("unexpected result: %+v", res)
 				}
 				cast, ok := res.Next[0].(intent.IntentCast)
-				if !ok || cast.SpellKey != tc.spell || cast.ClassKey != tc.class || cast.SlotLevel != tc.slot || len(cast.Cost) != 0 {
+				if !ok || cast.SpellKey != tc.spell || cast.ClassKey != tc.class || cast.SlotLevel != tc.slot || cast.Cost != 0 {
 					t.Errorf("wrong cast: %+v", res.Next)
 				}
 			} else if err == nil || len(res.Events) != 0 || len(res.Next) != 0 {
 				t.Errorf("invalid selection returned %+v, %v", res, err)
 			}
-			if actor.TurnBudget() != beforeBudget || actor.SpellSlotsRemaining() != beforeSlots {
+			if !reflect.DeepEqual(actor.TurnBudget(), beforeBudget) || actor.SpellSlotsRemaining() != beforeSlots {
 				t.Error("resolution mutated resources")
 			}
 		})

@@ -48,17 +48,15 @@ func ResolveAttackIntent(ctx Ctx, i intent.IntentAttack) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("failed to lookup defender: %d", i.DefenderID)
 	}
-	for _, c := range i.Cost {
-		if err := rules.PayError(attacker, c); err != nil {
-			return Result{}, fmt.Errorf("cannot attack: %w", err)
-		}
+	if err := rules.PayError(attacker, i.Cost); err != nil {
+		return Result{}, fmt.Errorf("cannot attack: %w", err)
 	}
 	ctx.Sink.Emit(NewAttackEvent(attacker.ID(), defender.ID()))
 	res, err := rollAttack(ctx, attacker, defender, i.Cost, weaponDamage(), weaponAttackModifier(attacker))
 	if err != nil {
 		return Result{}, err
 	}
-	res.Events = append(spend(attacker.ID(), i.Cost), res.Events...)
+	res.Events = append(spend(attacker.ID(), i.Cost, types.ActionAttack), res.Events...)
 	return res, nil
 }
 

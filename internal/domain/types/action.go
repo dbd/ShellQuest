@@ -159,9 +159,23 @@ func (c *ActionCost) UnmarshalText(text []byte) error {
 }
 
 type TurnBudget struct {
-	ActionsUsed     int
+	ActionsUsed     []ActionType
 	AttacksUsed     int
 	BonusActionUsed bool
 	ReactionUsed    bool
 	MovementUsed    DistanceTiles
+}
+
+func (t *TurnBudget) UsedAction(a ActionType) {
+	t.ActionsUsed = append(t.ActionsUsed, a)
+}
+
+func (t *TurnBudget) ActionCount(a ActionType) int {
+	var i int
+	for _, ac := range t.ActionsUsed {
+		if a == ac {
+			i++
+		}
+	}
+	return i
 }

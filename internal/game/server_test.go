@@ -284,7 +284,7 @@ func TestRunCombatTurn_SnapshotEmittedMidTurn(t *testing.T) {
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack (produces no TurnEnded) → then EndTurn
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
 	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
@@ -317,7 +317,7 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	s, _, evts := newTestServer(g)
 	s.events = evts
 	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}}
+	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
@@ -337,7 +337,7 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	if g.CurrentActor() != first {
 		t.Errorf("current actor = %d, want first combatant %d", g.CurrentActor(), first)
 	}
-	if b := g.state.Actors[first].TurnBudget(); b != (types.TurnBudget{}) {
+	if b := g.state.Actors[first].TurnBudget(); !reflect.DeepEqual(b, types.TurnBudget{}) {
 		t.Errorf("first combatant's budget = %+v, want fresh", b)
 	}
 }
@@ -648,15 +648,12 @@ func (c *stubController) Prompt(*types.PromptCtx) {}
 func (c *stubController) IsPlayer() bool          { return false }
 
 // TestAct_RejectsNonControllerIntents: in an action wait, only a controller
-// intent is applied. Turn starts, reactions, internal stages and an attack
-// that isn't paid for are refused.
+// intent is applied. Turn starts, reactions and internal stages are refused.
 func TestAct_RejectsNonControllerIntents(t *testing.T) {
 	sc := newOpScene(t, nil, nil, 20)
 	cases := map[string]intent.Intent{
 		"start turn":   intent.IntentStartTurn{ActorID: sc.rhea, TurnNumber: 1},
 		"react":        intent.IntentReact{ReactorActorID: sc.rhea},
-		"no cost":      intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo},
-		"free":         intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo, Cost: []types.ActionCost{types.CostAction, types.CostFree}},
 		"spell attack": intent.IntentSpellAttack{CasterID: sc.rhea, TargetID: sc.mo, SpellKey: types.SpellFireBolt, ClassKey: types.ClassWizard},
 		"attack roll":  intent.IntentAttackRoll{AttackerID: sc.rhea, DefenderID: sc.mo, Roll: types.RollOutcome{Natural20: true}, Damage: intent.DamageSpec{Base: 5}},
 	}
@@ -682,7 +679,7 @@ func TestAct_RejectsNonControllerIntents(t *testing.T) {
 func TestAct_PinsActor(t *testing.T) {
 	sc := newOpScene(t, nil, nil, 20)
 	s, _, _ := newTestServer(sc.g)
-	ctrl := &stubController{id: sc.rhea, act: intent.IntentAttack{AttackerID: sc.cy, DefenderID: sc.mo, Cost: []types.ActionCost{types.CostAction, types.CostAttack}}}
+	ctrl := &stubController{id: sc.rhea, act: intent.IntentAttack{AttackerID: sc.cy, DefenderID: sc.mo, Cost: types.CostAction}}
 
 	evts, err := s.act(trace.NopSink{}, ctrl, sc.rhea)
 	if err != nil {
@@ -700,7 +697,7 @@ func TestReact_RejectsNonReactionIntents(t *testing.T) {
 	s, _, _ := newTestServer(sc.g)
 	ev := events.Move{TargetActorID: sc.mo, FromPos: types.Pos{X: 2, Y: 1}, TargetPos: types.Pos{X: 3, Y: 1}}
 	for _, i := range []intent.Intent{
-		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo, Cost: []types.ActionCost{types.CostAction, types.CostAttack}},
+		intent.IntentAttack{AttackerID: sc.rhea, DefenderID: sc.mo, Cost: types.CostAction},
 		intent.IntentEndTurn{TargetActorID: sc.rhea},
 		intent.IntentSpellAttack{CasterID: sc.rhea, TargetID: sc.mo},
 		intent.IntentStartTurn{ActorID: sc.rhea},

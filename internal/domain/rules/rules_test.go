@@ -114,13 +114,13 @@ func TestCanAct(t *testing.T) {
 		budget types.TurnBudget
 		out    bool
 	}{
-		{types.TurnBudget{ActionsUsed: 0}, true},
-		{types.TurnBudget{ActionsUsed: 1}, false},
+		{types.TurnBudget{}, true},
+		{types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}, false},
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
 		if got := HasAction(a); got != d.out {
-			t.Errorf("CanAct(actionsUsed=%d): expected %t, got %t", d.budget.ActionsUsed, d.out, got)
+			t.Errorf("CanAct(actionsUsed=%v): expected %t, got %t", d.budget.ActionsUsed, d.out, got)
 		}
 	}
 }
@@ -697,7 +697,7 @@ func TestCanCast(t *testing.T) {
 		{"unknown spell", types.TurnBudget{}, slots, 1, "test.rules.not.registered", false},
 		{"no slots remaining", types.TurnBudget{}, [10]int{}, 1, testSpellAction, false},
 		{"action spell available", types.TurnBudget{}, slots, 1, testSpellAction, true},
-		{"action spell action used", types.TurnBudget{ActionsUsed: 1}, slots, 1, testSpellAction, false},
+		{"action spell action used", types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionCast}}, slots, 1, testSpellAction, false},
 		{"bonus spell available", types.TurnBudget{}, slots, 1, testSpellBonus, true},
 		{"bonus spell bonus used", types.TurnBudget{BonusActionUsed: true}, slots, 1, testSpellBonus, false},
 		{"reaction spell available", types.TurnBudget{}, slots, 1, testSpellReact, true},
@@ -716,7 +716,7 @@ func TestCanCast(t *testing.T) {
 }
 
 func TestCanPay(t *testing.T) {
-	spent := types.TurnBudget{ActionsUsed: 1, AttacksUsed: 1, BonusActionUsed: true, ReactionUsed: true}
+	spent := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}, AttacksUsed: 1, BonusActionUsed: true, ReactionUsed: true}
 	cases := []struct {
 		name   string
 		cost   types.ActionCost

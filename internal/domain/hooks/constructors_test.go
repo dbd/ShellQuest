@@ -1,6 +1,7 @@
 package hooks_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
@@ -77,7 +78,7 @@ func TestNewDamageCtxFromAttack(t *testing.T) {
 }
 
 func TestNewTurnCtx(t *testing.T) {
-	budget := types.TurnBudget{AttacksUsed: 1, MovementUsed: 2}
+	budget := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}, MovementUsed: 2}
 	a := &testutil.Actor{ActorID: 3, BaseMoveSpd: 30, Budget: budget}
 	ctx := hooks.NewTurnCtx(a, 2)
 	if ctx.Actor.ID() != 3 {
@@ -86,7 +87,7 @@ func TestNewTurnCtx(t *testing.T) {
 	if ctx.Turn != 2 {
 		t.Errorf("turn: expected 2, got %d", ctx.Turn)
 	}
-	if ctx.Budget != budget {
+	if !reflect.DeepEqual(ctx.Budget, budget) {
 		t.Errorf("budget: expected %+v, got %+v", budget, ctx.Budget)
 	}
 }

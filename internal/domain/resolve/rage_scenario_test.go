@@ -55,7 +55,7 @@ func (sc *rageScene) rage() {
 
 func (sc *rageScene) attack() {
 	sc.t.Helper()
-	route(sc.t, sc.s, sc.ctx, intent.IntentAttack{AttackerID: sc.barb.ID(), DefenderID: sc.enemyID, Cost: []types.ActionCost{types.CostAction, types.CostAttack}})
+	route(sc.t, sc.s, sc.ctx, intent.IntentAttack{AttackerID: sc.barb.ID(), DefenderID: sc.enemyID, Cost: types.CostAction})
 }
 
 // opportunityAttack is the attack an Opportunity Attack grants: the reaction

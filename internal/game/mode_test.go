@@ -1,6 +1,7 @@
 package game
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/controller"
@@ -175,7 +176,7 @@ func TestModeStart_StartsFirstActorsTurn(t *testing.T) {
 			if g.CurrentActor() != first {
 				t.Errorf("current actor = %d, want %d", g.CurrentActor(), first)
 			}
-			if b := g.state.Actors[first].TurnBudget(); b != (types.TurnBudget{}) {
+			if b := g.state.Actors[first].TurnBudget(); !reflect.DeepEqual(b, types.TurnBudget{}) {
 				t.Errorf("first actor's budget = %+v, want fresh", b)
 			}
 			if !g.state.Actors[second].TurnBudget().BonusActionUsed {

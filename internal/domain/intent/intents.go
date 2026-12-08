@@ -81,7 +81,7 @@ func (i IntentLevelUp) WithActor(id types.ActorID) Intent {
 type IntentAttack struct {
 	AttackerID types.ActorID
 	DefenderID types.ActorID
-	Cost       []types.ActionCost
+	Cost       types.ActionCost
 }
 
 func (IntentAttack) Name() string   { return "IntentAttack" }
@@ -98,6 +98,7 @@ type IntentSpellAttack struct {
 	TargetID  types.ActorID
 	SpellKey  types.SpellKey
 	ClassKey  types.ClassKey
+	Cost      types.ActionCost
 	SlotLevel int
 }
 
@@ -268,7 +269,7 @@ type IntentCast struct {
 	SpellKey  types.SpellKey
 	ClassKey  types.ClassKey
 	SlotLevel int
-	Cost      []types.ActionCost
+	Cost      types.ActionCost
 }
 
 func (IntentCast) Name() string   { return "IntentCast" }

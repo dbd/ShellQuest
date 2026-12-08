@@ -48,7 +48,7 @@ type AttackCtx struct {
 	Tags     types.Tags
 	Rng      RNG
 	Roll     *roll.Context
-	Cost     []types.ActionCost
+	Cost     types.ActionCost
 
 	Cancel       bool
 	CancelReason string

@@ -74,9 +74,9 @@ func TestOrigins(t *testing.T) {
 // TestWithActor_ReturnsPinnedCopy: WithActor sets the acting actor on a copy
 // and leaves the original and the other fields alone.
 func TestWithActor_ReturnsPinnedCopy(t *testing.T) {
-	orig := IntentAttack{AttackerID: 1, DefenderID: 2, Cost: []types.ActionCost{types.CostAction}}
+	orig := IntentAttack{AttackerID: 1, DefenderID: 2, Cost: types.CostAction}
 	got := orig.WithActor(9)
-	want := IntentAttack{AttackerID: 9, DefenderID: 2, Cost: []types.ActionCost{types.CostAction}}
+	want := IntentAttack{AttackerID: 9, DefenderID: 2, Cost: types.CostAction}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("want %+v, got %+v", want, got)
 	}

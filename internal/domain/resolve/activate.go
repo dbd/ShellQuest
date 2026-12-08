@@ -49,6 +49,7 @@ func ResolveActivateIntent(ctx Ctx, i intent.IntentActivate) (Result, error) {
 		evts = append(evts, events.TurnBudgetSpent{
 			ActorID: actor.ID(),
 			Cost:    result.Cost,
+			Action:  types.ActionActivate,
 		})
 	}
 

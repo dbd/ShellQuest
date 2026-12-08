@@ -67,7 +67,7 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 
 	applied, err := g.Apply(trace.NopSink{}, intent.IntentAttack{
 		AttackerID: gob.ID(), DefenderID: wiz.ID(),
-		Cost: []types.ActionCost{types.CostAction, types.CostAttack},
+		Cost: types.CostAction,
 	})
 	if err != nil {
 		t.Fatalf("Apply: %v", err)

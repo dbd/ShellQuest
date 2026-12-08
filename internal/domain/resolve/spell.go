@@ -93,7 +93,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 	}
 
 	// PHASE 2: Base events
-	evts = append(evts, spend(i.CasterID, i.Cost)...)
+	evts = append(evts, spend(i.CasterID, i.Cost, types.ActionCast)...)
 	evts = append(evts,
 		events.SpellCast{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
 		events.SpellSlotUsed{ActorID: i.CasterID, SpellKey: i.SpellKey, SlotLevel: i.SlotLevel},
@@ -136,6 +136,7 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 				SpellKey:  i.SpellKey,
 				ClassKey:  i.ClassKey,
 				SlotLevel: i.SlotLevel,
+				Cost:      i.Cost,
 			})
 			continue
 		}
@@ -195,15 +196,14 @@ func ResolveCastIntent(ctx Ctx, i intent.IntentCast) (Result, error) {
 // castCost checks that cost is the spell's casting time, then that the caster
 // can pay it. A cast with no cost was paid for by whatever scheduled it, such
 // as a reaction.
-func castCost(caster Caster, spec spell.SpellSpec, cost []types.ActionCost) error {
-	if len(cost) == 0 {
+func castCost(caster Caster, spec spell.SpellSpec, cost types.ActionCost) error {
+	want := spec.Cost
+	if want < 0 {
+		return fmt.Errorf("%s has an invalid cost", spec.Name)
+	} else if cost == 0 {
 		return nil
 	}
-	want := spec.Cost
-	if want <= 0 {
-		want = types.CostAction
-	}
-	if !slices.Equal(cost, []types.ActionCost{want}) {
+	if cost != want {
 		return fmt.Errorf("%s isn't cast that way", spec.Name)
 	}
 	return rules.PayError(caster, want)
@@ -232,7 +232,7 @@ func ResolveSpellAttackIntent(ctx Ctx, i intent.IntentSpellAttack) (Result, erro
 	}
 	dmg := spellDamage(spec, caster, i.SlotLevel)
 	dmg.Tags = types.Tags{types.AttackSpell: true}
-	return rollAttack(ctx, caster, target, nil, dmg, spellAttackModifier(caster, class.SpellcastingProfile.Ability))
+	return rollAttack(ctx, caster, target, i.Cost, dmg, spellAttackModifier(caster, class.SpellcastingProfile.Ability))
 }
 
 // spellAttackModifier sets a spell attack's modifier: the caster's spell
