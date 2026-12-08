@@ -10,15 +10,15 @@ import (
 type PlayerController struct {
 	actorID  types.ActorID
 	prompt   func(*types.PromptCtx)
-	actions  func([]types.FeatureOption)
-	reaction func([]types.FeatureOption)
+	actions  func([]types.ActionOption)
+	reaction func([]types.ActionOption)
 }
 
 // NewPlayer creates the controller for player actor id. prompt asks the
 // player and fills in the answer; actions sends the activation options before
 // each action; reaction sends the reaction options when a window opens with at
 // least one available. None may be nil.
-func NewPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.FeatureOption)) *PlayerController {
+func NewPlayer(id types.ActorID, prompt func(*types.PromptCtx), actions, reaction func([]types.ActionOption)) *PlayerController {
 	return &PlayerController{actorID: id, prompt: prompt, actions: actions, reaction: reaction}
 }
 

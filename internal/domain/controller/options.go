@@ -13,15 +13,21 @@ import (
 // ActivationOptions lists every activatable the turn's actor has, each marked
 // with the reason it can't be activated right now, if any. Nothing is hidden:
 // a player sees what they have and why it isn't usable.
-func ActivationOptions(turn TurnCtx) []types.FeatureOption {
+func ActivationOptions(turn TurnCtx) []types.ActionOption {
 	actor := turnActor(turn)
 	if actor == nil {
 		return nil
 	}
-	var opts []types.FeatureOption
+	var opts []types.ActionOption
 	for _, a := range hooks.Of[hooks.Activatable](actor.Hooks()) {
 		spec := a.ActivationSpec(actor)
-		opt := types.FeatureOption{ID: a.ID(), Name: spec.Name, Description: spec.Description}
+		opt := types.ActionOption{
+			ID:          a.ID(),
+			Action:      types.ActionActivate,
+			Name:        spec.Name,
+			Description: spec.Description,
+			Cost:        spec.Cost,
+		}
 		if err := rules.ActivationEligibility(actor, a); err != nil {
 			opt.Unavailable = err.Error()
 		}
@@ -34,7 +40,7 @@ func ActivationOptions(turn TurnCtx) []types.FeatureOption {
 // trigger doesn't match ev for this actor is left out; the rest are marked
 // with the reason they can't be used, if any. It returns nil when ev opens no
 // window for the actor.
-func ReactionOptions(turn TurnCtx, ev events.Event) []types.FeatureOption {
+func ReactionOptions(turn TurnCtx, ev events.Event) []types.ActionOption {
 	actor := turnActor(turn)
 	if actor == nil {
 		return nil
@@ -44,14 +50,20 @@ func ReactionOptions(turn TurnCtx, ev events.Event) []types.FeatureOption {
 		return nil
 	}
 	rctx.Reactor = actor
-	var opts []types.FeatureOption
+	var opts []types.ActionOption
 	for _, h := range hooks.Of[hooks.Reaction](actor.Hooks()) {
 		for _, spec := range h.ReactionSpecs(rctx) {
 			triggered, err := rules.ReactionEligibility(actor, h, spec, rctx)
 			if !triggered {
 				continue
 			}
-			opt := types.FeatureOption{ID: h.ID(), Name: spec.Name, Description: spec.Description, Spell: spec.Spell}
+			opt := types.ActionOption{
+				ID:          h.ID(),
+				Cost:        types.CostReaction,
+				Name:        spec.Name,
+				Description: spec.Description,
+				Spell:       spec.Spell,
+			}
 			if err != nil {
 				opt.Unavailable = err.Error()
 			}
@@ -77,13 +89,13 @@ func preparedBy(actor *state.Actor, spell types.SpellKey) []types.ClassKey {
 }
 
 // FirstAvailable returns the first option that can be chosen.
-func FirstAvailable(opts []types.FeatureOption) (types.FeatureOption, bool) {
+func FirstAvailable(opts []types.ActionOption) (types.ActionOption, bool) {
 	for _, o := range opts {
 		if o.Available() {
 			return o, true
 		}
 	}
-	return types.FeatureOption{}, false
+	return types.ActionOption{}, false
 }
 
 func turnActor(turn TurnCtx) *state.Actor {

@@ -59,10 +59,10 @@ func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 		s.playerInputs[id] = make(chan intent.Intent)
 		g.AddController(id, controller.NewPlayer(id,
 			func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) },
-			func(opts []types.FeatureOption) {
+			func(opts []types.ActionOption) {
 				s.events <- EventActions{ActorID: id, Options: opts}
 			},
-			func(opts []types.FeatureOption) {
+			func(opts []types.ActionOption) {
 				s.snapshot()
 				s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ActorID: id, ReactionOptions: opts}
 			},

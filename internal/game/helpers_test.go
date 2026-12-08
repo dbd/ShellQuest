@@ -17,7 +17,7 @@ import (
 // replaces it, for an actor in the game's player IDs, with one wired to the
 // client.
 func testPlayer(id types.ActorID) *controller.PlayerController {
-	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.FeatureOption) {}, func([]types.FeatureOption) {})
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ActionOption) {}, func([]types.ActionOption) {})
 }
 
 // newCombatGame creates a minimal game with two actors in combat for testing.

@@ -95,8 +95,8 @@ func (sc *optionsScene) apply(evs ...events.Event) {
 	}
 }
 
-func optionsByName(opts []types.FeatureOption) map[string]types.FeatureOption {
-	m := map[string]types.FeatureOption{}
+func optionsByName(opts []types.ActionOption) map[string]types.ActionOption {
+	m := map[string]types.ActionOption{}
 	for _, o := range opts {
 		m[o.Name] = o
 	}

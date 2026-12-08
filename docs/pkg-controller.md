@@ -61,7 +61,7 @@ Controllers call `ctx.Emit(intent)` to deliver their chosen intent, then `ctx.Do
 
 ## Options (`options.go`)
 
-Controllers build the option lists; the server and the client only carry them. Each option is a `types.FeatureOption`, marked with the player-facing reason it can't be chosen right now (`Unavailable`), using the same `rules` eligibility checks the resolvers run, so a list and the resolver can't disagree. The resolver stays the authority.
+Controllers build the option lists; the server and the client only carry them. Each option is a `types.ActionOption`, carrying the `Action` it is (`ActionActivate` for an activatable; unset for a reaction, which is not an action) and the `Cost` it spends (the activation's own cost, or `CostReaction`), and marked with the player-facing reason it can't be chosen right now (`Unavailable`), using the same `rules` eligibility checks the resolvers run, so a list and the resolver can't disagree. The resolver stays the authority.
 
 - **`ActivationOptions(turn)`** — every activatable the actor has, each checked with `rules.ActivationEligibility` (cost, then the feature's `CanActivate`). Nothing is hidden: a player sees what they have and why it isn't usable.
 - **`ReactionOptions(turn, ev)`** — builds a `hooks.ReactionCtx` for the actor with `hooks.NewReactionCtx` (nil when `ev` opens no window for it) and checks each `hooks.Reaction` with `rules.ReactionEligibility`. A reaction whose trigger doesn't match, or a reaction spell that isn't prepared, is left out; the rest are listed with their reason (reaction used, no spell slot, the feature's `CanReact`). A reaction spell's option names its `Spell` and the `Classes` that have it prepared.
