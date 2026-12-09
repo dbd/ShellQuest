@@ -7,24 +7,24 @@ import (
 )
 
 type ActorFrame struct {
-	id                  types.ActorID
-	Name                string
-	GroupKeys           []types.GroupKey
-	HP, MaxHP           int
-	XP                  int
-	Dead                bool
-	IsPlayerControlled  bool
-	Weapon              game.WeaponSnapshot
-	Armor               game.ArmorSnapshot
-	PreparedSpells      []types.PreparedSpellEntry
-	Effects             []types.Effect
-	Budget              types.TurnBudget
-	SpellSlots          [10]int
-	ActivatableFeatures []types.ActionOption
-	Classes             []game.ClassSnapshot
-	Inventory           []game.InventoryItem
-	Stats               types.Stats
-	Species             types.SpeciesKey
+	id                 types.ActorID
+	Name               string
+	GroupKeys          []types.GroupKey
+	HP, MaxHP          int
+	XP                 int
+	Dead               bool
+	IsPlayerControlled bool
+	Weapon             game.WeaponSnapshot
+	Armor              game.ArmorSnapshot
+	PreparedSpells     []types.PreparedSpellEntry
+	Effects            []types.Effect
+	Budget             types.TurnBudget
+	SpellSlots         [10]int
+	Actions            []types.ActionOption
+	Classes            []game.ClassSnapshot
+	Inventory          []game.InventoryItem
+	Stats              types.Stats
+	Species            types.SpeciesKey
 }
 
 func (a ActorFrame) IsDead() bool      { return a.Dead }

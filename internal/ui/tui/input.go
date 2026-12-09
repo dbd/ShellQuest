@@ -66,10 +66,10 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "F":
 		caf := m.cl.CurrentActorFrame()
-		if len(caf.ActivatableFeatures) == 0 {
+		if len(caf.Actions) == 0 {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no features available", nil))
 		} else {
-			m.frame.FeatureOptions = client.FeatureItems(caf.ActivatableFeatures)
+			m.frame.FeatureOptions = client.FeatureItems(caf.Actions)
 			m.frame.FeatureSelectPending = true
 		}
 	case ".":

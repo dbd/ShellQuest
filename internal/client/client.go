@@ -64,11 +64,11 @@ type Client struct {
 	cmds      chan<- game.Command
 	evts      <-chan game.ServerEvent
 
-	currentActor      types.ActorID
-	frame             *Frame
-	activationOptions map[types.ActorID][]types.ActionOption
-	cachedAreaSpec    types.AreaGenerationSpec
-	cachedArea        *area.Area
+	currentActor   types.ActorID
+	frame          *Frame
+	actionOptions  map[types.ActorID][]types.ActionOption
+	cachedAreaSpec types.AreaGenerationSpec
+	cachedArea     *area.Area
 
 	Sink  trace.Sink
 	Debug bool
@@ -82,7 +82,7 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	f := Frame{}
 	f.Registry = registry.GlobalRegistry
 	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug,
-		activationOptions: make(map[types.ActorID][]types.ActionOption)}
+		actionOptions: make(map[types.ActorID][]types.ActionOption)}
 	c.send(game.CommandJoin{})
 	return &c
 }
@@ -105,9 +105,9 @@ func (c *Client) Next() *Frame {
 		f.ReactionActorID = e.ActorID
 		return f
 	case game.EventActions:
-		c.activationOptions[e.ActorID] = e.Options
+		c.actionOptions[e.ActorID] = e.Options
 		f := c.reframe()
-		c.applyActivationOptions(f)
+		c.applyActionOptions(f)
 		return f
 	}
 	return c.reframe()
@@ -124,14 +124,14 @@ func (c *Client) reframe() *Frame {
 	return &f
 }
 
-// applyActivationOptions sets each actor's activation options on f from the
+// applyActionOptions sets each actor's activation options on f from the
 // latest lists received.
-func (c *Client) applyActivationOptions(f *Frame) {
+func (c *Client) applyActionOptions(f *Frame) {
 	if f == nil {
 		return
 	}
 	for i, a := range f.Actors {
-		a.ActivatableFeatures = c.activationOptions[a.id]
+		a.Actions = c.actionOptions[a.id]
 		f.Actors[i] = a
 		if f.ActorMap != nil {
 			f.ActorMap[a.id] = a
@@ -299,25 +299,25 @@ func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 		inventory := make([]game.InventoryItem, len(a.Inventory))
 		copy(inventory, a.Inventory)
 		fa := ActorFrame{
-			Name:                a.Name,
-			id:                  a.ID,
-			GroupKeys:           a.Groups,
-			HP:                  a.HP,
-			MaxHP:               a.MaxHP,
-			XP:                  a.XP,
-			Dead:                a.Dead,
-			IsPlayerControlled:  isLocal,
-			Weapon:              a.Weapon,
-			Armor:               a.Armor,
-			PreparedSpells:      a.PreparedSpells,
-			Effects:             a.Effects,
-			Budget:              a.TurnBudget,
-			SpellSlots:          a.SpellSlots,
-			ActivatableFeatures: c.activationOptions[a.ID],
-			Classes:             classes,
-			Inventory:           inventory,
-			Stats:               a.Stats,
-			Species:             a.Species,
+			Name:               a.Name,
+			id:                 a.ID,
+			GroupKeys:          a.Groups,
+			HP:                 a.HP,
+			MaxHP:              a.MaxHP,
+			XP:                 a.XP,
+			Dead:               a.Dead,
+			IsPlayerControlled: isLocal,
+			Weapon:             a.Weapon,
+			Armor:              a.Armor,
+			PreparedSpells:     a.PreparedSpells,
+			Effects:            a.Effects,
+			Budget:             a.TurnBudget,
+			SpellSlots:         a.SpellSlots,
+			Actions:            c.actionOptions[a.ID],
+			Classes:            classes,
+			Inventory:          inventory,
+			Stats:              a.Stats,
+			Species:            a.Species,
 		}
 		f.ActorMap[a.ID] = fa
 		if a.ID == c.currentActor {

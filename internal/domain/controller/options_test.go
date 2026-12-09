@@ -140,7 +140,7 @@ func TestReactionOptions(t *testing.T) {
 func TestActivationOptions(t *testing.T) {
 	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
 	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction})
-	if got := optionsByName(ActivationOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
+	if got := optionsByName(ActionOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
 		t.Errorf("want Rage listed with the bonus-action reason, got %q", got)
 	}
 }
