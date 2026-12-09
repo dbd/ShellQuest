@@ -393,17 +393,15 @@ func (c *Client) ValidSpells() []SpellItem {
 	if caf.id == types.InvalidActorID {
 		return spells
 	}
-	for _, entry := range caf.PreparedSpells {
-		spec, ok := registry.GlobalRegistry.Spells.Get(entry.SpellKey)
+	for _, opt := range caf.Options(types.ActionCast) {
+		if !opt.Available() {
+			continue
+		}
+		spec, ok := registry.GlobalRegistry.Spells.Get(opt.Spell)
 		if !ok {
 			continue
 		}
-		if spec.Cost != types.CostAction && spec.Cost != types.CostBonusAction {
-			continue
-		}
-		if rules.CanCast(caf, spec.Level, entry.SpellKey) {
-			spells = append(spells, SpellItem{Key: entry.SpellKey, ClassKey: entry.ClassKey, Name: spec.Name, Spec: spec})
-		}
+		spells = append(spells, SpellItem{Key: opt.Spell, ClassKey: opt.Classes[0], Name: opt.Name, Spec: spec})
 	}
 	return spells
 }
