@@ -45,7 +45,7 @@ func ReactionEligibility(reactor Reactor, h hooks.Reaction, spec hooks.ReactionS
 		return true, err
 	}
 	if spec.Spell != "" {
-		if err := ReactionSpellSlotError(reactor, spec.Spell); err != nil {
+		if err := SpellSlotError(reactor, spec.Spell); err != nil {
 			return true, err
 		}
 	}
@@ -61,8 +61,8 @@ func ActivationEligibility(actor Activator, a hooks.Activatable) error {
 	return a.CanActivate(hooks.NewActivationCtx(actor))
 }
 
-// ReactionSpellSlotError reports whether caster has a slot of the spell's level or higher.
-func ReactionSpellSlotError(caster Caster, key types.SpellKey) error {
+// SpellSlotError reports whether caster has a slot of the spell's level or higher.
+func SpellSlotError(caster Caster, key types.SpellKey) error {
 	spec, ok := registry.GlobalRegistry.Spells.Get(key)
 	if !ok {
 		return fmt.Errorf("unknown spell %s", key)

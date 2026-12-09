@@ -6,9 +6,9 @@ import (
 )
 
 func WrapError(err error, er error) error {
-	if err != nil {
+	if err != nil && er != nil {
 		err = fmt.Errorf("%w: %w", err, er)
-	} else {
+	} else if er != nil {
 		err = er
 	}
 	return err

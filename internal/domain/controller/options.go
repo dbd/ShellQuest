@@ -5,20 +5,22 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/rules"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/utils"
 )
 
-// ActivationOptions lists every activatable the turn's actor has, each marked
+// ActionOptions lists every activatable the turn's actor has, each marked
 // with the reason it can't be activated right now, if any. Nothing is hidden:
 // a player sees what they have and why it isn't usable.
-func ActivationOptions(turn TurnCtx) []types.ActionOption {
+func ActionOptions(turn TurnCtx) []types.ActionOption {
 	actor := turnActor(turn)
 	if actor == nil {
 		return nil
 	}
-	var opts []types.ActionOption
+	opts := defaultOptions(actor)
 	for _, a := range hooks.Of[hooks.Activatable](actor.Hooks()) {
 		spec := a.ActivationSpec(actor)
 		opt := types.ActionOption{
@@ -122,4 +124,55 @@ func (l stateLookup) PosOf(id types.ActorID) (types.Pos, bool) {
 	}
 	p, ok := l.s.Area.ActorPos[id]
 	return p, ok
+}
+
+func defaultOptions(a *state.Actor) []types.ActionOption {
+	var opts []types.ActionOption
+	mo := types.ActionOption{
+		Action:      types.ActionMove,
+		Name:        "Move",
+		Description: "Move",
+		Cost:        types.CostMovement,
+		Unavailable: "out of movement",
+	}
+	if rules.HasMovement(a) {
+		mo.Unavailable = ""
+	}
+	opts = append(opts, mo)
+
+	ao := types.ActionOption{
+		Action:      types.ActionAttack,
+		Name:        "Attack",
+		Description: "Attack",
+		Cost:        types.CostAction,
+		Unavailable: "",
+	}
+	ua := rules.PayError(a, types.CostAction)
+	if ua != nil {
+		ao.Unavailable = ua.Error()
+	}
+	opts = append(opts, ao)
+	for _, s := range a.PreparedSpellEntries() {
+		if spec, ok := registry.GlobalRegistry.Spells.Get(s.SpellKey); ok {
+			if spec.Cost == types.CostReaction {
+				continue
+			}
+			so := types.ActionOption{
+				Action:      types.ActionCast,
+				Name:        spec.Name,
+				Description: spec.Description,
+				Cost:        spec.Cost,
+				Spell:       s.SpellKey,
+				Classes:     []types.ClassKey{s.ClassKey},
+				Unavailable: "",
+			}
+			ua := utils.WrapError(rules.SpellSlotError(a, s.SpellKey), rules.PayError(a, spec.Cost))
+			if ua != nil {
+				so.Unavailable = ua.Error()
+			}
+			opts = append(opts, so)
+		}
+	}
+	return opts
+
 }
