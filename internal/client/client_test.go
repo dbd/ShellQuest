@@ -245,16 +245,16 @@ func TestNext_EventActions_PerActor(t *testing.T) {
 	push(other, "Second Wind")
 	push(current, "Extend Rage")
 
-	if got := names(c.CurrentActorFrame().ActivatableFeatures); len(got) != 1 || got[0] != "Extend Rage" {
+	if got := names(c.CurrentActorFrame().Actions); len(got) != 1 || got[0] != "Extend Rage" {
 		t.Errorf("current actor: want only the latest list [Extend Rage], got %v", got)
 	}
-	if got := names(c.frame.ActorMap[other].ActivatableFeatures); len(got) != 1 || got[0] != "Second Wind" {
+	if got := names(c.frame.ActorMap[other].Actions); len(got) != 1 || got[0] != "Second Wind" {
 		t.Errorf("other actor: want [Second Wind], got %v", got)
 	}
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
 	c.SetFrame(c.Next())
-	if got := names(c.CurrentActorFrame().ActivatableFeatures); len(got) != 1 || got[0] != "Extend Rage" {
+	if got := names(c.CurrentActorFrame().Actions); len(got) != 1 || got[0] != "Extend Rage" {
 		t.Errorf("after a snapshot: want the options kept, got %v", got)
 	}
 }
@@ -284,7 +284,7 @@ func TestNext_EventActions_NewFrameWithoutLog(t *testing.T) {
 	if len(prev.Log) != 1 {
 		t.Errorf("previous frame's log changed: got %d entries", len(prev.Log))
 	}
-	if len(prev.CurrentActorFrame.ActivatableFeatures) != 0 {
+	if len(prev.CurrentActorFrame.Actions) != 0 {
 		t.Error("previous frame's actors changed")
 	}
 }
