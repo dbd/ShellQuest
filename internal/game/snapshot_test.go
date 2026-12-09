@@ -73,7 +73,7 @@ func newBarbarianGame(t *testing.T) (*game.Game, *state.State, types.ActorID) {
 // that can be chosen now.
 func availableActivations(s *state.State, id types.ActorID) []string {
 	var names []string
-	for _, o := range controller.ActivationOptions(controller.TurnCtx{ActorID: id, State: s}) {
+	for _, o := range controller.ActionOptions(controller.TurnCtx{ActorID: id, State: s}) {
 		if o.Available() {
 			names = append(names, o.Name)
 		}
@@ -99,7 +99,7 @@ func TestActivationOptions_RageLifecycle(t *testing.T) {
 	check("before raging", true, false)
 
 	var rageID types.FeatureInstanceID
-	for _, o := range controller.ActivationOptions(controller.TurnCtx{ActorID: id, State: s}) {
+	for _, o := range controller.ActionOptions(controller.TurnCtx{ActorID: id, State: s}) {
 		if o.Name == "Rage" {
 			rageID = o.ID
 		}

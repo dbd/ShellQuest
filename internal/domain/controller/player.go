@@ -28,7 +28,7 @@ func (c PlayerController) IsPlayer() bool                 { return true }
 
 // Act sends the actor's activation options, then reads the next intent.
 func (c PlayerController) Act(ctx ControllerCtx, turn TurnCtx) error {
-	c.actions(ActivationOptions(turn))
+	c.actions(ActionOptions(turn))
 	i := ctx.NextIntent()
 	ctx.Emit(i)
 	ctx.Done()
