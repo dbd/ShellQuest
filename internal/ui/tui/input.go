@@ -1,11 +1,12 @@
 package tui
 
 import (
+	"errors"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/dbd/ShellQuest/internal/client"
-	"github.com/dbd/ShellQuest/internal/domain/rules"
+	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -48,8 +49,10 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "A":
 		caf := m.cl.CurrentActorFrame()
-		if !rules.HasAttack(caf) {
+		if opt, ok := caf.Option(types.ActionAttack); !ok {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("cannot attack", nil))
+		} else if !opt.Available() {
+			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("cannot attack", errors.New(opt.Unavailable)))
 		} else if targets := m.cl.ValidTargets(caf.Weapon.TargetSpec); len(targets) == 0 {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no targets", nil))
 		} else {
@@ -66,10 +69,10 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "F":
 		caf := m.cl.CurrentActorFrame()
-		if len(caf.Actions) == 0 {
+		if features := caf.Options(types.ActionActivate); len(features) == 0 {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no features available", nil))
 		} else {
-			m.frame.FeatureOptions = client.FeatureItems(caf.Actions)
+			m.frame.FeatureOptions = client.FeatureItems(features)
 			m.frame.FeatureSelectPending = true
 		}
 	case ".":
