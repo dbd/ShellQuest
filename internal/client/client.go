@@ -124,7 +124,7 @@ func (c *Client) reframe() *Frame {
 	return &f
 }
 
-// applyActionOptions sets each actor's activation options on f from the
+// applyActionOptions sets each actor's action options on f from the
 // latest lists received.
 func (c *Client) applyActionOptions(f *Frame) {
 	if f == nil {

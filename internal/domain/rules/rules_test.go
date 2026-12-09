@@ -7,7 +7,6 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/faction"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
-	"github.com/dbd/ShellQuest/internal/domain/specs/spell"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/testutil"
@@ -15,12 +14,8 @@ import (
 )
 
 const (
-	testClassFull   types.ClassKey = "test.rules.fullcaster"
-	testClassHalf   types.ClassKey = "test.rules.halfcaster"
-	testSpellAction types.SpellKey = "test.rules.spell.action"
-	testSpellBonus  types.SpellKey = "test.rules.spell.bonus"
-	testSpellReact  types.SpellKey = "test.rules.spell.reaction"
-	testSpellNoCost types.SpellKey = "test.rules.spell.nocost"
+	testClassFull types.ClassKey = "test.rules.fullcaster"
+	testClassHalf types.ClassKey = "test.rules.halfcaster"
 )
 
 func init() {
@@ -31,22 +26,6 @@ func init() {
 	registry.GlobalRegistry.Classes.MustRegister(specsclass.ClassSpec{
 		Key:                 testClassHalf,
 		SpellcastingProfile: types.SpellcastingProfile{Proficiency: types.HalfCaster},
-	})
-	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
-		Key:  testSpellAction,
-		Cost: types.CostAction,
-	})
-	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
-		Key:  testSpellBonus,
-		Cost: types.CostBonusAction,
-	})
-	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
-		Key:  testSpellReact,
-		Cost: types.CostReaction,
-	})
-	registry.GlobalRegistry.Spells.MustRegister(spell.SpellSpec{
-		Key: testSpellNoCost,
-		// Cost zero — hits the fallthrough return true in CanCast
 	})
 }
 
@@ -680,38 +659,6 @@ func TestCanTarget_TargetNotInArea(t *testing.T) {
 	ok, reason := CanTarget(attacker, target, spec)
 	if ok || reason != "don't know where target is in area" {
 		t.Errorf("expected false/target not in area, got ok=%t reason=%q", ok, reason)
-	}
-}
-
-func TestCanCast(t *testing.T) {
-	slots := [10]int{0, 2} // 2 level-1 slots, rest empty
-
-	data := []struct {
-		name      string
-		budget    types.TurnBudget
-		slots     [10]int
-		castLevel int
-		spellKey  types.SpellKey
-		want      bool
-	}{
-		{"unknown spell", types.TurnBudget{}, slots, 1, "test.rules.not.registered", false},
-		{"no slots remaining", types.TurnBudget{}, [10]int{}, 1, testSpellAction, false},
-		{"action spell available", types.TurnBudget{}, slots, 1, testSpellAction, true},
-		{"action spell action used", types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionCast}}, slots, 1, testSpellAction, false},
-		{"bonus spell available", types.TurnBudget{}, slots, 1, testSpellBonus, true},
-		{"bonus spell bonus used", types.TurnBudget{BonusActionUsed: true}, slots, 1, testSpellBonus, false},
-		{"reaction spell available", types.TurnBudget{}, slots, 1, testSpellReact, true},
-		{"reaction spell reaction used", types.TurnBudget{ReactionUsed: true}, slots, 1, testSpellReact, false},
-		{"no-cost spell available", types.TurnBudget{}, slots, 1, testSpellNoCost, true},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			a := actor(types.Stats{}, 30, d.budget)
-			a.WithSpellSlots(d.slots)
-			if got := CanCast(a, d.castLevel, d.spellKey); got != d.want {
-				t.Errorf("expected %t, got %t", d.want, got)
-			}
-		})
 	}
 }
 

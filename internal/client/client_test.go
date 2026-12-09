@@ -6,6 +6,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
+	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
 
@@ -215,7 +216,66 @@ func TestReact_SendsForTheReactor(t *testing.T) {
 	}
 }
 
-// TestNext_EventActions_PerActor: activation options are kept per actor,
+// TestActorFrame_Options: Option returns the first option for an action and
+// Options all of them, in the order the server listed them.
+func TestActorFrame_Options(t *testing.T) {
+	a := ActorFrame{Actions: []types.ActionOption{
+		{Action: types.ActionMove, Name: "Move"},
+		{Action: types.ActionActivate, Name: "Rage"},
+		{Action: types.ActionAttack, Name: "Attack"},
+		{Action: types.ActionActivate, Name: "Second Wind"},
+	}}
+
+	if opt, ok := a.Option(types.ActionActivate); !ok || opt.Name != "Rage" {
+		t.Errorf("Option: want the first activate option Rage, got %q, %t", opt.Name, ok)
+	}
+	if _, ok := a.Option(types.ActionCast); ok {
+		t.Error("Option: want no option for an action that isn't listed")
+	}
+	got := a.Options(types.ActionActivate)
+	if len(got) != 2 || got[0].Name != "Rage" || got[1].Name != "Second Wind" {
+		t.Errorf("Options: want [Rage, Second Wind], got %v", got)
+	}
+	if got := a.Options(types.ActionCast); len(got) != 0 {
+		t.Errorf("Options: want none for an action that isn't listed, got %v", got)
+	}
+}
+
+// TestValidSpells: the spell list is the available cast options the server
+// sent; an unavailable spell and options for other actions are left out.
+func TestValidSpells(t *testing.T) {
+	current, other := types.ActorID(1), types.ActorID(2)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{current}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
+	c.SetFrame(c.Next())
+	if got := c.ValidSpells(); len(got) != 0 {
+		t.Fatalf("want no spells before any options arrive, got %v", got)
+	}
+
+	wizard := []types.ClassKey{types.ClassWizard}
+	evts <- game.EventActions{ActorID: current, Options: []types.ActionOption{
+		{Action: types.ActionAttack, Name: "Attack"},
+		{Action: types.ActionCast, Name: "Magic Missile", Spell: types.SpellMagicMissile, Classes: wizard},
+		{Action: types.ActionCast, Name: "Burning Hands", Spell: types.SpellBurningHands, Classes: wizard, Unavailable: "no action left this turn"},
+	}}
+	c.SetFrame(c.Next())
+
+	got := c.ValidSpells()
+	if len(got) != 1 {
+		t.Fatalf("want only the available spell, got %v", got)
+	}
+	if got[0].Key != types.SpellMagicMissile || got[0].ClassKey != types.ClassWizard || got[0].Name != "Magic Missile" {
+		t.Errorf("want Magic Missile cast as a wizard, got %+v", got[0])
+	}
+	if got[0].Spec.Key != types.SpellMagicMissile {
+		t.Errorf("want the spec read from the registry, got key %q", got[0].Spec.Key)
+	}
+}
+
+// TestNext_EventActions_PerActor: action options are kept per actor,
 // replaced by each push for that actor, and survive the next snapshot.
 func TestNext_EventActions_PerActor(t *testing.T) {
 	current, other := types.ActorID(1), types.ActorID(2)
