@@ -215,7 +215,7 @@ func TestAIController_React_TakesFirstAvailable(t *testing.T) {
 	refused := newOptionStub("test.option.refused", types.TriggerLeavesReach)
 	refused.canErr = errors.New("refused")
 	sc := newOptionsScene(t, dummies.Actor(), refused)
-	oaID := optionsByName(ReactionOptions(sc.turn(), sc.leave))["Opportunity Attack"].ID
+	oaID := optionsByName(ReactionOptions(sc.turn(), sc.leave))["Opportunity Attack"].FeatureID
 
 	var emitted []intent.Intent
 	if err := NewAI(sc.reactorID).React(reactCtx(&emitted, nil), sc.turn(), sc.leave); err != nil {

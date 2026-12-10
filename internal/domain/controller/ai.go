@@ -42,8 +42,7 @@ func (c AIController) Act(ctx ControllerCtx, turn TurnCtx) error {
 }
 
 // React takes the first available reaction to ev. A reaction spell is cast as
-// the first class with it prepared, at the lowest slot. With none it emits
-// nothing.
+// the class its option names, at the lowest slot. With none it emits nothing.
 func (c AIController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event) error {
 	defer ctx.Done()
 	opt, ok := FirstAvailable(ReactionOptions(turn, ev))
@@ -52,13 +51,11 @@ func (c AIController) React(ctx ControllerCtx, turn TurnCtx, ev events.Event) er
 	}
 	i := intent.IntentReact{
 		ReactorActorID:    c.actorID,
-		FeatureInstanceID: opt.ID,
+		FeatureInstanceID: opt.FeatureID,
 		SpellKey:          opt.Spell,
+		ClassKey:          opt.Class,
 		Event:             ev,
 		SlotLevel:         lowestSlot(turn.State.Actors[c.actorID], opt.Spell),
-	}
-	if len(opt.Classes) > 0 {
-		i.ClassKey = opt.Classes[0]
 	}
 	ctx.Emit(i)
 	return nil

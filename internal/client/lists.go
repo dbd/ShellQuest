@@ -36,6 +36,7 @@ type SpellItem struct {
 	Name     string
 	Key      types.SpellKey
 	ClassKey types.ClassKey
+	Option   types.ControllerOption
 	Spec     spell.SpellSpec
 }
 
@@ -46,23 +47,30 @@ func (t SpellItem) FilterValue() string { return t.Name }
 // FeatureItem is an activation or reaction option in a picker. An unavailable
 // option shows its reason and can't be chosen.
 type FeatureItem struct {
-	types.ActionOption
+	types.ControllerOption
 }
 
-func (f FeatureItem) Title() string { return f.Name }
+// Title is the option's name, with the class that casts it for a spell, so
+// one spell prepared in two classes shows as two options.
+func (f FeatureItem) Title() string {
+	if f.Class != "" {
+		return fmt.Sprintf("%s (%s)", f.Name, f.Class)
+	}
+	return f.Name
+}
 func (f FeatureItem) Description() string {
 	if !f.Available() {
 		return "Unavailable: " + f.Unavailable
 	}
-	return f.ActionOption.Description
+	return f.ControllerOption.Description
 }
 func (f FeatureItem) FilterValue() string { return f.Name }
 
 // FeatureItems wraps options for a picker.
-func FeatureItems(opts []types.ActionOption) []FeatureItem {
+func FeatureItems(opts []types.ControllerOption) []FeatureItem {
 	items := make([]FeatureItem, len(opts))
 	for i, o := range opts {
-		items[i] = FeatureItem{ActionOption: o}
+		items[i] = FeatureItem{ControllerOption: o}
 	}
 	return items
 }

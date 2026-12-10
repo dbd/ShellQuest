@@ -49,7 +49,7 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "A":
 		caf := m.cl.CurrentActorFrame()
-		if opt, ok := caf.Option(types.ActionAttack); !ok {
+		if opt, ok := caf.Option(types.OptionAttack); !ok {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("cannot attack", nil))
 		} else if !opt.Available() {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("cannot attack", errors.New(opt.Unavailable)))
@@ -69,7 +69,7 @@ func handleNormalInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "F":
 		caf := m.cl.CurrentActorFrame()
-		if features := caf.Options(types.ActionActivate); len(features) == 0 {
+		if features := caf.Options(types.OptionActivate); len(features) == 0 {
 			m.frame.Log = append(m.frame.Log, trace.ErrorEvent("no features available", nil))
 		} else {
 			m.frame.FeatureOptions = client.FeatureItems(features)

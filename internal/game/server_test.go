@@ -22,10 +22,31 @@ func (bogusIntent) Name() string                            { return "bogus" }
 func (bogusIntent) Origin() intent.Origin                   { return intent.OriginController }
 func (b bogusIntent) WithActor(types.ActorID) intent.Intent { return b }
 
+// choiceFor is the choice a client sends for the first option of kind the
+// server lists for id, with targets as the player's picks.
+func choiceFor(t *testing.T, g *Game, id types.ActorID, kind types.OptionKind, targets ...types.ActorID) types.Choice {
+	t.Helper()
+	for _, o := range controller.Options(controller.TurnCtx{ActorID: id, State: g.state}) {
+		if o.Kind == kind {
+			return types.Choice{Option: o, Targets: targets}
+		}
+	}
+	t.Fatalf("no option of kind %d for actor %d", kind, id)
+	return types.Choice{}
+}
+
+// queueChoices gives id a buffered choice channel holding chs.
+func queueChoices(s *Server, id types.ActorID, chs ...types.Choice) {
+	s.playerChoices[id] = make(chan types.Choice, len(chs))
+	for _, ch := range chs {
+		s.playerChoices[id] <- ch
+	}
+}
+
 // testPlayer is a player controller whose callbacks do nothing. NewServer
 // replaces it, for an actor in g's player IDs, with one wired to the client.
 func testPlayer(id types.ActorID) *controller.PlayerController {
-	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ActionOption) {}, func([]types.ActionOption) {})
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ControllerOption) {}, func([]types.ControllerOption) {})
 }
 
 // newTestServer creates a Server with buffered channels for testing.
@@ -119,6 +140,24 @@ func TestEventLoop_CommandIntent(t *testing.T) {
 	}
 }
 
+func TestEventLoop_CommandChoice(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	s, cmds, _ := newTestServer(g)
+	s.playerChoices[aliceID] = make(chan types.Choice, 5)
+	end := choiceFor(t, g, aliceID, types.OptionEndTurn)
+
+	cmds <- CommandChoice{ActorID: aliceID, Choice: end}
+	close(cmds)
+	s.eventLoop()
+
+	if len(s.playerChoices[aliceID]) != 1 {
+		t.Fatalf("expected 1 choice forwarded to playerChoices, got %d", len(s.playerChoices[aliceID]))
+	}
+	if got := <-s.playerChoices[aliceID]; got.Option.ID != end.Option.ID {
+		t.Errorf("expected the end turn choice, got %+v", got)
+	}
+}
+
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -188,7 +227,8 @@ func TestRunCombatTurn_SavesWhileWaitingForPlayerAction(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent)
+	s.playerChoices[aliceID] = make(chan types.Choice)
+	end := choiceFor(t, g, aliceID, types.OptionEndTurn)
 
 	done := make(chan error, 1)
 	go func() { done <- s.runCombatTurn(ServerCtx{}) }()
@@ -204,7 +244,7 @@ func TestRunCombatTurn_SavesWhileWaitingForPlayerAction(t *testing.T) {
 		}
 	}
 
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	s.playerChoices[aliceID] <- end
 	select {
 	case err := <-done:
 		if err != nil {
@@ -240,8 +280,7 @@ func TestRunCombatTurn_PlayerEndsTurn(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	queueChoices(s, aliceID, choiceFor(t, g, aliceID, types.OptionEndTurn))
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn (player): %v", err)
@@ -282,10 +321,10 @@ func TestRunCombatTurn_SnapshotEmittedMidTurn(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
 	// Attack (produces no TurnEnded) → then EndTurn
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	queueChoices(s, aliceID,
+		choiceFor(t, g, aliceID, types.OptionAttack, bobID),
+		choiceFor(t, g, aliceID, types.OptionEndTurn))
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn mid-turn snapshot: %v", err)
@@ -300,8 +339,7 @@ func TestRunExplorationTurn_PlayerEndsTurn(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	queueChoices(s, aliceID, choiceFor(t, g, aliceID, types.OptionEndTurn))
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn: %v", err)
@@ -316,8 +354,7 @@ func TestRunExplorationTurn_AttackStartsCombat(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentAttack{AttackerID: aliceID, DefenderID: bobID, Cost: types.CostAction}
+	queueChoices(s, aliceID, choiceFor(t, g, aliceID, types.OptionAttack, bobID))
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
@@ -410,7 +447,7 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 	defer close(cmds)
 	s.events = evts
 	s.snapshot()
-	s.playerInputs[aliceID] = make(chan intent.Intent)
+	s.playerChoices[aliceID] = make(chan types.Choice)
 
 	done := make(chan error, 1)
 	go func() {
@@ -434,7 +471,7 @@ func TestSaveDeferredPastPendingReaction(t *testing.T) {
 		t.Fatal("saved while the reaction was pending")
 	}
 
-	s.playerInputs[aliceID] <- intent.IntentReact{ReactorActorID: aliceID}
+	s.playerChoices[aliceID] <- types.Choice{} // decline
 	select {
 	case err := <-done:
 		if err != nil {
@@ -460,12 +497,28 @@ func TestRunCombatTurn_RouteError(t *testing.T) {
 	g.combat.index = combatIdx(g, aliceID)
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
-	s.playerInputs[aliceID] <- bogusIntent{}
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	g.controllers[aliceID] = newScriptController(aliceID, bogusIntent{}, intent.IntentEndTurn{TargetActorID: aliceID})
 
 	if err := s.runCombatTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runCombatTurn: %v", err)
+	}
+}
+
+// TestRunCombatTurn_DroppedChoice: a player's choice that names no option
+// applies nothing, and the turn goes on until the player ends it.
+func TestRunCombatTurn_DroppedChoice(t *testing.T) {
+	g, aliceID, _ := newModeGame(t)
+	g.combat.index = combatIdx(g, aliceID)
+	s, _, evts := newTestServer(g)
+	s.events = evts
+	unknown := types.Choice{Option: types.ControllerOption{ID: 999, Kind: types.OptionEndTurn}}
+	queueChoices(s, aliceID, unknown, choiceFor(t, g, aliceID, types.OptionEndTurn))
+
+	if err := s.runCombatTurn(ServerCtx{}); err != nil {
+		t.Fatalf("runCombatTurn: %v", err)
+	}
+	if len(s.playerChoices[aliceID]) != 0 {
+		t.Error("want both choices read")
 	}
 }
 
@@ -519,8 +572,7 @@ func TestTurnLoops_EndTurnPinnedToCurrentActor(t *testing.T) {
 
 			s, _, evts := newTestServer(g)
 			s.events = evts
-			s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-			s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: bobID}
+			g.controllers[aliceID] = newScriptController(aliceID, intent.IntentEndTurn{TargetActorID: bobID})
 
 			if err := tc.run(s); err != nil {
 				t.Fatalf("turn loop: %v", err)
@@ -556,9 +608,7 @@ func TestRunExplorationTurn_RouteError(t *testing.T) {
 	g.StartExploration([]types.ActorID{aliceID})
 	s, _, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 2)
-	s.playerInputs[aliceID] <- bogusIntent{}
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	g.controllers[aliceID] = newScriptController(aliceID, bogusIntent{}, intent.IntentEndTurn{TargetActorID: aliceID})
 
 	if err := s.runExplorationTurn(ServerCtx{}); err != nil {
 		t.Fatalf("runExplorationTurn: %v", err)
@@ -590,8 +640,7 @@ func TestRun_PostTurnCode(t *testing.T) {
 
 	s, cmds, evts := newTestServer(g)
 	s.events = evts
-	s.playerInputs[aliceID] = make(chan intent.Intent, 1)
-	s.playerInputs[aliceID] <- intent.IntentEndTurn{TargetActorID: aliceID}
+	queueChoices(s, aliceID, choiceFor(t, g, aliceID, types.OptionEndTurn))
 	close(cmds)
 
 	errCh := make(chan error, 1)
@@ -646,6 +695,24 @@ func (c *stubController) React(ctx controller.ControllerCtx, _ controller.TurnCt
 }
 func (c *stubController) Prompt(*types.PromptCtx) {}
 func (c *stubController) IsPlayer() bool          { return false }
+
+// scriptController is a player's controller that emits its intents in order,
+// one per Act, so a test can send what no client choice builds.
+type scriptController struct {
+	stubController
+	acts []intent.Intent
+}
+
+func newScriptController(id types.ActorID, acts ...intent.Intent) *scriptController {
+	return &scriptController{stubController: stubController{id: id}, acts: acts}
+}
+
+func (c *scriptController) Act(ctx controller.ControllerCtx, _ controller.TurnCtx) error {
+	ctx.Emit(c.acts[0])
+	c.acts = c.acts[1:]
+	return nil
+}
+func (c *scriptController) IsPlayer() bool { return true }
 
 // TestAct_RejectsNonControllerIntents: in an action wait, only a controller
 // intent is applied. Turn starts, reactions and internal stages are refused.

@@ -11,7 +11,7 @@ Target state:
 - `TurnBudget` holds only the SRD economy: `ActionsUsed []ActionType`, `BonusActionUsed`, `ReactionUsed`, `MovementUsed`.
 - A feature that lets the actor attack or move beyond the base turn implements a usage hook that returns a bool, and tracks its own use on itself. Nothing is added to the budget for it.
 - The server sends the acting player every option it has, each with its cost and the reason it is unavailable. The client stops evaluating the economy.
-- Intents carry no cost. The resolver takes the cost from the rules.
+- The server sends each option's cost for the client to show. The client sends back the option it picked, with the player's targets, position and slot level; it never builds an intent. The player's controller checks the option against its own copy and builds the intent from that copy, so the cost never comes from the client.
 
 Constraints to respect:
 
@@ -24,14 +24,12 @@ Prior art to follow:
 - `internal/domain/feature/levelup.go` — a feature with `used` saved in `ToParams` and set in `Use`.
 - `internal/domain/feature/effects/shielded.go` — `OnEvent` reacting to the owner's `events.TurnStarted`.
 - `internal/domain/controller/options.go` — `ActivationOptions`, server-computed options with an `Unavailable` reason, sent by `PlayerController.Act` before every intent.
-- `intent.IntentSpellAttack` — an internal intent whose cost was paid by whatever scheduled it.
-
 Known limits this plan keeps on purpose:
 
 - **Player movement is not capped.** The server sends a Move option, but the TUI does not consult it and the move resolver rejects nothing, so a player can walk past base movement and Dash in combat. Only the AI respects the allowance.
 - **A cover is not checked against incapacitation or 0 hit points.** A free cover such as Extra Attack pays before `rules.PayError` runs, so those checks are skipped for a covered attack. If this is wanted later it belongs in `rules`, or in a feature that modifies action, bonus action, reaction and movement usage the way Extra Attack and Dash do.
 
-Out of scope: a Dash key binding in the TUI; the Light weapon bonus-action attack (it would be a `ModifyActionUsage` feature whose `Cost()` is `CostBonusAction`, listed as its own option and chosen by sending its feature ID on `IntentAttack`; it also needs a second weapon slot); Barbarian Extra Attack (issue #43).
+Out of scope: a Dash key binding in the TUI; the Light weapon bonus-action attack (it would be a `ModifyActionUsage` feature whose `Cost()` is `CostBonusAction`, listed as its own option and chosen by sending that option back; it also needs a second weapon slot); Barbarian Extra Attack (issue #43).
 
 ---
 
@@ -124,53 +122,130 @@ func (a ActorFrame) Options(action types.ActionType) []types.ActionOption
   - `A`: `opt, ok := caf.Option(types.ActionAttack)`; log `opt.Unavailable` when `!ok || !opt.Available()`. Remove the `rules.HasAttack` call and the `rules` import.
   - `F`: `client.FeatureItems(caf.Options(types.ActionActivate))`.
 - `Client.ValidSpells` builds `SpellItem`s from `caf.Options(types.ActionCast)` that are `Available()`, reading each spec from the registry for display. Remove the `rules.CanCast` call.
-- Delete `rules.CanCast` (no callers left) and the `ActorFrame` methods that only existed to satisfy `rules.Caster`, if nothing else calls them.
+- Delete `rules.CanCast` (no callers left). `ActorFrame` keeps all of its methods: the UI will use them.
 
 Tests pass: `client_test.go` updated to feed options through `EventActions`. Manual check: `A`, `C` and `F` behave as before on a fresh turn.
 
-## Step 7 — `internal/domain/intent/intents.go`: costs come off the intents
+## Step 7 — `internal/domain/controller/player.go`: the client picks options, the controller builds intents
 
-New internal intent for an attack something else paid for:
+The client stops building intents for its turn. It sends back the option it picked, with what the player chose for it, and the player's controller builds the intent from its own copy of that option. The cost, spell, class, feature and item all come from the server's copy, never from the client. The controller is the middle man between client and server, so building intents belongs there.
+
+`IntentAttack` and `IntentCast` keep `Cost`, and the resolvers keep checking and spending it as they do today. A zero cost still means whatever scheduled the intent already paid, which is how `OpportunityAttack.React` and `SpellReaction.React` send theirs. No new intent and no change in `resolve`.
+
+Every option is identified, because several can share an action. With two Light weapons, Attack with either is its own option, and once Extra Attack and the Light bonus attack exist, the same weapon can be listed both as a free extra attack and as a bonus action attack.
+
+### The option
+
+`ActionOption` is renamed `types.ControllerOption`: it now lists end turn and equipment as well as actions, and the name says what uses it, the controller that sends it and builds the intent from it. `ControllerOption`, `OptionID` and `OptionKind` move to a new `types/controller_option.go`.
 
 ```go
-type IntentReactionAttack struct {
-	AttackerID types.ActorID
-	DefenderID types.ActorID
+type ControllerOption struct {
+	ID          OptionID
+	Kind        OptionKind
+	Action      ActionType
+	FeatureID   FeatureInstanceID
+	Item        ItemInstanceID
+	Cost        ActionCost
+	Class       ClassKey
+	Description string
+	Name        string
+	Spell       SpellKey
+	Unavailable string
 }
 ```
 
-`Origin()` is `OriginInternal`. Route it to `ResolveReactionAttackIntent`, which looks up both actors, emits the attack trace event and calls `rollAttack`. `OpportunityAttack.React` returns it instead of `IntentAttack`.
+- `OptionID int`: the option's position in the list plus one, so zero is no option.
+- `OptionKind` says which intent the controller builds: `OptionMove`, `OptionAttack`, `OptionCast`, `OptionActivate`, `OptionEndTurn`, `OptionEquip`, `OptionUnequip`, `OptionReact`, starting at `iota + 1`. It is separate from `Action`, which stays the SRD action and is zero when the option is not one: no `ActionType` is added for end turn or equipment.
+- `FeatureID` is the feature behind an activation or reaction; reactions and the AI read it. `Item` is the item an equip or unequip option names.
+- `Classes []ClassKey` becomes `Class ClassKey`: every spell option is one prepared entry, one spell in one class, the way `PreparedSpellEntries` lists them. The slice existed only because `ReactionOptions` merged the classes that prepared a reaction spell into one option.
+- Mechanical rename across `controller`, `game/command.go`, `game/server.go`, `client`, `ui/tui`, `adapters/save/save_test.go` and the tests.
+- `controller.ActionOptions` becomes `controller.Options`. In the client, `actionOptions` becomes `options` and `applyActionOptions` becomes `applyOptions`. `ActorFrame.Actions` becomes `ControllerOptions []types.ControllerOption`; `ActorFrame.Option` and `Options` filter it. `FeatureItem` embeds `types.ControllerOption`. `ReactionOptions` and `FirstAvailable` return `types.ControllerOption`.
 
-The same for a cast a reaction paid for:
+`controller.Options` sets `Kind` on each option and adds, after Activate:
+
+- **End turn**: `Kind: OptionEndTurn`, `Cost: CostFree`, always available.
+- **Equip**: one per equipable inventory item that is not equipped, `Kind: OptionEquip`, `Item`, `Name` from the item, `Cost: CostFree` (the equip resolver charges nothing today).
+- **Unequip**: one per equipped item, `Kind: OptionUnequip`, `Item`, `Name`, `Cost: CostFree`.
+
+It then sets `ID` on every option before returning. Cast options set `Class` from their entry.
+
+`controller.ReactionOptions` sets `Kind: OptionReact` on each option and numbers them the same way. A reaction spec with a `Spell` is listed once per prepared entry of that spell, each with the entry's `Class`; a spell prepared twice in one class is listed twice, as casts already are. `preparedBy` is deleted.
+
+`PreparedSpellEntries` walks a map of classes, so a multiclass caster's spell options, and their IDs, can come in a different order from one list to the next. Each `Act` and `React` checks the choice against the list it just sent, so this is safe; the order the player sees may change between turns.
+
+### The choice
 
 ```go
-type IntentReactionCast struct {
-	CasterID  types.ActorID
-	TargetIDs []types.ActorID
-	SpellKey  types.SpellKey
-	ClassKey  types.ClassKey
-	SlotLevel int
+type Choice struct {
+	Option  ControllerOption
+	Targets []ActorID
+	Pos     Pos
+	Level   int
 }
 ```
 
-`Origin()` is `OriginInternal`. `SpellReaction.React` returns it instead of `IntentCast`. Move the body of `ResolveCastIntent` after the cost check into a shared `castSpell(ctx, caster, spec, i intent.IntentCast)`; `ResolveReactionCastIntent` builds the `IntentCast` value from its fields and calls `castSpell` without spending anything, because `ResolveReactIntent` already spent the reaction.
+The option goes back whole; the other fields are what the player picked. Attack reads `Targets[0]`, cast reads `Targets`, `Pos` and `Level`, move reads `Pos`, react reads `Level`. A choice whose option ID is zero declines a reaction.
 
-Then remove `Cost` from `IntentAttack` and `IntentCast`:
+- `game.CommandChoice{ActorID, Choice}`. The server gets `playerChoices map[types.ActorID]chan types.Choice` beside `playerInputs`, and `eventLoop` routes the command to it.
+- `nextActionIntent` becomes `nextChoice`, reading `playerChoices` and taking saves meanwhile, as now.
+- `ControllerCtx.NextIntent` is replaced by `NextChoice func() types.Choice`. `Server.act` sets it to `nextChoice`; `Server.react` sets it to read `playerChoices` directly, since a reaction wait is not a save boundary. Nothing waits on a reactor's choices during another actor's action, so the channel is free. `Server.react` keeps its checks on what the controller emits.
+- `playerInputs` then carries only prompt answers.
 
-- `ResolveAttackIntent`: `rules.PayError(attacker, types.CostAction)`; on success prepend `events.TurnBudgetSpent{ActorID, Cost: CostAction, Action: ActionAttack}`.
-- `ResolveCastIntent`: take the cost from `spec.Cost` (unset means `CostAction`). `CostAction` and `CostBonusAction` are checked with `PayError` and spent, with `Action: ActionCast` for an action. A spell whose cost is `CostReaction` is rejected: `"<name> is cast as a reaction"`. Today a controller can send `IntentCast` for Shield with an empty cost and cast it with no trigger and no reaction spent; this closes that.
-- Delete `castCost`, `spend`, the `cost` parameter of `rollAttack`, `hooks.AttackCtx.Cost` and `events.Attack.Cost`.
-- Delete the guard at `game/server.go:191`.
-- `Client.Attack` and the AI stop setting `Cost`. `Client.Cast` loses its `cost` parameter (`ui/tui/cast.go:51`, `ui/tui/targets.go:24`).
-- Delete `types.CostAttack` with its string cases, `TurnBudget.AttacksUsed`, `Actor.useAttack`, `rules.MaxAttacks`, and the `CostAttack` cases in `rules.PayError` and `reduceTurnBudgetSpent`.
+### `PlayerController.Act`
+
+- Send `Options(turn)` and keep the list.
+- Read `ctx.NextChoice()`. Find the option in the list with `Choice.Option.ID`. Drop the choice, logged on `ctx.Sink`, when there is none or when the sent option differs from the copy in any field (compared with `==`, now that `Class` is not a slice). A stale option from an earlier list whose ID now names something else is caught here.
+- Build the intent from the copy and the picks, by `Kind`:
+  - `OptionMove`: `IntentMove{TargetPos: Pos}`.
+  - `OptionAttack`: `IntentAttack{DefenderID: Targets[0], Cost}`; dropped when `Targets` is empty.
+  - `OptionCast`: `IntentCast{TargetIDs: Targets, Pos, SlotLevel: Level, SpellKey: Spell, ClassKey: Class, Cost}`.
+  - `OptionActivate`: `IntentActivate{FeatureInstanceID: FeatureID}`.
+  - `OptionEndTurn`: `IntentEndTurn`.
+  - `OptionEquip` / `OptionUnequip`: `IntentEquip` / `IntentUnequip{ItemInstanceID: Item}`.
+  - Each sets the acting actor's ID.
+- A player cast of Shield has no option, because reaction spells are not listed, so it can no longer be cast with no trigger and no reaction spent.
+- An unavailable option is not checked here: the intent is built and the resolver's `rules.PayError` rejects it.
+
+### `PlayerController.React`
+
+- Send `ReactionOptions(turn, ev)` only when one is available, as now, and keep the list.
+- Read `ctx.NextChoice()`. An option ID of zero declines: nothing is emitted or logged.
+- Otherwise find the copy and compare it as `Act` does, dropping and logging a choice that is unknown or differs, or whose option is not `OptionReact`.
+- Emit `IntentReact{ReactorActorID, FeatureInstanceID: FeatureID, SpellKey: Spell, ClassKey: Class, SlotLevel: Level}`.
+
+The AI's reaction reads `opt.Class`.
+
+The `OptionID` field comes off `IntentAttack`, `IntentCast` and `IntentActivate`. Rewrite their comments: the player's controller builds them from an option; the AI and reactions build them directly; a zero cost means it was already paid. The AI keeps `Cost: types.CostAction` on its attack.
+
+### The client
+
+- `ActorFrame.Option` and `Options` take an `OptionKind` instead of an `ActionType`: equipment and end turn have no action. `ui/tui/input.go` asks for `OptionAttack` and `OptionActivate`.
+- `sendChoice` sends `game.CommandChoice`: for the reactor when a reaction is pending, otherwise for the current actor, refusing when it is neither.
+- `Client.Attack(target)` sends `Option(OptionAttack)` with the target.
+- `Client.Cast(opt types.ControllerOption, targets, pos, level)` (`ui/tui/cast.go:51`, `ui/tui/cast.go:92`, `ui/tui/targets.go:24`). `SpellItem` keeps the cast option as `Option types.ControllerOption` in place of `Cost` and `OptionID`; the UI reads the cost from it.
+- `Client.Activate(opt types.ControllerOption)` (`ui/tui/features.go:19` passes `sel.ControllerOption`).
+- `Client.EndTurn()` sends `Option(OptionEndTurn)`. `Client.MoveXY` sends `Option(OptionMove)` with the computed `Pos`.
+- `Client.Equip(item)` and `Client.Unequip(item)` keep their signatures and send the `OptionEquip` or `OptionUnequip` option whose `Item` is `item`, erroring when there is none, the way `Attack` finds its own option. `ui/tui/inventory.go` does not change.
+- `Client.React(opt types.ControllerOption, level int)` sends the reaction option with the slot level; `Client.Decline()` sends the zero choice. Both clear the pending reaction as `React` does now.
+- `ui/tui/reactions.go` drops its class-picking step: each option already names its class. The slot picker passes the option, and declining calls `Decline`. The reaction list shows each spell option's class, so two options for one spell can be told apart.
+- `SpellItem.ClassKey` is set from `opt.Class`.
+- `PromptResponse` still sends an intent.
+
+"An attack" stops being a cost:
+
+- Delete `types.CostAttack` with its string cases, `TurnBudget.AttacksUsed`, `Actor.useAttack`, `rules.MaxAttacks`, and the `CostAttack` cases in `rules.PayError` and `reduceTurnBudgetSpent`. Nothing spends `CostAttack` today, so `AttacksUsed` is never incremented.
 - `rules.HasAttack` becomes `HasAction` for now (Step 9 adds hooks). The AI's `!HasAction || !HasAttack` check keeps compiling.
 
-Update `attack_test.go`, `spell_test.go`, `route_test.go`, `server_test.go`, `shield_test.go`, `helpers_test.go`, `eligibility_test.go`, `rules_test.go`. Add:
+### Tests
 
-- an Opportunity Attack leaves `ActionsUsed` empty;
-- a second attack fails with "no action left this turn";
-- `IntentCast` for Shield is rejected and spends nothing;
-- Shield through the reaction window spends exactly one reaction and one slot.
+Update `rules_test.go` and `reduce_turn_test.go` for the deletions, `client_test.go` for the rename and `SpellItem.Option`, and the `game` tests that send player input to `Act` (`rage_scenario_test.go`, `server_test.go`) so they send a `CommandChoice` with the option from `controller.Options`. Add to `options_test.go`: end turn is always listed; an unequipped equipable item has an equip option and an equipped one an unequip option; reaction options are numbered and have `Kind: OptionReact`. `TestReactionOptions_OneFeatureMultipleSpells` changes: Shield prepared twice is listed twice, and each option names one class. Add to `player_test.go`:
+
+- `Options` numbers every option from 1, in order;
+- each kind builds its intent: move, attack (with its option's cost), cast (cost, spell and class from the option), activate, end turn, equip, unequip;
+- dropped: an unknown ID; an option whose spell, feature, item, name or cost differs from the copy; an attack with no target;
+- `React` builds `IntentReact` from the option and the slot level; a zero option declines with nothing emitted; an unknown or changed option is dropped.
+
+The React tests in `player_test.go`, `client_test.go`, `shield_test.go` and `server_test.go` send choices.
 
 Tests pass: one attack per action, as today; an Opportunity Attack still costs only the reaction.
 
@@ -242,13 +317,14 @@ It fills `TargetID`, `InstanceID`, and `Key` when `f` is a `feature.Feature`.
 
 `ResolveAttackIntent`:
 
-1. `rules.ActionCover(attacker, types.ActionAttack)` found: the budget event is `useFeature(attacker.ID(), cover)`.
-2. Otherwise `rules.PayError(attacker, types.CostAction)`; on success the budget event is the `TurnBudgetSpent` from Step 7.
-3. Otherwise return the error.
+1. `i.Cost` is zero: the attack was already paid for, such as by a reaction. Roll it with no budget event, as today.
+2. `rules.ActionCover(attacker, types.ActionAttack)` found: the budget event is `useFeature(attacker.ID(), cover)`.
+3. Otherwise `rules.PayError(attacker, types.CostAction)`; on success the budget event is the `TurnBudgetSpent` for `CostAction` with `Action: ActionAttack`.
+4. Otherwise return the error.
 
 `resolve.Combatant` gains `Movement() types.DistanceFeet` so an attacker is a `rules.UsageActor`; add it to test fakes.
 
-In `controller.ActionOptions`, the Attack entry gets `Cost: types.CostFree` and no `Unavailable` when a cover exists.
+In `controller.Options`, the Attack entry gets `Cost: types.CostFree` and no `Unavailable` when a cover exists.
 
 Tests pass: no feature covers attacks yet.
 
@@ -300,7 +376,7 @@ type IntentDash struct {
 
 `ResolveMoveIntent`: look the mover up with `ctx.TurnActorLookup`. If `rules.MovementCover(actor)` is found, the budget event is `useFeature(actor.ID(), cover)`; otherwise `TurnBudgetSpent{CostMovement}` as today. No move is rejected for lack of movement.
 
-`controller.ActionOptions` adds a Dash entry after Attack: `Action: ActionDash`, `Cost: CostAction`, `Unavailable` from `rules.PayError(actor, types.CostAction)`.
+`controller.Options` adds a Dash entry after Attack: `Kind: OptionDash` (new), `Action: ActionDash`, `Cost: CostAction`, `Unavailable` from `rules.PayError(actor, types.CostAction)`. `PlayerController.Act` builds `IntentDash` from it.
 
 Tests:
 
@@ -339,7 +415,7 @@ Tests (`ai_test.go`):
 | 4 | `internal/domain/types/reaction.go` | `FeatureOption` → `ActionOption` with `Action`, `Cost` |
 | 5 | `internal/domain/controller/options.go` | `ActionOptions`: move, attack, cast, activate |
 | 6 | `internal/client/actor.go`, `client/client.go`, `ui/tui/input.go` | client reads options; no economy rules |
-| 7 | `internal/domain/intent/intents.go`, `resolve/attack.go`, `resolve/spell.go`, `feature/spell_reaction.go`, `game/server.go` | `IntentReactionAttack`, `IntentReactionCast`; `Cost` off intents; `CostAttack` deleted |
+| 7 | `internal/domain/types/controller_option.go`, `controller/options.go`, `controller/player.go`, `controller/controller.go`, `intent/intents.go`, `game/command.go`, `game/server.go`, `client`, `ui/tui`, `types/action.go`, `rules/rules.go` | `ActionOption` → `ControllerOption` with `ID`, `Kind`, `Item`, one `Class`; `ActionOptions` → `Options`; reactions are choices and `NextIntent` is gone; end turn and equipment listed; client sends a `Choice`; controller checks it against its copy and builds the intent; `CostAttack` deleted |
 | 8 | `internal/domain/hooks/interfaces.go`, `state/reduce_feature.go` | `Usable`, `ModifyActionUsage`, `ModifyMovementUsage` |
 | 9 | `internal/domain/rules/rules.go` | `ActionCover`, `MovementCover`, hook-aware `HasAttack`/`HasMovement` |
 | 10 | `internal/domain/resolve/attack.go`, `resolve/utils.go` | cover pays before the action |

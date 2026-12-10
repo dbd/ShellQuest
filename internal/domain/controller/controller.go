@@ -21,7 +21,7 @@ type ControllerCtx struct {
 	Sink       trace.Sink
 	Emit       func(intent.Intent)
 	Done       func()
-	NextIntent func() intent.Intent
+	NextChoice func() types.Choice
 }
 
 type TurnCtx struct {

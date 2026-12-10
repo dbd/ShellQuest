@@ -48,7 +48,7 @@ func handleTilePickInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.moveCursor(types.Pos{X: m.cursorPos.X + 1, Y: m.cursorPos.Y})
 	case "enter":
 		if m.selectedSpell != nil {
-			err := m.cl.Cast(nil, m.cursorPos, m.selectedSpell.Key, m.selectedSlotLevel, m.selectedSpell.Spec.Cost, m.selectedSpell.ClassKey)
+			err := m.cl.Cast(m.selectedSpell.Option, nil, m.cursorPos, m.selectedSlotLevel)
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
 			}
@@ -89,7 +89,7 @@ func proceedAfterSlotPick(m Model, level int) Model {
 	if sel.Spec.TargetingSpec.Mode == targeting.TargetAoE {
 		if sel.Spec.TargetingSpec.AoE.CasterOrigin {
 			pos, _ := m.cl.PlayerPos()
-			err := m.cl.Cast(nil, pos, sel.Key, level, sel.Spec.Cost, sel.ClassKey)
+			err := m.cl.Cast(sel.Option, nil, pos, level)
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
 			}

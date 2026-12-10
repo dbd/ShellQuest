@@ -304,10 +304,6 @@ func (a *Actor) useAction(act types.ActionType) {
 	a.actionEconomy.UsedAction(act)
 }
 
-func (a *Actor) useAttack() {
-	a.actionEconomy.AttacksUsed += 1
-}
-
 func (a *Actor) useBonusAction() {
 	a.actionEconomy.BonusActionUsed = true
 }

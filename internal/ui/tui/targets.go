@@ -21,7 +21,7 @@ func handleTargetingInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.rctx.TargetPicksLeft = m.targetPicksLeft
 					return m, nil
 				}
-				err := m.cl.Cast(m.selectedTargets, types.Pos{}, m.selectedSpell.Key, m.selectedSlotLevel, m.selectedSpell.Spec.Cost, m.selectedSpell.ClassKey)
+				err := m.cl.Cast(m.selectedSpell.Option, m.selectedTargets, types.Pos{}, m.selectedSlotLevel)
 				if err != nil {
 					m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to cast", err))
 				}

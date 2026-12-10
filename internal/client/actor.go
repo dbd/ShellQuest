@@ -20,7 +20,7 @@ type ActorFrame struct {
 	Effects            []types.Effect
 	Budget             types.TurnBudget
 	SpellSlots         [10]int
-	Actions            []types.ActionOption
+	ControllerOptions  []types.ControllerOption
 	Classes            []game.ClassSnapshot
 	Inventory          []game.InventoryItem
 	Stats              types.Stats
@@ -39,21 +39,21 @@ func (a ActorFrame) Groups() []faction.Group {
 	return groups
 }
 
-// Option returns the first option the server listed for action.
-func (a ActorFrame) Option(action types.ActionType) (types.ActionOption, bool) {
-	for _, o := range a.Actions {
-		if o.Action == action {
+// Option returns the first option of kind the server listed.
+func (a ActorFrame) Option(kind types.OptionKind) (types.ControllerOption, bool) {
+	for _, o := range a.ControllerOptions {
+		if o.Kind == kind {
 			return o, true
 		}
 	}
-	return types.ActionOption{}, false
+	return types.ControllerOption{}, false
 }
 
-// Options returns every option the server listed for action.
-func (a ActorFrame) Options(action types.ActionType) []types.ActionOption {
-	var opts []types.ActionOption
-	for _, o := range a.Actions {
-		if o.Action == action {
+// Options returns every option of kind the server listed.
+func (a ActorFrame) Options(kind types.OptionKind) []types.ControllerOption {
+	var opts []types.ControllerOption
+	for _, o := range a.ControllerOptions {
+		if o.Kind == kind {
 			opts = append(opts, o)
 		}
 	}

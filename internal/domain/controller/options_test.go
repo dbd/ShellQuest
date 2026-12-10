@@ -6,6 +6,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
+	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -95,8 +96,8 @@ func (sc *optionsScene) apply(evs ...events.Event) {
 	}
 }
 
-func optionsByName(opts []types.ActionOption) map[string]types.ActionOption {
-	m := map[string]types.ActionOption{}
+func optionsByName(opts []types.ControllerOption) map[string]types.ControllerOption {
+	m := map[string]types.ControllerOption{}
 	for _, o := range opts {
 		m[o.Name] = o
 	}
@@ -131,8 +132,19 @@ func TestReactionOptions(t *testing.T) {
 	if got := opts["test.option.refused"].Unavailable; got != "refused" {
 		t.Errorf("want the CanReact error as the reason, got %q", got)
 	}
-	if got := opts["test.option.prepared"].Classes; len(got) != 1 || got[0] != types.ClassWizard {
+	if got := opts["test.option.prepared"].Class; got != types.ClassWizard {
 		t.Errorf("want the spell's option to name the class it's prepared in, got %v", got)
+	}
+	for _, o := range opts {
+		if o.Kind != types.OptionReact {
+			t.Errorf("%s: want Kind OptionReact, got %d", o.Name, o.Kind)
+		}
+	}
+	listed := ReactionOptions(sc.turn(), sc.leave)
+	for i, o := range listed {
+		if want := types.OptionID(i + 1); o.ID != want {
+			t.Errorf("option %d (%s): want OptionID %d, got %d", i, o.Name, want, o.ID)
+		}
 	}
 }
 
@@ -140,8 +152,57 @@ func TestReactionOptions(t *testing.T) {
 func TestActivationOptions(t *testing.T) {
 	sc := newOptionsScene(t, dummies.Actor().Class(types.ClassBarbarian, 1))
 	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction})
-	if got := optionsByName(ActionOptions(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
+	if got := optionsByName(Options(sc.turn()))["Rage"].Unavailable; got != "bonus action already used this turn" {
 		t.Errorf("want Rage listed with the bonus-action reason, got %q", got)
+	}
+}
+
+// TestOptions_EndTurn: ending the turn is always listed and available, even
+// with the action, bonus action and movement spent.
+func TestOptions_EndTurn(t *testing.T) {
+	sc := newOptionsScene(t, dummies.Actor())
+	sc.apply(
+		events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostAction, Action: types.ActionAttack},
+		events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostBonusAction},
+	)
+	var got []types.ControllerOption
+	for _, o := range Options(sc.turn()) {
+		if o.Kind == types.OptionEndTurn {
+			got = append(got, o)
+		}
+	}
+	if len(got) != 1 || !got[0].Available() || got[0].Cost != types.CostFree {
+		t.Errorf("want one available, free end turn option, got %+v", got)
+	}
+}
+
+// TestOptions_Equipment: an equipable item carried but not equipped has an
+// equip option naming it; once equipped it has an unequip option instead.
+func TestOptions_Equipment(t *testing.T) {
+	dagger, err := items.NewWeapon(*fixtures.TemplateDagger())
+	if err != nil {
+		t.Fatalf("NewWeapon: %v", err)
+	}
+	sc := newOptionsScene(t, dummies.Actor().Inventory(dagger))
+	daggerOption := func() (types.ControllerOption, int) {
+		var found types.ControllerOption
+		n := 0
+		for _, o := range Options(sc.turn()) {
+			if o.Item == dagger.ID() {
+				found = o
+				n++
+			}
+		}
+		return found, n
+	}
+
+	if o, n := daggerOption(); n != 1 || o.Kind != types.OptionEquip || !o.Available() {
+		t.Fatalf("want one equip option for the carried dagger, got %d: %+v", n, o)
+	}
+	item := sc.s.Actors[sc.reactorID].Inventory().GetItem(dagger.ID())
+	sc.apply(events.EquipItem{TargetID: sc.reactorID, Item: item})
+	if o, n := daggerOption(); n != 1 || o.Kind != types.OptionUnequip {
+		t.Errorf("want one unequip option for the equipped dagger, got %d: %+v", n, o)
 	}
 }
 
@@ -180,17 +241,19 @@ func TestReactionOptions_OneFeatureMultipleSpells(t *testing.T) {
 	}
 	hit := events.Attack{AttackerID: sc.moverID, DefenderID: sc.reactorID, Roll: types.RollOutcome{Success: true}}
 	opts := ReactionOptions(sc.turn(), hit)
-	if len(opts) != 2 {
-		t.Fatalf("want Shield and synthetic hit spell, got %+v", opts)
+	// Shield is prepared twice, so it is listed once per prepared entry.
+	want := []types.SpellKey{types.SpellShield, types.SpellShield, testHitSpell}
+	if len(opts) != len(want) {
+		t.Fatalf("want Shield twice and the synthetic hit spell, got %+v", opts)
 	}
-	for i, key := range []types.SpellKey{types.SpellShield, testHitSpell} {
+	for i, key := range want {
 		opt := opts[i]
-		if opt.ID != featureID || opt.Spell != key || !opt.Available() || len(opt.Classes) != 1 || opt.Classes[0] != types.ClassWizard {
+		if opt.FeatureID != featureID || opt.Spell != key || !opt.Available() || opt.Class != types.ClassWizard {
 			t.Errorf("choice %d: %+v", i, opt)
 		}
 	}
 	damage := events.DealDamage{AttackerID: sc.moverID, DefenderID: sc.reactorID}
-	if opts := ReactionOptions(sc.turn(), damage); len(opts) != 1 || opts[0].Spell != testDamageSpell || opts[0].ID != featureID {
+	if opts := ReactionOptions(sc.turn(), damage); len(opts) != 1 || opts[0].Spell != testDamageSpell || opts[0].FeatureID != featureID {
 		t.Errorf("damage window: %+v", opts)
 	}
 	sc.apply(events.TurnBudgetSpent{ActorID: sc.reactorID, Cost: types.CostReaction})

@@ -12,6 +12,7 @@ const (
 	CommandTypeIntent
 	CommandTypeSave
 	CommandTypePromptResponse
+	CommandTypeChoice
 )
 
 type event int
@@ -41,6 +42,15 @@ type CommandIntent struct {
 
 func (c CommandIntent) Type() command { return CommandTypeIntent }
 
+// CommandChoice is ActorID's choice for its turn: an option the server sent,
+// with what the player picked for it.
+type CommandChoice struct {
+	ActorID types.ActorID
+	Choice  types.Choice
+}
+
+func (c CommandChoice) Type() command { return CommandTypeChoice }
+
 type CommandJoin struct {
 }
 
@@ -67,16 +77,16 @@ func (e EventSnapshot) Type() event { return EventTypeSnapshot }
 type EventReaction struct {
 	EventSnapshot
 	ActorID         types.ActorID
-	ReactionOptions []types.ActionOption
+	ReactionOptions []types.ControllerOption
 }
 
 func (e EventReaction) Type() event { return EventTypeReaction }
 
-// EventActions carries ActorID's activation options, sent before each of its
-// actions. It replaces the options the client holds for that actor.
+// EventActions carries ActorID's options, sent before each of its actions. It
+// replaces the options the client holds for that actor.
 type EventActions struct {
 	ActorID types.ActorID
-	Options []types.ActionOption
+	Options []types.ControllerOption
 }
 
 func (e EventActions) Type() event { return EventTypeActions }

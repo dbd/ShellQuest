@@ -74,10 +74,10 @@ func (i IntentLevelUp) WithActor(id types.ActorID) Intent {
 	return i
 }
 
-// IntentAttack is a weapon attack. Cost is everything the attacker pays for
-// it, such as [CostAction, CostAttack]; the resolver checks and spends each.
-// An attack with no cost has been paid for by whatever scheduled it, such as a
-// reaction, and the server refuses one from a controller.
+// IntentAttack is a weapon attack. Cost is what the attacker pays for it; the
+// resolver checks and spends it. A player's controller builds it from the
+// option chosen; the AI and reactions build it directly. An attack with no
+// cost has been paid for by whatever scheduled it, such as a reaction.
 type IntentAttack struct {
 	AttackerID types.ActorID
 	DefenderID types.ActorID
@@ -133,6 +133,8 @@ func (i IntentAttackRoll) WithActor(id types.ActorID) Intent {
 	return i
 }
 
+// IntentActivate activates a feature. A player's controller builds it from
+// the option chosen; the AI builds it directly.
 type IntentActivate struct {
 	TargetActorID     types.ActorID
 	FeatureInstanceID types.FeatureInstanceID
@@ -261,7 +263,10 @@ func (IntentPromptResponse) Name() string                     { return "IntentPr
 func (IntentPromptResponse) Origin() Origin                   { return OriginController }
 func (i IntentPromptResponse) WithActor(types.ActorID) Intent { return i }
 
-// IntentCast casts a spell. Cost must match the spell's casting time.
+// IntentCast casts a spell. Cost must match the spell's casting time. A
+// player's controller builds it from the option chosen; reactions build it
+// directly. A cast with no cost has been paid for by whatever scheduled it,
+// such as a reaction.
 type IntentCast struct {
 	CasterID  types.ActorID
 	TargetIDs []types.ActorID
