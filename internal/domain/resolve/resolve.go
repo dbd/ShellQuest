@@ -20,6 +20,7 @@ type Combatant interface {
 	Equipment() types.ActorEquipment
 	Inventory() types.Inventory
 	HasAnyEffect(e []types.EffectType) bool
+	Movement() types.DistanceFeet
 }
 
 type Activator interface {

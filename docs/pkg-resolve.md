@@ -62,14 +62,22 @@ lookups read a real `*state.State`. The helpers are in `helpers_test.go` and are
 A weapon attack resolves in two stages, so a reaction (Shield) can answer the roll before the
 hit is final:
 
-1. **`ResolveAttackIntent`** — looks up attacker and defender, checks every cost in
-   `IntentAttack.Cost` with `rules.PayError`, then `rollAttack`:
+1. **`ResolveAttackIntent`** — looks up attacker and defender and pays for the attack
+   (`payAttack`), then `rollAttack`. Paying:
+   - A zero `IntentAttack.Cost` was already paid for, such as by a reaction: no budget event.
+   - A free cover from `rules.ActionCover(attacker, ActionAttack)`, such as Extra Attack, pays
+     first: the budget event is `useFeature`, an `ActivateFeature` for the cover, whose
+     reducer calls its `Use`.
+   - Otherwise the action pays: `rules.PayError(attacker, CostAction)`, then
+     `TurnBudgetSpent{CostAction, ActionAttack}`. A refusal is returned as the error.
+
+   `rollAttack`:
    - `BeforeAttack` hooks (may cancel), `ModifyAC` on the defender, and the d20 roll
      (`roll.Context.RollD20()` with its Before/Modify/After hooks) against `rules.AC`.
    - The roller decides the hit: `Roll.DC` is the AC, and `Roll.Success` is the hit (a
      natural 20 hits, a natural 1 misses).
-   - Returns `TurnBudgetSpent` for each cost, `Targeted` and `events.Attack{OperationID,
-     Roll}` (hit or miss), with `IntentAttackRoll` in `Next`. No damage is rolled.
+   - Returns the budget event, `Targeted` and `events.Attack{OperationID, Roll}` (hit or
+     miss), with `IntentAttackRoll` in `Next`. No damage is rolled.
 2. **`ResolveAttackRollIntent`** (`OriginInternal`) — runs after the attack's window. It
    recomputes the defender's AC, `ModifyAC` included, and decides the hit again from the same
    roll, so a +5 from Shield cast in the window turns it into a miss. On a hit it runs `OnHit`

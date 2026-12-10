@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/feature"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -137,19 +138,55 @@ func TestResolveAttackIntent_NoCost_SpendsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var rest []events.Event
 	for _, e := range res.Events {
-		spent, ok := e.(events.TurnBudgetSpent)
-		if !ok {
-			rest = append(rest, e)
-			continue
-		}
-		if spent.Cost != 0 {
-			t.Errorf("want nothing spent, got %v", res.Events)
+		switch e.(type) {
+		case events.TurnBudgetSpent, events.ActivateFeature:
+			t.Errorf("want no budget event, got %v", res.Events)
 		}
 	}
-	if len(rest) != 2 || len(res.Next) != 1 {
+	if len(res.Events) != 2 || len(res.Next) != 1 {
 		t.Errorf("want an attack and its roll stage, got %+v", res)
+	}
+}
+
+// attackCover covers attacks for free and counts its uses.
+type attackCover struct {
+	testutil.StubFeature
+	used int
+}
+
+func (c *attackCover) Use(*hooks.UseCtx)      { c.used++ }
+func (c *attackCover) Cost() types.ActionCost { return types.CostFree }
+func (c *attackCover) ModifyActionUsage(_ *hooks.TurnCtx, a types.ActionType) bool {
+	return a == types.ActionAttack
+}
+
+// TestResolveAttackIntent_CoverPaysFirst: with a feature covering the attack,
+// the attack spends a use of the feature instead of the action, even with the
+// action already used.
+func TestResolveAttackIntent_CoverPaysFirst(t *testing.T) {
+	fac, s := newTestState(t)
+	cover := &attackCover{StubFeature: stub("test.attack.cover")}
+	used := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}
+	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Budget(used).Feature(cover), types.Pos{X: 1, Y: 1})
+	defender := addActor(t, fac, s, dummies.Actor().HP(20), types.Pos{X: 2, Y: 1})
+
+	evts := route(t, s, stateCtx(s, testutil.FixedRNGVal{Val: 20}), attackIntent(attacker, defender))
+	if indexOfType[events.TurnBudgetSpent](evts) >= 0 {
+		t.Errorf("want no action spent, got %v", evts)
+	}
+	i := indexOfType[events.ActivateFeature](evts)
+	if i < 0 {
+		t.Fatalf("want the cover used, got %v", evts)
+	}
+	if got := evts[i].(events.ActivateFeature); got.TargetID != attacker.ID() || got.InstanceID != cover.ID() || got.Key != cover.Type() {
+		t.Errorf("want ActivateFeature for the cover, got %+v", got)
+	}
+	if cover.used != 1 {
+		t.Errorf("want one use of the cover, got %d", cover.used)
+	}
+	if len(attacker.TurnBudget().ActionsUsed) != 1 {
+		t.Errorf("want the action count unchanged, got %v", attacker.TurnBudget().ActionsUsed)
 	}
 }
 
