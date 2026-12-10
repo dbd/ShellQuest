@@ -28,6 +28,16 @@
       "Level": 3,
       "GrantFeatures": [],
       "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 4,
+      "GrantFeatures": [],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
+    },
+    {
+      "Level": 5,
+      "GrantFeatures": ["feature.generic.extra_attack"],
+      "SpellcastingProgression": {"Cantrips": 0, "PreparedSpells": 0, "SorceryPoints": 0, "EldritchInvocations": 0, "SlotLevel": 0, "SpellSlots": 0, "ChannelDivinity": 0}
     }
   ],
   "SpellcastingProfile": {"Source": "", "Ability": "strength", "Proficiency": "none"},

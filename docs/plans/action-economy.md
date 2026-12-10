@@ -349,12 +349,12 @@ type ExtraAttack struct {
 - `OnEvent`: on `events.TurnStarted` for `ctx.Owner.ID()`, set `f.used = 0`; return nil.
 - `ToParams`: `id`, `class`, and `used` with `HintInt`.
 - `content/classes/fighter.json`: add levels 4 (no features) and 5 (`"feature.generic.extra_attack"`), copying level 3's `SpellcastingProgression`. Mirror in `testutil/fixtures/fighter.go`.
+- `content/classes/barbarian.json`: the same, levels 4 (no features) and 5 (`"feature.generic.extra_attack"`). Fast Movement, also level 5, is not implemented and is left out. Mirror in `testutil/fixtures/barbarian.go`. Rage's capacity table already covers both levels.
 
 Tests:
 
 - `extraAttack_test.go`: the check before and after an attack, `Use`, reset on the owner's `TurnStarted` only, `used` round-trips through params.
 - `resolve`: first attack spends the action, second is covered, third fails; with Action Surge active, four attacks succeed and the fifth fails.
-- `game`: a level 5 Fighter attacks, moves one tile, attacks again.
 
 ## Step 12 — `internal/domain/feature/dash.go`: Dash
 

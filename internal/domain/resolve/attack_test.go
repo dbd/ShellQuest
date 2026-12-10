@@ -190,6 +190,58 @@ func TestResolveAttackIntent_CoverPaysFirst(t *testing.T) {
 	}
 }
 
+// attackTimes routes n attacks from attacker at defender and returns the
+// error of the first that fails, with its number.
+func attackTimes(t *testing.T, s *state.State, ctx Ctx, attacker, defender *state.Actor, n int) (int, error) {
+	t.Helper()
+	for i := 1; i <= n; i++ {
+		if _, err := drive(s, ctx, attackIntent(attacker, defender)); err != nil {
+			return i, err
+		}
+	}
+	return 0, nil
+}
+
+// TestResolveAttackIntent_ExtraAttack: a level 5 Fighter's first attack spends
+// the action, the second is covered by Extra Attack, and the third is refused.
+func TestResolveAttackIntent_ExtraAttack(t *testing.T) {
+	fac, s := newTestState(t)
+	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Class(types.ClassFighter, 5), types.Pos{X: 1, Y: 1})
+	defender := addActor(t, fac, s, dummies.Actor().HP(200), types.Pos{X: 2, Y: 1})
+	ctx := stateCtx(s, testutil.FixedRNGVal{Val: 20})
+
+	if n, err := attackTimes(t, s, ctx, attacker, defender, 2); err != nil {
+		t.Fatalf("attack %d: %v", n, err)
+	}
+	if got := attacker.TurnBudget().ActionsUsed; len(got) != 1 {
+		t.Errorf("want one action spent for two attacks, got %v", got)
+	}
+	if _, err := drive(s, ctx, attackIntent(attacker, defender)); err == nil {
+		t.Error("third attack: want it refused")
+	}
+}
+
+// TestResolveAttackIntent_ExtraAttack_ActionSurge: with Action Surge active, a
+// level 5 Fighter makes four attacks, two per Attack action, and the fifth is
+// refused.
+func TestResolveAttackIntent_ExtraAttack_ActionSurge(t *testing.T) {
+	fac, s := newTestState(t)
+	attacker := addActor(t, fac, s, dummies.Actor().HP(20).Class(types.ClassFighter, 5), types.Pos{X: 1, Y: 1})
+	defender := addActor(t, fac, s, dummies.Actor().HP(200), types.Pos{X: 2, Y: 1})
+	ctx := stateCtx(s, testutil.FixedRNGVal{Val: 20})
+
+	route(t, s, ctx, intent.IntentActivate{TargetActorID: attacker.ID(), FeatureInstanceID: featureID(t, attacker, types.FeatureActionSurge)})
+	if n, err := attackTimes(t, s, ctx, attacker, defender, 4); err != nil {
+		t.Fatalf("attack %d: %v", n, err)
+	}
+	if got := attacker.TurnBudget().ActionsUsed; len(got) != 2 {
+		t.Errorf("want two actions spent for four attacks, got %v", got)
+	}
+	if _, err := drive(s, ctx, attackIntent(attacker, defender)); err == nil {
+		t.Error("fifth attack: want it refused")
+	}
+}
+
 // TestResolveAttackRollIntent_Hit verifies a hit deals the weapon's and the
 // base damage.
 func TestResolveAttackRollIntent_Hit(t *testing.T) {
