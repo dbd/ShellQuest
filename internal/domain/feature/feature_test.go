@@ -41,9 +41,13 @@ func (f *fullFeature) BeforeDamage(*hooks.DamageCtx) error          { return nil
 func (f *fullFeature) AfterDamage(*hooks.DamageCtx) error           { return nil }
 
 // Turn
-func (f *fullFeature) OnTurnStart(*hooks.TurnCtx) error      { return nil }
-func (f *fullFeature) OnTurnEnd(*hooks.TurnCtx) error        { return nil }
-func (f *fullFeature) ModifyTurnBudget(*hooks.TurnCtx) error { return nil }
+func (f *fullFeature) OnTurnStart(*hooks.TurnCtx) error { return nil }
+func (f *fullFeature) OnTurnEnd(*hooks.TurnCtx) error   { return nil }
+
+// Usage
+func (f *fullFeature) ModifyActionUsage(*hooks.TurnCtx, types.ActionType) bool { return false }
+func (f *fullFeature) ModifyMovementUsage(*hooks.TurnCtx) bool                 { return false }
+func (f *fullFeature) Cost() types.ActionCost                                  { return types.CostFree }
 
 // Target
 func (f *fullFeature) BeforeTarget(*hooks.TargetCtx) error { return nil }
@@ -199,8 +203,10 @@ func TestManager_HooksOf_AllHooks(t *testing.T) {
 		{"AfterDamage", len(hooks.Of[hooks.AfterDamage](hs))},
 		{"OnTurnStart", len(hooks.Of[hooks.OnTurnStart](hs))},
 		{"OnTurnEnd", len(hooks.Of[hooks.OnTurnEnd](hs))},
-		{"ModifyTurnBudget", len(hooks.Of[hooks.ModifyTurnBudget](hs))},
+		{"ModifyActionUsage", len(hooks.Of[hooks.ModifyActionUsage](hs))},
+		{"ModifyMovementUsage", len(hooks.Of[hooks.ModifyMovementUsage](hs))},
 		{"BeforeTarget", len(hooks.Of[hooks.BeforeTarget](hs))},
+		{"Usable", len(hooks.Of[hooks.Usable](hs))},
 		{"Activatable", len(hooks.Of[hooks.Activatable](hs))},
 		{"BeforeRoll", len(hooks.Of[hooks.BeforeRoll](hs))},
 		{"ModifyRoll", len(hooks.Of[hooks.ModifyRoll](hs))},
