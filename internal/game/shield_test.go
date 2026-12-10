@@ -3,11 +3,8 @@ package game
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/feature"
-
 	"github.com/dbd/ShellQuest/internal/domain/controller"
 	"github.com/dbd/ShellQuest/internal/domain/events"
-	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/state"
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -55,15 +52,20 @@ func TestShield_TurnsHitIntoMiss(t *testing.T) {
 	g.SetPlayerIDs([]types.ActorID{wiz.ID()})
 	g.StartCombat([]types.ActorID{gob.ID(), wiz.ID()})
 
-	var shield types.FeatureInstanceID
-	for _, h := range hooks.Of[hooks.Reaction](wiz.Hooks()) {
-		if _, ok := h.(*feature.SpellReaction); ok {
-			shield = h.ID()
+	// The options the server lists for a hit on Wiz, as the client receives
+	// them; Wiz picks Shield.
+	hit := events.Attack{AttackerID: gob.ID(), DefenderID: wiz.ID(), Roll: types.RollOutcome{Success: true}}
+	var shield types.ControllerOption
+	for _, o := range controller.ReactionOptions(controller.TurnCtx{ActorID: wiz.ID(), State: g.state}, hit) {
+		if o.Spell == types.SpellShield {
+			shield = o
 		}
 	}
+	if shield.ID == 0 {
+		t.Fatal("no Shield option for a hit on Wiz")
+	}
 	s, _, evts := newTestServer(g)
-	s.playerInputs[wiz.ID()] = make(chan intent.Intent, 1)
-	s.playerInputs[wiz.ID()] <- intent.IntentReact{FeatureInstanceID: shield, SpellKey: types.SpellShield, ClassKey: types.ClassWizard, SlotLevel: 1}
+	queueChoices(s, wiz.ID(), types.Choice{Option: shield, Level: 1})
 
 	applied, err := g.Apply(trace.NopSink{}, intent.IntentAttack{
 		AttackerID: gob.ID(), DefenderID: wiz.ID(),

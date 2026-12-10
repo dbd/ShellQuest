@@ -14,18 +14,19 @@ import (
 )
 
 type Server struct {
-	game         *Game
-	cmds         <-chan Command
-	events       chan<- ServerEvent
-	playerInputs map[types.ActorID]chan intent.Intent
-	saveReqs     chan CommandSave
+	game          *Game
+	cmds          <-chan Command
+	events        chan<- ServerEvent
+	playerInputs  map[types.ActorID]chan intent.Intent
+	playerChoices map[types.ActorID]chan types.Choice
+	saveReqs      chan CommandSave
 
 	mu   sync.RWMutex
 	snap Snapshot
 }
 
 // saveQueueSize bounds pending save requests. eventLoop must never block on
-// saveReqs: it also forwards the player intents a pending prompt or reaction
+// saveReqs: it also forwards the player input a pending prompt or reaction
 // waits on, and saves are only taken at action boundaries.
 const saveQueueSize = 8
 
@@ -49,20 +50,22 @@ func (s *Server) sendPrompt(actorID types.ActorID, prompt *types.PromptCtx) {
 // player actors, wired to the client through the server's channels.
 func NewServer(g *Game, cmds <-chan Command, evs chan<- ServerEvent) *Server {
 	s := &Server{
-		game:         g,
-		cmds:         cmds,
-		events:       evs,
-		playerInputs: make(map[types.ActorID]chan intent.Intent),
-		saveReqs:     make(chan CommandSave, saveQueueSize),
+		game:          g,
+		cmds:          cmds,
+		events:        evs,
+		playerInputs:  make(map[types.ActorID]chan intent.Intent),
+		playerChoices: make(map[types.ActorID]chan types.Choice),
+		saveReqs:      make(chan CommandSave, saveQueueSize),
 	}
 	for _, id := range g.PlayerIDs() {
 		s.playerInputs[id] = make(chan intent.Intent)
+		s.playerChoices[id] = make(chan types.Choice)
 		g.AddController(id, controller.NewPlayer(id,
 			func(prompt *types.PromptCtx) { s.sendPrompt(id, prompt) },
-			func(opts []types.ActionOption) {
+			func(opts []types.ControllerOption) {
 				s.events <- EventActions{ActorID: id, Options: opts}
 			},
-			func(opts []types.ActionOption) {
+			func(opts []types.ControllerOption) {
 				s.snapshot()
 				s.events <- EventReaction{EventSnapshot: EventSnapshot{Snapshot: s.snap}, ActorID: id, ReactionOptions: opts}
 			},
@@ -112,7 +115,7 @@ func (s *Server) react(sink trace.Sink, actorID types.ActorID, ev events.Event) 
 		Sink:       sink,
 		Emit:       func(i intent.Intent) { ri = i },
 		Done:       func() {},
-		NextIntent: func() intent.Intent { return <-s.playerInputs[actorID] },
+		NextChoice: func() types.Choice { return <-s.playerChoices[actorID] },
 	}
 	if err := ctrl.React(cctx, s.game.turnCtxs[actorID], ev); err != nil {
 		sink.Emit(trace.ErrorEvent("react failed", err))
@@ -174,7 +177,7 @@ func (s *Server) act(span trace.Sink, ctrl controller.Controller, actor types.Ac
 		Sink:       span,
 		Emit:       func(i intent.Intent) { emitted = i },
 		Done:       func() {},
-		NextIntent: func() intent.Intent { return s.nextActionIntent(actor) },
+		NextChoice: func() types.Choice { return s.nextChoice(actor) },
 	}
 	if err := ctrl.Act(cctx, s.game.turnCtxs[actor]); err != nil {
 		return nil, err
@@ -247,6 +250,12 @@ func (s *Server) eventLoop() {
 			} else {
 				s.game.sink.Emit(trace.ErrorEvent("no player input channel for actor", nil))
 			}
+		case CommandChoice:
+			if ch, ok := s.playerChoices[c.ActorID]; ok {
+				ch <- c.Choice
+			} else {
+				s.game.sink.Emit(trace.ErrorEvent("no player choice channel for actor", nil))
+			}
 		case CommandJoin:
 			s.game.sink.Emit(&trace.EventRaw{
 				Lvl:  trace.Debug,
@@ -284,14 +293,14 @@ func (s *Server) handleSaves() {
 	}
 }
 
-// nextActionIntent waits for the actor's next action intent, taking any save
-// requested meanwhile. Waiting for an action is a boundary; reaction and
-// prompt waits are not, and read playerInputs directly.
-func (s *Server) nextActionIntent(actorID types.ActorID) intent.Intent {
+// nextChoice waits for the actor's next choice, taking any save requested
+// meanwhile. Waiting for an action is a boundary; reaction and prompt waits
+// are not, and read their channels directly.
+func (s *Server) nextChoice(actorID types.ActorID) types.Choice {
 	for {
 		select {
-		case i := <-s.playerInputs[actorID]:
-			return i
+		case ch := <-s.playerChoices[actorID]:
+			return ch
 		case c := <-s.saveReqs:
 			s.saveNow(c.Path)
 		}

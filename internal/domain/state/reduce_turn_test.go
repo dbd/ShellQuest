@@ -29,7 +29,6 @@ func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
 	s := newTurnState(t, actorID, 30)
 
 	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAction})
-	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
 	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostBonusAction})
 	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostReaction})
 	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostMovement, Distance: 2})
@@ -41,9 +40,6 @@ func TestReduceTurnStarted_ResetsBudget(t *testing.T) {
 
 	if len(b.ActionsUsed) != 0 {
 		t.Errorf("ActionsUsed: got %v, want none", b.ActionsUsed)
-	}
-	if b.AttacksUsed != 0 {
-		t.Errorf("AttacksUsed: got %d, want 0", b.AttacksUsed)
 	}
 	if b.BonusActionUsed {
 		t.Error("BonusActionUsed: got true, want false")
@@ -68,19 +64,6 @@ func TestReduceTurnBudgetSpent_Action(t *testing.T) {
 	want := []types.ActionType{types.ActionAttack, types.ActionCast}
 	if got := a.TurnBudget().ActionsUsed; !slices.Equal(got, want) {
 		t.Errorf("ActionsUsed: got %v, want %v", got, want)
-	}
-}
-
-func TestReduceTurnBudgetSpent_Attack(t *testing.T) {
-	actorID := types.ActorID(1)
-	s := newTurnState(t, actorID, 30)
-	s.Reduce(reduceCtx(s), events.TurnStarted{ActorID: actorID, TurnNumber: 1})
-
-	s.Reduce(reduceCtx(s), events.TurnBudgetSpent{ActorID: actorID, Cost: types.CostAttack})
-
-	a, _ := s.Actor(actorID)
-	if got := a.TurnBudget().AttacksUsed; got != 1 {
-		t.Errorf("AttacksUsed: got %d, want 1", got)
 	}
 }
 

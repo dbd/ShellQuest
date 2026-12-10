@@ -52,8 +52,7 @@ func TestRageScenario_ExplorationToCombat(t *testing.T) {
 			// The exploration attack starts combat and ends the exploration turn.
 			s, _, evts := newTestServer(g)
 			s.events = evts
-			s.playerInputs[barbID] = make(chan intent.Intent, 1)
-			s.playerInputs[barbID] <- intent.IntentAttack{AttackerID: barbID, DefenderID: enemyID, Cost: types.CostAction}
+			queueChoices(s, barbID, choiceFor(t, g, barbID, types.OptionAttack, enemyID))
 			errCh := make(chan error, 1)
 			go func() { errCh <- s.runExplorationTurn(ServerCtx{}) }()
 			select {

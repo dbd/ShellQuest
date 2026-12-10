@@ -48,7 +48,7 @@ type Frame struct {
 	SpellSelectPending   bool
 	TargetingOptions     []TargetItem
 	SpellOptions         []SpellItem
-	ReactionOptions      []types.ActionOption
+	ReactionOptions      []types.ControllerOption
 	ReactionActorID      types.ActorID
 	PromptCtx            types.PromptCtx
 	PromptActorID        types.ActorID
@@ -66,7 +66,7 @@ type Client struct {
 
 	currentActor   types.ActorID
 	frame          *Frame
-	actionOptions  map[types.ActorID][]types.ActionOption
+	options        map[types.ActorID][]types.ControllerOption
 	cachedAreaSpec types.AreaGenerationSpec
 	cachedArea     *area.Area
 
@@ -82,7 +82,7 @@ func New(playerIDs []types.ActorID, cmds chan<- game.Command, evts <-chan game.S
 	f := Frame{}
 	f.Registry = registry.GlobalRegistry
 	c := Client{playerIds: ids, cmds: cmds, evts: evts, Sink: sink, frame: &f, Debug: debug,
-		actionOptions: make(map[types.ActorID][]types.ActionOption)}
+		options: make(map[types.ActorID][]types.ControllerOption)}
 	c.send(game.CommandJoin{})
 	return &c
 }
@@ -105,9 +105,9 @@ func (c *Client) Next() *Frame {
 		f.ReactionActorID = e.ActorID
 		return f
 	case game.EventActions:
-		c.actionOptions[e.ActorID] = e.Options
+		c.options[e.ActorID] = e.Options
 		f := c.reframe()
-		c.applyActionOptions(f)
+		c.applyOptions(f)
 		return f
 	}
 	return c.reframe()
@@ -124,14 +124,14 @@ func (c *Client) reframe() *Frame {
 	return &f
 }
 
-// applyActionOptions sets each actor's action options on f from the
-// latest lists received.
-func (c *Client) applyActionOptions(f *Frame) {
+// applyOptions sets each actor's options on f from the latest lists
+// received.
+func (c *Client) applyOptions(f *Frame) {
 	if f == nil {
 		return
 	}
 	for i, a := range f.Actors {
-		a.Actions = c.actionOptions[a.id]
+		a.ControllerOptions = c.options[a.id]
 		f.Actors[i] = a
 		if f.ActorMap != nil {
 			f.ActorMap[a.id] = a
@@ -151,15 +151,12 @@ func (c *Client) send(cmd game.Command) {
 }
 
 func (c *Client) sendIntent(i intent.Intent) error {
-	if !c.IsPlayerTurn() && !c.frame.ReactionPending && !c.frame.PromptPending {
+	if !c.IsPlayerTurn() && !c.frame.PromptPending {
 		return fmt.Errorf("it's not your turn")
 	}
 	actorID := c.currentActor
-	switch {
-	case c.frame.PromptPending:
+	if c.frame.PromptPending {
 		actorID = c.frame.PromptActorID
-	case c.frame.ReactionPending:
-		actorID = c.frame.ReactionActorID
 	}
 	c.Sink.Emit(&trace.EventRaw{Name: "sent intent",
 		Fields: map[string]any{"intent": i}})
@@ -167,35 +164,54 @@ func (c *Client) sendIntent(i intent.Intent) error {
 	return nil
 }
 
-func (c *Client) Attack(target types.ActorID) error {
-	i := intent.IntentAttack{
-		AttackerID: c.currentActor,
-		DefenderID: target,
-		Cost:       types.CostAction,
+// sendChoice sends a choice for the reactor when a reaction is pending,
+// otherwise for the current actor's turn.
+func (c *Client) sendChoice(ch types.Choice) error {
+	actorID := c.currentActor
+	switch {
+	case c.frame.ReactionPending:
+		actorID = c.frame.ReactionActorID
+	case !c.IsPlayerTurn():
+		return fmt.Errorf("it's not your turn")
 	}
-	c.frame.TargetingPending = false
-	c.frame.TargetingOptions = []TargetItem{}
-	return c.sendIntent(i)
+	c.Sink.Emit(&trace.EventRaw{Name: "sent choice",
+		Fields: map[string]any{"choice": ch}})
+	c.cmds <- game.CommandChoice{ActorID: actorID, Choice: ch}
+	return nil
 }
 
-func (c *Client) Cast(targets []types.ActorID, pos types.Pos, key types.SpellKey, level int, cost types.ActionCost, class types.ClassKey) error {
-	i := intent.IntentCast{
-		CasterID:  c.currentActor,
-		TargetIDs: targets,
-		Pos:       pos,
-		SpellKey:  key,
-		SlotLevel: level,
-		ClassKey:  class,
-		Cost:      cost,
+// option returns the current actor's first option of kind.
+func (c *Client) option(kind types.OptionKind) (types.ControllerOption, error) {
+	opt, ok := c.CurrentActorFrame().Option(kind)
+	if !ok {
+		return types.ControllerOption{}, fmt.Errorf("no such option this turn")
 	}
+	return opt, nil
+}
+
+func (c *Client) Attack(target types.ActorID) error {
+	c.frame.TargetingPending = false
+	c.frame.TargetingOptions = []TargetItem{}
+	opt, err := c.option(types.OptionAttack)
+	if err != nil {
+		return err
+	}
+	return c.sendChoice(types.Choice{Option: opt, Targets: []types.ActorID{target}})
+}
+
+func (c *Client) Cast(opt types.ControllerOption, targets []types.ActorID, pos types.Pos, level int) error {
 	c.frame.SpellSelectPending = false
 	c.frame.TargetingPending = false
 	c.frame.SpellOptions = []SpellItem{}
-	return c.sendIntent(i)
+	return c.sendChoice(types.Choice{Option: opt, Targets: targets, Pos: pos, Level: level})
 }
 
 func (c *Client) EndTurn() error {
-	return c.sendIntent(intent.IntentEndTurn{TargetActorID: c.currentActor})
+	opt, err := c.option(types.OptionEndTurn)
+	if err != nil {
+		return err
+	}
+	return c.sendChoice(types.Choice{Option: opt})
 }
 
 func (c *Client) PromptResponse(prompt types.PromptCtx) error {
@@ -209,34 +225,46 @@ func (c *Client) Save() {
 	c.send(game.CommandSave{Path: "saves/save.json"})
 }
 
-func (c *Client) Activate(id types.FeatureInstanceID) error {
-	i := intent.IntentActivate{
-		TargetActorID:     c.currentActor,
-		FeatureInstanceID: id,
-	}
+func (c *Client) Activate(opt types.ControllerOption) error {
 	c.frame.FeatureSelectPending = false
 	c.frame.FeatureOptions = nil
-	return c.sendIntent(i)
+	return c.sendChoice(types.Choice{Option: opt})
 }
 
 func (c *Client) Equip(id types.ItemInstanceID) error {
-	return c.sendIntent(intent.IntentEquip{TargetActorID: c.currentActor, ItemInstanceID: id})
+	return c.sendItemChoice(types.OptionEquip, id)
 }
 
 func (c *Client) Unequip(id types.ItemInstanceID) error {
-	return c.sendIntent(intent.IntentUnequip{TargetActorID: c.currentActor, ItemInstanceID: id})
+	return c.sendItemChoice(types.OptionUnequip, id)
 }
 
-// React answers the pending window with a feature and optional spell selection.
-// Spell, class and slot are zero for non-spell reactions and declining.
-func (c *Client) React(featureID types.FeatureInstanceID, spellKey types.SpellKey, classKey types.ClassKey, slotLevel int) error {
-	err := c.sendIntent(intent.IntentReact{
-		ReactorActorID:    c.frame.ReactionActorID,
-		FeatureInstanceID: featureID,
-		SpellKey:          spellKey,
-		ClassKey:          classKey,
-		SlotLevel:         slotLevel,
-	})
+// sendItemChoice sends the current actor's option of kind for item.
+func (c *Client) sendItemChoice(kind types.OptionKind, item types.ItemInstanceID) error {
+	for _, opt := range c.CurrentActorFrame().Options(kind) {
+		if opt.Item == item {
+			return c.sendChoice(types.Choice{Option: opt})
+		}
+	}
+	return fmt.Errorf("no option for item %d", item)
+}
+
+// React answers the pending window with a reaction option, cast at slotLevel
+// when it is a spell. slotLevel is zero for anything else.
+func (c *Client) React(opt types.ControllerOption, slotLevel int) error {
+	return c.answerReaction(types.Choice{Option: opt, Level: slotLevel})
+}
+
+// Decline answers the pending window with no reaction.
+func (c *Client) Decline() error {
+	return c.answerReaction(types.Choice{})
+}
+
+func (c *Client) answerReaction(ch types.Choice) error {
+	if !c.frame.ReactionPending {
+		return fmt.Errorf("no reaction is pending")
+	}
+	err := c.sendChoice(ch)
 	c.frame.ReactionPending = false
 	c.frame.ReactionOptions = nil
 	return err
@@ -247,7 +275,11 @@ func (c *Client) MoveXY(dx, dy int) error {
 	if !ok {
 		return fmt.Errorf("%d is not in the area", c.currentActor)
 	}
-	return c.sendIntent(intent.IntentMove{TargetActorID: c.currentActor, TargetPos: cpos.AddXY(dx, dy)})
+	opt, err := c.option(types.OptionMove)
+	if err != nil {
+		return err
+	}
+	return c.sendChoice(types.Choice{Option: opt, Pos: cpos.AddXY(dx, dy)})
 }
 
 func (c *Client) Move(dir Direction) error {
@@ -313,7 +345,7 @@ func (c *Client) buildFrame(snap game.Snapshot) *Frame {
 			Effects:            a.Effects,
 			Budget:             a.TurnBudget,
 			SpellSlots:         a.SpellSlots,
-			Actions:            c.actionOptions[a.ID],
+			ControllerOptions:  c.options[a.ID],
 			Classes:            classes,
 			Inventory:          inventory,
 			Stats:              a.Stats,
@@ -393,7 +425,7 @@ func (c *Client) ValidSpells() []SpellItem {
 	if caf.id == types.InvalidActorID {
 		return spells
 	}
-	for _, opt := range caf.Options(types.ActionCast) {
+	for _, opt := range caf.Options(types.OptionCast) {
 		if !opt.Available() {
 			continue
 		}
@@ -401,7 +433,7 @@ func (c *Client) ValidSpells() []SpellItem {
 		if !ok {
 			continue
 		}
-		spells = append(spells, SpellItem{Key: opt.Spell, ClassKey: opt.Classes[0], Name: opt.Name, Spec: spec})
+		spells = append(spells, SpellItem{Key: opt.Spell, ClassKey: opt.Class, Name: opt.Name, Option: opt, Spec: spec})
 	}
 	return spells
 }

@@ -29,7 +29,7 @@ import (
 
 // testPlayer is a player controller whose callbacks do nothing.
 func testPlayer(id types.ActorID) *controller.PlayerController {
-	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ActionOption) {}, func([]types.ActionOption) {})
+	return controller.NewPlayer(id, func(*types.PromptCtx) {}, func([]types.ControllerOption) {}, func([]types.ControllerOption) {})
 }
 
 func setupCombatGame(t *testing.T) (*game.Game, *state.State, *state.Factory) {

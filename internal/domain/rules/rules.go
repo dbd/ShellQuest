@@ -183,14 +183,6 @@ func MaxActions(actor TurnActor) int {
 	return base
 }
 
-func MaxAttacks(actor TurnActor) int {
-	base := 1
-	if actor.HasAnyEffect([]types.EffectType{types.EffectActionSurging}) {
-		base++
-	}
-	return base
-}
-
 func HasAction(actor TurnActor) bool {
 	if actor.HasAnyEffect(ActionBlockingEffects) {
 		return false
@@ -202,13 +194,7 @@ func HasAction(actor TurnActor) bool {
 }
 
 func HasAttack(actor TurnActor) bool {
-	if actor.HasAnyEffect(ActionBlockingEffects) {
-		return false
-	}
-	if MaxAttacks(actor) < actor.TurnBudget().AttacksUsed+1 {
-		return false
-	}
-	return true
+	return HasAction(actor)
 }
 
 func HasBonusAct(actor TurnActor) bool {
@@ -229,7 +215,7 @@ func CanPay(actor TurnActor, cost types.ActionCost) bool {
 // nil when it can. An actor at 0 hit points can't act or react.
 func PayError(actor TurnActor, cost types.ActionCost) error {
 	switch cost {
-	case types.CostAction, types.CostBonusAction, types.CostReaction, types.CostAttack:
+	case types.CostAction, types.CostBonusAction, types.CostReaction:
 		if actor.IsDead() {
 			return errors.New("can't act at 0 hit points")
 		}
@@ -249,10 +235,6 @@ func PayError(actor TurnActor, cost types.ActionCost) error {
 	case types.CostReaction:
 		if !HasReaction(actor) {
 			return errors.New("reaction already used")
-		}
-	case types.CostAttack:
-		if !HasAttack(actor) {
-			return errors.New("no attacks left this turn")
 		}
 	}
 	return nil

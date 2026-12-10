@@ -16,7 +16,7 @@ func handleFeatureSelectInput(m Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent(sel.Name+": "+sel.Unavailable, nil))
 				return m, nil
 			}
-			err := m.cl.Activate(sel.ID)
+			err := m.cl.Activate(sel.ControllerOption)
 			if err != nil {
 				m.frame.Log = append(m.frame.Log, trace.ErrorEvent("failed to activate feature", err))
 			}

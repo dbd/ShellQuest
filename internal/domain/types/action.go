@@ -102,7 +102,6 @@ const (
 	CostBonusAction
 	CostReaction
 	CostMovement
-	CostAttack
 	CostFree
 )
 
@@ -117,8 +116,6 @@ func (c ActionCost) ToString() string {
 		return "reaction"
 	case CostMovement:
 		return "movement"
-	case CostAttack:
-		return "attack"
 	case CostFree:
 		return "free"
 	default:
@@ -136,8 +133,6 @@ func ActionCostFromString(s string) (ActionCost, error) {
 		return CostReaction, nil
 	case "movement":
 		return CostMovement, nil
-	case "attack":
-		return CostAttack, nil
 	case "free":
 		return CostFree, nil
 	default:
@@ -160,7 +155,6 @@ func (c *ActionCost) UnmarshalText(text []byte) error {
 
 type TurnBudget struct {
 	ActionsUsed     []ActionType
-	AttacksUsed     int
 	BonusActionUsed bool
 	ReactionUsed    bool
 	MovementUsed    DistanceTiles

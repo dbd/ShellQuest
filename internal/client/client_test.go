@@ -3,7 +3,6 @@ package client
 import (
 	"testing"
 
-	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/game"
 	_ "github.com/dbd/ShellQuest/internal/testutil/fixtures"
@@ -169,7 +168,7 @@ func TestNext_EventReaction_SetsPending(t *testing.T) {
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	opts := []types.ActionOption{{Name: "Opportunity Attack"}}
+	opts := []types.ControllerOption{{Name: "Opportunity Attack"}}
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
 		ActorID:         playerID,
@@ -196,48 +195,71 @@ func TestReact_SendsForTheReactor(t *testing.T) {
 	c := New([]types.ActorID{current, reactor}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	featID := types.NewFeatureInstanceID()
+	oa := types.ControllerOption{ID: 1, Kind: types.OptionReact, FeatureID: types.NewFeatureInstanceID(), Name: "OA"}
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(current, reactor)},
 		ActorID:         reactor,
-		ReactionOptions: []types.ActionOption{{ID: featID, Name: "OA"}},
+		ReactionOptions: []types.ControllerOption{oa},
 	}
 	c.SetFrame(c.Next())
-	if err := c.React(featID, "", "", 0); err != nil {
+	if err := c.React(oa, 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
-	cmd, ok := (<-cmds).(game.CommandIntent)
-	if !ok {
-		t.Fatal("expected a CommandIntent")
-	}
-	ri, ok := cmd.Intent.(intent.IntentReact)
-	if cmd.ActorID != reactor || !ok || ri.ReactorActorID != reactor || ri.FeatureInstanceID != featID {
-		t.Errorf("want the reaction sent for actor %d, got %+v", reactor, cmd)
+	if ch := sentChoice(t, cmds, reactor); ch.Option != oa {
+		t.Errorf("want the OA option sent, got %+v", ch)
 	}
 }
 
-// TestActorFrame_Options: Option returns the first option for an action and
+// TestDecline_SendsNoOption: declining sends a choice with no option for the
+// reactor and clears the pending reaction.
+func TestDecline_SendsNoOption(t *testing.T) {
+	current, reactor := types.ActorID(1), types.ActorID(2)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{current, reactor}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	evts <- game.EventReaction{
+		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(current, reactor)},
+		ActorID:         reactor,
+		ReactionOptions: []types.ControllerOption{{ID: 1, Kind: types.OptionReact, Name: "OA"}},
+	}
+	c.SetFrame(c.Next())
+	if err := c.Decline(); err != nil {
+		t.Fatalf("Decline: %v", err)
+	}
+	if ch := sentChoice(t, cmds, reactor); ch.Option.ID != 0 {
+		t.Errorf("want no option sent, got %+v", ch)
+	}
+	if c.frame.ReactionPending {
+		t.Error("want the pending reaction cleared")
+	}
+	if err := c.Decline(); err == nil {
+		t.Error("want an error with no reaction pending")
+	}
+}
+
+// TestActorFrame_Options: Option returns the first option of a kind and
 // Options all of them, in the order the server listed them.
 func TestActorFrame_Options(t *testing.T) {
-	a := ActorFrame{Actions: []types.ActionOption{
-		{Action: types.ActionMove, Name: "Move"},
-		{Action: types.ActionActivate, Name: "Rage"},
-		{Action: types.ActionAttack, Name: "Attack"},
-		{Action: types.ActionActivate, Name: "Second Wind"},
+	a := ActorFrame{ControllerOptions: []types.ControllerOption{
+		{Kind: types.OptionMove, Name: "Move"},
+		{Kind: types.OptionActivate, Name: "Rage"},
+		{Kind: types.OptionAttack, Name: "Attack"},
+		{Kind: types.OptionActivate, Name: "Second Wind"},
 	}}
 
-	if opt, ok := a.Option(types.ActionActivate); !ok || opt.Name != "Rage" {
+	if opt, ok := a.Option(types.OptionActivate); !ok || opt.Name != "Rage" {
 		t.Errorf("Option: want the first activate option Rage, got %q, %t", opt.Name, ok)
 	}
-	if _, ok := a.Option(types.ActionCast); ok {
-		t.Error("Option: want no option for an action that isn't listed")
+	if _, ok := a.Option(types.OptionCast); ok {
+		t.Error("Option: want no option for a kind that isn't listed")
 	}
-	got := a.Options(types.ActionActivate)
+	got := a.Options(types.OptionActivate)
 	if len(got) != 2 || got[0].Name != "Rage" || got[1].Name != "Second Wind" {
 		t.Errorf("Options: want [Rage, Second Wind], got %v", got)
 	}
-	if got := a.Options(types.ActionCast); len(got) != 0 {
-		t.Errorf("Options: want none for an action that isn't listed, got %v", got)
+	if got := a.Options(types.OptionCast); len(got) != 0 {
+		t.Errorf("Options: want none for a kind that isn't listed, got %v", got)
 	}
 }
 
@@ -255,11 +277,10 @@ func TestValidSpells(t *testing.T) {
 		t.Fatalf("want no spells before any options arrive, got %v", got)
 	}
 
-	wizard := []types.ClassKey{types.ClassWizard}
-	evts <- game.EventActions{ActorID: current, Options: []types.ActionOption{
-		{Action: types.ActionAttack, Name: "Attack"},
-		{Action: types.ActionCast, Name: "Magic Missile", Spell: types.SpellMagicMissile, Classes: wizard},
-		{Action: types.ActionCast, Name: "Burning Hands", Spell: types.SpellBurningHands, Classes: wizard, Unavailable: "no action left this turn"},
+	evts <- game.EventActions{ActorID: current, Options: []types.ControllerOption{
+		{Kind: types.OptionAttack, Name: "Attack"},
+		{ID: 2, Kind: types.OptionCast, Name: "Magic Missile", Cost: types.CostBonusAction, Spell: types.SpellMagicMissile, Class: types.ClassWizard},
+		{Kind: types.OptionCast, Name: "Burning Hands", Spell: types.SpellBurningHands, Class: types.ClassWizard, Unavailable: "no action left this turn"},
 	}}
 	c.SetFrame(c.Next())
 
@@ -269,6 +290,12 @@ func TestValidSpells(t *testing.T) {
 	}
 	if got[0].Key != types.SpellMagicMissile || got[0].ClassKey != types.ClassWizard || got[0].Name != "Magic Missile" {
 		t.Errorf("want Magic Missile cast as a wizard, got %+v", got[0])
+	}
+	if got[0].Option.ID != 2 {
+		t.Errorf("want the option the server sent, got ID %d", got[0].Option.ID)
+	}
+	if got[0].Option.Cost != types.CostBonusAction {
+		t.Errorf("want the cost the server sent for the option, got %v", got[0].Option.Cost)
 	}
 	if got[0].Spec.Key != types.SpellMagicMissile {
 		t.Errorf("want the spec read from the registry, got key %q", got[0].Spec.Key)
@@ -286,14 +313,14 @@ func TestNext_EventActions_PerActor(t *testing.T) {
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
 	c.SetFrame(c.Next())
 	push := func(id types.ActorID, names ...string) {
-		var opts []types.ActionOption
+		var opts []types.ControllerOption
 		for _, n := range names {
-			opts = append(opts, types.ActionOption{Name: n})
+			opts = append(opts, types.ControllerOption{Name: n})
 		}
 		evts <- game.EventActions{ActorID: id, Options: opts}
 		c.SetFrame(c.Next())
 	}
-	names := func(opts []types.ActionOption) []string {
+	names := func(opts []types.ControllerOption) []string {
 		var out []string
 		for _, o := range opts {
 			out = append(out, o.Name)
@@ -305,16 +332,16 @@ func TestNext_EventActions_PerActor(t *testing.T) {
 	push(other, "Second Wind")
 	push(current, "Extend Rage")
 
-	if got := names(c.CurrentActorFrame().Actions); len(got) != 1 || got[0] != "Extend Rage" {
+	if got := names(c.CurrentActorFrame().ControllerOptions); len(got) != 1 || got[0] != "Extend Rage" {
 		t.Errorf("current actor: want only the latest list [Extend Rage], got %v", got)
 	}
-	if got := names(c.frame.ActorMap[other].Actions); len(got) != 1 || got[0] != "Second Wind" {
+	if got := names(c.frame.ActorMap[other].ControllerOptions); len(got) != 1 || got[0] != "Second Wind" {
 		t.Errorf("other actor: want [Second Wind], got %v", got)
 	}
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(current, other)}
 	c.SetFrame(c.Next())
-	if got := names(c.CurrentActorFrame().Actions); len(got) != 1 || got[0] != "Extend Rage" {
+	if got := names(c.CurrentActorFrame().ControllerOptions); len(got) != 1 || got[0] != "Extend Rage" {
 		t.Errorf("after a snapshot: want the options kept, got %v", got)
 	}
 }
@@ -333,7 +360,7 @@ func TestNext_EventActions_NewFrameWithoutLog(t *testing.T) {
 	prev := c.Next()
 	c.SetFrame(prev)
 
-	evts <- game.EventActions{ActorID: current, Options: []types.ActionOption{{Name: "Rage"}}}
+	evts <- game.EventActions{ActorID: current, Options: []types.ControllerOption{{Name: "Rage"}}}
 	f := c.Next()
 	if f == prev {
 		t.Fatal("EventActions returned the current frame itself")
@@ -344,7 +371,7 @@ func TestNext_EventActions_NewFrameWithoutLog(t *testing.T) {
 	if len(prev.Log) != 1 {
 		t.Errorf("previous frame's log changed: got %d entries", len(prev.Log))
 	}
-	if len(prev.CurrentActorFrame.Actions) != 0 {
+	if len(prev.CurrentActorFrame.ControllerOptions) != 0 {
 		t.Error("previous frame's actors changed")
 	}
 }
@@ -427,21 +454,35 @@ func TestAttack_SendsCommand(t *testing.T) {
 	<-cmds // drain join
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, aiID)}
-	c.Next()
+	c.SetFrame(c.Next())
+	attack := types.ControllerOption{ID: 2, Kind: types.OptionAttack, Name: "Attack"}
+	pushOptions(c, evts, playerID, attack)
 
 	if err := c.Attack(aiID); err != nil {
 		t.Fatalf("Attack: %v", err)
 	}
-	if len(cmds) == 0 {
-		t.Fatal("expected command sent after Attack")
+	ch := sentChoice(t, cmds, playerID)
+	if ch.Option.ID != attack.ID || len(ch.Targets) != 1 || ch.Targets[0] != aiID {
+		t.Errorf("want the attack option sent with target %d, got %+v", aiID, ch)
 	}
-	cmd := <-cmds
-	ci, ok := cmd.(game.CommandIntent)
-	if !ok {
-		t.Fatalf("expected CommandIntent, got %T", cmd)
+}
+
+// TestAttack_NoOption_ReturnsError: with no attack option listed, nothing is
+// sent.
+func TestAttack_NoOption_ReturnsError(t *testing.T) {
+	playerID := types.ActorID(1)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
+	<-cmds
+
+	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
+	c.SetFrame(c.Next())
+
+	if err := c.Attack(2); err == nil {
+		t.Error("want an error with no attack option")
 	}
-	if ci.ActorID != playerID {
-		t.Errorf("ActorID: expected %d, got %d", playerID, ci.ActorID)
+	if len(cmds) != 0 {
+		t.Errorf("want nothing sent, got %v", <-cmds)
 	}
 }
 
@@ -452,12 +493,16 @@ func TestEndTurn_SendsCommand(t *testing.T) {
 	<-cmds
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
-	c.Next()
+	c.SetFrame(c.Next())
+	end := types.ControllerOption{ID: 3, Kind: types.OptionEndTurn, Name: "End turn"}
+	pushOptions(c, evts, playerID, end)
 
 	if err := c.EndTurn(); err != nil {
 		t.Fatalf("EndTurn: %v", err)
 	}
-	<-cmds // drain the intent
+	if ch := sentChoice(t, cmds, playerID); ch.Option.ID != end.ID {
+		t.Errorf("want the end turn option sent, got %+v", ch)
+	}
 }
 
 func TestMove_SendsCommand(t *testing.T) {
@@ -468,14 +513,73 @@ func TestMove_SendsCommand(t *testing.T) {
 
 	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
 	c.SetFrame(c.Next())
+	move := types.ControllerOption{ID: 1, Kind: types.OptionMove, Name: "Move"}
+	pushOptions(c, evts, playerID, move)
+	from, _ := c.PlayerPos()
 
 	if err := c.Move(Right); err != nil {
 		t.Fatalf("Move(Right): %v", err)
 	}
-	if len(cmds) == 0 {
-		t.Fatal("expected command sent after Move")
+	if ch := sentChoice(t, cmds, playerID); ch.Option.ID != move.ID || ch.Pos != from.AddXY(1, 0) {
+		t.Errorf("want the move option sent with the tile to the right of %v, got %+v", from, ch)
 	}
+}
+
+// TestEquip_SendsItemOption: Equip and Unequip send the option naming the
+// item; an item with no such option sends nothing.
+func TestEquip_SendsItemOption(t *testing.T) {
+	playerID := types.ActorID(1)
+	cmds, evts := makeChannels()
+	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
+
+	evts <- game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)}
+	c.SetFrame(c.Next())
+	dagger, sword := types.ItemInstanceID(7), types.ItemInstanceID(8)
+	equip := types.ControllerOption{ID: 4, Kind: types.OptionEquip, Item: dagger}
+	unequip := types.ControllerOption{ID: 5, Kind: types.OptionUnequip, Item: sword}
+	pushOptions(c, evts, playerID, equip, unequip)
+
+	if err := c.Equip(dagger); err != nil {
+		t.Fatalf("Equip: %v", err)
+	}
+	if ch := sentChoice(t, cmds, playerID); ch.Option.ID != equip.ID {
+		t.Errorf("Equip: want the dagger's equip option sent, got %+v", ch)
+	}
+	if err := c.Unequip(sword); err != nil {
+		t.Fatalf("Unequip: %v", err)
+	}
+	if ch := sentChoice(t, cmds, playerID); ch.Option.ID != unequip.ID {
+		t.Errorf("Unequip: want the sword's unequip option sent, got %+v", ch)
+	}
+	if err := c.Equip(sword); err == nil {
+		t.Error("Equip: want an error for an item with no equip option")
+	}
+	if len(cmds) != 0 {
+		t.Errorf("want nothing more sent, got %v", <-cmds)
+	}
+}
+
+// pushOptions sends opts as id's options and takes the frame built from them.
+func pushOptions(c *Client, evts chan game.ServerEvent, id types.ActorID, opts ...types.ControllerOption) {
+	evts <- game.EventActions{ActorID: id, Options: opts}
+	c.SetFrame(c.Next())
+}
+
+// sentChoice takes the next command, which must be a choice for id.
+func sentChoice(t *testing.T, cmds chan game.Command, id types.ActorID) types.Choice {
+	t.Helper()
+	if len(cmds) == 0 {
+		t.Fatal("expected a command sent")
+	}
+	cmd, ok := (<-cmds).(game.CommandChoice)
+	if !ok {
+		t.Fatalf("expected a CommandChoice, got %T", cmd)
+	}
+	if cmd.ActorID != id {
+		t.Errorf("ActorID: expected %d, got %d", id, cmd.ActorID)
+	}
+	return cmd.Choice
 }
 
 func TestMove_NotInArea_ReturnsError(t *testing.T) {
@@ -496,7 +600,7 @@ func TestMove_NotInArea_ReturnsError(t *testing.T) {
 	}
 }
 
-func TestSendIntent_NotPlayerTurn_ReturnsError(t *testing.T) {
+func TestAttack_NotPlayerTurn_ReturnsError(t *testing.T) {
 	playerID := types.ActorID(1)
 	aiID := types.ActorID(2)
 	cmds, evts := makeChannels()
@@ -542,11 +646,11 @@ func TestReact_ClearsFlags(t *testing.T) {
 	c := New([]types.ActorID{playerID}, cmds, evts, trace.NopSink{}, false)
 	<-cmds
 
-	featID := types.NewFeatureInstanceID()
+	oa := types.ControllerOption{ID: 1, Kind: types.OptionReact, FeatureID: types.NewFeatureInstanceID(), Name: "OA"}
 	evts <- game.EventReaction{
 		EventSnapshot:   game.EventSnapshot{Snapshot: combatSnapshot(playerID, 2)},
 		ActorID:         playerID,
-		ReactionOptions: []types.ActionOption{{ID: featID, Name: "OA"}},
+		ReactionOptions: []types.ControllerOption{oa},
 	}
 	frame := c.Next()
 	c.SetFrame(frame)
@@ -554,12 +658,12 @@ func TestReact_ClearsFlags(t *testing.T) {
 		t.Fatal("expected ReactionPending before React()")
 	}
 
-	if err := c.React(featID, "", "", 0); err != nil {
+	if err := c.React(oa, 0); err != nil {
 		t.Fatalf("React: %v", err)
 	}
 	cmd := <-cmds
-	if cmd.Type() != game.CommandTypeIntent {
-		t.Errorf("expected CommandTypeIntent, got %v", cmd.Type())
+	if cmd.Type() != game.CommandTypeChoice {
+		t.Errorf("expected CommandTypeChoice, got %v", cmd.Type())
 	}
 	// React() clears ReactionPending on the frame directly.
 	if frame.ReactionPending {
@@ -591,12 +695,12 @@ func TestReact_PreservesSelectedSpell(t *testing.T) {
 	const featureID types.FeatureInstanceID = 42
 	for _, spell := range []types.SpellKey{types.SpellShield, "test.other_reaction"} {
 		c.frame.ReactionPending = true
-		if err := c.React(featureID, spell, types.ClassWizard, 2); err != nil {
+		opt := types.ControllerOption{ID: 1, Kind: types.OptionReact, FeatureID: featureID, Spell: spell, Class: types.ClassWizard}
+		if err := c.React(opt, 2); err != nil {
 			t.Fatal(err)
 		}
-		cmd := (<-cmds).(game.CommandIntent)
-		got := cmd.Intent.(intent.IntentReact)
-		if got.FeatureInstanceID != featureID || got.SpellKey != spell || got.ClassKey != types.ClassWizard || got.SlotLevel != 2 {
+		got := sentChoice(t, cmds, 1)
+		if got.Option != opt || got.Level != 2 {
 			t.Fatalf("lost selected spell: %+v", got)
 		}
 	}

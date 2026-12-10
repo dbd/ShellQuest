@@ -81,13 +81,6 @@ func TestMaxActions(t *testing.T) {
 	}
 }
 
-func TestMaxAttacks(t *testing.T) {
-	a := actor(types.Stats{}, 30, types.TurnBudget{})
-	if got := MaxAttacks(a); got != 1 {
-		t.Errorf("expected 1, got %d", got)
-	}
-}
-
 func TestCanAct(t *testing.T) {
 	data := []struct {
 		budget types.TurnBudget
@@ -109,13 +102,13 @@ func TestCanAttack(t *testing.T) {
 		budget types.TurnBudget
 		out    bool
 	}{
-		{types.TurnBudget{AttacksUsed: 0}, true},
-		{types.TurnBudget{AttacksUsed: 1}, false},
+		{types.TurnBudget{}, true},
+		{types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}, false},
 	}
 	for _, d := range data {
 		a := actor(types.Stats{}, 30, d.budget)
 		if got := HasAttack(a); got != d.out {
-			t.Errorf("CanAttack(attacksUsed=%d): expected %t, got %t", d.budget.AttacksUsed, d.out, got)
+			t.Errorf("CanAttack(actionsUsed=%v): expected %t, got %t", d.budget.ActionsUsed, d.out, got)
 		}
 	}
 }
@@ -571,16 +564,6 @@ func TestMaxActions_WithActionSurging(t *testing.T) {
 	}
 }
 
-func TestMaxAttacks_WithActionSurging(t *testing.T) {
-	a := actor(types.Stats{}, 30, types.TurnBudget{})
-	if err := a.Effs.Add(&types.Effect{Type: types.EffectActionSurging}); err != nil {
-		t.Fatalf("setup: %v", err)
-	}
-	if got := MaxAttacks(a); got != 2 {
-		t.Errorf("action surging: expected 2, got %d", got)
-	}
-}
-
 func TestHasAction_BlockingEffect(t *testing.T) {
 	a := actor(types.Stats{}, 30, types.TurnBudget{})
 	if err := a.Effs.Add(&types.Effect{Type: types.EffectIncapacitated}); err != nil {
@@ -663,7 +646,7 @@ func TestCanTarget_TargetNotInArea(t *testing.T) {
 }
 
 func TestCanPay(t *testing.T) {
-	spent := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}, AttacksUsed: 1, BonusActionUsed: true, ReactionUsed: true}
+	spent := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}, BonusActionUsed: true, ReactionUsed: true}
 	cases := []struct {
 		name   string
 		cost   types.ActionCost
@@ -676,8 +659,6 @@ func TestCanPay(t *testing.T) {
 		{"bonus action spent", types.CostBonusAction, spent, false},
 		{"reaction available", types.CostReaction, types.TurnBudget{}, true},
 		{"reaction spent", types.CostReaction, spent, false},
-		{"attack available", types.CostAttack, types.TurnBudget{}, true},
-		{"attack spent", types.CostAttack, spent, false},
 		{"free", types.CostFree, spent, true},
 		{"unset", 0, spent, true},
 	}
@@ -691,11 +672,11 @@ func TestCanPay(t *testing.T) {
 }
 
 // TestPayError_Dead: an actor at 0 hit points can't pay for an action, bonus
-// action, reaction or attack, but movement and free costs are unaffected.
+// action or reaction, but movement and free costs are unaffected.
 func TestPayError_Dead(t *testing.T) {
 	dead := actor(types.Stats{}, 30, types.TurnBudget{})
 	dead.HP = 0
-	for _, cost := range []types.ActionCost{types.CostAction, types.CostBonusAction, types.CostReaction, types.CostAttack} {
+	for _, cost := range []types.ActionCost{types.CostAction, types.CostBonusAction, types.CostReaction} {
 		if err := PayError(dead, cost); err == nil || err.Error() != "can't act at 0 hit points" {
 			t.Errorf("cost %v: want refused at 0 hit points, got %v", cost, err)
 		}
