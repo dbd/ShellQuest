@@ -5,6 +5,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/faction"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	specsclass "github.com/dbd/ShellQuest/internal/domain/specs/class"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -685,5 +686,107 @@ func TestPayError_Dead(t *testing.T) {
 		if err := PayError(dead, cost); err != nil {
 			t.Errorf("cost %v: want allowed, got %v", cost, err)
 		}
+	}
+}
+
+// actionCoverStub covers one action at a cost, and records the budget it was
+// asked with.
+type actionCoverStub struct {
+	testutil.StubFeature
+	covers types.ActionType
+	cost   types.ActionCost
+	saw    types.TurnBudget
+}
+
+func newActionCover(covers types.ActionType, cost types.ActionCost) *actionCoverStub {
+	return &actionCoverStub{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID()}, covers: covers, cost: cost}
+}
+
+func (s *actionCoverStub) Use(*hooks.UseCtx)      {}
+func (s *actionCoverStub) Cost() types.ActionCost { return s.cost }
+func (s *actionCoverStub) ModifyActionUsage(ctx *hooks.TurnCtx, a types.ActionType) bool {
+	s.saw = ctx.Budget
+	return a == s.covers
+}
+
+// movementCoverStub covers the next tile when covers is set.
+type movementCoverStub struct {
+	testutil.StubFeature
+	covers bool
+}
+
+func newMovementCover(covers bool) *movementCoverStub {
+	return &movementCoverStub{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID()}, covers: covers}
+}
+
+func (s *movementCoverStub) Use(*hooks.UseCtx)                       {}
+func (s *movementCoverStub) ModifyMovementUsage(*hooks.TurnCtx) bool { return s.covers }
+
+// TestActionCover: the first free cover for the action is returned, asked
+// with the actor's budget. A cover for another action, or one with a cost, is
+// not.
+func TestActionCover(t *testing.T) {
+	spent := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}
+	if _, ok := ActionCover(actor(types.Stats{}, 30, spent), types.ActionAttack); ok {
+		t.Error("no features: want no cover")
+	}
+
+	costly := newActionCover(types.ActionAttack, types.CostBonusAction)
+	free := newActionCover(types.ActionAttack, types.CostFree)
+	second := newActionCover(types.ActionAttack, types.CostFree)
+	a := actor(types.Stats{}, 30, spent).WithFeature(costly).WithFeature(free).WithFeature(second)
+
+	got, ok := ActionCover(a, types.ActionAttack)
+	if !ok || got != hooks.ModifyActionUsage(free) {
+		t.Errorf("want the first free cover, got %v, %t", got, ok)
+	}
+	if len(free.saw.ActionsUsed) != 1 {
+		t.Errorf("want the cover asked with the actor's budget, got %+v", free.saw)
+	}
+	if _, ok := ActionCover(a, types.ActionCast); ok {
+		t.Error("want no cover for an action no feature covers")
+	}
+}
+
+// TestHasAttack_Cover: with the action spent, a free cover still allows an
+// attack; a cover with a cost does not, and nothing does under an
+// action-blocking effect.
+func TestHasAttack_Cover(t *testing.T) {
+	spent := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}
+	if !HasAttack(actor(types.Stats{}, 30, spent).WithFeature(newActionCover(types.ActionAttack, types.CostFree))) {
+		t.Error("free cover: want an attack")
+	}
+	if HasAttack(actor(types.Stats{}, 30, spent).WithFeature(newActionCover(types.ActionAttack, types.CostBonusAction))) {
+		t.Error("cover with a cost: want no attack")
+	}
+	blocked := actor(types.Stats{}, 30, types.TurnBudget{}).WithFeature(newActionCover(types.ActionAttack, types.CostFree))
+	if err := blocked.Effs.Add(&types.Effect{Type: types.EffectIncapacitated}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if HasAttack(blocked) {
+		t.Error("incapacitated: want no attack, even with a cover")
+	}
+}
+
+// TestHasMovement_Cover: with base movement spent, a cover that covers the
+// next tile allows a move; one that doesn't, or a movement-blocking effect,
+// does not.
+func TestHasMovement_Cover(t *testing.T) {
+	spent := types.TurnBudget{MovementUsed: 6}
+	if !HasMovement(actor(types.Stats{}, 30, spent).WithFeature(newMovementCover(true))) {
+		t.Error("covering feature: want movement")
+	}
+	if HasMovement(actor(types.Stats{}, 30, spent).WithFeature(newMovementCover(false))) {
+		t.Error("feature not covering: want no movement")
+	}
+	if _, ok := MovementCover(actor(types.Stats{}, 30, spent)); ok {
+		t.Error("no features: want no cover")
+	}
+	grappled := actor(types.Stats{}, 30, types.TurnBudget{}).WithFeature(newMovementCover(true))
+	if err := grappled.Effs.Add(&types.Effect{Type: types.EffectGrappled}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if HasMovement(grappled) {
+		t.Error("grappled: want no movement, even with a cover")
 	}
 }

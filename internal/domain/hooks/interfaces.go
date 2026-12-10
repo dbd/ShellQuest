@@ -11,6 +11,13 @@ type TurnActor interface {
 	TurnBudget() types.TurnBudget
 }
 
+// UsageActor is an actor whose features can cover an action or movement
+// beyond its turn's own.
+type UsageActor interface {
+	TurnActor
+	Hooks() []Feature
+}
+
 type Feature interface {
 	// Minimal feature interface
 	ID() types.FeatureInstanceID

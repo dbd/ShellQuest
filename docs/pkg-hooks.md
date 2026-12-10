@@ -59,7 +59,7 @@ All hook interfaces, including the roll hooks, embed a minimal `Feature` interfa
 
 **Turn lifecycle:** `OnTurnStart`, `OnTurnEnd`, `OnRest`
 
-**Usage:** `Usable` (`Use`, called by the reducer when an `ActivateFeature` event names the feature), `ModifyActionUsage` (covers an action beyond the turn's own, at its `Cost()`), `ModifyMovementUsage` (covers movement beyond base movement). The two checks are side-effect-free; the cover is spent through `Use`.
+**Usage:** `Usable` (`Use`, called by the reducer when an `ActivateFeature` event names the feature), `ModifyActionUsage` (covers an action beyond the turn's own, at its `Cost()`), `ModifyMovementUsage` (covers movement beyond base movement). The two checks are side-effect-free; the cover is spent through `Use`. `UsageActor` is a `TurnActor` that exposes its `Hooks()`, so its covers can be found.
 
 **Actions:** `BeforeAction`, `AfterAction`
 
