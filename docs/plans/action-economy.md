@@ -279,23 +279,28 @@ Tests pass: `Activatable` already has `Use`, so every activatable is still found
 
 ## Step 9 — `internal/domain/rules/rules.go`: covers
 
+`UsageActor` is made only of hooks types, so it lives in `hooks/interfaces.go`, beside `TurnActor`:
+
 ```go
 type UsageActor interface {
-	hooks.TurnActor
-	TurnBudget() types.TurnBudget
-	Hooks() []hooks.Feature
-}
-
-type TurnTaker interface {
 	TurnActor
-	UsageActor
+	Hooks() []Feature
 }
-
-func ActionCover(actor UsageActor, a types.ActionType) (hooks.ModifyActionUsage, bool)
-func MovementCover(actor UsageActor) (hooks.ModifyMovementUsage, bool)
 ```
 
-- Both build `hooks.TurnCtx{Actor: actor, Budget: actor.TurnBudget()}`.
+In `rules`:
+
+```go
+type TurnTaker interface {
+	TurnActor
+	hooks.UsageActor
+}
+
+func ActionCover(actor hooks.UsageActor, a types.ActionType) (hooks.ModifyActionUsage, bool)
+func MovementCover(actor hooks.UsageActor) (hooks.ModifyMovementUsage, bool)
+```
+
+- Both ask the hooks with `hooks.NewTurnCtx(actor, 0)`, the existing constructor, which sets `Budget` from `actor.TurnBudget()`. No context helper in `rules`.
 - `ActionCover` returns the first `ModifyActionUsage` hook that returns true and whose `Cost()` is `CostFree`. A cover with a cost is never picked automatically.
 - `MovementCover` returns the first `ModifyMovementUsage` hook that returns true.
 - `HasAttack(actor TurnTaker)`: false under `ActionBlockingEffects`; otherwise a cover for `ActionAttack` exists or `HasAction(actor)`.
@@ -322,7 +327,7 @@ It fills `TargetID`, `InstanceID`, and `Key` when `f` is a `feature.Feature`.
 3. Otherwise `rules.PayError(attacker, types.CostAction)`; on success the budget event is the `TurnBudgetSpent` for `CostAction` with `Action: ActionAttack`.
 4. Otherwise return the error.
 
-`resolve.Combatant` gains `Movement() types.DistanceFeet` so an attacker is a `rules.UsageActor`; add it to test fakes.
+`resolve.Combatant` gains `Movement() types.DistanceFeet` so an attacker is a `hooks.UsageActor`; add it to test fakes.
 
 In `controller.Options`, the Attack entry gets `Cost: types.CostFree` and no `Unavailable` when a cover exists.
 
@@ -417,7 +422,7 @@ Tests (`ai_test.go`):
 | 6 | `internal/client/actor.go`, `client/client.go`, `ui/tui/input.go` | client reads options; no economy rules |
 | 7 | `internal/domain/types/controller_option.go`, `controller/options.go`, `controller/player.go`, `controller/controller.go`, `intent/intents.go`, `game/command.go`, `game/server.go`, `client`, `ui/tui`, `types/action.go`, `rules/rules.go` | `ActionOption` → `ControllerOption` with `ID`, `Kind`, `Item`, one `Class`; `ActionOptions` → `Options`; reactions are choices and `NextIntent` is gone; end turn and equipment listed; client sends a `Choice`; controller checks it against its copy and builds the intent; `CostAttack` deleted |
 | 8 | `internal/domain/hooks/interfaces.go`, `state/reduce_feature.go` | `Usable`, `ModifyActionUsage`, `ModifyMovementUsage` |
-| 9 | `internal/domain/rules/rules.go` | `ActionCover`, `MovementCover`, hook-aware `HasAttack`/`HasMovement` |
+| 9 | `internal/domain/rules/rules.go`, `hooks/interfaces.go` (`UsageActor`) | `ActionCover`, `MovementCover`, hook-aware `HasAttack`/`HasMovement` |
 | 10 | `internal/domain/resolve/attack.go`, `resolve/utils.go` | cover pays before the action |
 | 11 | `internal/domain/feature/class/extraAttack.go`, `content/classes/fighter.json` | Extra Attack, Fighter 4–5 |
 | 12 | `internal/domain/feature/dash.go`, `resolve/dash.go`, `resolve/move.go`, `state/actor_factory.go` | Dash feature, `IntentDash`, covered movement |

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/faction"
+	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/items"
 	"github.com/dbd/ShellQuest/internal/domain/registry"
 	"github.com/dbd/ShellQuest/internal/domain/targeting"
@@ -42,6 +43,12 @@ type TurnActor interface {
 type Mover interface {
 	TurnActor
 	Movement() types.DistanceFeet
+}
+
+// TurnTaker is an actor whose turn budget and covers are both checked.
+type TurnTaker interface {
+	TurnActor
+	hooks.UsageActor
 }
 
 type Equipper interface {
@@ -193,8 +200,41 @@ func HasAction(actor TurnActor) bool {
 	return true
 }
 
-func HasAttack(actor TurnActor) bool {
+// HasAttack reports whether actor can make an attack: a free cover for one,
+// such as Extra Attack, or an action left.
+func HasAttack(actor TurnTaker) bool {
+	if actor.HasAnyEffect(ActionBlockingEffects) {
+		return false
+	}
+	if _, ok := ActionCover(actor, types.ActionAttack); ok {
+		return true
+	}
 	return HasAction(actor)
+}
+
+// ActionCover returns the first of actor's features that covers action a now
+// at no cost. A cover with a cost is never picked here: paying it is the
+// player's choice.
+func ActionCover(actor hooks.UsageActor, a types.ActionType) (hooks.ModifyActionUsage, bool) {
+	ctx := hooks.NewTurnCtx(actor, 0)
+	for _, h := range hooks.Of[hooks.ModifyActionUsage](actor.Hooks()) {
+		if h.Cost() == types.CostFree && h.ModifyActionUsage(ctx, a) {
+			return h, true
+		}
+	}
+	return nil, false
+}
+
+// MovementCover returns the first of actor's features that covers its next
+// tile of movement now.
+func MovementCover(actor hooks.UsageActor) (hooks.ModifyMovementUsage, bool) {
+	ctx := hooks.NewTurnCtx(actor, 0)
+	for _, h := range hooks.Of[hooks.ModifyMovementUsage](actor.Hooks()) {
+		if h.ModifyMovementUsage(ctx) {
+			return h, true
+		}
+	}
+	return nil, false
 }
 
 func HasBonusAct(actor TurnActor) bool {
@@ -240,8 +280,17 @@ func PayError(actor TurnActor, cost types.ActionCost) error {
 	return nil
 }
 
-func HasMovement(actor Mover) bool {
-	return !actor.HasAnyEffect(ActionBlockingEffects) && !actor.HasAnyEffect(MovementBlockingEffects) && MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1)
+// HasMovement reports whether actor can move another tile: base movement
+// left, or a feature such as Dash that covers the tile.
+func HasMovement(actor TurnTaker) bool {
+	if actor.HasAnyEffect(ActionBlockingEffects) || actor.HasAnyEffect(MovementBlockingEffects) {
+		return false
+	}
+	if MaxMovement(actor).Tiles() >= actor.TurnBudget().MovementUsed+types.DistanceTiles(1) {
+		return true
+	}
+	_, ok := MovementCover(actor)
+	return ok
 }
 
 func RelationBetween(source, target Factioner) targeting.Relation {
