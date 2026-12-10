@@ -42,6 +42,13 @@ func Barbarian() class.ClassSpec {
 					// types.FeatureBarbarianSubclass, // you’ll replace this with an actual chosen subclass feature set
 				},
 			},
+			{
+				Level: 4,
+			},
+			{
+				Level:         5,
+				GrantFeatures: []types.FeatureKey{types.FeatureExtraAttack},
+			},
 		},
 	}
 }

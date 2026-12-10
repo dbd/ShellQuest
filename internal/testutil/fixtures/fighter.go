@@ -44,6 +44,13 @@ func Fighter() class.ClassSpec {
 					// types.FeatureFighterSubclass,
 				},
 			},
+			{
+				Level: 4,
+			},
+			{
+				Level:         5,
+				GrantFeatures: []types.FeatureKey{types.FeatureExtraAttack},
+			},
 		},
 	}
 }
