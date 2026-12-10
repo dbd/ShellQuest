@@ -6,6 +6,7 @@ import (
 
 	"github.com/dbd/ShellQuest/internal/domain/dice"
 	"github.com/dbd/ShellQuest/internal/domain/events"
+	"github.com/dbd/ShellQuest/internal/domain/feature"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
@@ -114,6 +115,16 @@ func spend(actorID types.ActorID, cost types.ActionCost, action types.ActionType
 		Action:  action,
 	}}
 	return evts
+}
+
+// useFeature is the ActivateFeature event that spends one use of f, a feature
+// of actorID. The reducer calls f's Use.
+func useFeature(actorID types.ActorID, f hooks.Feature) events.ActivateFeature {
+	ev := events.ActivateFeature{TargetID: actorID, InstanceID: f.ID()}
+	if feat, ok := f.(feature.Feature); ok {
+		ev.Key = feat.Type()
+	}
+	return ev
 }
 
 // rollDice rolls d into dctx's damage, recording each die and roll.

@@ -176,6 +176,45 @@ func TestOptions_EndTurn(t *testing.T) {
 	}
 }
 
+// attackCover covers attacks for free.
+type attackCover struct{ testutil.StubFeature }
+
+func (attackCover) Use(*hooks.UseCtx)      {}
+func (attackCover) Cost() types.ActionCost { return types.CostFree }
+func (attackCover) ModifyActionUsage(_ *hooks.TurnCtx, a types.ActionType) bool {
+	return a == types.ActionAttack
+}
+
+// TestOptions_AttackCover: with the action spent, the attack option is
+// unavailable; with a feature covering the attack, it is available and free.
+func TestOptions_AttackCover(t *testing.T) {
+	spent := events.TurnBudgetSpent{Cost: types.CostAction, Action: types.ActionAttack}
+	attack := func(sc *optionsScene) types.ControllerOption {
+		for _, o := range Options(sc.turn()) {
+			if o.Kind == types.OptionAttack {
+				return o
+			}
+		}
+		t.Fatal("no attack option")
+		return types.ControllerOption{}
+	}
+
+	plain := newOptionsScene(t, dummies.Actor())
+	spent.ActorID = plain.reactorID
+	plain.apply(spent)
+	if o := attack(plain); o.Available() {
+		t.Errorf("action spent, no cover: want the attack unavailable, got %+v", o)
+	}
+
+	cover := &attackCover{testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.option.cover"}}
+	covered := newOptionsScene(t, dummies.Actor().Feature(cover))
+	spent.ActorID = covered.reactorID
+	covered.apply(spent)
+	if o := attack(covered); !o.Available() || o.Cost != types.CostFree {
+		t.Errorf("action spent, with a cover: want an available, free attack, got %+v", o)
+	}
+}
+
 // TestOptions_Equipment: an equipable item carried but not equipped has an
 // equip option naming it; once equipped it has an unequip option instead.
 func TestOptions_Equipment(t *testing.T) {

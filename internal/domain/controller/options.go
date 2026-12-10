@@ -160,8 +160,9 @@ func defaultOptions(a *state.Actor) []types.ControllerOption {
 		Cost:        types.CostAction,
 		Unavailable: "",
 	}
-	ua := rules.PayError(a, types.CostAction)
-	if ua != nil {
+	if _, ok := rules.ActionCover(a, types.ActionAttack); ok {
+		ao.Cost = types.CostFree
+	} else if ua := rules.PayError(a, types.CostAction); ua != nil {
 		ao.Unavailable = ua.Error()
 	}
 	opts = append(opts, ao)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 
+	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/hooks"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/roll"
@@ -48,7 +49,8 @@ func ResolveAttackIntent(ctx Ctx, i intent.IntentAttack) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("failed to lookup defender: %d", i.DefenderID)
 	}
-	if err := rules.PayError(attacker, i.Cost); err != nil {
+	budget, err := payAttack(attacker, i.Cost)
+	if err != nil {
 		return Result{}, fmt.Errorf("cannot attack: %w", err)
 	}
 	ctx.Sink.Emit(NewAttackEvent(attacker.ID(), defender.ID()))
@@ -56,8 +58,25 @@ func ResolveAttackIntent(ctx Ctx, i intent.IntentAttack) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res.Events = append(spend(attacker.ID(), i.Cost, types.ActionAttack), res.Events...)
+	res.Events = append(budget, res.Events...)
 	return res, nil
+}
+
+// payAttack is the budget event for an attack. An attack with no cost was
+// already paid for, such as by a reaction, and spends nothing. Otherwise a
+// feature that covers the attack for free, such as Extra Attack, pays it
+// before the action does.
+func payAttack(attacker Combatant, cost types.ActionCost) ([]events.Event, error) {
+	if cost == 0 {
+		return nil, nil
+	}
+	if cover, ok := rules.ActionCover(attacker, types.ActionAttack); ok {
+		return []events.Event{useFeature(attacker.ID(), cover)}, nil
+	}
+	if err := rules.PayError(attacker, types.CostAction); err != nil {
+		return nil, err
+	}
+	return spend(attacker.ID(), types.CostAction, types.ActionAttack), nil
 }
 
 // ResolveAttackRollIntent decides an attack after its window. It compares the
