@@ -71,6 +71,33 @@ func TestReduceActivateFeature_UsesFeature(t *testing.T) {
 	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: actorID, InstanceID: rageID})
 }
 
+// usableStub is a feature that tracks uses but can't be activated, as Extra
+// Attack and Dash will be.
+type usableStub struct {
+	testutil.StubFeature
+	used int
+}
+
+func (u *usableStub) Use(*hooks.UseCtx) { u.used++ }
+
+// TestReduceActivateFeature_UsesUsable: ActivateFeature spends a use of the
+// feature it names even when that feature is not activatable, and only that
+// feature's.
+func TestReduceActivateFeature_UsesUsable(t *testing.T) {
+	actorID := types.ActorID(1)
+	s, actor := newActorInState(t, actorID, 20)
+	named := &usableStub{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.usable.named"}}
+	other := &usableStub{StubFeature: testutil.StubFeature{FeatureID: types.NewFeatureInstanceID(), FeatureKey: "test.usable.other"}}
+	actor.addFeature(named)
+	actor.addFeature(other)
+
+	s.Reduce(reduceCtx(s), events.ActivateFeature{TargetID: actorID, InstanceID: named.ID()})
+
+	if named.used != 1 || other.used != 0 {
+		t.Errorf("want one use of the named feature only, got named %d, other %d", named.used, other.used)
+	}
+}
+
 // TestReduceActivateFeature_NoMatchingFeature verifies the loop exits without calling Use.
 func TestReduceActivateFeature_NoMatchingFeature(t *testing.T) {
 	actorID := types.ActorID(1)

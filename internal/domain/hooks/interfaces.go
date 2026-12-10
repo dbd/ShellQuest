@@ -26,11 +26,6 @@ type AfterAction interface {
 	AfterAction(ctx *ActionCtx) error
 }
 
-type ModifyTurnBudget interface {
-	Feature
-	ModifyTurnBudget(ctx *TurnCtx) error
-}
-
 type BeforeAttack interface {
 	Feature
 	BeforeAttack(ctx *AttackCtx) error
@@ -91,11 +86,36 @@ type BeforeTarget interface {
 // side-effect-free: it runs whenever options are listed and again during
 // validation, so it never spends, rolls, prompts or changes feature state.
 type Activatable interface {
-	Feature
+	Usable
 	ActivationSpec(a types.ActorIdentity) ActivationSpec
 	CanActivate(ctx *ActivationCtx) error
 	Activate(ctx *ActivationCtx) (ActivationResult, error)
+}
+
+// Usable is a feature that tracks its own uses. Use spends one; the reducer
+// calls it when an ActivateFeature event names the feature.
+type Usable interface {
+	Feature
 	Use(ctx *UseCtx)
+}
+
+// ModifyActionUsage is a feature that can cover an action beyond the turn's
+// own, such as Extra Attack covering a second attack. ModifyActionUsage
+// reports whether it covers action a now; Cost is what covering it costs. The
+// check is side-effect-free: using the cover goes through Use.
+type ModifyActionUsage interface {
+	Usable
+	ModifyActionUsage(ctx *TurnCtx, a types.ActionType) bool
+	Cost() types.ActionCost
+}
+
+// ModifyMovementUsage is a feature that can cover movement beyond the turn's
+// base movement, such as Dash. ModifyMovementUsage reports whether it covers
+// the next tile now. The check is side-effect-free: using the cover goes
+// through Use.
+type ModifyMovementUsage interface {
+	Usable
+	ModifyMovementUsage(ctx *TurnCtx) bool
 }
 
 type Dispel interface {

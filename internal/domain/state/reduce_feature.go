@@ -33,7 +33,7 @@ func reduceActivateFeature(s *State, ev events.ActivateFeature) []events.Event {
 	if a == nil {
 		return nil
 	}
-	for _, f := range hooks.Of[hooks.Activatable](a.Hooks()) {
+	for _, f := range hooks.Of[hooks.Usable](a.Hooks()) {
 		if f.ID() == ev.InstanceID {
 			f.Use(&hooks.UseCtx{Actor: a})
 			break

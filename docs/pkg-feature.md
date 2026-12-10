@@ -119,11 +119,11 @@ Either way, expiring the concentration effect makes the reducer emit `DispelEffe
 
 Not yet: casting a second concentration spell ending the first (casting doesn't start concentration yet), and dropping concentration voluntarily (Concentrating would become activatable).
 
-**`ModifyTurnBudget`** — dispatched when computing available actions. Can grant extra actions.
+**`ModifyActionUsage`** / **`ModifyMovementUsage`** — a feature that covers an action, or movement, beyond the turn's own. Both embed `Usable`: the check is side-effect-free and the cover is spent through `Use`. No feature implements them yet.
 
 ### Activation — dispatched from `ResolveActivateIntent`
 
-**`Activatable`** — four methods:
+**`Activatable`** — embeds `Usable`; four methods:
 - `ActivationSpec(actor)` — display metadata for UI/AI; no side effects.
 - `CanActivate(ctx)` — returns `error` if unavailable. Called speculatively, after the resolver has checked the cost against the turn budget.
 - `Activate(ctx)` — **pure**: returns `ActivationResult` describing what should happen.
