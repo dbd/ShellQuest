@@ -21,6 +21,7 @@ const (
 	FeatureOpportunityAttack FeatureKey = "feature.generic.opportunity_attack"
 	FeatureUnarmedStrike     FeatureKey = "feature.generic.unarmed_strike"
 	FeatureSpellReaction     FeatureKey = "feature.generic.spell_reaction"
+	FeatureDash              FeatureKey = "feature.generic.dash"
 
 	// Barbarian
 	FeatureRage                 FeatureKey = "feature.barbarian.rage"

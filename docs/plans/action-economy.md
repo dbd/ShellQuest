@@ -358,35 +358,32 @@ Tests:
 
 ## Step 12 — `internal/domain/feature/dash.go`: Dash
 
+Dash is an `Activatable` feature that costs an action, taken through the existing `IntentActivate` path. No new intent, resolver or option kind.
+
 ```go
 type Dash struct {
-	id   types.FeatureInstanceID
-	used types.DistanceTiles
+	id        types.FeatureInstanceID
+	activated bool
+	used      types.DistanceTiles
 }
 ```
 
 - New key `types.FeatureDash FeatureKey = "feature.generic.dash"`. Register its factory in `feature.RegisterAll`. `state/actor_factory.go` adds `feature.NewDash()` when `!a.features.HasType(types.FeatureDash)`, beside Opportunity Attack.
-- `ModifyMovementUsage(ctx)`: with `speed := types.ToTiles(ctx.Actor.Movement())` and `dashes` the number of `ActionDash` entries in `ctx.Budget.ActionsUsed`, true when `ctx.Budget.MovementUsed >= speed` and `f.used < speed*dashes`. Base movement is spent first; Dash covers only what is beyond it.
-- `Use` does `f.used++`. `OnEvent` resets it on the owner's `TurnStarted`. `ToParams`: `id` and `used`.
+- `ActivationSpec`: `Cost: types.CostAction`, self target. `Activate` returns `ActivationResult{Cost: types.CostAction}`. `CanActivate` errors when already activated this turn.
+- `Use` is called by the reducer on every `ActivateFeature` for Dash: the activation and each covered tile. Not yet activated, it sets `f.activated = true`; activated, it does `f.used++`. `CanActivate` keeps a second activation from being counted as a tile.
+- `ModifyMovementUsage(ctx)`: with `speed := ctx.Actor.Movement().Tiles()`, true when `f.activated`, `ctx.Budget.MovementUsed >= speed` and `f.used < speed`. Dash counts only the tiles it covered, not `MovementUsed`, so another feature that covers movement doesn't eat into Dash's.
+- `OnEvent` resets `activated` and `used` on the owner's `TurnStarted`. `ToParams`: `id`, `activated` (`HintBool`) and `used` (`HintInt`).
 
-Taking the action:
-
-```go
-type IntentDash struct {
-	ActorID types.ActorID
-}
-```
-
-`Origin()` is `OriginController`. Route it to `ResolveDashIntent` (`resolve/dash.go`): `ctx.TurnActorLookup`, `rules.PayError(actor, types.CostAction)`, then `events.TurnBudgetSpent{ActorID, Cost: CostAction, Action: ActionDash}`. `resolve.TurnActor` gains `HasAnyEffect` and `IsDead` so `PayError` accepts it.
+Activating Dash spends the action once; after that the actor just moves.
 
 `ResolveMoveIntent`: look the mover up with `ctx.TurnActorLookup`. If `rules.MovementCover(actor)` is found, the budget event is `useFeature(actor.ID(), cover)`; otherwise `TurnBudgetSpent{CostMovement}` as today. No move is rejected for lack of movement.
 
-`controller.Options` adds a Dash entry after Attack: `Kind: OptionDash` (new), `Action: ActionDash`, `Cost: CostAction`, `Unavailable` from `rules.PayError(actor, types.CostAction)`. `PlayerController.Act` builds `IntentDash` from it.
+Dash is listed by `controller.Options` as an activation (`OptionActivate`), like Rage or Second Wind, and `PlayerController.Act` builds `IntentActivate` from it.
 
 Tests:
 
-- `dash_test.go`: false with base movement left; true after a Dash once base is spent; false after `speed` uses; two Dashes give `2*speed`; reset; params round-trip.
-- `resolve`: Dash with no action fails; a move past base movement emits `ActivateFeature` for Dash and not `TurnBudgetSpent`.
+- `dash_test.go`: no cover before activation or with base movement left; after activation, covers `speed` tiles then stops; a second activation is refused; reset on the owner's `TurnStarted` only; params round-trip.
+- `resolve`: activating Dash with the action used fails; after activating it with base movement spent, a move emits `ActivateFeature` for Dash and not `TurnBudgetSpent`.
 - `state`: every new actor has exactly one Dash feature; a loaded actor keeps its saved one.
 
 ## Step 13 — `internal/domain/controller/ai.go`: the AI dashes to close distance
@@ -395,14 +392,14 @@ Rewrite the tail of `nextIntent`, after the target is chosen and `aPos` is known
 
 1. Target in range (`distance <= 1`, or within the weapon's long range): return the `IntentAttack` if `rules.HasAttack(actor)`, otherwise nil.
 2. Out of range and `rules.HasMovement(actor)`: return the `IntentMove` along the path, as today. This is true for base movement and for Dash-covered tiles.
-3. Out of range, no movement, `rules.HasAction(actor)`: return `intent.IntentDash{ActorID: c.actorID}`.
+3. Out of range, no movement, `rules.HasAction(actor)`: return `intent.IntentActivate{TargetActorID: c.actorID, FeatureInstanceID: <the actor's Dash>}`.
 4. Otherwise nil, which `Act` turns into `IntentEndTurn`.
 
 Behaviour change: an AI that has no action left but has base movement now keeps walking toward its target; today it ends its turn.
 
 Tests (`ai_test.go`):
 
-- out of range with movement spent and the action available: emits `IntentDash`;
+- out of range with movement spent and the action available: emits `IntentActivate` for Dash;
 - after the Dash: emits `IntentMove`;
 - Dash used up and still out of range: emits `IntentEndTurn`;
 - arrives in range with the action available: emits `IntentAttack`;
@@ -425,7 +422,7 @@ Tests (`ai_test.go`):
 | 9 | `internal/domain/rules/rules.go`, `hooks/interfaces.go` (`UsageActor`) | `ActionCover`, `MovementCover`, hook-aware `HasAttack`/`HasMovement` |
 | 10 | `internal/domain/resolve/attack.go`, `resolve/utils.go` | cover pays before the action |
 | 11 | `internal/domain/feature/class/extraAttack.go`, `content/classes/fighter.json` | Extra Attack, Fighter 4–5 |
-| 12 | `internal/domain/feature/dash.go`, `resolve/dash.go`, `resolve/move.go`, `state/actor_factory.go` | Dash feature, `IntentDash`, covered movement |
+| 12 | `internal/domain/feature/dash.go`, `resolve/move.go`, `state/actor_factory.go` | Dash, an activatable feature costing an action, covers movement |
 | 13 | `internal/domain/controller/ai.go` | attack / move / dash / end turn order |
 
 ## Verification

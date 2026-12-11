@@ -17,8 +17,8 @@ func TestReduceGrantFeature_IsNoop(t *testing.T) {
 	s, _ := newActorInState(t, actorID, 10)
 	s.Reduce(reduceCtx(s), events.GrantFeature{TargetID: actorID, Key: types.FeatureRaging})
 	a, _ := s.Actor(actorID)
-	if len(a.Features()) != 3 {
-		t.Errorf("expected 3 default features (opportunity attack + Shield reaction + unarmed strike), got: %d", len(a.Features()))
+	if len(a.Features()) != 4 {
+		t.Errorf("expected 4 default features (opportunity attack + Dash + Shield reaction + unarmed strike), got: %d", len(a.Features()))
 	}
 }
 
