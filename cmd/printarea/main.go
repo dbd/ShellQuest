@@ -16,11 +16,9 @@ import (
 
 func main() {
 	spec := types.AreaGenerationSpec{
-		Width:      60,
-		Height:     60,
-		FillRatio:  400,
-		Iterations: 6,
-		Algo:       types.AreaCellularAutomata,
+		Width:  60,
+		Height: 60,
+		Algo:   types.GridLayer{Kind: types.GeneratorCellularAutomata, FillRatio: 400, Iterations: 6},
 	}
 	_ = random.IntN(10)
 	rng := rand.NewSeeded(uint64(random.IntN(10000)))

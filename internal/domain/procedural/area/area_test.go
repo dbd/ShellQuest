@@ -9,22 +9,20 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-func testGenerator(width, height int, fillRatio int, iterations int, algo types.AreaAlgorithm) *Generator {
+func testGenerator(width, height int, fillRatio int, iterations int, algo types.GridGeneratorKind) *Generator {
 	return &Generator{
 		Spec: types.AreaGenerationSpec{
-			Width:      width,
-			Height:     height,
-			FillRatio:  fillRatio,
-			Iterations: iterations,
-			Algo:       algo,
-			Seed:       42,
+			Width:  width,
+			Height: height,
+			Algo:   types.GridLayer{Kind: algo, FillRatio: fillRatio, Iterations: iterations},
+			Seed:   42,
 		},
 		Rng: rand.NewSeeded(42),
 	}
 }
 
 func TestGenerate_ReturnsArea(t *testing.T) {
-	g := testGenerator(20, 20, 400, 2, types.AreaCellularAutomata)
+	g := testGenerator(20, 20, 400, 2, types.GeneratorCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: unexpected error: %v", err)
@@ -49,7 +47,7 @@ func TestGenerate_DefaultAlgo(t *testing.T) {
 }
 
 func TestGenerate_SpacesIdentified(t *testing.T) {
-	g := testGenerator(25, 25, 350, 3, types.AreaCellularAutomata)
+	g := testGenerator(25, 25, 350, 3, types.GeneratorCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -60,7 +58,7 @@ func TestGenerate_SpacesIdentified(t *testing.T) {
 }
 
 func TestGenerate_WallDistancesPopulated(t *testing.T) {
-	g := testGenerator(20, 20, 400, 2, types.AreaCellularAutomata)
+	g := testGenerator(20, 20, 400, 2, types.GeneratorCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -88,7 +86,7 @@ func TestGridToArea_WallsMatchGrid(t *testing.T) {
 }
 
 func TestConnectSpaces_DoesNotPanic(t *testing.T) {
-	g := testGenerator(30, 30, 500, 2, types.AreaCellularAutomata)
+	g := testGenerator(30, 30, 500, 2, types.GeneratorCellularAutomata)
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -99,8 +97,8 @@ func TestConnectSpaces_DoesNotPanic(t *testing.T) {
 
 func TestGenerate_Deterministic(t *testing.T) {
 	spec := types.AreaGenerationSpec{
-		Width: 20, Height: 20, FillRatio: 400, Iterations: 2,
-		Algo: types.AreaCellularAutomata, Seed: 99,
+		Width: 20, Height: 20,
+		Algo: types.GridLayer{Kind: types.GeneratorCellularAutomata, FillRatio: 400, Iterations: 2}, Seed: 99,
 	}
 	g1 := &Generator{Spec: spec, Rng: rand.NewSeeded(99)}
 	g2 := &Generator{Spec: spec, Rng: rand.NewSeeded(99)}

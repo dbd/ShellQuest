@@ -96,13 +96,21 @@ func Reconstruct(sf savedata.SaveFile, fac *state.Factory) (*state.State, map[st
 		sf.IDCounters.Area,
 	)
 
+	nl := types.GridLayer{
+		Kind:        types.GridGeneratorKind(sf.Area.Algo.Kind),
+		Scale:       sf.Area.Algo.Scale,
+		Weight:      sf.Area.Algo.Weight,
+		Octaves:     sf.Area.Algo.Octaves,
+		Persistence: sf.Area.Algo.Persistence,
+		Iterations:  sf.Area.Algo.Iterations,
+		FillRatio:   sf.Area.Algo.FillRatio,
+	}
+
 	spec := types.AreaGenerationSpec{
-		Width:      sf.Area.Width,
-		Height:     sf.Area.Height,
-		FillRatio:  sf.Area.FillRatio,
-		Iterations: sf.Area.Iterations,
-		Algo:       types.AreaAlgorithm(sf.Area.Algo),
-		Seed:       sf.Area.Seed,
+		Width:  sf.Area.Width,
+		Height: sf.Area.Height,
+		Algo:   nl,
+		Seed:   sf.Area.Seed,
 	}
 	gen := pcg_area.Generator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
 	gw, err := gen.Generate()
@@ -458,13 +466,20 @@ func remarshalStruct[T any](m map[string]any, key string, dst *T) {
 }
 
 func areaToSpecDTO(ar *area.Area, spec types.AreaGenerationSpec) savedata.AreaSpecDTO {
+	nl := savedata.GridLayerDTO{
+		Kind:        string(spec.Algo.Kind),
+		Scale:       spec.Algo.Scale,
+		Weight:      spec.Algo.Weight,
+		Octaves:     spec.Algo.Octaves,
+		Persistence: spec.Algo.Persistence,
+		Iterations:  spec.Algo.Iterations,
+		FillRatio:   spec.Algo.FillRatio,
+	}
 	dto := savedata.AreaSpecDTO{
-		Width:      spec.Width,
-		Height:     spec.Height,
-		FillRatio:  spec.FillRatio,
-		Iterations: spec.Iterations,
-		Algo:       string(spec.Algo),
-		Seed:       spec.Seed,
+		Width:  spec.Width,
+		Height: spec.Height,
+		Algo:   nl,
+		Seed:   spec.Seed,
 	}
 	for actorID, pos := range ar.ActorPos {
 		dto.ActorPos = append(dto.ActorPos, savedata.ActorPosEntry{
