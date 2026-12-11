@@ -6,6 +6,8 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/events"
 	"github.com/dbd/ShellQuest/internal/domain/intent"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/testutil"
+	"github.com/dbd/ShellQuest/internal/testutil/dummies"
 	TestWorld "github.com/dbd/ShellQuest/internal/testutil/world"
 	"github.com/dbd/ShellQuest/internal/trace"
 )
@@ -18,6 +20,9 @@ func makeMoveCtx(positions map[types.ActorID]types.Pos) Ctx {
 	return Ctx{
 		Sink: trace.NopSink{},
 		Area: w,
+		TurnActorLookup: func(id types.ActorID) (TurnActor, bool) {
+			return testutil.NewMockActor(id).WithMovement(30), true
+		},
 	}
 }
 
@@ -49,6 +54,32 @@ func TestResolveMoveIntent_Adjacent(t *testing.T) {
 	}
 	if !mv.FromPos.Equals(from) {
 		t.Errorf("Move.FromPos: expected %v, got %v", from, mv.FromPos)
+	}
+}
+
+// TestResolveMoveIntent_DashCovers: after Dash is activated with base movement
+// spent, a move uses Dash instead of spending movement.
+func TestResolveMoveIntent_DashCovers(t *testing.T) {
+	fac, s := newTestState(t)
+	moved := types.TurnBudget{MovementUsed: types.DistanceFeet(30).Tiles()}
+	a := addActor(t, fac, s, dummies.Actor().HP(20).MoveSpeed(30).Budget(moved), types.Pos{X: 1, Y: 1})
+	ctx := stateCtx(s, testutil.FixedRNGVal{Val: 1})
+	dashID := featureID(t, a, types.FeatureDash)
+
+	route(t, s, ctx, intent.IntentActivate{TargetActorID: a.ID(), FeatureInstanceID: dashID})
+	evts := route(t, s, ctx, intent.IntentMove{TargetActorID: a.ID(), TargetPos: types.Pos{X: 2, Y: 1}})
+	if indexOfType[events.TurnBudgetSpent](evts) >= 0 {
+		t.Errorf("want no movement spent, got %v", evts)
+	}
+	i := indexOfType[events.ActivateFeature](evts)
+	if i < 0 {
+		t.Fatalf("want Dash used, got %v", evts)
+	}
+	if got := evts[i].(events.ActivateFeature); got.InstanceID != dashID {
+		t.Errorf("want ActivateFeature for Dash, got %+v", got)
+	}
+	if indexOfType[events.Move](evts) < 0 {
+		t.Errorf("want the move made, got %v", evts)
 	}
 }
 

@@ -20,7 +20,7 @@ The resolve package defines its own minimal actor interfaces to avoid depending 
 
 - **`Combatant`** — extends `types.Combatant` with `Hooks()`, equipment/inventory queries, and `rules.Equipper`. Used by attack and damage resolution.
 - **`Activator`** — embeds `hooks.ActivationActor` and `hooks.TurnActor`, plus `Stats()`, `TurnBudget()`, `HasAnyEffect()`, `IsDead()` and `Hooks()`. Used by feature activation and `rules.ActivationEligibility`.
-- **`TurnActor`** — `types.ActorIdentity`, `hooks.TurnActor`, `TurnBudget()` and `Hooks()`. Used by `ResolveStartTurnIntent` and `ResolveEndTurnIntent`.
+- **`TurnActor`** — `types.ActorIdentity`, `hooks.TurnActor` and `Hooks()`. Used by `ResolveStartTurnIntent`, `ResolveEndTurnIntent` and `ResolveMoveIntent`.
 - **`Hoarder`** — extends `types.ActorIdentity` with `Equipment()` and `Inventory()`. Used for equip/inventory queries.
 - **`Reactor`** — embeds `hooks.ReactionActor`, plus `Hooks()`, `HasAnyEffect()`, `IsDead()`, `TurnBudget()`, `SpellSlotsRemaining()` and `PreparedSpells()`: what `rules.ReactionEligibility` needs. Used by reaction resolution.
 
@@ -133,8 +133,7 @@ Because of the budget check, a second Bonus Action activation in one turn (Secon
 
 ## ResolveMoveIntent (`move.go`)
 
-Validates that the target position is adjacent (Chebyshev distance ≤ 1), then emits `TurnBudgetSpent{CostMovement}` and `Move{FromPos, TargetPos}`.
-
+Looks the mover up with `TurnActorLookup` and validates that the target position is adjacent (Chebyshev distance ≤ 1). If `rules.MovementCover` finds a feature covering the tile (Dash, once base movement is spent), the budget event is `useFeature` for it; otherwise `TurnBudgetSpent{CostMovement}`. Then `Move{FromPos, TargetPos}`. No move is refused for lack of movement.
 ---
 
 ## ResolveEquipIntent / ResolveUnequipIntent (`item.go`)

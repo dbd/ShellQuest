@@ -25,6 +25,9 @@ func (f *Factory) NewActor(params map[string]any) (*Actor, error) {
 	if !a.features.HasType(types.FeatureOpportunityAttack) {
 		a.addFeature(feature.NewOpportunityAttack())
 	}
+	if !a.features.HasType(types.FeatureDash) {
+		a.addFeature(feature.NewDash())
+	}
 	if !a.features.HasType(types.FeatureSpellReaction) {
 		a.addFeature(feature.NewSpellReaction(feature.Ctx{OwnerID: a.ID()}))
 	}

@@ -91,6 +91,50 @@ func TestNewActor_WithFeatures_WithRegistry(t *testing.T) {
 	}
 }
 
+// dashes is actor's Dash features.
+func dashes(actor *Actor) []feature.Feature {
+	var ds []feature.Feature
+	for _, feat := range actor.Features() {
+		if feat.Type() == types.FeatureDash {
+			ds = append(ds, feat)
+		}
+	}
+	return ds
+}
+
+// TestNewActor_Dash: a new actor has exactly one Dash; a loaded actor keeps
+// its saved Dash and gets no second one.
+func TestNewActor_Dash(t *testing.T) {
+	f := &Factory{}
+	actor, err := f.NewActor(map[string]any{"hp": 10, "maxHp": 10})
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	if got := dashes(actor); len(got) != 1 {
+		t.Errorf("new actor: want one Dash, got %d", len(got))
+	}
+
+	reg := feature.NewRegistry()
+	if err := feature.RegisterAll(reg); err != nil {
+		t.Fatalf("RegisterAll: %v", err)
+	}
+	f = &Factory{FeatureRegistry: reg}
+	saved := types.FeatureInstanceID(4242)
+	loaded, err := f.NewActor(map[string]any{
+		"hp":    10,
+		"maxHp": 10,
+		"features": []feature.FeatureSpec{
+			{Type: types.FeatureDash, Params: map[string]any{"id": uint64(saved)}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewActor (loaded): %v", err)
+	}
+	if got := dashes(loaded); len(got) != 1 || got[0].ID() != saved {
+		t.Errorf("loaded actor: want only the saved Dash %d, got %v", saved, got)
+	}
+}
+
 func TestNewActor_WithInventory_NoRegistry_ReturnsError(t *testing.T) {
 	f := &Factory{} // no ItemRegistry
 	_, err := f.NewActor(map[string]any{

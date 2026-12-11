@@ -419,6 +419,17 @@ func TestResolveActivateIntent_Rage_AlreadyRaging(t *testing.T) {
 	}
 }
 
+// TestResolveActivateIntent_Dash_NoAction: Dash with the action already used
+// is refused.
+func TestResolveActivateIntent_Dash_NoAction(t *testing.T) {
+	used := types.TurnBudget{ActionsUsed: []types.ActionType{types.ActionAttack}}
+	_, actor, ctx := activateWith(t, dummies.Actor().Budget(used))
+	_, err := ResolveActivateIntent(ctx, intent.IntentActivate{TargetActorID: actor.ID(), FeatureInstanceID: featureID(t, actor, types.FeatureDash)})
+	if err == nil || !strings.Contains(err.Error(), "no action left") {
+		t.Errorf("want Dash refused with the action used, got %v", err)
+	}
+}
+
 // TestResolveActivateIntent_BonusActionTwice: a second Bonus Action
 // activation in the same turn is rejected by the budget check, not by the
 // feature's uses.

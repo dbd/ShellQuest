@@ -119,7 +119,7 @@ Either way, expiring the concentration effect makes the reducer emit `DispelEffe
 
 Not yet: casting a second concentration spell ending the first (casting doesn't start concentration yet), and dropping concentration voluntarily (Concentrating would become activatable).
 
-**`ModifyActionUsage`** / **`ModifyMovementUsage`** — a feature that covers an action, or movement, beyond the turn's own. Both embed `Usable`: the check is side-effect-free and the cover is spent through `Use`. Example: Extra Attack covers an attack, for free, while it has made fewer extra attacks than the Attack actions taken this turn (a count, so a second Attack action from Action Surge gets its own). `Use` counts the extra attack, and `OnEvent` resets the count on its owner's `TurnStarted`.
+**`ModifyActionUsage`** / **`ModifyMovementUsage`** — a feature that covers an action, or movement, beyond the turn's own. Both embed `Usable`: the check is side-effect-free and the cover is spent through `Use`. Example: Extra Attack covers an attack, for free, while it has made fewer extra attacks than the Attack actions taken this turn (a count, so a second Attack action from Action Surge gets its own). `Use` counts the extra attack, and `OnEvent` resets the count on its owner's `TurnStarted`. Dash, which every actor has, is activatable for an action, once a turn. Once activated and base movement is spent, it covers up to the actor's speed in tiles. It counts only the tiles it covered, so another movement cover doesn't use up Dash's. Its `Use` runs for the activation and for each covered tile: the first sets `activated`, the rest count tiles. Both reset on its owner's `TurnStarted`.
 
 ### Activation — dispatched from `ResolveActivateIntent`
 
