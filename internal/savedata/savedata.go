@@ -32,14 +32,22 @@ type OccupantEntry struct {
 }
 
 type AreaSpecDTO struct {
-	Width      int             `json:"width"`
-	Height     int             `json:"height"`
-	FillRatio  int             `json:"fill_ratio"`
-	Iterations int             `json:"iterations"`
-	Algo       string          `json:"algo"`
-	Seed       uint64          `json:"seed"`
-	ActorPos   []ActorPosEntry `json:"actor_pos"`
-	Occupant   []OccupantEntry `json:"occupant"`
+	Width    int             `json:"width"`
+	Height   int             `json:"height"`
+	Algo     GridLayerDTO    `json:"algo"`
+	Seed     uint64          `json:"seed"`
+	ActorPos []ActorPosEntry `json:"actor_pos"`
+	Occupant []OccupantEntry `json:"occupant"`
+}
+
+type GridLayerDTO struct {
+	Kind        string `json:"kind"`
+	Scale       int    `json:"scale"`
+	Weight      int    `json:"weight"`
+	Octaves     int    `json:"octaves"`
+	Persistence int    `json:"persistence"`
+	Iterations  int    `json:"iterations"`
+	FillRatio   int    `json:"fill_ratio"`
 }
 
 type SaveFile struct {

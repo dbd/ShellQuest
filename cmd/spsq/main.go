@@ -95,12 +95,10 @@ func main() {
 		seed := rand.NewUInt64()
 		rng := rand.NewSeeded(seed)
 		spec := types.AreaGenerationSpec{
-			Width:      60,
-			Height:     60,
-			FillRatio:  400,
-			Iterations: 6,
-			Algo:       types.AreaCellularAutomata,
-			Seed:       seed,
+			Width:  60,
+			Height: 60,
+			Algo:   types.GridLayer{Kind: types.GeneratorCellularAutomata, FillRatio: 400, Iterations: 6},
+			Seed:   seed,
 		}
 		gen := pcg_area.Generator{Spec: spec, Rng: rng}
 		gw, err := gen.Generate()
