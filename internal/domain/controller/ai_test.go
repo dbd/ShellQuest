@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/events"
@@ -25,7 +26,7 @@ func newAIState(t *testing.T, aiID types.ActorID, targetIDs ...types.ActorID) (*
 	if err != nil {
 		t.Fatalf("NewState: %v", err)
 	}
-	ai, err := f.NewActor(map[string]any{"id": uint64(aiID), "hp": 10, "maxHp": 10, "groups": []types.GroupKey{types.GroupKeyGoblin}})
+	ai, err := f.NewActor(map[string]any{"id": uint64(aiID), "hp": 10, "maxHp": 10, "baseMoveSpeed": 30, "groups": []types.GroupKey{types.GroupKeyGoblin}})
 	if err != nil {
 		t.Fatalf("NewActor(ai): %v", err)
 	}
@@ -206,6 +207,75 @@ func TestAIController_Act_DeterministicTarget(t *testing.T) {
 		if ia.DefenderID != first.DefenderID {
 			t.Fatalf("non-deterministic: iteration %d got %d, want %d", i, ia.DefenderID, first.DefenderID)
 		}
+	}
+}
+
+// TestAIController_Act_Economy: out of range, the AI moves while it has
+// movement, dashes when movement is spent and the action is left, and ends its
+// turn when both are gone. In range without an action it ends its turn.
+func TestAIController_Act_Economy(t *testing.T) {
+	aiID := types.ActorID(1)
+	targetID := types.ActorID(2)
+	spendMove := events.TurnBudgetSpent{ActorID: aiID, Cost: types.CostMovement, Distance: 6}
+	spendAction := events.TurnBudgetSpent{ActorID: aiID, Cost: types.CostAction, Action: types.ActionActivate}
+	tests := []struct {
+		name      string
+		targetPos types.Pos
+		spent     []events.Event
+		dashes    int
+		want      intent.Intent
+	}{
+		{name: "movement spent, action left", targetPos: types.Pos{X: 8, Y: 5}, spent: []events.Event{spendMove},
+			want: intent.IntentActivate{}},
+		{name: "after the dash", targetPos: types.Pos{X: 8, Y: 5}, spent: []events.Event{spendMove, spendAction}, dashes: 1,
+			want: intent.IntentMove{}},
+		{name: "dash used up", targetPos: types.Pos{X: 8, Y: 5}, spent: []events.Event{spendMove, spendAction}, dashes: 7,
+			want: intent.IntentEndTurn{}},
+		{name: "in range, no action", targetPos: types.Pos{X: 6, Y: 5}, spent: []events.Event{spendAction},
+			want: intent.IntentEndTurn{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _ := newAIState(t, aiID, targetID)
+			if err := s.Area.PlaceActor(aiID, types.Pos{X: 5, Y: 5}); err != nil {
+				t.Fatalf("PlaceActor ai: %v", err)
+			}
+			if err := s.Area.PlaceActor(targetID, tt.targetPos); err != nil {
+				t.Fatalf("PlaceActor target: %v", err)
+			}
+			f, ok := s.Actors[aiID].FeatureOfType(types.FeatureDash)
+			if !ok {
+				t.Fatal("AI has no Dash")
+			}
+			dash := f.ID()
+			evs := tt.spent
+			for range tt.dashes {
+				evs = append(evs, events.ActivateFeature{TargetID: aiID, SourceActorID: aiID, InstanceID: dash, Key: types.FeatureDash})
+			}
+			for _, ev := range evs {
+				s.Reduce(state.ReduceCtx{Sink: s.Sink}, ev)
+			}
+
+			var emitted []intent.Intent
+			ctx := ControllerCtx{
+				Sink: trace.NopSink{},
+				Emit: func(i intent.Intent) { emitted = append(emitted, i) },
+				Done: func() {},
+			}
+			if err := NewAI(aiID).Act(ctx, TurnCtx{ActorID: aiID, State: s}); err != nil {
+				t.Fatalf("Act: %v", err)
+			}
+			if len(emitted) != 1 {
+				t.Fatalf("want one intent, got %v", emitted)
+			}
+			got := emitted[0]
+			if fmt.Sprintf("%T", got) != fmt.Sprintf("%T", tt.want) {
+				t.Fatalf("want %T, got %+v", tt.want, got)
+			}
+			if a, ok := got.(intent.IntentActivate); ok && (a.FeatureInstanceID != dash || a.TargetActorID != aiID) {
+				t.Errorf("want the AI's Dash on itself, got %+v", a)
+			}
+		})
 	}
 }
 

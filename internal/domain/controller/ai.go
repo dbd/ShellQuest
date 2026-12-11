@@ -99,9 +99,6 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 	if target == nil || actor == nil {
 		return nil, nil
 	}
-	if !rules.HasAction(actor) || !rules.HasAttack(actor) {
-		return nil, nil
-	}
 	aPos, inArea := turn.State.Area.ActorPos[c.actorID]
 	if !inArea {
 		return nil, fmt.Errorf("ai actor %v is not placed in the area", c.actorID)
@@ -112,15 +109,18 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 			"eco":      actor.TurnBudget(),
 			"movement": actor.Movement(),
 		}})
-	attack := intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: types.CostAction}
 	distance := turn.State.Area.Distance(aPos, tPos)
-	if distance <= 1 {
-		return attack, nil
-	}
+	inRange := distance <= 1
 	if w := actor.EquippedWeapon(); w != nil {
 		if _, long := w.Range(); distance <= long.Tiles() {
-			return attack, nil
+			inRange = true
 		}
+	}
+	if inRange {
+		if !rules.HasAttack(actor) {
+			return nil, nil
+		}
+		return intent.IntentAttack{AttackerID: c.actorID, DefenderID: target.ID(), Cost: types.CostAction}, nil
 	}
 	if rules.HasMovement(actor) {
 		path, err := turn.State.Area.Path(aPos, tPos)
@@ -135,6 +135,9 @@ func (c AIController) nextIntent(turn TurnCtx) (intent.Intent, error) {
 				"npos":  fmt.Sprintf("X:%d, Y:%d", path[0].X, path[0].Y),
 			}})
 		return intent.IntentMove{TargetActorID: actor.ID(), TargetPos: path[0]}, nil
+	}
+	if dash, ok := actor.FeatureOfType(types.FeatureDash); ok && rules.HasAction(actor) {
+		return intent.IntentActivate{TargetActorID: c.actorID, FeatureInstanceID: dash.ID()}, nil
 	}
 	turn.State.Sink.Emit(&trace.EventRaw{Name: "no more actions",
 		Fields: map[string]any{

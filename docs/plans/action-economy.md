@@ -392,7 +392,7 @@ Rewrite the tail of `nextIntent`, after the target is chosen and `aPos` is known
 
 1. Target in range (`distance <= 1`, or within the weapon's long range): return the `IntentAttack` if `rules.HasAttack(actor)`, otherwise nil.
 2. Out of range and `rules.HasMovement(actor)`: return the `IntentMove` along the path, as today. This is true for base movement and for Dash-covered tiles.
-3. Out of range, no movement, `rules.HasAction(actor)`: return `intent.IntentActivate{TargetActorID: c.actorID, FeatureInstanceID: <the actor's Dash>}`.
+3. Out of range, no movement, `rules.HasAction(actor)`: return `intent.IntentActivate{TargetActorID: c.actorID, FeatureInstanceID: dash.ID()}`, with `dash` from `actor.FeatureOfType(types.FeatureDash)`. `feature.Manager` gains `GetType(key) (Feature, bool)`, the first feature with that key, and `state.Actor.FeatureOfType(key)` calls it.
 4. Otherwise nil, which `Act` turns into `IntentEndTurn`.
 
 Behaviour change: an AI that has no action left but has base movement now keeps walking toward its target; today it ends its turn.
@@ -423,7 +423,7 @@ Tests (`ai_test.go`):
 | 10 | `internal/domain/resolve/attack.go`, `resolve/utils.go` | cover pays before the action |
 | 11 | `internal/domain/feature/class/extraAttack.go`, `content/classes/fighter.json` | Extra Attack, Fighter 4–5 |
 | 12 | `internal/domain/feature/dash.go`, `resolve/move.go`, `state/actor_factory.go` | Dash, an activatable feature costing an action, covers movement |
-| 13 | `internal/domain/controller/ai.go` | attack / move / dash / end turn order |
+| 13 | `internal/domain/controller/ai.go`, `feature/manager.go`, `state/actor.go` | attack / move / dash / end turn order; `GetType`, `FeatureOfType` |
 
 ## Verification
 

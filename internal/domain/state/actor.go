@@ -87,6 +87,10 @@ func (a *Actor) Features() []feature.Feature {
 	return a.features.All()
 }
 
+func (a *Actor) FeatureOfType(key types.FeatureKey) (feature.Feature, bool) {
+	return a.features.GetType(key)
+}
+
 // Hooks returns a fresh slice of the actor's features for hooks.Of. The slice is a
 // copy so callers never hold the manager's storage, which Remove shifts in place.
 func (a *Actor) Hooks() []hooks.Feature {

@@ -33,7 +33,7 @@ Every feature is saveable; forgetting `ToParams` is a compile error. Stateless f
 
 ## Manager
 
-The feature manager holds an ordered list of features and nothing else: `Add(f)`, `Remove(id) bool`, `Has(id)` by instance ID, `HasType(key)` by feature key, `Get(id)`, `All()`. It has no hook index. Resolvers discover hooks with `hooks.Of` over `actor.Hooks()` (see [Hooks](pkg-hooks.md#discovery-ofgo)).
+The feature manager holds an ordered list of features and nothing else: `Add(f)`, `Remove(id) bool`, `Has(id)` by instance ID, `HasType(key)` by feature key, `Get(id)`, `GetType(key)` (the first feature with that key), `All()`. `state.Actor.FeatureOfType(key)` exposes `GetType` outside `state`. It has no hook index. Resolvers discover hooks with `hooks.Of` over `actor.Hooks()` (see [Hooks](pkg-hooks.md#discovery-ofgo)).
 
 ---
 

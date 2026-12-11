@@ -16,6 +16,7 @@ type Manager interface {
 	Has(id types.FeatureInstanceID) bool
 	HasType(key types.FeatureKey) bool
 	Get(id types.FeatureInstanceID) (Feature, bool)
+	GetType(key types.FeatureKey) (Feature, bool)
 	All() []Feature
 }
 
@@ -62,6 +63,16 @@ func (m *manager) HasType(key types.FeatureKey) bool {
 func (m *manager) Get(id types.FeatureInstanceID) (Feature, bool) {
 	for _, f := range m.all {
 		if f.ID() == id {
+			return f, true
+		}
+	}
+	return nil, false
+}
+
+// GetType returns the first feature with the given key, or nil and false if not found.
+func (m *manager) GetType(key types.FeatureKey) (Feature, bool) {
+	for _, f := range m.all {
+		if f.Type() == key {
 			return f, true
 		}
 	}

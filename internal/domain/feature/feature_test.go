@@ -176,6 +176,20 @@ func TestManager_Get(t *testing.T) {
 	}
 }
 
+func TestManager_GetType(t *testing.T) {
+	m := NewManager()
+	m.Add(&minFeature{id: 1})
+	m.Add(&minFeature{id: 2})
+
+	got, ok := m.GetType(types.FeatureRaging)
+	if !ok || got.ID() != 1 {
+		t.Errorf("want the first feature with the key, got %v, %v", got, ok)
+	}
+	if _, ok := m.GetType(types.FeatureDash); ok {
+		t.Error("expected not found for unknown key")
+	}
+}
+
 func hookProviders(m Manager) []hooks.Feature {
 	var out []hooks.Feature
 	for _, f := range m.All() {
