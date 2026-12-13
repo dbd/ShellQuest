@@ -69,7 +69,8 @@ func TestGenerate_WallDistancesPopulated(t *testing.T) {
 }
 
 func TestGridToArea_WallsMatchGrid(t *testing.T) {
-	grid := gridgen.CellularAutomata(types.NewGrid[bool](20, 20), 400, 2, rand.NewSeeded(42))
+	gl := types.GridLayer{FillRatio: 400, Iterations: 2}
+	grid := gridgen.CellularAutomata(types.NewGrid[bool](20, 20), gl, rand.NewSeeded(42))
 	ar := area.New(20, 20)
 	gridToArea(grid, ar)
 
