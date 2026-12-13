@@ -30,9 +30,9 @@ func (g *Generator) Generate() (GeneratedArea, error) {
 
 	switch g.Spec.Algo.Kind {
 	case types.GeneratorCellularAutomata:
-		grid = gridgen.CellularAutomata(grid, g.Spec.Algo.FillRatio, g.Spec.Algo.Iterations, g.Rng)
+		grid = gridgen.CellularAutomata(grid, g.Spec.Algo, g.Rng)
 	default:
-		grid = gridgen.CellularAutomata(grid, g.Spec.Algo.FillRatio, g.Spec.Algo.Iterations, g.Rng)
+		grid = gridgen.CellularAutomata(grid, g.Spec.Algo, g.Rng)
 	}
 	gridToArea(grid, a)
 	g.identifySpaces(a)

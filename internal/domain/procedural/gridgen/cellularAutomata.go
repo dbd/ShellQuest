@@ -5,7 +5,9 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-func CellularAutomata(g *types.Grid[bool], fillRatio, iterations int, rng rand.RNG) *types.Grid[bool] {
+func CellularAutomata(g *types.Grid[bool], layer types.GridLayer, rng rand.RNG) *types.Grid[bool] {
+	fillRatio := layer.FillRatio
+	iterations := layer.Iterations
 	tilesToFill := g.Height * g.Width * fillRatio / 1000
 
 	for x := 0; x < g.Width; x++ {
