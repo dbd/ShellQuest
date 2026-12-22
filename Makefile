@@ -275,6 +275,23 @@ boundaries:
 		exit 1; \
 	fi; \
 	\
+	echo " -> domain: only procedural imports procedural"; \
+	domain_pkgs=$$($(GO) list ./internal/domain/... | grep -v "$$MOD/internal/domain/procedural"); \
+	if $(GO) list -f '{{join .Imports " "}}' $$domain_pkgs \
+		| grep -E "$$MOD/internal/domain/procedural" >/dev/null 2>&1; then \
+		echo "ERROR: a domain package outside procedural imports internal/domain/procedural"; \
+		$(GO) list -f '{{.ImportPath}} {{join .Imports " "}}' $$domain_pkgs | grep -E "$$MOD/internal/domain/procedural"; \
+		exit 1; \
+	fi; \
+	\
+	echo " -> universe: integers only"; \
+	universe_src="internal/domain/procedural/gridgen internal/domain/procedural/grid internal/rand/hash.go"; \
+	if grep -rn "float" $$universe_src >/dev/null 2>&1; then \
+		echo "ERROR: float used in world generation code"; \
+		grep -rn "float" $$universe_src; \
+		exit 1; \
+	fi; \
+	\
 	echo "==> boundary checks passed"
 
 

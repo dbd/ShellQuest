@@ -16,7 +16,7 @@ func perlin(width, height int, seed uint64, layer types.GridLayer) *types.Grid[u
 	return Perlin(types.NewGrid[uint64](width, height), layer, rand.NewSeeded(seed))
 }
 
-func sameGrid(a, b *types.Grid[uint64]) bool {
+func sameGrid[T comparable](a, b *types.Grid[T]) bool {
 	for y := range a.Height {
 		for x := range a.Width {
 			p := types.Pos{X: x, Y: y}
