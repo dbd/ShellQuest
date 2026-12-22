@@ -26,9 +26,9 @@ func (p Pos) AddXY(dx, dy int) Pos {
 // Adjacent8 returns all 8 adjacent positions (including diagonals)
 func (p Pos) Adjacent8() []Pos {
 	return []Pos{
-		{p.X + 1, p.Y}, {p.X - 1, p.Y}, {p.X, p.Y + 1},
-		{p.X, p.Y - 1}, {p.X + 1, p.Y + 1},
-		{p.X - 1, p.Y + 1}, {p.X + 1, p.Y - 1}, {p.X - 1, p.Y - 1},
+		{p.X - 1, p.Y - 1}, {p.X, p.Y - 1}, {p.X + 1, p.Y - 1},
+		{p.X - 1, p.Y}, {p.X + 1, p.Y},
+		{p.X - 1, p.Y + 1}, {p.X, p.Y + 1}, {p.X + 1, p.Y + 1},
 	}
 }
 
