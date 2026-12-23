@@ -9,6 +9,7 @@ const (
 
 type GridLayer struct {
 	Kind        GridGeneratorKind
+	ID          uint64 // used by generators to seed iterations
 	Scale       int
 	Weight      int
 	Octaves     int
