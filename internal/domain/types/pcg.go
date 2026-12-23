@@ -28,7 +28,7 @@ type AreaGenerationSpec struct {
 type AreaGenerationPostProcessor string
 
 const (
-	ThreeSideDelete AreaGenerationPostProcessor = "pcg.area.preprocessor.threeSideDelete" // remove tiles that are clear on three cardinal sides
+	ThreeSideDelete AreaGenerationPostProcessor = "pcg.area.postprocessor.threeSideDelete" // remove tiles that are clear on three cardinal sides
 )
 
 type WorldGenerationSpec struct {
