@@ -42,10 +42,10 @@ func TestPerlin_Pinned(t *testing.T) {
 		pos  types.Pos
 		want uint64
 	}{
-		{types.Pos{X: 0, Y: 0}, 4844817667887988736},
-		{types.Pos{X: 7, Y: 3}, 5379725676754501632},
-		{types.Pos{X: 20, Y: 12}, 4039975156355956736},
-		{types.Pos{X: 39, Y: 24}, 5586433862776389632},
+		{types.Pos{X: 0, Y: 0}, 4490194381604651008},
+		{types.Pos{X: 7, Y: 3}, 4611686018427387904},
+		{types.Pos{X: 20, Y: 12}, 3857896030796251136},
+		{types.Pos{X: 39, Y: 24}, 4306109746835881984},
 	}
 	for _, tt := range tests {
 		if got := g.Cell(tt.pos); got != tt.want {

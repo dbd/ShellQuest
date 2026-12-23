@@ -21,7 +21,7 @@ var gradients = types.Pos{X: 0, Y: 0}.Adjacent8()
 // it. The octaves are combined as a weighted average, each weighted
 // Persistence per-mille of the one before.
 func Perlin(g *types.Grid[uint64], layer types.GridLayer, rng rand.RNG) *types.Grid[uint64] {
-	seed := rng.Seed()
+	seed := rand.Hash(rng.Seed(), layer.ID)
 	scale := layer.Scale
 	octaves := layer.Octaves
 	persistence := layer.Persistence
