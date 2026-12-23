@@ -4,6 +4,7 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/procedural/grid"
 	"github.com/dbd/ShellQuest/internal/domain/procedural/gridgen"
 	"github.com/dbd/ShellQuest/internal/domain/types"
+	"github.com/dbd/ShellQuest/internal/domain/world"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
@@ -24,4 +25,22 @@ func combineLayers(layers []types.GridLayer, width, height int, component types.
 	}
 	return grid.CombineUint64(grids, weights)
 
+}
+
+func gridFromWorld(w *world.World, component types.TerrainComponent) *types.Grid[uint64] {
+	g := types.NewGrid[uint64](w.Width, w.Height)
+	for y := range w.Height {
+		for x := range w.Width {
+			p := types.Pos{X: x, Y: y}
+			switch component {
+			case types.TerrainMoisture:
+				g.Set(p, w.Tiles[p].Moisture)
+			case types.TerrainTemperature:
+				g.Set(p, w.Tiles[p].Temperature)
+			case types.TerrainElevation:
+				g.Set(p, w.Tiles[p].Elevation)
+			}
+		}
+	}
+	return g
 }

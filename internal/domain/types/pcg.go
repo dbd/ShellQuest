@@ -44,9 +44,9 @@ type WorldGenerationSpec struct {
 }
 
 type TemperatureSpec struct {
-	Layers          []GridLayer
-	ElevationWeight int
-	NoiseWeight     int
+	Layers            []GridLayer
+	ElevationWeight   int
+	TemperatureWeight int
 }
 
 type TerrainComponent uint64
