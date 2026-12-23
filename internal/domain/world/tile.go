@@ -9,3 +9,10 @@ type Tile struct {
 	Temperature uint64
 	Biome       types.Biome
 }
+
+func (w *World) SetOcean(p types.Pos) {
+	w.Tiles[p] = Tile{
+		Pos:   p,
+		Biome: types.BiomeOcean,
+	}
+}
