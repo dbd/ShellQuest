@@ -11,13 +11,8 @@ type Tile struct {
 }
 
 func (w *World) SetOcean(p types.Pos) {
-	w.Tiles[p] = Tile{
-		Pos:         p,
-		Biome:       types.BiomeOcean,
-		Elevation:   0,
-		Moisture:    w.Tiles[p].Moisture,
-		Temperature: w.Tiles[p].Temperature,
-	}
+	w.SetBiome(p, types.BiomeOcean)
+	w.SetElevation(p, 0)
 }
 
 func (w *World) SetElevation(p types.Pos, i uint64) {

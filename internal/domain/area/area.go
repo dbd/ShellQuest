@@ -38,3 +38,7 @@ func New(width, height int) *Area {
 		Occupant: make(map[types.Pos]types.ActorID),
 	}
 }
+
+func (ar *Area) Bounds() (height, width int) {
+	return ar.Height, ar.Width
+}
