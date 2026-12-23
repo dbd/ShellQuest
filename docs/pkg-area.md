@@ -10,7 +10,7 @@ The area package manages spatial state: the tile map, actor positions, line of s
 
 ## Area Struct (`area.go`)
 
-`Area` holds the area ID, width/height, and these maps: `Tiles` (position → `types.Tile`, whose `Blocked` and `Opaque` flags drive movement and LOS), `ActorPos` (actor → position), and `Occupant` (position → actor, the inverse index). `ActorPos` and `Occupant` are kept in sync by all placement operations. `Spaces` holds the spaces found during generation.
+`Area` holds the area ID, width/height, and these maps: `Tiles` (position → `area.Tile`, whose `Blocked` and `Opaque` flags drive movement and LOS), `ActorPos` (actor → position), and `Occupant` (position → actor, the inverse index). `ActorPos` and `Occupant` are kept in sync by all placement operations. `Spaces` holds the spaces found during generation.
 
 `New(width, height)` auto-generates an `AreaID` and fills every tile with floor. The hardcoded 20×20 test room is `TestWorld.NewDungeon()` in [Testutil](pkg-testutil).
 

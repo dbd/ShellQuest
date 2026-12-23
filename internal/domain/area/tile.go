@@ -53,10 +53,6 @@ func (ar *Area) SetWall(p types.Pos) {
 	}
 }
 
-func (ar *Area) Bounds() (height, width int) {
-	return ar.Height, ar.Width
-}
-
 func (ar *Area) SetFloor(p types.Pos) {
 	ar.Tiles[p] = Tile{
 		Pos:     p,
