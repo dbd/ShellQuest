@@ -19,9 +19,9 @@ issues, marked as predating the redesign, and are designed when the part before 
 
 ## Principles
 
-- **The world is a function of the seed and the party's mutations.** Only the party's
-  mutations are saved, each with the year it happened. Loading re-runs generation and the
-  timeline and injects each mutation at its year. Everything else (terrain, rivers, routes,
+- **The world is a function of the seed, the world spec and the party's mutations.** Only
+  those are saved, each mutation with the year it happened. Loading re-runs generation and
+  the timeline and injects each mutation at its year. Everything else (terrain, rivers, routes,
   lineages, wars) is rebuilt in memory during that run.
 - **Rules are the history.** Conflicts, realms and the BBEG come out of rules applied over
   time. Nothing is authored as an event table, and the same rules run before and after the
@@ -56,15 +56,19 @@ issues, marked as predating the redesign, and are designed when the part before 
     procedural/
       gridgen/                  cellular automata, noise kinds, layering, jittered-grid points
       names/                    name generation per naming language
-      area/                     area spec and coordinator; dispatches by area kind
+      area/                     area orchestrator; picks one area kind to build
         dungeon/  town/  forest/  …
-      world/                    world spec and coordinator: terrain, settlements, then the timeline
+      world/                    world orchestrator: terrain, settlements, then the timeline
         terrain/
         settlement/
   ```
-  A coordinator (`procedural/area/area.go`, `procedural/world/world.go`) holds the spec
-  and dispatches to its subpackages.
-- **Most structs and every spec constant or key go in `types`.**
+- **`procedural/area/area.go` and `procedural/world/world.go` are the orchestrators.**
+  `Generate` creates the runtime object and calls plain functions from the subpackages.
+  Each function takes the object (`*area.Area` or `*world.World`), the spec and the RNG,
+  and modifies the object. It knows nothing about the orchestrator. A world runs every
+  step; an area runs the one for its kind.
+- **Most structs and every spec constant or key go in `types`.** Tiles are an exception:
+  each lives with its map, as `area.Tile` and `world.Tile`.
 - **Generation algorithms are shared.** Noise and cellular automata are meant for more
   than one generator (vegetation in a forest, decorations in a dungeon, settlement
   layout).
@@ -72,10 +76,11 @@ issues, marked as predating the redesign, and are designed when the part before 
   holds what works on coordinates or fills a `Grid`; name generation produces strings
   and lives in `names`. No catch-all `algos` package.
 - **`types.Grid[T]` is what shared algorithms work on**: width, height, and a
-  `map[Pos]T` of cells. Cellular automata runs on a `Grid[bool]`, noise fills a `Grid[int]`,
-  and terrain stores its fields as grids. Each scale keeps its own tile type: the area
-  keeps `types.Tile`, a world tile carries its fields and biome. Added by #81, when
-  cellular automata moves to `procedural/gridgen`.
+  `map[Pos]T` of cells. Cellular automata runs on a `Grid[bool]`, and noise fills
+  a `Grid[uint64]`. A grid is only used while generating; the result is written onto the
+  map's tiles. Each scale has its own tile type: `area.Tile`, and `world.Tile`, which
+  carries elevation, moisture, temperature and biome. Added by #81, when cellular automata
+  moves to `procedural/gridgen`.
 - **A world tile's biome is `types.Biome`** (`"biome.desert"`), separate from
   `types.TileType`, which stays area-only.
 - **Import direction.** Only `timeline` and the layers above the domain (`game`,
@@ -133,13 +138,15 @@ issues, marked as predating the redesign, and are designed when the part before 
 
 ### Terrain
 
-- **The grid is the terrain.** Noise functions are pure; generation fills a stored grid
-  from them and everything after reads the grid. It is rebuilt on load, never saved.
-- **Three fields**: elevation, moisture, temperature. Temperature comes from north-south
-  position, lowered by elevation, with noise for variation.
-- **Thresholds are per-world percentiles**, taken from the raw grid, so every seed gets
-  every band in roughly the same proportion.
-- **Pre-processors run after the percentiles.** They are dumb: they set values on tiles
+- **The world's tiles are the terrain.** Noise functions are pure; generation writes their
+  values onto the tiles and everything after reads the tiles. They are rebuilt on load,
+  never saved.
+- **Three components**: elevation, moisture, temperature. Temperature is noise, lowered by
+  elevation. A cold side of the map is a later pre-processor (`docs/PROGRESS.md`).
+- **Sea level is a spec value**, the share of the map that is sea. It becomes an elevation
+  cutoff before the pre-processors run. It is a knob for the player, not the same
+  percentile for every world, so worlds can differ. Tiles store the result, not the cutoff.
+- **Pre-processors run after sea level is set.** They are dumb: they set values on tiles
   (force the east edge to ocean) and know nothing about terrain.
 - **The map is a slice of terrain.** No falloff at the edges and no wrapping.
 - **Water.** A body touching the map edge is salt. Enclosed bodies and all rivers are
@@ -206,7 +213,7 @@ Each issue depends on the one above it. Each issue carries its own plan in its b
 |---|---|---|---|
 | 1 | [#81](https://github.com/dbd/ShellQuest/issues/81) | Rename | `domain/area`, `procedural/area`, `types.Grid[T]`, cellular automata in `procedural/gridgen`, `cmd/printarea`, AoE names |
 | 2 | #83 | Noise | `procedural/gridgen`: noise generators, layering, jittered-grid points; the hash in `internal/rand` |
-| 3 | #85 | Terrain | `procedural/world` (spec and coordinator), `procedural/world/terrain`: the grid, three fields, percentiles, pre-processors, `cmd/printworld` |
+| 3 | [#85](https://github.com/dbd/ShellQuest/issues/85) | Terrain | `domain/world` (`World`, `Tile`), `procedural/world` (orchestrator), `procedural/world/terrain`: elevation, moisture, temperature, sea level; pre-processors, `cmd/printworld` |
 | 4 | #84 | Terrain | Bodies of water (salt or fresh), biomes, neighbours, coast |
 | 5 | #116 | Terrain | Rivers and lakes |
 | 6 | #87 | Settlement | `procedural/world/settlement`: site rules and year-0 placement |
