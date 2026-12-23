@@ -7,6 +7,15 @@ import (
 	"github.com/dbd/ShellQuest/internal/domain/types"
 )
 
+type Tile struct {
+	Pos     types.Pos
+	Type    types.TileType
+	Mask    int
+	Variant float32
+	Opaque  bool
+	Blocked bool
+}
+
 func (ar *Area) UpdateTiles(seed uint64) {
 	for pos, tile := range ar.Tiles {
 		tile.Mask = ar.computeTileMask(pos)

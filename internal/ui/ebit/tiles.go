@@ -4,6 +4,7 @@ import (
 	eb "github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 
+	"github.com/dbd/ShellQuest/internal/domain/area"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/ui/ebit/components"
 	"github.com/dbd/ShellQuest/internal/ui/ebit/sprite"
@@ -155,7 +156,7 @@ func actorTileForPos(ctx RenderCtx, actorId types.ActorID) sprite.Sprite {
 //	NW N NE
 //	W     E
 //	SW S SE
-func drawTileMaskOverlay(dst *eb.Image, tile types.Tile, px, py int) {
+func drawTileMaskOverlay(dst *eb.Image, tile area.Tile, px, py int) {
 	m := tile.Mask
 	on := func(bit int, s, blank string) string {
 		if m&bit != 0 {
