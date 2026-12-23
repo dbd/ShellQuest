@@ -13,7 +13,7 @@ type Area struct {
 	ID            types.AreaID
 	Width, Height int
 
-	Tiles map[types.Pos]types.Tile
+	Tiles map[types.Pos]Tile
 
 	ActorPos map[types.ActorID]types.Pos
 	Occupant map[types.Pos]types.ActorID
@@ -22,11 +22,11 @@ type Area struct {
 }
 
 func New(width, height int) *Area {
-	tiles := make(map[types.Pos]types.Tile)
+	tiles := make(map[types.Pos]Tile)
 	for y := range height {
 		for x := range width {
 			p := types.Pos{X: x, Y: y}
-			tiles[p] = types.Tile{Pos: p, Type: types.TileFloor}
+			tiles[p] = Tile{Pos: p, Type: types.TileFloor}
 		}
 	}
 	return &Area{
@@ -40,7 +40,7 @@ func New(width, height int) *Area {
 }
 
 func (ar *Area) SetWall(p types.Pos) {
-	ar.Tiles[p] = types.Tile{
+	ar.Tiles[p] = Tile{
 		Pos:     p,
 		Type:    types.TileWall,
 		Blocked: true,
@@ -53,7 +53,7 @@ func (ar *Area) Bounds() (height, width int) {
 }
 
 func (ar *Area) SetFloor(p types.Pos) {
-	ar.Tiles[p] = types.Tile{
+	ar.Tiles[p] = Tile{
 		Pos:     p,
 		Type:    types.TileFloor,
 		Blocked: false,
@@ -62,7 +62,7 @@ func (ar *Area) SetFloor(p types.Pos) {
 }
 
 func (ar *Area) SetVoid(p types.Pos) {
-	ar.Tiles[p] = types.Tile{
+	ar.Tiles[p] = Tile{
 		Pos:     p,
 		Type:    types.TileVoid,
 		Blocked: false,
@@ -71,7 +71,7 @@ func (ar *Area) SetVoid(p types.Pos) {
 }
 
 func (ar *Area) ClearTile(p types.Pos) {
-	ar.Tiles[p] = types.Tile{
+	ar.Tiles[p] = Tile{
 		Pos:     p,
 		Type:    types.TileUnknown,
 		Blocked: false,

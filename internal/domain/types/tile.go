@@ -1,14 +1,5 @@
 package types
 
-type Tile struct {
-	Pos     Pos
-	Type    TileType
-	Mask    int
-	Variant float32
-	Opaque  bool
-	Blocked bool
-}
-
 type TileType string
 
 const (
