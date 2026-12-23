@@ -29,4 +29,5 @@ func (g *Generator) Generate() (GeneratedWorld, error) {
 
 func (g *Generator) generateTerrain() {
 	terrain.Elevation(g.world, g.Spec, g.Rng)
+	terrain.Moisture(g.world, g.Spec, g.Rng)
 }
