@@ -19,6 +19,13 @@ func testSpec(seed uint64) types.WorldGenerationSpec {
 		Moisture: []types.GridLayer{
 			{Kind: types.GeneratorPerlin, Scale: 16, Weight: 1, Octaves: 3, Persistence: 500},
 		},
+		Temperature: types.TemperatureSpec{
+			Layers: []types.GridLayer{
+				{Kind: types.GeneratorPerlin, Scale: 16, Weight: 1, Octaves: 3, Persistence: 500},
+			},
+			ElevationWeight:   1,
+			TemperatureWeight: 1,
+		},
 	}
 }
 
