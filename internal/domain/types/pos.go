@@ -58,6 +58,7 @@ func (p Pos) IsAdjacent8(q Pos) bool {
 	}
 	return (dx <= 1 && dy <= 1) && (dx != 0 || dy != 0)
 }
+
 func (p Pos) Path(to Pos) []Pos {
 	var path []Pos
 	x := p.X
