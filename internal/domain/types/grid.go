@@ -25,3 +25,14 @@ func (g *Grid[T]) Set(p Pos, t T) {
 func (g *Grid[T]) Cell(p Pos) T {
 	return g.Cells[p]
 }
+
+// CellSlice returns all the cell values in row major order
+func (g *Grid[T]) CellSlice() []T {
+	s := []T{}
+	for y := range g.Height {
+		for x := range g.Width {
+			s = append(s, g.Cells[Pos{X: x, Y: y}])
+		}
+	}
+	return s
+}
