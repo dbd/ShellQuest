@@ -24,6 +24,7 @@ func (g *Generator) Generate() (GeneratedWorld, error) {
 	g.world = world.New(g.Spec.Width, g.Spec.Height)
 	g.generateTerrain()
 	gw := GeneratedWorld{World: g.world, Rng: g.Rng, PreProcessors: g.Spec.PreProcessors}
+	gw.preProcessors()
 	return gw, err
 }
 
