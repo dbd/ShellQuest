@@ -60,3 +60,42 @@ func TestGenerate_SeedDecidesTiles(t *testing.T) {
 		t.Error("different seeds gave the same tiles")
 	}
 }
+
+func TestGenerate_OceanShareMatchesSeaLevel(t *testing.T) {
+	for _, seaLevel := range []int{0, 300, 500, 800} {
+		for seed := range uint64(5) {
+			spec := testSpec(seed)
+			spec.SeaLevel = seaLevel
+			gw := generate(t, spec)
+
+			ocean := 0
+			for _, tile := range gw.World.Tiles {
+				if tile.Biome == types.BiomeOcean {
+					ocean++
+				}
+			}
+
+			// Tiles tied with the cutoff stay land, so the count can fall
+			// slightly short, but never over.
+			want := len(gw.World.Tiles) * seaLevel / 1000
+			if ocean > want || ocean < want-5 {
+				t.Errorf("seed %d, sea level %d: %d ocean tiles, want %d", seed, seaLevel, ocean, want)
+			}
+		}
+	}
+}
+
+func TestGenerate_SeaLevelOnlyChangesBiome(t *testing.T) {
+	low, high := testSpec(42), testSpec(42)
+	low.SeaLevel, high.SeaLevel = 200, 700
+	lowTiles := generate(t, low).World.Tiles
+	highTiles := generate(t, high).World.Tiles
+
+	for p, want := range lowTiles {
+		got := highTiles[p]
+		got.Biome = want.Biome
+		if got != want {
+			t.Fatalf("tile %v = %+v at sea level 700, want %+v as at 200", p, got, want)
+		}
+	}
+}
