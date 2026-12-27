@@ -155,9 +155,12 @@ internal/
     effect/       // Effect Manager, FeatureTypeKeyForEffect mapping
 
     area/         // Area struct, tiles, LOS, A* pathfinding, spatial and AoE queries; Space (flood-fill, wall distances)
+    world/        // World struct, tiles: elevation, moisture, temperature, biome
     procedural/
       area/       // Generator, GeneratedArea, ConnectSpaces, post processors; uses domain/area.Space for placement
-      gridgen/    // Grid generators: CellularAutomata on a types.Grid[bool]
+      world/      // Generator, GeneratedWorld, pre-processors; terrain/ sets elevation, moisture, temperature, sea level
+      gridgen/    // Grid generators: CellularAutomata, Perlin, JitteredPoints
+      grid/       // Operations on filled grids: CombineUint64, Percentile
 
     roll/         // roll.Context, ExecuteD20(), SortedInitiative()
     resolve/      // Unified intent pipeline: Route, Result{Events, Next}; ResolveAttackIntent,
@@ -182,6 +185,7 @@ cmd/
   spsq/           // Main game binary
   espsq/          // Ebitengine game binary
   printarea/      // Dev tool: generate and render an area
+  printworld/     // Dev tool: generate and render a world
   logtail/        // Dev tool: tail trace log output
 ```
 
@@ -212,7 +216,11 @@ cmd/
 - `progression` → `types`, `state`, `events`, `registry` (planned)
 - `controller` → `types`, `state`, `registry`, `intent`, `rules`, `targeting`, `hooks`, `trace`
 - `procedural/area` → `domain/area`, `procedural/gridgen`, `types`, `rand`
-- `procedural/gridgen` → `types`, `rand`
+- `world` → `types`
+- `procedural/world` → `domain/world`, `procedural/world/terrain`, `types`, `rand`
+- `procedural/world/terrain` → `domain/world`, `procedural/grid`, `procedural/gridgen`, `types`, `rand`
+- `procedural/gridgen` → `procedural/grid`, `types`, `rand`
+- `procedural/grid` → `types`
 - `game` → `domain/*`, `trace`, `rand`, `savedata`; injects `rand.RNG` and `trace.Sink` into `resolve.Ctx`
 - `adapters/save` → `state`, `area`, `types`, `registry`, `feature`, `effect`, `faction`, `savedata`, `rand`, `procedural/area`
 - `ui/tui` → `game` (type assertions on log event structs only), `trace`, `types`; communicates via `Command`/`ServerEvent` channels

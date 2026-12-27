@@ -285,7 +285,7 @@ boundaries:
 	fi; \
 	\
 	echo " -> universe: integers only"; \
-	universe_src="internal/domain/procedural/gridgen internal/domain/procedural/grid internal/rand/hash.go"; \
+	universe_src="internal/domain/procedural/gridgen internal/domain/procedural/grid internal/domain/procedural/world internal/domain/world internal/rand/hash.go"; \
 	if grep -rn "float" $$universe_src >/dev/null 2>&1; then \
 		echo "ERROR: float used in world generation code"; \
 		grep -rn "float" $$universe_src; \
