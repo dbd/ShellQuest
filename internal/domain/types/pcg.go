@@ -35,7 +35,6 @@ const (
 type WorldGenerationSpec struct {
 	Width         int
 	Height        int
-	Seed          uint64
 	Elevation     []GridLayer
 	Moisture      []GridLayer
 	Temperature   TemperatureSpec
