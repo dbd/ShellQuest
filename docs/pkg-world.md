@@ -16,6 +16,8 @@ The package holds integers only, checked by `make boundaries`, so the same seed 
 
 `New(width, height)` creates every tile with its position, `BiomeUnknown` and zero values.
 
+A world tile is meant to cover 3x3 areas of 100x100 tiles, 1,500 ft a side. Nothing in the code uses this yet. See Scale in `docs/plans/universe-milestone.md`.
+
 ---
 
 ## Tile (`tile.go`)
@@ -45,4 +47,4 @@ Generation sets elevation, moisture and temperature between 0 and `2^63`.
 ## What Is Missing
 
 - **Biomes** — land has no biome yet ([#84](https://github.com/dbd/ShellQuest/issues/84)).
-- **Use in the game** — only `cmd/printworld` creates a world. It isn't part of `State` or the save.
+- **Use in the game** — only `cmd/printworld` and `cmd/viewworld` create a world. It isn't part of `State` or the save.

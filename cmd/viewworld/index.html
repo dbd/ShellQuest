@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>viewworld</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; height: 100vh; font: 13px/1.4 system-ui, sans-serif; background: #15171a; color: #dcdfe4; }
+  #controls { width: 340px; flex: none; overflow-y: auto; padding: 12px; background: #1d2025; }
+  #view { flex: 1; min-width: 0; overflow: auto; padding: 12px; }
+  h2 { font-size: 14px; margin: 18px 0 6px; }
+  .row { display: grid; grid-template-columns: 84px 1fr 64px; gap: 8px; align-items: center; margin: 4px 0; }
+  .row input { width: 100%; min-width: 0; }
+  .layer { border: 1px solid #353a42; border-radius: 4px; padding: 6px 8px; margin: 6px 0; }
+  .layer header { display: flex; justify-content: space-between; align-items: center; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #seed { flex: 1; min-width: 0; }
+  #maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 4px; }
+  img { width: 100%; image-rendering: pixelated; display: block; background: #000; }
+  #error { color: #ff8f85; white-space: pre-wrap; }
+  #status { min-height: 1.4em; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<section id="controls">
+  <div class="bar">
+    <label for="seed">Seed</label>
+    <input id="seed" value="5231" inputmode="numeric">
+    <button id="random">Random</button>
+  </div>
+  <div id="world"></div>
+  <div class="bar" id="edges"></div>
+  <div id="components"></div>
+</section>
+<main id="view">
+  <div class="bar">
+    <label><input type="checkbox" id="ocean" checked> Show ocean</label>
+    <button id="copy">Copy spec as Go</button>
+    <button id="reset">Reset spec</button>
+  </div>
+  <div id="status"></div>
+  <div id="error" role="alert"></div>
+  <div id="maps">
+    <figure><figcaption>Elevation</figcaption><img id="Elevation" alt="Elevation map"></figure>
+    <figure><figcaption>Moisture</figcaption><img id="Moisture" alt="Moisture map"></figure>
+    <figure><figcaption>Temperature</figcaption><img id="Temperature" alt="Temperature map"></figure>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const EDGES = { North: "oceanNorth", East: "oceanEast", South: "oceanSouth", West: "oceanWest" };
+let spec, literal = "", running = false, pending = false;
+
+function el(tag, props = {}, ...children) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+}
+
+// A slider and a number box, both editing obj[key]. The box can go past the
+// slider's range.
+function control(label, obj, key, min, max) {
+  const range = el("input", { type: "range", min, max, value: obj[key], ariaLabel: label });
+  const box = el("input", { type: "number", min, value: obj[key], ariaLabel: label + " value" });
+  range.oninput = () => { box.value = range.value; obj[key] = Number(range.value); render(); };
+  box.oninput = () => {
+    if (box.value === "" || !Number.isInteger(Number(box.value))) return;
+    range.value = box.value; obj[key] = Number(box.value); render();
+  };
+  return el("div", { className: "row" }, el("span", { textContent: label }), range, box);
+}
+
+function component(name, layers, extra = []) {
+  const section = el("section", {}, el("h2", { textContent: name }), ...extra);
+  layers.forEach((layer, i) => {
+    const remove = el("button", { textContent: "Remove", disabled: layers.length === 1 });
+    remove.onclick = () => { layers.splice(i, 1); build(); render(); };
+    section.append(el("div", { className: "layer" },
+      el("header", {}, el("span", { textContent: "Layer " + i }), remove),
+      control("Scale", layer, "Scale", 2, 200),
+      control("Weight", layer, "Weight", 0, 10),
+      control("Octaves", layer, "Octaves", 1, 8),
+      control("Persistence", layer, "Persistence", 0, 1000)));
+  });
+  const add = el("button", { textContent: "Add layer" });
+  add.onclick = () => { layers.push({ ...layers[layers.length - 1] }); build(); render(); };
+  section.append(add);
+  return section;
+}
+
+function build() {
+  $("world").replaceChildren(
+    control("Width", spec, "Width", 10, 400),
+    control("Height", spec, "Height", 10, 400),
+    control("Sea level", spec, "SeaLevel", 0, 1000));
+
+  $("edges").replaceChildren("Ocean edge", ...Object.entries(EDGES).map(([name, id]) => {
+    const key = "pcg.world.preprocessor." + id;
+    const box = el("input", { type: "checkbox", checked: spec.PreProcessors.includes(key) });
+    box.onchange = () => {
+      spec.PreProcessors = spec.PreProcessors.filter(p => p !== key);
+      if (box.checked) spec.PreProcessors.push(key);
+      render();
+    };
+    return el("label", {}, box, name);
+  }));
+
+  const t = spec.Temperature;
+  $("components").replaceChildren(
+    component("Elevation", spec.Elevation),
+    component("Moisture", spec.Moisture),
+    component("Temperature", t.Layers, [
+      control("Noise wt.", t, "TemperatureWeight", 0, 10),
+      control("Elevation wt.", t, "ElevationWeight", 0, 10)]));
+}
+
+// Only one request runs at a time. Changes made meanwhile are drawn together
+// when it returns, so dragging a slider never builds up a queue.
+async function render() {
+  if (running) { pending = true; return; }
+  running = true;
+  do {
+    pending = false;
+    try {
+      const start = performance.now();
+      const query = new URLSearchParams({ seed: $("seed").value.trim(), ocean: $("ocean").checked });
+      const res = await fetch("/render?" + query, { method: "POST", body: JSON.stringify(spec) });
+      if (!res.ok) throw new Error(await res.text());
+      const out = await res.json();
+      for (const name of ["Elevation", "Moisture", "Temperature"]) {
+        $(name).src = "data:image/png;base64," + out[name];
+      }
+      literal = out.Literal;
+      $("copy").disabled = false;
+      $("error").textContent = "";
+      $("status").textContent = `Ocean ${(out.OceanMille / 10).toFixed(1)}% of the map, drawn in ${Math.round(performance.now() - start)} ms`;
+    } catch (err) {
+      // The maps still show the last good spec, so don't let it be copied as this one.
+      $("copy").disabled = true;
+      $("status").textContent = "";
+      $("error").textContent = err.message;
+    }
+  } while (pending);
+  running = false;
+}
+
+async function reset() {
+  spec = await (await fetch("/spec")).json();
+  build();
+  render();
+}
+
+$("seed").oninput = render;
+$("ocean").onchange = render;
+$("reset").onclick = reset;
+$("random").onclick = async () => {
+  $("seed").value = await (await fetch("/seed")).json();
+  render();
+};
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(literal);
+  $("copy").textContent = "Copied";
+  setTimeout(() => { $("copy").textContent = "Copy spec as Go"; }, 1200);
+};
+reset();
+</script>
+</body>
+</html>

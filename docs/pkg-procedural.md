@@ -136,6 +136,12 @@ They run after `SeaLevel`, so forced ocean is added to the sea level's share.
 
 `cmd/printworld/main.go` generates a world from a spec hardcoded in `main` and prints it to the terminal, one digit per tile: 0 for the map's lowest value and 9 for its highest. Ocean is blue on the elevation map. The same `printMap` prints moisture and temperature. Forced ocean has elevation 0, so it is left out when finding the lowest value.
 
+### `cmd/viewworld`
+
+`go run ./cmd/viewworld` serves a local page (`localhost:8085`, or `-addr`) for tuning a `WorldGenerationSpec`. Every change to the seed, size, sea level, ocean edges or noise layers regenerates the world and redraws the elevation, moisture and temperature maps, one pixel per tile. Each map's colors run from its own lowest value to its highest; with ocean shown, from its lowest land value. "Copy spec as Go" copies the current spec as a Go literal.
+
+Layers are seeded by their index, so removing one changes the noise of the layers after it. Set a layer's weight to 0 to turn it off without that.
+
 ### `cmd/printarea`
 
 `cmd/printarea/main.go` renders a generated area to the terminal using lipgloss true-color output:

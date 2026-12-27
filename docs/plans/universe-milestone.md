@@ -91,7 +91,25 @@ issues, marked as predating the redesign, and are designed when the part before 
 - **Packages are created when something lives in them.** No stubs.
 - **The world spec is a Go struct**, `types.WorldGenerationSpec`, filled in by the harness.
 - **Harnesses.** `cmd/printworld` becomes `cmd/printarea`; a new `cmd/printworld` prints
-  the overworld.
+  the overworld. `cmd/viewworld` serves a page for tuning the world spec.
+
+### Scale
+
+| | Size | Distance |
+|---|---|---|
+| Area tile | | 5 ft |
+| Area | 100x100 area tiles | 500 ft |
+| World tile | 3x3 areas | 1,500 ft |
+| World | 500x500 world tiles, so 1500x1500 areas | about 142 miles, 6 days' walk at 24 miles a day |
+
+- **A world tile is 3x3 areas**, so a settlement can have a center area with others around
+  it. The areas in a tile share its biome, elevation, moisture and
+  temperature.
+- **Areas are generated when they are entered**, never all at once: a world has over two million.
+- **A building's interior is its own area**, and can be larger than the building is from
+  the outside, so there is room to move around.
+
+What builds the areas isn't planned yet: see [Areas](#areas-not-in-any-part).
 
 ### Numbers and seeds
 
@@ -324,3 +342,33 @@ To settle while planning:
   `CurrentVersion` bump is enough.
 - Nothing yet connects the universe to `State`, the save file, the `cmd` harnesses, or
   entering a settlement as an area. #42 (multi-area) is still open in Milestone 5.
+
+### Areas: not in any part
+
+This milestone generates the world map, not the areas the player walks. The package tree
+above names area kinds (`dungeon/`, `town/`, `forest/`), but no issue creates one, and no
+issue splits a world tile into its 3x3 areas. Today `procedural/area` builds one kind, a
+cellular automata cave, from a hardcoded spec. #42 covers moving between areas, not
+generating them.
+
+Missing work:
+
+- Going from a world tile, and which of its nine areas, to an area spec: seed, biome,
+  neighbours, and any river, road or settlement on it.
+- An area kind for each land biome, for settlements, and for building interiors.
+- Matching neighbouring areas at their shared edge, within a world tile and across the
+  border between two.
+- Travel over the world map. Crossing it on foot is 1500 areas.
+
+To settle while planning:
+
+- Where the split into 3x3 areas lives. `procedural/area` is the likely place, since it is
+  the generator that needs it.
+- How edges match. Candidate: hash the shared border of two areas to place where a river
+  or road crosses it, so both agree without the other having been generated.
+- How a river or road one world tile wide runs through the tile's nine areas.
+- How a settlement uses its tile: a village in the center area with land around it, a city
+  across all nine, laid out once and cut into areas. Whether a large city needs more than one world
+  tile, which would affect placement in #87.
+- Whether sight, spells and fights can cross a building's doorway, since the interior is a
+  separate area.
