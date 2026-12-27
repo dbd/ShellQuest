@@ -8,11 +8,10 @@ import (
 	"github.com/dbd/ShellQuest/internal/rand"
 )
 
-func testSpec(seed uint64) types.WorldGenerationSpec {
+func testSpec() types.WorldGenerationSpec {
 	return types.WorldGenerationSpec{
 		Width:  40,
 		Height: 25,
-		Seed:   seed,
 		Elevation: []types.GridLayer{
 			{Kind: types.GeneratorPerlin, Scale: 16, Weight: 1, Octaves: 3, Persistence: 500},
 		},
@@ -29,9 +28,9 @@ func testSpec(seed uint64) types.WorldGenerationSpec {
 	}
 }
 
-func generate(t *testing.T, spec types.WorldGenerationSpec) GeneratedWorld {
+func generate(t *testing.T, spec types.WorldGenerationSpec, seed uint64) GeneratedWorld {
 	t.Helper()
-	g := Generator{Spec: spec, Rng: rand.NewSeeded(spec.Seed)}
+	g := Generator{Spec: spec, Rng: rand.NewSeeded(seed)}
 	gw, err := g.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -40,8 +39,8 @@ func generate(t *testing.T, spec types.WorldGenerationSpec) GeneratedWorld {
 }
 
 func TestGenerate_WorldIsSpecSize(t *testing.T) {
-	spec := testSpec(42)
-	gw := generate(t, spec)
+	spec := testSpec()
+	gw := generate(t, spec, 42)
 
 	if gw.World.Width != spec.Width || gw.World.Height != spec.Height {
 		t.Errorf("size = %dx%d, want %dx%d", gw.World.Width, gw.World.Height, spec.Width, spec.Height)
@@ -49,9 +48,9 @@ func TestGenerate_WorldIsSpecSize(t *testing.T) {
 }
 
 func TestGenerate_SeedDecidesTiles(t *testing.T) {
-	first := generate(t, testSpec(42))
-	again := generate(t, testSpec(42))
-	other := generate(t, testSpec(43))
+	first := generate(t, testSpec(), 42)
+	again := generate(t, testSpec(), 42)
+	other := generate(t, testSpec(), 43)
 
 	if !maps.Equal(first.World.Tiles, again.World.Tiles) {
 		t.Error("the same seed gave different tiles")
@@ -64,9 +63,9 @@ func TestGenerate_SeedDecidesTiles(t *testing.T) {
 func TestGenerate_OceanShareMatchesSeaLevel(t *testing.T) {
 	for _, seaLevel := range []int{0, 300, 500, 800} {
 		for seed := range uint64(5) {
-			spec := testSpec(seed)
+			spec := testSpec()
 			spec.SeaLevel = seaLevel
-			gw := generate(t, spec)
+			gw := generate(t, spec, seed)
 
 			ocean := 0
 			for _, tile := range gw.World.Tiles {
@@ -86,10 +85,10 @@ func TestGenerate_OceanShareMatchesSeaLevel(t *testing.T) {
 }
 
 func TestGenerate_SeaLevelOnlyChangesBiome(t *testing.T) {
-	low, high := testSpec(42), testSpec(42)
+	low, high := testSpec(), testSpec()
 	low.SeaLevel, high.SeaLevel = 200, 700
-	lowTiles := generate(t, low).World.Tiles
-	highTiles := generate(t, high).World.Tiles
+	lowTiles := generate(t, low, 42).World.Tiles
+	highTiles := generate(t, high, 42).World.Tiles
 
 	for p, want := range lowTiles {
 		got := highTiles[p]
