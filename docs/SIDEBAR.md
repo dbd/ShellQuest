@@ -19,6 +19,7 @@
 
 ### World & Content
 - [Area](pkg-area)
+- [World](pkg-world)
 - [Procedural Generation](pkg-procedural)
 - [Faction](pkg-faction)
 - [Items](pkg-items)
