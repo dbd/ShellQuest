@@ -12,6 +12,7 @@ import (
 type Generator struct {
 	Spec   types.AreaGenerationSpec
 	Rng    rand.RNG
+	area   *area.Area
 	Spaces []area.Space
 }
 
@@ -24,35 +25,37 @@ type GeneratedArea struct {
 }
 
 func (g *Generator) Generate() (GeneratedArea, error) {
-	a := area.New(g.Spec.Width, g.Spec.Height)
-	grid := types.NewGrid[bool](g.Spec.Width, g.Spec.Height)
+	g.area = area.New(g.Spec.Width, g.Spec.Height)
 	var err error
+	g.generateWalls()
 
-	switch g.Spec.Algo.Kind {
-	case types.GeneratorCellularAutomata:
-		grid = gridgen.CellularAutomata(grid, g.Spec.Algo, g.Rng)
-	default:
-		grid = gridgen.CellularAutomata(grid, g.Spec.Algo, g.Rng)
-	}
-	gridToArea(grid, a)
-	g.identifySpaces(a)
 	wd := make(map[types.Pos]int)
 	for _, s := range g.Spaces {
 		maps.Copy(wd, s.WallDistances)
 	}
-	gw := GeneratedArea{Spaces: g.Spaces, Area: a, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
+
+	gw := GeneratedArea{Spaces: g.Spaces, Area: g.area, WallDistance: wd, Rng: g.Rng, PostProcessors: g.Spec.PostProcessors}
 	gw.ConnectSpaces()
 	gw.postProcessors()
-	a.UpdateTiles(g.Spec.Seed)
+	g.area.UpdateTiles(g.Spec.Seed)
 	return gw, err
 }
 
-func gridToArea(grid *types.Grid[bool], ar *area.Area) {
-	for pos, wall := range grid.Cells {
+func (g *Generator) generateWalls() {
+	ag := types.NewGrid[bool](g.Spec.Width, g.Spec.Height)
+
+	switch g.Spec.Algo.Kind {
+	case types.GeneratorCellularAutomata:
+		ag = gridgen.CellularAutomata(ag, g.Spec.Algo, g.Rng)
+	default:
+		ag = gridgen.CellularAutomata(ag, g.Spec.Algo, g.Rng)
+	}
+	for pos, wall := range ag.Cells {
 		if wall {
-			ar.SetWall(pos)
+			g.area.SetWall(pos)
 		} else {
-			ar.SetFloor(pos)
+			g.area.SetFloor(pos)
 		}
 	}
+	g.identifySpaces(ag)
 }
