@@ -10,9 +10,9 @@ import (
 func TestUpdateLakes_OnlyEnclosedOceanBecomesLake(t *testing.T) {
 	tests := []struct {
 		name  string
-		biome types.Biome
+		biome types.BiomeKind
 		tiles []types.Pos
-		want  types.Biome
+		want  types.BiomeKind
 	}{
 		{"enclosed ocean", types.BiomeOcean, []types.Pos{{X: 1, Y: 1}, {X: 2, Y: 1}}, types.BiomeLake},
 		{"ocean on the north edge", types.BiomeOcean, []types.Pos{{X: 1, Y: 1}, {X: 1, Y: 0}}, types.BiomeOcean},
@@ -26,7 +26,7 @@ func TestUpdateLakes_OnlyEnclosedOceanBecomesLake(t *testing.T) {
 			w := world.New(5, 4)
 			w.Spaces = []world.Space{{Biome: tt.biome, Tiles: tt.tiles}}
 			for _, p := range tt.tiles {
-				w.SetBiome(p, tt.biome)
+				w.SetTileBiome(p, tt.biome)
 			}
 
 			UpdateLakes(w)

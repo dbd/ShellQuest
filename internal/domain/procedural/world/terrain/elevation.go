@@ -12,7 +12,7 @@ func Elevation(w *world.World, spec types.WorldGenerationSpec, rng rand.RNG) {
 	for y := range w.Height {
 		for x := range w.Width {
 			p := types.Pos{X: x, Y: y}
-			w.SetElevation(p, g.Cell(p))
+			w.SetTileElevation(p, g.Cell(p))
 		}
 	}
 }
@@ -22,7 +22,7 @@ func SeaLevel(w *world.World, spec types.WorldGenerationSpec) {
 	sl := grid.Percentile(eg, spec.SeaLevel)
 	for p, e := range eg.Cells {
 		if e < sl {
-			w.SetBiome(p, types.BiomeOcean)
+			w.SetTileBiome(p, types.BiomeOcean)
 		}
 	}
 }

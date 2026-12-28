@@ -41,7 +41,7 @@ var oceanEdges = []struct {
 func landWorld(width, height int, key types.WorldGenerationPreProcessor, seed uint64) *world.World {
 	w := world.New(width, height)
 	for p := range w.Tiles {
-		w.SetElevation(p, 10)
+		w.SetTileElevation(p, 10)
 	}
 	gw := GeneratedWorld{
 		World:         w,

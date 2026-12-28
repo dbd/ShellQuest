@@ -11,7 +11,7 @@ func Moisture(w *world.World, spec types.WorldGenerationSpec, rng rand.RNG) {
 	for y := range w.Height {
 		for x := range w.Width {
 			p := types.Pos{X: x, Y: y}
-			w.SetMoisture(p, g.Cell(p))
+			w.SetTileMoisture(p, g.Cell(p))
 		}
 	}
 }

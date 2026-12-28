@@ -8,7 +8,7 @@ import (
 
 // identifySpaces finds the world's spaces, each a connected region of one biome.
 func (g *Generator) identifySpaces() {
-	bg := types.NewGrid[types.Biome](g.Spec.Width, g.Spec.Height)
+	bg := types.NewGrid[types.BiomeKind](g.Spec.Width, g.Spec.Height)
 	for pos, tile := range g.world.Tiles {
 		bg.Set(pos, tile.Biome)
 	}

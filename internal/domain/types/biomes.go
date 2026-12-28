@@ -1,30 +1,32 @@
 package types
 
-type Biome string
+type BiomeKind string
 
 const (
-	BiomeUnknown   Biome = "biome.unknown"
-	BiomeOcean     Biome = "biome.ocean"
-	BiomeLake      Biome = "biome.lake"
-	BiomeMountain  Biome = "biome.mountain"
-	BiomeTundra    Biome = "biome.tundra"
-	BiomeDesert    Biome = "biome.desert"
-	BiomeForest    Biome = "biome.forest"
-	BiomeSwamp     Biome = "biome.swamp"
-	BiomeGrassland Biome = "biome.grassland"
-	BiomeJungle    Biome = "biome.jungle"
-	BiomeTaiga     Biome = "biome.taiga"
-	BiomeSavanna   Biome = "biome.savanna"
-	BiomeGlacier   Biome = "biome.glacier"
-	BiomeCoast     Biome = "biome.coast"
+	BiomeUnknown    BiomeKind = "biome.unknown"
+	BiomeOcean      BiomeKind = "biome.ocean"
+	BiomeLake       BiomeKind = "biome.lake"
+	BiomeMountain   BiomeKind = "biome.mountain"
+	BiomeTundra     BiomeKind = "biome.tundra"
+	BiomeDesert     BiomeKind = "biome.desert"
+	BiomeDarkForest BiomeKind = "biome.dark_forest"
+	BiomeForest     BiomeKind = "biome.forest"
+	BiomeSwamp      BiomeKind = "biome.swamp"
+	BiomeGrassland  BiomeKind = "biome.grassland"
+	BiomeJungle     BiomeKind = "biome.jungle"
+	BiomeTaiga      BiomeKind = "biome.taiga"
+	BiomeSavanna    BiomeKind = "biome.savanna"
+	BiomeGlacier    BiomeKind = "biome.glacier"
+	BiomeCoast      BiomeKind = "biome.coast"
+	BiomeBriar      BiomeKind = "biome.briar"
 )
 
 var (
-	BiomesWater = []Biome{
+	BiomesWater = []BiomeKind{
 		BiomeOcean,
 		BiomeLake,
 	}
-	BiomesLand = []Biome{
+	BiomesLand = []BiomeKind{
 		BiomeMountain,
 		BiomeTundra,
 		BiomeDesert,
@@ -36,5 +38,19 @@ var (
 		BiomeSavanna,
 		BiomeGlacier,
 		BiomeCoast,
+		BiomeBriar,
+		BiomeDarkForest,
 	}
 )
+
+type Biome struct {
+	Kind        BiomeKind
+	Default     bool
+	Elevation   Range
+	Moisture    Range
+	Temperature Range
+	Neighbors   []BiomeKind // for biomes that spawn near others - coasts, briars
+	Distance    Range       // width of things like coasts
+	From        BiomeKind
+	Chance      int // mille
+}
