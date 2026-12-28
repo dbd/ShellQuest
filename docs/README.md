@@ -155,12 +155,12 @@ internal/
     effect/       // Effect Manager, FeatureTypeKeyForEffect mapping
 
     area/         // Area struct, tiles, LOS, A* pathfinding, spatial and AoE queries; Space (flood-fill, wall distances)
-    world/        // World struct, tiles: elevation, moisture, temperature, biome
+    world/        // World struct, tiles: elevation, moisture, temperature, biome; Space (connected region of one biome)
     procedural/
       area/       // Generator, GeneratedArea, ConnectSpaces, post processors; uses domain/area.Space for placement
-      world/      // Generator, GeneratedWorld, pre-processors; terrain/ sets elevation, moisture, temperature, sea level
+      world/      // Generator, GeneratedWorld, pre-processors; terrain/ sets elevation, moisture, temperature, sea level, biomes, lakes
       gridgen/    // Grid generators: CellularAutomata, Perlin, JitteredPoints
-      grid/       // Operations on filled grids: CombineUint64, Percentile
+      grid/       // Operations on filled grids: CombineUint64, Percentile, FloodFill, EdgeDistances
 
     roll/         // roll.Context, ExecuteD20(), SortedInitiative()
     resolve/      // Unified intent pipeline: Route, Result{Events, Next}; ResolveAttackIntent,

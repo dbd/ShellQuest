@@ -44,8 +44,11 @@ var defaultSpec = types.WorldGenerationSpec{
 	PreProcessors: []types.WorldGenerationPreProcessor{},
 }
 
-// rendered is the reply to a render: each map as a PNG, and the spec as Go.
+// rendered is the reply to a render: each map as a PNG, the biome map's legend,
+// and the spec as Go.
 type rendered struct {
+	Biome       []byte
+	Legend      []legendEntry
 	Elevation   []byte
 	Moisture    []byte
 	Temperature []byte
@@ -115,6 +118,7 @@ func render(spec types.WorldGenerationSpec, seed uint64, showOcean bool) (render
 		return rendered{}, err
 	}
 
+	biome, errB := drawBiomes(gw.World)
 	elevation, errE := drawMap(gw.World, elevationRamp, showOcean, elevationOf)
 	moisture, errM := drawMap(gw.World, moistureRamp, showOcean, moistureOf)
 	temperature, errT := drawMap(gw.World, temperatureRamp, showOcean, temperatureOf)
@@ -126,12 +130,14 @@ func render(spec types.WorldGenerationSpec, seed uint64, showOcean bool) (render
 		}
 	}
 	return rendered{
+		Biome:       biome,
+		Legend:      biomeLegend(gw.World),
 		Elevation:   elevation,
 		Moisture:    moisture,
 		Temperature: temperature,
 		WaterMille:  water * 1000 / len(gw.World.Tiles),
 		Literal:     fmt.Sprintf("%#v", spec),
-	}, errors.Join(errE, errM, errT)
+	}, errors.Join(errB, errE, errM, errT)
 }
 
 // checkSpec reports every value the generators would panic on.

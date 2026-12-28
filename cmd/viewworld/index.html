@@ -21,6 +21,8 @@
   figure { margin: 0; }
   figcaption { margin-bottom: 4px; }
   img { width: 100%; image-rendering: pixelated; display: block; background: #000; }
+  #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid #555c66; vertical-align: -2px; }
   #error { color: #ff8f85; white-space: pre-wrap; }
   #status { min-height: 1.4em; margin-bottom: 8px; }
   #tabs { margin-bottom: 12px; }
@@ -56,6 +58,7 @@
   <div id="error" role="alert"></div>
   <canvas data-tab="area" id="areaMap" role="img" aria-label="Area map"></canvas>
   <div data-tab="world" id="maps">
+    <figure><figcaption>Biomes</figcaption><img id="Biome" alt="Biome map"><ul id="legend"></ul></figure>
     <figure><figcaption>Elevation</figcaption><img id="Elevation" alt="Elevation map"></figure>
     <figure><figcaption>Moisture</figcaption><img id="Moisture" alt="Moisture map"></figure>
     <figure><figcaption>Temperature</figcaption><img id="Temperature" alt="Temperature map"></figure>
@@ -144,9 +147,14 @@ function buildArea() {
 }
 
 function drawWorld(out) {
-  for (const name of ["Elevation", "Moisture", "Temperature"]) {
+  for (const name of ["Biome", "Elevation", "Moisture", "Temperature"]) {
     $(name).src = "data:image/png;base64," + out[name];
   }
+  $("legend").replaceChildren(...out.Legend.map(b => {
+    const swatch = el("span", { className: "swatch" });
+    swatch.style.background = b.Color;
+    return el("li", {}, swatch, `${b.Name} ${(b.Mille / 10).toFixed(1)}%`);
+  }));
   return `Water ${(out.WaterMille / 10).toFixed(1)}% of the map`;
 }
 
