@@ -44,3 +44,18 @@ func (w *World) SetTileBiome(p types.Pos, i types.BiomeKind) {
 	t.Biome = i
 	w.Tiles[p] = t
 }
+
+func (w *World) Neighbors(p types.Pos) []Tile {
+	// TODO: when areas are generated from the world, include the wall distance
+	// on the tile to determine density of the biome, Distance 1 is a light
+	// forest, as you move deeper in it becomes more dense
+	ns := []Tile{}
+	for _, n := range p.Adjacent8() {
+		t, ok := w.Tiles[n]
+		if !ok {
+			t = Tile{Pos: n, Biome: types.BiomeUnknown}
+		}
+		ns = append(ns, t)
+	}
+	return ns
+}
