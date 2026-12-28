@@ -2,11 +2,15 @@ package main
 
 import (
 	"bytes"
+	"cmp"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
@@ -22,6 +26,27 @@ var (
 	temperatureRamp = ramp{{60, 90, 190, 255}, {235, 230, 215, 255}, {200, 60, 40, 255}}
 	oceanRamp       = ramp{{14, 34, 84, 255}, {62, 124, 190, 255}}
 )
+
+var biomeColors = map[types.BiomeKind]color.RGBA{
+	types.BiomeOcean:      {24, 58, 120, 255},
+	types.BiomeLake:       {84, 168, 226, 255},
+	types.BiomeMountain:   {112, 104, 104, 255},
+	types.BiomeGlacier:    {236, 246, 252, 255},
+	types.BiomeTundra:     {172, 180, 184, 255},
+	types.BiomeTaiga:      {70, 128, 118, 255},
+	types.BiomeDesert:     {232, 196, 108, 255},
+	types.BiomeSavanna:    {190, 148, 58, 255},
+	types.BiomeGrassland:  {146, 190, 88, 255},
+	types.BiomeForest:     {46, 122, 54, 255},
+	types.BiomeDarkForest: {18, 56, 34, 255},
+	types.BiomeJungle:     {20, 176, 92, 255},
+	types.BiomeSwamp:      {104, 98, 44, 255},
+	types.BiomeCoast:      {250, 230, 178, 255},
+	types.BiomeBriar:      {142, 60, 110, 255},
+}
+
+// missingColor marks a biome that has no color in biomeColors yet.
+var missingColor = color.RGBA{255, 0, 255, 255}
 
 func elevationOf(t world.Tile) uint64   { return t.Elevation }
 func moistureOf(t world.Tile) uint64    { return t.Moisture }
@@ -63,15 +88,60 @@ func drawMap(w *world.World, r ramp, showOcean bool, value func(world.Tile) uint
 		}
 	}
 
+	return encodeMap(w, func(t world.Tile) color.RGBA {
+		if isOcean(t) {
+			return oceanRamp.at(t.Elevation, seaLow, seaHigh)
+		}
+		return r.at(value(t), low, high)
+	})
+}
+
+// drawBiomes draws one pixel per tile as a PNG, in its biome's color.
+func drawBiomes(w *world.World) ([]byte, error) {
+	return encodeMap(w, func(t world.Tile) color.RGBA { return biomeColor(t.Biome) })
+}
+
+func biomeColor(kind types.BiomeKind) color.RGBA {
+	if c, ok := biomeColors[kind]; ok {
+		return c
+	}
+	return missingColor
+}
+
+// A legendEntry is one biome on the map: its color as CSS, and its share of the
+// tiles.
+type legendEntry struct {
+	Name  string
+	Color string
+	Mille int
+}
+
+// biomeLegend lists the biomes on the map, the most common first.
+func biomeLegend(w *world.World) []legendEntry {
+	counts := make(map[types.BiomeKind]int)
+	for _, t := range w.Tiles {
+		counts[t.Biome]++
+	}
+	kinds := slices.SortedFunc(maps.Keys(counts), func(a, b types.BiomeKind) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
+	})
+	legend := make([]legendEntry, 0, len(kinds))
+	for _, kind := range kinds {
+		c := biomeColor(kind)
+		legend = append(legend, legendEntry{
+			Name:  strings.ReplaceAll(strings.TrimPrefix(string(kind), "biome."), "_", " "),
+			Color: fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B),
+			Mille: counts[kind] * 1000 / len(w.Tiles),
+		})
+	}
+	return legend
+}
+
+func encodeMap(w *world.World, colorOf func(world.Tile) color.RGBA) ([]byte, error) {
 	img := image.NewRGBA(image.Rect(0, 0, w.Width, w.Height))
 	for y := range w.Height {
 		for x := range w.Width {
-			t := w.Tiles[types.Pos{X: x, Y: y}]
-			c := r.at(value(t), low, high)
-			if isOcean(t) {
-				c = oceanRamp.at(t.Elevation, seaLow, seaHigh)
-			}
-			img.SetRGBA(x, y, c)
+			img.SetRGBA(x, y, colorOf(w.Tiles[types.Pos{X: x, Y: y}]))
 		}
 	}
 	var buf bytes.Buffer

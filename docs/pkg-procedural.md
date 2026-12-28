@@ -94,7 +94,17 @@ Run after `ConnectSpaces`, in the order the spec lists them. `ThreeSideDelete` t
 
 `types.WorldGenerationSpec` (in `types/pcg.go`) holds the parameters: `Width`, `Height`, `Elevation` and `Moisture` (lists of `GridLayer`), `Temperature` (its own layers plus two weights), `SeaLevel` (per mille of the map below the sea; `500` is half), and `PreProcessors`. It has no seed; the seed comes from the caller's `Rng`.
 
-`Generator.Generate()` creates the `World`, runs the terrain steps in order, then runs the spec's pre-processors. It returns a `GeneratedWorld` with the `World`, the `Rng` and the `PreProcessors`.
+`Generator.Generate()` creates the `World` and runs these in order:
+
+1. The terrain steps, ending with sea level
+2. The spec's pre-processors
+3. `terrain.SetTileBiomes`: a biome for each land tile, from its climate
+4. `identifySpaces`
+5. `terrain.UpdateLakes`: enclosed ocean becomes lake
+6. `terrain.SetSpaceBiomes`: the biomes that depend on a space, such as coast
+7. `identifySpaces` again, because step 6 changes which tiles are connected
+
+It returns a `GeneratedWorld` with the `World`, the `Rng` and the `PreProcessors`.
 
 ### Terrain (`procedural/world/terrain`)
 
@@ -114,6 +124,41 @@ Each step takes the world and the spec, and writes its result onto the tiles.
 Run after the terrain steps, in the order the spec lists them. `OceanNorth`, `OceanEast`, `OceanSouth` and `OceanWest` each force ocean along one edge of the map, up to a tenth of the map deep. The coast is a straight line that varies by one tile either way. On maps under 30 tiles across it can go deeper than a tenth, up to 3 tiles.
 
 They run after `SeaLevel`, so forced ocean is added to the sea level's share.
+
+### Spaces (`procedural/world/spaces.go`)
+
+`identifySpaces` scans the map row by row and calls `grid.FloodFill` on each tile not yet in a space, so each connected region of one biome becomes a `world.Space`. `grid.EdgeDistances` fills in its `WallDistances` and `Centers`. It replaces `World.Spaces` each time it runs.
+
+### Biomes (`procedural/world/terrain/biomes.go`)
+
+The `biomes` list holds a `types.Biome` for each rule. A world doesn't need to have every biome.
+
+| Field | Meaning |
+|---|---|
+| `Kind` | The biome the rule sets |
+| `Default` | Used for a land tile that no other rule matches. Grassland |
+| `Elevation`, `Moisture`, `Temperature` | The climate it needs, per mille of the 0 to `2^63` scale. The same for every world, not percentiles |
+| `From` | Turns whole spaces of this biome into `Kind` |
+| `Neighbors`, `Distance` | Spreads out from spaces of these biomes, up to `Distance.Max` tiles |
+| `Chance` | Per mille. 0 always happens |
+
+A `types.Range` excludes its `Min` and includes its `Max`, so two ranges can share an end without overlapping. A range left at zero matches everything.
+
+Layered noise bunches around the middle of the scale, so the levels sit near 500: with the default `viewworld` spec, land elevation stays between about 480 and 590.
+
+**`SetTileBiomes`** gives each tile that isn't ocean the first climate rule it matches, so order matters: glacier comes before tundra, and swamp and jungle before forest. It skips rules with a `Chance` or a `Distance`.
+
+**`SetSpaceBiomes`** then runs the rest of the rules in list order, each over every space:
+
+- **Dark forest** replaces 300 per mille of the forests, rolled once per forest.
+- **Coast** covers every tile within 3 of the ocean, and 600 per mille of the tiles next to a lake, rolled per tile.
+- **Briar** covers every tile within 3 of a dark forest.
+
+A later rule can cover an earlier one, so briar replaces coast. Coast and briar don't check what they cover, so they can take a few tiles of nearby water.
+
+### Lakes (`procedural/world/terrain/lake.go`)
+
+`UpdateLakes` turns every ocean space that doesn't touch the edge of the map into `BiomeLake`.
 
 ---
 
@@ -136,9 +181,9 @@ They run after `SeaLevel`, so forced ocean is added to the sea level's share.
 
 ### `cmd/viewworld`
 
-`go run ./cmd/viewworld` serves a local page (`localhost:8085`, or `-addr`) with a World tab and an Area tab. Both use the same seed. "Copy spec as Go" copies the open tab's spec as a Go literal, and "Reset spec" resets only that tab.
+`make viewer` serves a local page on `localhost:8085` (for another address, `go run ./cmd/viewworld -addr`) with a World tab and an Area tab. Both use the same seed. "Copy spec as Go" copies the open tab's spec as a Go literal, and "Reset spec" resets only that tab.
 
-**World** tunes a `WorldGenerationSpec`. Every change to the seed, size, sea level, ocean edges or noise layers regenerates the world and redraws the elevation, moisture and temperature maps, one pixel per tile. Each map's colors run from its own lowest value to its highest; with ocean shown, from its lowest land value.
+**World** tunes a `WorldGenerationSpec`. Every change to the seed, size, sea level, ocean edges or noise layers regenerates the world and redraws the biome, elevation, moisture and temperature maps, one pixel per tile. The biome map has a legend with each biome's share of the map. A biome with no color in `biomeColors` is drawn magenta. The colors of the other maps run from their own lowest value to their highest; with "Show ocean" on, ocean and lakes are drawn in blue and the colors cover only the land.
 
 Layers are seeded by their index, so removing one changes the noise of the layers after it. Set a layer's weight to 0 to turn it off without that.
 

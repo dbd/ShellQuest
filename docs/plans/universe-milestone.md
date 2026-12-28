@@ -81,7 +81,7 @@ issues, marked as predating the redesign, and are designed when the part before 
   map's tiles. Each scale has its own tile type: `area.Tile`, and `world.Tile`, which
   carries elevation, moisture, temperature and biome. Added by #81, when cellular automata
   moves to `procedural/gridgen`.
-- **A world tile's biome is `types.Biome`** (`"biome.desert"`), separate from
+- **A world tile's biome is `types.BiomeKind`** (`"biome.desert"`), separate from
   `types.TileType`, which stays area-only.
 - **Import direction.** Only `timeline` and the layers above the domain (`game`,
   `client`, `save`, `cmd`) import `procedural`. `domain/area` and `domain/world` import
@@ -167,11 +167,15 @@ What builds the areas isn't planned yet: see [Areas](#areas-not-in-any-part).
 - **Pre-processors run after sea level is set.** They are dumb: they set values on tiles
   (force the east edge to ocean) and know nothing about terrain.
 - **The map is a slice of terrain.** No falloff at the edges and no wrapping.
-- **Water.** A body touching the map edge is salt. Enclosed bodies and all rivers are
-  fresh.
-- **Biomes.** A tile has one primary biome, and a directional neighbour struct gives the
-  biome on each side for blending when its area is generated. Coast is a land tile with a
-  sea neighbour, not a biome.
+- **Water.** A body touching the map edge is salt, `biome.ocean`. Enclosed bodies,
+  `biome.lake`, and all rivers are fresh.
+- **Biomes.** A tile has one biome. Climate biomes use fixed levels of elevation, moisture
+  and temperature, the same for every world, so a world doesn't need every biome. The rules
+  are a list in `terrain/biomes.go`, not in the spec. They run after the pre-processors.
+- **Some biomes depend on others.** Coast surrounds oceans and lakes, some forests are dark
+  forests, and briar surrounds those.
+- **Neighbours.** `World.Neighbors` returns the 8 tiles around a tile, for blending when its
+  area is generated.
 - **Rivers are paths.** Sources pass spec cutoffs for elevation and moisture. Each
   pathfinds to the nearest water, and a rise in elevation blocks it. No path means a lake
   at the lowest tile reached. A river that meets another joins it. Rivers are one tile wide
