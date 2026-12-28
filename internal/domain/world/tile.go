@@ -1,6 +1,8 @@
 package world
 
-import "github.com/dbd/ShellQuest/internal/domain/types"
+import (
+	"github.com/dbd/ShellQuest/internal/domain/types"
+)
 
 type Tile struct {
 	Pos         types.Pos
@@ -13,6 +15,10 @@ type Tile struct {
 func (w *World) SetOcean(p types.Pos) {
 	w.SetBiome(p, types.BiomeOcean)
 	w.SetElevation(p, 0)
+}
+
+func (w *World) TileBiome(p types.Pos) types.Biome {
+	return w.Tiles[p].Biome
 }
 
 func (w *World) SetElevation(p types.Pos, i uint64) {
