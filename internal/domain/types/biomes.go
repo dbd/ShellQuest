@@ -52,5 +52,6 @@ type Biome struct {
 	Neighbors   []BiomeKind // for biomes that spawn near others - coasts, briars
 	Distance    Range       // width of things like coasts
 	From        BiomeKind
+	Size        Range
 	Chance      int // mille
 }
