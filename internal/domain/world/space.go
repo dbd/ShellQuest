@@ -8,7 +8,7 @@ import (
 
 type Space struct {
 	ID            int
-	Biome         types.Biome
+	Biome         types.BiomeKind
 	Centers       []types.Pos
 	WallDistances map[types.Pos]int
 	Tiles         []types.Pos
@@ -24,9 +24,9 @@ func (w *World) WaterBodies() []Space {
 	return ss
 }
 
-func (w *World) SetSpaceBiome(id int, biome types.Biome) {
+func (w *World) SetSpaceBiome(id int, biome types.BiomeKind) {
 	w.Spaces[id].Biome = biome
 	for _, p := range w.Spaces[id].Tiles {
-		w.SetBiome(p, biome)
+		w.SetTileBiome(p, biome)
 	}
 }

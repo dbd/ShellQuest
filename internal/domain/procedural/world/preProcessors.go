@@ -58,23 +58,23 @@ func preProcessOceanEdge(w *world.World, edge int, rng rand.RNG) {
 	path := append(start.Path(end), start, end)
 	for _, s := range path {
 		p := s.Add(skew[rng.Intn(3)])
-		w.SetOcean(p)
+		w.SetTileOcean(p)
 		switch edge {
 		case types.MaskN:
 			for y := range p.Y {
-				w.SetOcean(types.Pos{X: p.X, Y: y})
+				w.SetTileOcean(types.Pos{X: p.X, Y: y})
 			}
 		case types.MaskE:
 			for x := range w.Width - p.X {
-				w.SetOcean(types.Pos{X: p.X + x, Y: p.Y})
+				w.SetTileOcean(types.Pos{X: p.X + x, Y: p.Y})
 			}
 		case types.MaskW:
 			for x := range p.X {
-				w.SetOcean(types.Pos{X: x, Y: p.Y})
+				w.SetTileOcean(types.Pos{X: x, Y: p.Y})
 			}
 		case types.MaskS:
 			for y := range w.Height - p.Y {
-				w.SetOcean(types.Pos{X: p.X, Y: p.Y + y})
+				w.SetTileOcean(types.Pos{X: p.X, Y: p.Y + y})
 			}
 		}
 	}

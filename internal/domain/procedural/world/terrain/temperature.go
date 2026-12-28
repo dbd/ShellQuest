@@ -21,7 +21,7 @@ func Temperature(w *world.World, spec types.WorldGenerationSpec, rng rand.RNG) {
 	for y := range w.Height {
 		for x := range w.Width {
 			p := types.Pos{X: x, Y: y}
-			w.SetTemperature(p, g.Cell(p))
+			w.SetTileTemperature(p, g.Cell(p))
 		}
 	}
 }

@@ -30,11 +30,11 @@ func TestNew_SetsEveryTile(t *testing.T) {
 func TestSetOcean_KeepsMoistureAndTemperature(t *testing.T) {
 	w := New(3, 3)
 	p := types.Pos{X: 1, Y: 2}
-	w.SetElevation(p, 10)
-	w.SetMoisture(p, 20)
-	w.SetTemperature(p, 30)
+	w.SetTileElevation(p, 10)
+	w.SetTileMoisture(p, 20)
+	w.SetTileTemperature(p, 30)
 
-	w.SetOcean(p)
+	w.SetTileOcean(p)
 
 	want := Tile{Pos: p, Elevation: 0, Moisture: 20, Temperature: 30, Biome: types.BiomeOcean}
 	if got := w.Tiles[p]; got != want {
