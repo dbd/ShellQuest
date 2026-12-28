@@ -147,7 +147,7 @@ function drawWorld(out) {
   for (const name of ["Elevation", "Moisture", "Temperature"]) {
     $(name).src = "data:image/png;base64," + out[name];
   }
-  return `Ocean ${(out.OceanMille / 10).toFixed(1)}% of the map`;
+  return `Water ${(out.WaterMille / 10).toFixed(1)}% of the map`;
 }
 
 // Floor shows its distance to the nearest wall, in its space's color. Floor
