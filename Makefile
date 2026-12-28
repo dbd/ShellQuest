@@ -6,6 +6,7 @@
 #   make boundaries      - enforce import boundaries
 #   make build           - build cmd/spsq -> ./spsq
 #   make build-internal  - build-check all packages under ./internal/...
+#   make viewer          - serve the world and area viewer (cmd/viewworld)
 #   make clean           - remove binary
 #   make coverage        - generate coverage report
 #   make coverage-html   - generate HTML coverage report
@@ -21,7 +22,7 @@ EBIN := espsq
 CMD := ./cmd/spsq
 ECMD := ./cmd/espsq
 
-.PHONY: all test content_check boundaries build build-internal clean coverage coverage-html coverage-report lint lint-install fmt check
+.PHONY: all test content_check boundaries build build-internal viewer clean coverage coverage-html coverage-report lint lint-install fmt check
 
 # ---------------------------------------------------------
 # Default
@@ -315,6 +316,14 @@ build-internal:
 	@echo "==> build-checking ./internal/..."
 	@$(GO) build ./internal/...
 	@echo "==> internal build passed"
+
+
+# ---------------------------------------------------------
+# Dev tools
+# ---------------------------------------------------------
+
+viewer:
+	@$(GO) run ./cmd/viewworld
 
 
 # ---------------------------------------------------------
