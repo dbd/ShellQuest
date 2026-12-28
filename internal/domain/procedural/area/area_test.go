@@ -68,17 +68,17 @@ func TestGenerate_WallDistancesPopulated(t *testing.T) {
 	}
 }
 
-func TestGridToArea_WallsMatchGrid(t *testing.T) {
-	gl := types.GridLayer{FillRatio: 400, Iterations: 2}
-	grid := gridgen.CellularAutomata(types.NewGrid[bool](20, 20), gl, rand.NewSeeded(42))
-	ar := area.New(20, 20)
-	gridToArea(grid, ar)
+func TestGenerateWalls_WallsMatchGrid(t *testing.T) {
+	g := testGenerator(20, 20, 400, 2, types.GeneratorCellularAutomata)
+	want := gridgen.CellularAutomata(types.NewGrid[bool](20, 20), g.Spec.Algo, rand.NewSeeded(42))
+	g.area = area.New(20, 20)
+	g.generateWalls()
 
 	for y := range 20 {
 		for x := range 20 {
 			pos := types.Pos{X: x, Y: y}
-			solid := grid.Cell(pos)
-			wall := ar.Tiles[pos].Type == types.TileWall
+			solid := want.Cell(pos)
+			wall := g.area.Tiles[pos].Type == types.TileWall
 			if solid != wall {
 				t.Errorf("%v: grid solid=%v, area wall=%v", pos, solid, wall)
 			}

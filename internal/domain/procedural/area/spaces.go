@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/area"
+	"github.com/dbd/ShellQuest/internal/domain/procedural/grid"
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/rand"
 )
@@ -18,7 +19,8 @@ type Neighbor struct {
 	Distance types.DistanceTiles
 }
 
-func (g *Generator) identifySpaces(a *area.Area) {
+// identifySpaces finds the area's open spaces in ag, where true is a wall.
+func (g *Generator) identifySpaces(ag *types.Grid[bool]) {
 	visited := make(map[types.Pos]bool)
 
 	var spaces []area.Space
@@ -28,21 +30,18 @@ func (g *Generator) identifySpaces(a *area.Area) {
 	for y := 0; y < g.Spec.Height; y++ {
 		for x := 0; x < g.Spec.Width; x++ {
 			pos := types.Pos{X: x, Y: y}
-			if !a.IsPassable(pos) || visited[pos] {
+			if ag.Cell(pos) || visited[pos] {
 				continue
 			}
 			s := area.Space{ID: id}
-			s.FloodFill(a, pos, visited)
-			s.ComputeWallDistances(a)
-			for _, tile := range s.Tiles {
-				visited[tile] = true
-			}
+			s.Tiles = grid.FloodFill(ag, pos, visited)
+			s.WallDistances, s.Centers = grid.EdgeDistances(ag, s.Tiles)
 			spaces = append(spaces, s)
 			id++
 		}
 	}
 	g.Spaces = spaces
-	a.Spaces = spaces
+	g.area.Spaces = spaces
 }
 
 func (n *Neighbor) connect(a *area.Area, rng rand.RNG) {
