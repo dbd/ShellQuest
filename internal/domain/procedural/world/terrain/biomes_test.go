@@ -99,9 +99,9 @@ func TestSetSpaceBiomes(t *testing.T) {
 		want []types.BiomeKind
 	}{
 		{
-			"ocean gets a coast three tiles wide", 999,
-			[]types.BiomeKind{ocean, ocean, grass, grass, grass, grass, grass},
-			[]types.BiomeKind{ocean, ocean, coast, coast, coast, grass, grass},
+			"ocean gets a coast two tiles wide", 899,
+			[]types.BiomeKind{ocean, ocean, grass, grass, grass, grass},
+			[]types.BiomeKind{ocean, ocean, coast, coast, grass, grass},
 		},
 		{
 			"lake shore that passes its roll", 599,
@@ -114,28 +114,41 @@ func TestSetSpaceBiomes(t *testing.T) {
 			[]types.BiomeKind{grass, grass, lake, lake, grass, grass},
 		},
 		{
-			"forest that passes its roll turns dark, ringed by briar", 299,
-			[]types.BiomeKind{grass, grass, grass, grass, forest, forest, grass, grass, grass, grass},
-			[]types.BiomeKind{grass, briar, briar, briar, dark, dark, briar, briar, briar, grass},
+			"forest that passes its roll turns dark, ringed by briar", 399,
+			[]types.BiomeKind{grass, grass, forest, forest, grass, grass},
+			[]types.BiomeKind{grass, briar, dark, dark, briar, grass},
 		},
 		{
-			"forest that fails its roll", 300,
+			"forest that fails its roll", 400,
 			[]types.BiomeKind{grass, grass, forest, forest, grass, grass},
 			[]types.BiomeKind{grass, grass, forest, forest, grass, grass},
+		},
+		{
+			"forest over a tenth of the map stays forest", 399,
+			[]types.BiomeKind{grass, grass, forest, forest, forest, grass},
+			[]types.BiomeKind{grass, grass, forest, forest, forest, grass},
+		},
+		{
+			"dark forest covers the coast", 399,
+			[]types.BiomeKind{ocean, grass, forest, forest, grass, grass},
+			[]types.BiomeKind{ocean, briar, dark, dark, briar, grass},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := rowWorld(tt.row)
+			// Sizes are a share of the map, so grass fills every row to 20 tiles.
+			fill := slices.Repeat([]types.BiomeKind{grass}, 20-len(tt.row))
+			row, want := slices.Concat(tt.row, fill), slices.Concat(tt.want, fill)
+			w := rowWorld(row)
 
 			SetSpaceBiomes(w, rand.NewFixed(tt.roll))
 
-			got := make([]types.BiomeKind, len(tt.row))
+			got := make([]types.BiomeKind, len(row))
 			for x := range got {
 				got[x] = w.TileBiome(types.Pos{X: x})
 			}
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("row = %v, want %v", got, tt.want)
+			if !slices.Equal(got, want) {
+				t.Errorf("row = %v, want %v", got, want)
 			}
 		})
 	}

@@ -140,21 +140,22 @@ The `biomes` list holds a `types.Biome` for each rule. A world doesn't need to h
 | `Elevation`, `Moisture`, `Temperature` | The climate it needs, per mille of the 0 to `2^63` scale. The same for every world, not percentiles |
 | `From` | Turns whole spaces of this biome into `Kind` |
 | `Neighbors`, `Distance` | Spreads out from spaces of these biomes, up to `Distance.Max` tiles |
+| `Size` | How big a space must be for the rule to apply to it, per mille of the whole map, water included. Rounded down |
 | `Chance` | Per mille. 0 always happens |
 
 A `types.Range` excludes its `Min` and includes its `Max`, so two ranges can share an end without overlapping. A range left at zero matches everything.
 
 Layered noise bunches around the middle of the scale, so the levels sit near 500: with the default `viewworld` spec, land elevation stays between about 480 and 590.
 
-**`SetTileBiomes`** gives each tile that isn't ocean the first climate rule it matches, so order matters: glacier comes before tundra, and swamp and jungle before forest. It skips rules with a `Chance` or a `Distance`.
+**`SetTileBiomes`** gives each tile that isn't ocean the first climate rule it matches, so order matters: glacier comes before tundra, and swamp and jungle before forest. It skips rules with a `Chance`, a `Distance` or a `Size`.
 
 **`SetSpaceBiomes`** then runs the rest of the rules in list order, each over every space:
 
-- **Dark forest** replaces 300 per mille of the forests, rolled once per forest.
-- **Coast** covers every tile within 3 of the ocean, and 600 per mille of the tiles next to a lake, rolled per tile.
-- **Briar** covers every tile within 3 of a dark forest.
+- **Coast** covers 900 per mille of the tiles within 2 of the ocean, and 600 per mille of the tiles next to a lake, rolled per tile.
+- **Dark forest** replaces 400 per mille of the forests that cover 1 to 100 per mille of the map, rolled once per forest.
+- **Briar** covers 900 per mille of the tiles next to a dark forest, rolled per tile.
 
-A later rule can cover an earlier one, so briar replaces coast. Coast and briar don't check what they cover, so they can take a few tiles of nearby water.
+A later rule can cover an earlier one. Dark forest and briar come after coast, so a beach never cuts through a dark forest. Coast and briar don't check what they cover, so they can take a few tiles of nearby water.
 
 ### Lakes (`procedural/world/terrain/lake.go`)
 
