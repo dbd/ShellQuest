@@ -68,13 +68,11 @@ Chebyshev distance means diagonal moves cost the same as cardinal moves, matchin
 
 ---
 
-## Space (`space.go`)
+## Space (`area.go`)
 
 `Space` is a detected contiguous region of passable tiles with spatial metadata used for area generation and actor/loot placement. It lives in `domain/area` — not in `procedural/area` — because the spatial data it computes is useful at runtime (e.g., placing actors in room centers).
 
-`Space.FloodFill(ar, start, visited)` performs an 8-directional BFS from `start` to enumerate all tiles in the contiguous region into `Space.Tiles`.
-
-`Space.ComputeWallDistances(ar)` runs a multi-pass distance transform: tiles adjacent to impassable tiles get distance 1, then each pass propagates `min(neighbor)+1` outward. Results are stored in `Space.WallDistances`. Tiles with the maximum distance are collected as `Space.Centers` — the deepest points of the room, used as corridor endpoints and preferred actor spawn locations.
+It only holds data. `procedural/area` finds the spaces and fills them in (see [Procedural Generation](pkg-procedural)). `WallDistances` is each tile's distance from the nearest wall, starting at 1. `Centers` are the tiles furthest from any wall — the deepest points of the room, used as corridor endpoints and preferred actor spawn locations.
 
 ---
 
