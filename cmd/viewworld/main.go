@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 
 	pcg_world "github.com/dbd/ShellQuest/internal/domain/procedural/world"
@@ -48,7 +49,7 @@ type rendered struct {
 	Elevation   []byte
 	Moisture    []byte
 	Temperature []byte
-	OceanMille  int
+	WaterMille  int
 	Literal     string
 }
 
@@ -118,17 +119,17 @@ func render(spec types.WorldGenerationSpec, seed uint64, showOcean bool) (render
 	moisture, errM := drawMap(gw.World, moistureRamp, showOcean, moistureOf)
 	temperature, errT := drawMap(gw.World, temperatureRamp, showOcean, temperatureOf)
 
-	ocean := 0
+	water := 0
 	for _, t := range gw.World.Tiles {
-		if t.Biome == types.BiomeOcean {
-			ocean++
+		if slices.Contains(types.BiomesWater, t.Biome) {
+			water++
 		}
 	}
 	return rendered{
 		Elevation:   elevation,
 		Moisture:    moisture,
 		Temperature: temperature,
-		OceanMille:  ocean * 1000 / len(gw.World.Tiles),
+		WaterMille:  water * 1000 / len(gw.World.Tiles),
 		Literal:     fmt.Sprintf("%#v", spec),
 	}, errors.Join(errE, errM, errT)
 }

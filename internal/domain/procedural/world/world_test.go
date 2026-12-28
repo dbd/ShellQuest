@@ -2,6 +2,7 @@ package world
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -60,26 +61,47 @@ func TestGenerate_SeedDecidesTiles(t *testing.T) {
 	}
 }
 
-func TestGenerate_OceanShareMatchesSeaLevel(t *testing.T) {
+func TestGenerate_WaterShareMatchesSeaLevel(t *testing.T) {
 	for _, seaLevel := range []int{0, 300, 500, 800} {
 		for seed := range uint64(5) {
 			spec := testSpec()
 			spec.SeaLevel = seaLevel
 			gw := generate(t, spec, seed)
 
-			ocean := 0
+			water := 0
 			for _, tile := range gw.World.Tiles {
-				if tile.Biome == types.BiomeOcean {
-					ocean++
+				if slices.Contains(types.BiomesWater, tile.Biome) {
+					water++
 				}
 			}
 
 			// Tiles tied with the cutoff stay land, so the count can fall
 			// slightly short, but never over.
 			want := len(gw.World.Tiles) * seaLevel / 1000
-			if ocean > want || ocean < want-5 {
-				t.Errorf("seed %d, sea level %d: %d ocean tiles, want %d", seed, seaLevel, ocean, want)
+			if water > want || water < want-5 {
+				t.Errorf("seed %d, sea level %d: %d water tiles, want %d", seed, seaLevel, water, want)
 			}
+		}
+	}
+}
+
+func TestGenerate_EveryTileIsInOneSpace(t *testing.T) {
+	spec := testSpec()
+	spec.SeaLevel = 300
+	w := generate(t, spec, 4).World // seed 4 has lakes
+
+	seen := make(map[types.Pos]int)
+	for _, s := range w.Spaces {
+		for _, p := range s.Tiles {
+			seen[p]++
+			if got := w.TileBiome(p); got != s.Biome {
+				t.Errorf("tile %v is %s in a %s space", p, got, s.Biome)
+			}
+		}
+	}
+	for p := range w.Tiles {
+		if seen[p] != 1 {
+			t.Errorf("tile %v is in %d spaces, want 1", p, seen[p])
 		}
 	}
 }

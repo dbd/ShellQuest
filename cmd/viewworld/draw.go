@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"slices"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
 	"github.com/dbd/ShellQuest/internal/domain/world"
@@ -42,10 +43,10 @@ func (r ramp) at(v, low, high uint64) color.RGBA {
 	return color.RGBA{mix(a.R, b.R), mix(a.G, b.G), mix(a.B, b.B), 255}
 }
 
-// drawMap draws one pixel per tile as a PNG. With showOcean, ocean is drawn by
-// depth in blue, and the ramp covers only the land.
+// drawMap draws one pixel per tile as a PNG. With showOcean, ocean and lakes are
+// drawn by depth in blue, and the ramp covers only the land.
 func drawMap(w *world.World, r ramp, showOcean bool, value func(world.Tile) uint64) ([]byte, error) {
-	isOcean := func(t world.Tile) bool { return showOcean && t.Biome == types.BiomeOcean }
+	isOcean := func(t world.Tile) bool { return showOcean && slices.Contains(types.BiomesWater, t.Biome) }
 
 	low, high := uint64(math.MaxUint64), uint64(0)
 	seaLow, seaHigh := uint64(math.MaxUint64), uint64(0)
