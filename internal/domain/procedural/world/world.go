@@ -25,8 +25,11 @@ func (g *Generator) Generate() (GeneratedWorld, error) {
 	g.generateTerrain()
 	gw := GeneratedWorld{World: g.world, Rng: g.Rng, PreProcessors: g.Spec.PreProcessors}
 	gw.preProcessors()
+	terrain.SetTileBiomes(g.world)
 	g.identifySpaces()
 	terrain.UpdateLakes(g.world)
+	terrain.SetSpaceBiomes(g.world, g.Rng)
+	g.identifySpaces()
 	return gw, err
 }
 

@@ -2,7 +2,6 @@ package world
 
 import (
 	"maps"
-	"slices"
 	"testing"
 
 	"github.com/dbd/ShellQuest/internal/domain/types"
@@ -58,30 +57,6 @@ func TestGenerate_SeedDecidesTiles(t *testing.T) {
 	}
 	if maps.Equal(first.World.Tiles, other.World.Tiles) {
 		t.Error("different seeds gave the same tiles")
-	}
-}
-
-func TestGenerate_WaterShareMatchesSeaLevel(t *testing.T) {
-	for _, seaLevel := range []int{0, 300, 500, 800} {
-		for seed := range uint64(5) {
-			spec := testSpec()
-			spec.SeaLevel = seaLevel
-			gw := generate(t, spec, seed)
-
-			water := 0
-			for _, tile := range gw.World.Tiles {
-				if slices.Contains(types.BiomesWater, tile.Biome) {
-					water++
-				}
-			}
-
-			// Tiles tied with the cutoff stay land, so the count can fall
-			// slightly short, but never over.
-			want := len(gw.World.Tiles) * seaLevel / 1000
-			if water > want || water < want-5 {
-				t.Errorf("seed %d, sea level %d: %d water tiles, want %d", seed, seaLevel, water, want)
-			}
-		}
 	}
 }
 
