@@ -53,19 +53,14 @@ var (
 			Temperature: types.Range{Min: 508, Max: 1000},
 		},
 		{
-			Kind:     types.BiomeDarkForest,
-			Moisture: types.Range{Min: 505, Max: 1000},
-			From:     types.BiomeForest,
-			Chance:   300,
-		},
-		{
 			Kind:     types.BiomeForest,
 			Moisture: types.Range{Min: 505, Max: 1000},
 		},
 		{
 			Kind:      types.BiomeCoast,
 			Neighbors: []types.BiomeKind{types.BiomeOcean},
-			Distance:  types.Range{Min: 0, Max: 3},
+			Distance:  types.Range{Min: 0, Max: 2},
+			Chance:    900,
 		},
 		{
 			Kind:      types.BiomeCoast,
@@ -74,9 +69,17 @@ var (
 			Chance:    600,
 		},
 		{
+			Kind:     types.BiomeDarkForest,
+			Moisture: types.Range{Min: 505, Max: 1000},
+			From:     types.BiomeForest,
+			Size:     types.Range{Min: 0, Max: 100},
+			Chance:   400,
+		},
+		{
 			Kind:      types.BiomeBriar,
 			Neighbors: []types.BiomeKind{types.BiomeDarkForest},
-			Distance:  types.Range{Min: 0, Max: 3},
+			Distance:  types.Range{Min: 0, Max: 1},
+			Chance:    900,
 		},
 	}
 )
@@ -97,6 +100,10 @@ func SetSpaceBiomes(w *world.World, rng rand.RNG) {
 	for _, b := range biomes {
 		for si, s := range w.Spaces {
 			if !slices.Contains(b.Neighbors, s.Biome) && b.From != s.Biome {
+				continue
+			}
+			sp := len(s.Tiles) * 1000 / (w.Height * w.Width)
+			if !b.Size.Contains(sp) {
 				continue
 			}
 			if b.Distance.Max > 0 || b.Distance.Min > 0 {
@@ -133,7 +140,11 @@ func biomeForTile(tile world.Tile) types.BiomeKind {
 			def = b.Kind
 			continue
 		}
-		if b.Chance > 0 || b.Distance.Max > 0 || b.Distance.Min > 0 {
+		if b.Chance > 0 ||
+			b.Distance.Max > 0 ||
+			b.Distance.Min > 0 ||
+			b.Size.Max > 0 ||
+			b.Size.Min > 0 {
 			continue
 		}
 		if b.Elevation.Contains(e) &&
