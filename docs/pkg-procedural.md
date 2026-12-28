@@ -38,7 +38,7 @@ World generation, `gridgen` and `grid` use integer math only, checked by `make b
 
 `types.AreaGenerationSpec` (in `types/pcg.go`) holds the parameters: `Width`, `Height`, `Seed`, `Algo` (a `GridLayer`, currently always `GeneratorCellularAutomata`), and `PostProcessors`.
 
-`Generator.Generate()` builds a `Grid[bool]` with the selected algorithm, copies it onto a new `Area` (`gridToArea`: solid cells become walls, the rest floor), identifies disconnected floor spaces, merges their wall-distance maps, then calls `ConnectSpaces` to ensure all spaces are reachable and runs the spec's post processors. It returns a `GeneratedArea`.
+`Generator.Generate()` creates the `Area`, then `generateWalls` builds a `Grid[bool]` with the selected algorithm, copies it onto the area (solid cells become walls, the rest floor) and identifies the disconnected floor spaces. `Generate` then merges their wall-distance maps, calls `ConnectSpaces` to ensure all spaces are reachable and runs the spec's post processors. It returns a `GeneratedArea`.
 
 `GeneratedArea` carries:
 - `Area` — the fully constructed `*area.Area`
@@ -68,11 +68,11 @@ The result is cave-like organic rooms with occasional isolated pockets.
 
 ### `identifySpaces`
 
-A flood-fill pass (`area.Space.FloodFill`, 8-directional BFS) labels every contiguous passable region as a distinct `Space`. Each space gets an integer ID assigned in scan order.
+Scans the wall grid row by row and calls `grid.FloodFill` on each open cell not yet in a space, so every contiguous open region becomes a distinct `Space`. Each space gets an integer ID assigned in scan order.
 
 ### Wall distances
 
-`area.Space.ComputeWallDistances` runs a multi-pass distance transform: tiles adjacent to any impassable tile are assigned distance 1; each subsequent pass propagates `min(neighbor_distance) + 1` outward. The result is `WallDistances map[types.Pos]int`. Tiles with the maximum distance are collected as `Centers` — the deepest points of the space, used as corridor endpoints.
+`grid.EdgeDistances` fills in each space's `WallDistances` and `Centers`. `Centers` are the deepest points of the space, used as corridor endpoints.
 
 ### `Neighbor` and `ConnectSpaces`
 
@@ -127,6 +127,8 @@ They run after `SeaLevel`, so forced ocean is added to the sea level's share.
 
 - `CombineUint64(grids, weights)` returns the weighted average of several grids. Weights below 1 are ignored. It panics on mismatched sizes, or when there are no grids or no positive weights.
 - `Percentile(g, p)` returns the value that `p` per mille of the grid's cells are below. At 1000 it returns the highest value.
+- `FloodFill(g, start, visited)` returns the cells connected to `start`, in 8 directions, that hold the same value. It marks them in `visited`.
+- `EdgeDistances(g, tiles)` takes the cells of one space and returns each one's distance from the space's edge, and the cells furthest from it. Cells next to a different value or the edge of the grid are 1.
 
 ---
 
