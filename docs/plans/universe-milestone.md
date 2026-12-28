@@ -90,8 +90,8 @@ issues, marked as predating the redesign, and are designed when the part before 
   importers see both, and they alias the `procedural` one.
 - **Packages are created when something lives in them.** No stubs.
 - **The world spec is a Go struct**, `types.WorldGenerationSpec`, filled in by the harness.
-- **Harnesses.** `cmd/printworld` becomes `cmd/printarea`; a new `cmd/printworld` prints
-  the overworld. `cmd/viewworld` serves a page for tuning the world spec.
+- **Harness.** `cmd/viewworld` serves a page that draws the overworld and areas and tunes
+  their specs. It replaces `cmd/printworld` and `cmd/printarea`.
 
 ### Scale
 
@@ -242,8 +242,8 @@ Each issue depends on the one above it. Each issue carries its own plan in its b
 | 11 | #119 | Settlement | `procedural/names`; names, pantheon, magic perception, alignment |
 | 12 | #120 | Rules | Rules, retry with the next salt, the accepted world hash |
 
-Done when `cmd/printworld` prints terrain, water, routes, settlements, territories, peoples
-and realms, and the same seed always prints the same map.
+Done when `cmd/viewworld` shows terrain, water, routes, settlements, territories, peoples
+and realms, and the same seed always draws the same map.
 
 Defaults to revisit once maps can be previewed:
 

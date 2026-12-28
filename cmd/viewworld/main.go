@@ -70,23 +70,31 @@ func main() {
 		writeJSON(w, strconv.FormatUint(rand.NewUInt64(), 10))
 	})
 	http.HandleFunc("POST /render", handleRender)
+	http.HandleFunc("GET /area/spec", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, defaultAreaSpec)
+	})
+	http.HandleFunc("POST /area/render", handleRenderArea)
 
 	fmt.Printf("viewworld: http://%s\n", *addr)
 	log.Fatal(http.ListenAndServe(*addr, nil))
 }
 
-func handleRender(w http.ResponseWriter, r *http.Request) {
+// readRequest decodes the body into spec and returns the seed from the query.
+func readRequest(r *http.Request, spec any) (uint64, error) {
 	seed, err := strconv.ParseUint(r.URL.Query().Get("seed"), 10, 64)
 	if err != nil {
-		http.Error(w, "seed must be a whole number from 0 to 18446744073709551615", http.StatusBadRequest)
-		return
+		return 0, errors.New("seed must be a whole number from 0 to 18446744073709551615")
 	}
+	return seed, json.NewDecoder(r.Body).Decode(spec)
+}
+
+func handleRender(w http.ResponseWriter, r *http.Request) {
 	var spec types.WorldGenerationSpec
-	if err := json.NewDecoder(r.Body).Decode(&spec); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	seed, err := readRequest(r, &spec)
+	if err == nil {
+		err = checkSpec(spec)
 	}
-	if err := checkSpec(spec); err != nil {
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

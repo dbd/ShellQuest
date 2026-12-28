@@ -47,4 +47,4 @@ Generation sets elevation, moisture and temperature between 0 and `2^63`.
 ## What Is Missing
 
 - **Biomes** — land has no biome yet ([#84](https://github.com/dbd/ShellQuest/issues/84)).
-- **Use in the game** — only `cmd/printworld` and `cmd/viewworld` create a world. It isn't part of `State` or the save.
+- **Use in the game** — only `cmd/viewworld` creates a world. It isn't part of `State` or the save.

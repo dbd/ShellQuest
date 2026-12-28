@@ -184,9 +184,7 @@ content/          // Item, species, background, class and spell definitions as J
 cmd/
   spsq/           // Main game binary
   espsq/          // Ebitengine game binary
-  printarea/      // Dev tool: generate and render an area
-  printworld/     // Dev tool: generate and render a world
-  viewworld/      // Dev tool: tune a world spec in the browser
+  viewworld/      // Dev tool: tune a world or area spec in the browser
   logtail/        // Dev tool: tail trace log output
 ```
 

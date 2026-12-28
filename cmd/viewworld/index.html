@@ -23,28 +23,39 @@
   img { width: 100%; image-rendering: pixelated; display: block; background: #000; }
   #error { color: #ff8f85; white-space: pre-wrap; }
   #status { min-height: 1.4em; margin-bottom: 8px; }
+  #tabs { margin-bottom: 12px; }
+  #tabs button[aria-pressed="true"] { background: #3d6fb4; color: #fff; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <section id="controls">
+  <div class="bar" id="tabs">
+    <button data-show="world">World</button>
+    <button data-show="area">Area</button>
+  </div>
   <div class="bar">
     <label for="seed">Seed</label>
     <input id="seed" value="5231" inputmode="numeric">
     <button id="random">Random</button>
   </div>
-  <div id="world"></div>
-  <div class="bar" id="edges"></div>
-  <div id="components"></div>
+  <div data-tab="world">
+    <div id="world"></div>
+    <div class="bar" id="edges"></div>
+    <div id="components"></div>
+  </div>
+  <div data-tab="area" id="area"></div>
 </section>
 <main id="view">
   <div class="bar">
-    <label><input type="checkbox" id="ocean" checked> Show ocean</label>
+    <label data-tab="world"><input type="checkbox" id="ocean" checked> Show ocean</label>
     <button id="copy">Copy spec as Go</button>
     <button id="reset">Reset spec</button>
   </div>
   <div id="status"></div>
   <div id="error" role="alert"></div>
-  <div id="maps">
+  <canvas data-tab="area" id="areaMap" role="img" aria-label="Area map"></canvas>
+  <div data-tab="world" id="maps">
     <figure><figcaption>Elevation</figcaption><img id="Elevation" alt="Elevation map"></figure>
     <figure><figcaption>Moisture</figcaption><img id="Moisture" alt="Moisture map"></figure>
     <figure><figcaption>Temperature</figcaption><img id="Temperature" alt="Temperature map"></figure>
@@ -53,7 +64,10 @@
 <script>
 const $ = id => document.getElementById(id);
 const EDGES = { North: "oceanNorth", East: "oceanEast", South: "oceanSouth", West: "oceanWest" };
-let spec, literal = "", running = false, pending = false;
+const THREE_SIDE_DELETE = "pcg.area.postprocessor.threeSideDelete";
+const CELL = 14; // pixels per area tile
+let spec, areaSpec, literal = "", running = false, pending = false;
+let tab = location.hash === "#area" ? "area" : "world";
 
 function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
@@ -118,6 +132,61 @@ function build() {
       control("Elevation wt.", t, "ElevationWeight", 0, 10)]));
 }
 
+function buildArea() {
+  const box = el("input", { type: "checkbox", checked: areaSpec.PostProcessors.includes(THREE_SIDE_DELETE) });
+  box.onchange = () => { areaSpec.PostProcessors = box.checked ? [THREE_SIDE_DELETE] : []; render(); };
+  $("area").replaceChildren(
+    control("Width", areaSpec, "Width", 10, 200),
+    control("Height", areaSpec, "Height", 10, 200),
+    control("Fill ratio", areaSpec.Algo, "FillRatio", 0, 1000),
+    control("Iterations", areaSpec.Algo, "Iterations", 0, 20),
+    el("label", {}, box, "Remove walls open on three sides"));
+}
+
+function drawWorld(out) {
+  for (const name of ["Elevation", "Moisture", "Temperature"]) {
+    $(name).src = "data:image/png;base64," + out[name];
+  }
+  return `Ocean ${(out.OceanMille / 10).toFixed(1)}% of the map`;
+}
+
+// Floor shows its distance to the nearest wall, in its space's color. Floor
+// carved to connect spaces is a gray dot.
+function drawArea(out) {
+  const canvas = $("areaMap");
+  canvas.width = out.Width * CELL;
+  canvas.height = out.Height * CELL;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  out.Walls.forEach((wall, i) => {
+    const x = i % out.Width * CELL, y = Math.floor(i / out.Width) * CELL;
+    if (wall) {
+      ctx.fillStyle = "#4a515c";
+      ctx.fillRect(x, y, CELL, CELL);
+      return;
+    }
+    const space = out.Spaces[i];
+    // Steps of 137 degrees keep the hues of neighboring IDs far apart.
+    ctx.fillStyle = space < 0 ? "#dcdfe4" : `hsl(${(space * 137 + 200) % 360} 80% 68%)`;
+    ctx.fillText(out.Distances[i] || "·", x + CELL / 2, y + CELL / 2);
+  });
+  return `${out.SpaceCount} spaces before connecting, walls ${(out.WallMille / 10).toFixed(1)}% of the area`;
+}
+
+function showTab(name) {
+  tab = name;
+  history.replaceState(null, "", "#" + tab);
+  for (const e of document.querySelectorAll("[data-tab]")) e.hidden = e.dataset.tab !== tab;
+  for (const b of document.querySelectorAll("[data-show]")) b.ariaPressed = String(b.dataset.show === tab);
+  $("copy").disabled = true; // until this tab's spec is drawn
+  $("status").textContent = $("error").textContent = "";
+  render();
+}
+
 // Only one request runs at a time. Changes made meanwhile are drawn together
 // when it returns, so dragging a slider never builds up a queue.
 async function render() {
@@ -125,20 +194,22 @@ async function render() {
   running = true;
   do {
     pending = false;
+    const drawing = tab;
     try {
       const start = performance.now();
       const query = new URLSearchParams({ seed: $("seed").value.trim(), ocean: $("ocean").checked });
-      const res = await fetch("/render?" + query, { method: "POST", body: JSON.stringify(spec) });
+      const [url, body, draw] = drawing === "area" ? ["/area/render?", areaSpec, drawArea] : ["/render?", spec, drawWorld];
+      const res = await fetch(url + query, { method: "POST", body: JSON.stringify(body) });
       if (!res.ok) throw new Error(await res.text());
       const out = await res.json();
-      for (const name of ["Elevation", "Moisture", "Temperature"]) {
-        $(name).src = "data:image/png;base64," + out[name];
-      }
+      if (drawing !== tab) continue; // switching tabs set pending
+      const summary = draw(out);
       literal = out.Literal;
       $("copy").disabled = false;
       $("error").textContent = "";
-      $("status").textContent = `Ocean ${(out.OceanMille / 10).toFixed(1)}% of the map, drawn in ${Math.round(performance.now() - start)} ms`;
+      $("status").textContent = `${summary}, drawn in ${Math.round(performance.now() - start)} ms`;
     } catch (err) {
+      if (drawing !== tab) continue;
       // The maps still show the last good spec, so don't let it be copied as this one.
       $("copy").disabled = true;
       $("status").textContent = "";
@@ -148,15 +219,28 @@ async function render() {
   running = false;
 }
 
-async function reset() {
+async function loadWorld() {
   spec = await (await fetch("/spec")).json();
   build();
-  render();
+}
+
+async function loadArea() {
+  areaSpec = await (await fetch("/area/spec")).json();
+  buildArea();
+}
+
+async function start() {
+  await Promise.all([loadWorld(), loadArea()]);
+  for (const b of document.querySelectorAll("[data-show]")) b.onclick = () => showTab(b.dataset.show);
+  showTab(tab);
 }
 
 $("seed").oninput = render;
 $("ocean").onchange = render;
-$("reset").onclick = reset;
+$("reset").onclick = async () => {
+  await (tab === "area" ? loadArea() : loadWorld());
+  render();
+};
 $("random").onclick = async () => {
   $("seed").value = await (await fetch("/seed")).json();
   render();
@@ -166,7 +250,7 @@ $("copy").onclick = async () => {
   $("copy").textContent = "Copied";
   setTimeout(() => { $("copy").textContent = "Copy spec as Go"; }, 1200);
 };
-reset();
+start();
 </script>
 </body>
 </html>

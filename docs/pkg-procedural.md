@@ -43,7 +43,7 @@ World generation, `gridgen` and `grid` use integer math only, checked by `make b
 `GeneratedArea` carries:
 - `Area` — the fully constructed `*area.Area`
 - `Spaces` — slice of identified `Space` values
-- `WallDistance` — merged `map[types.Pos]int` across all spaces (used by `printarea` to render depth)
+- `WallDistance` — merged `map[types.Pos]int` across all spaces (used by `viewworld` to show depth)
 - `Rng` — the RNG instance used, so the caller can re-seed or inspect the seed
 - `PostProcessors` — the spec's post processors
 
@@ -132,26 +132,19 @@ They run after `SeaLevel`, so forced ocean is added to the sea level's share.
 
 ## Debug Tools
 
-### `cmd/printworld`
-
-`cmd/printworld/main.go` generates a world from a spec hardcoded in `main` and prints it to the terminal, one digit per tile: 0 for the map's lowest value and 9 for its highest. Ocean is blue on the elevation map. The same `printMap` prints moisture and temperature. Forced ocean has elevation 0, so it is left out when finding the lowest value.
-
 ### `cmd/viewworld`
 
-`go run ./cmd/viewworld` serves a local page (`localhost:8085`, or `-addr`) for tuning a `WorldGenerationSpec`. Every change to the seed, size, sea level, ocean edges or noise layers regenerates the world and redraws the elevation, moisture and temperature maps, one pixel per tile. Each map's colors run from its own lowest value to its highest; with ocean shown, from its lowest land value. "Copy spec as Go" copies the current spec as a Go literal.
+`go run ./cmd/viewworld` serves a local page (`localhost:8085`, or `-addr`) with a World tab and an Area tab. Both use the same seed. "Copy spec as Go" copies the open tab's spec as a Go literal, and "Reset spec" resets only that tab.
+
+**World** tunes a `WorldGenerationSpec`. Every change to the seed, size, sea level, ocean edges or noise layers regenerates the world and redraws the elevation, moisture and temperature maps, one pixel per tile. Each map's colors run from its own lowest value to its highest; with ocean shown, from its lowest land value.
 
 Layers are seeded by their index, so removing one changes the noise of the layers after it. Set a layer's weight to 0 to turn it off without that.
 
-### `cmd/printarea`
+**Area** (`localhost:8085/#area`) tunes an `AreaGenerationSpec`: size, fill ratio, iterations and the `ThreeSideDelete` post processor. It starts at 60×60, fill ratio 400 per mille and 6 iterations.
 
-`cmd/printarea/main.go` renders a generated area to the terminal using lipgloss true-color output:
-
-- Wall tiles use `tui.GetWallBorderCharacter` for box-drawing characters (same renderer as the in-game TUI).
-- Floor tiles show their `WallDistance` value as a digit.
-- Each space is colored with a distinct ANSI color so disconnected regions are visually obvious.
-- The seed is printed at the bottom, enabling reproduction of any specific map.
-
-Parameters (hardcoded in `main`): 60×60, fill ratio 400 per mille, 6 smoothing iterations.
+- Walls are solid blocks, not the box-drawing characters the game uses.
+- Floor shows its `WallDistance`, colored by the space it was in before `ConnectSpaces` ran.
+- Floor carved by `ConnectSpaces` has no distance or space, and shows as a gray dot.
 
 ---
 
